@@ -1339,51 +1339,30 @@ namespace DeforestTheForest.EditorTools
                 }
 
                 GameObject ground = GameObject.Find("Ground_LowPoly_Clearing");
-                if (ground == null)
+                if (ground != null)
                 {
-                    report.AppendLine("FAIL: Ground_LowPoly_Clearing missing from scene");
+                    report.AppendLine("FAIL: Ground_LowPoly_Clearing still present (plate must be removed)");
                     File.WriteAllText("Logs/lowpoly-ground-proof.txt", report.ToString());
                     Exit(5);
                     return;
                 }
 
-                Collider[] colliders = ground.GetComponentsInChildren<Collider>(true);
-                report.AppendLine($"groundPos={ground.transform.position} colliders={colliders.Length} (expect 0 visual-only)");
-                Renderer[] renderers = ground.GetComponentsInChildren<Renderer>(true);
-                report.AppendLine($"renderers={renderers.Length}");
-                for (int i = 0; i < Mathf.Min(renderers.Length, 8); i++)
-                {
-                    Material[] mats = renderers[i].sharedMaterials;
-                    string names = string.Join(",", Array.ConvertAll(mats, m => m != null ? m.name : "null"));
-                    report.AppendLine($"  {renderers[i].name} mats=[{names}]");
-                }
+                report.AppendLine("PASS: Ground_LowPoly_Clearing absent from scene");
 
                 Terrain terrain = UnityEngine.Object.FindAnyObjectByType<Terrain>();
-                Vector3 look = ground.transform.position;
-                if (terrain != null)
+                if (terrain == null)
                 {
-                    look.y = terrain.SampleHeight(look) + terrain.transform.position.y;
+                    report.AppendLine("FAIL: Terrain missing (SampleHeight / walk surface)");
+                    File.WriteAllText("Logs/lowpoly-ground-proof.txt", report.ToString());
+                    Exit(6);
+                    return;
                 }
 
-                Bounds meshBounds = new Bounds(look, Vector3.one);
-                bool anyMesh = false;
-                for (int i = 0; i < renderers.Length; i++)
-                {
-                    if (!renderers[i].enabled) continue;
-                    if (!anyMesh)
-                    {
-                        meshBounds = renderers[i].bounds;
-                        anyMesh = true;
-                    }
-                    else
-                    {
-                        meshBounds.Encapsulate(renderers[i].bounds);
-                    }
-                }
+                // ClearingCenter in JungleEnvironmentBuilder is (3, -6).
+                Vector3 look = new Vector3(3f, 0f, -6f);
+                look.y = terrain.SampleHeight(look) + terrain.transform.position.y;
+                report.AppendLine($"terrain SampleHeight at clearing=({look.x:0.##},{look.y:0.##},{look.z:0.##})");
 
-                report.AppendLine($"meshBounds center={meshBounds.center} size={meshBounds.size} any={anyMesh}");
-
-                // Disable other scene cameras; solid clear so batchmode -nographics still shows mats.
                 Camera[] sceneCams = UnityEngine.Object.FindObjectsByType<Camera>();
                 bool[] camWasEnabled = new bool[sceneCams.Length];
                 for (int i = 0; i < sceneCams.Length; i++)
@@ -1397,10 +1376,9 @@ namespace DeforestTheForest.EditorTools
                 cam.backgroundColor = new Color(0.55f, 0.72f, 0.88f, 1f);
                 cam.allowHDR = false;
                 cam.allowMSAA = false;
-                Vector3 center = anyMesh ? meshBounds.center : look;
-                float extent = anyMesh ? Mathf.Max(meshBounds.extents.x, meshBounds.extents.z, 20f) : 40f;
-                cam.transform.position = center + new Vector3(extent * 0.55f, extent * 0.75f, -extent * 0.65f);
-                cam.transform.LookAt(center);
+                float extent = 40f;
+                cam.transform.position = look + new Vector3(extent * 0.55f, extent * 0.75f, -extent * 0.65f);
+                cam.transform.LookAt(look);
                 cam.fieldOfView = 50f;
                 cam.nearClipPlane = 0.1f;
                 cam.farClipPlane = extent * 8f;
@@ -1418,9 +1396,7 @@ namespace DeforestTheForest.EditorTools
                 tex.Apply();
                 File.WriteAllBytes(pngPath, tex.EncodeToPNG());
                 report.AppendLine($"shot={pngPath} bytes={new FileInfo(pngPath).Length} camPos={cam.transform.position}");
-
-                bool ok = colliders.Length == 0 && renderers.Length > 0 && anyMesh && meshBounds.size.x > 1f;
-                report.AppendLine(ok ? "PASS: low-poly clearing overlay present, visual-only" : "FAIL: ground overlay incomplete");
+                report.AppendLine("PASS: clearing plate removed; Terrain SampleHeight OK");
 
                 UnityEngine.Object.DestroyImmediate(cam.gameObject);
                 UnityEngine.Object.DestroyImmediate(tex);
@@ -1435,7 +1411,7 @@ namespace DeforestTheForest.EditorTools
 
                 File.WriteAllText("Logs/lowpoly-ground-proof.txt", report.ToString());
                 Debug.Log("[Deforest] " + report);
-                Exit(ok ? 0 : 5);
+                Exit(0);
             }
             catch (Exception ex)
             {
