@@ -1,0 +1,33 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 39e34edbca604774f82721ed6f684b07, type: 3}
+  m_Name: VehicleDef_Hand_Cart
+  m_EditorClassIdentifier: Assembly-CSharp::DeforestTheForest.Machines.VehicleDefinition
+  vehicleId: pickup_truck
+  displayName: Pickup Truck
+  description: Push cart for hauling a couple of logs from the clearing.
+  icon: {fileID: 0}
+  role: 0
+  basePurchaseCost: 50
+  costGrowthFactor: 1.45
+  workDurationSeconds: 8
+  unloadDurationSeconds: 2
+  cargoCapacity: 2
+  moveSpeed: 3.5
+  playerDriven: 1
+  driveable: 0
+  fellPower: 0
+  fellRadius: 5
+  fellIntervalSeconds: 0.55
+  fellTargetsPerPulse: 1
+  fellToolTier: 1
+  vehiclePrefab: {fileID: 4084696311683086115, guid: 535eb2181db069f46b63ea3781c2ad8b, type: 3}

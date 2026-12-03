@@ -836,8 +836,20 @@ namespace DeforestTheForest.Machines
             }
 
             Transform existing = transform.Find("Seat");
+            if (existing == null)
+            {
+                // Blender FBX may nest Seat under the visual root before PromoteMarker runs.
+                existing = FindChildNamed(transform, "Seat");
+            }
+
             if (existing != null)
             {
+                if (existing.parent != transform)
+                {
+                    existing.SetParent(transform, true);
+                }
+
+                existing.name = "Seat";
                 seatPoint = existing;
                 return;
             }
@@ -846,6 +858,35 @@ namespace DeforestTheForest.Machines
             seat.transform.SetParent(transform, false);
             seat.transform.localPosition = new Vector3(0f, 1.35f, 0.35f);
             seatPoint = seat.transform;
+        }
+
+        private static Transform FindChildNamed(Transform root, string exactName)
+        {
+            if (root == null)
+            {
+                return null;
+            }
+
+            for (int i = 0; i < root.childCount; i++)
+            {
+                Transform child = root.GetChild(i);
+                if (string.Equals(child.name, exactName, StringComparison.Ordinal)
+                    || child.name.StartsWith(exactName + ".", StringComparison.Ordinal))
+                {
+                    if (child.GetComponent<MeshFilter>() == null)
+                    {
+                        return child;
+                    }
+                }
+
+                Transform nested = FindChildNamed(child, exactName);
+                if (nested != null)
+                {
+                    return nested;
+                }
+            }
+
+            return null;
         }
 
         private void EnsurePhysicsSetup()
