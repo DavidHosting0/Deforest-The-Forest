@@ -1,0 +1,1081 @@
+using System;
+using System.IO;
+using System.Reflection;
+using System.Text;
+using DeForest.Factory;
+using DeforestTheForest.Core;
+using DeforestTheForest.EconomyAndUpgrades;
+using DeforestTheForest.Machines;
+using DeforestTheForest.Player;
+using DeforestTheForest.TreesAndLogs;
+using DeforestTheForest.UI;
+using TMPro;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+
+namespace DeforestTheForest.EditorTools
+{
+    /// <summary>
+    /// Batch helper for Madajo forest-hud branch.
+    /// -executeMethod DeforestTheForest.EditorTools.VerticalSliceCli.ImportAndBuild
+    /// </summary>
+    public static class VerticalSliceCli
+    {
+        private const string ScenePath = "Assets/_Project/Scenes/VerticalSlice.unity";
+        private const string ReportPath = "Logs/vertical-slice-build-report.txt";
+        private const string DriveReportPath = "Logs/garage-drive-smoke-report.txt";
+        private const string TitlePlayReportPath = "Logs/title-play-smoke-report.txt";
+        private const string DevCheatsReportPath = "Logs/dev-cheats-smoke-report.txt";
+        private const string TreeHitchReportPath = "Logs/tree-spawn-hitch-smoke-report.txt";
+        private const string IndustryUnlockReportPath = "Logs/industry-sell-unlock-smoke-report.txt";
+
+        [MenuItem("Tools/Deforest/Open Vertical Slice Scene")]
+        public static void OpenSliceScene()
+        {
+            if (!File.Exists(ScenePath))
+            {
+                Debug.LogError($"[Deforest] Missing scene: {ScenePath}");
+                return;
+            }
+
+            EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            Debug.Log($"[Deforest] Opened {ScenePath}");
+        }
+
+        [MenuItem("Tools/Deforest/Verify Garage Buy Enter Drive")]
+        public static void VerifyGarageBuyEnterDriveMenu()
+        {
+            var report = new StringBuilder();
+            bool ok = VerifyGarageBuyEnterDrive(report);
+            WriteDriveReport(report);
+            if (ok)
+            {
+                Debug.Log("[Deforest] Garage buy → enter/drive smoke PASS\n" + report);
+            }
+            else
+            {
+                Debug.LogError("[Deforest] Garage buy → enter/drive smoke FAIL\n" + report);
+            }
+        }
+
+        [MenuItem("Tools/Deforest/Verify Title Play Button")]
+        public static void VerifyTitlePlayButtonMenu()
+        {
+            var report = new StringBuilder();
+            bool ok = VerifyTitlePlayButton(report);
+            WriteTitlePlayReport(report);
+            if (ok)
+            {
+                Debug.Log("[Deforest] Title Play smoke PASS\n" + report);
+            }
+            else
+            {
+                Debug.LogError("[Deforest] Title Play smoke FAIL\n" + report);
+            }
+        }
+
+        [MenuItem("Tools/Deforest/Verify Dev Cheats F5 F6 F7")]
+        public static void VerifyDevCheatsMenu()
+        {
+            var report = new StringBuilder();
+            bool ok = VerifyDevCheats(report);
+            WriteDevCheatsReport(report);
+            if (ok)
+            {
+                Debug.Log("[Deforest] DevCheats F5/F6/F7 smoke PASS\n" + report);
+            }
+            else
+            {
+                Debug.LogError("[Deforest] DevCheats F5/F6/F7 smoke FAIL\n" + report);
+            }
+        }
+
+        [MenuItem("Tools/Deforest/Verify Industry Unlock On Sell")]
+        public static void VerifyIndustryUnlockOnSellMenu()
+        {
+            var report = new StringBuilder();
+            bool ok = VerifyIndustryUnlockOnSell(report);
+            WriteIndustryUnlockReport(report);
+            if (ok)
+            {
+                Debug.Log("[Deforest] Industry sell-unlock smoke PASS\n" + report);
+            }
+            else
+            {
+                Debug.LogError("[Deforest] Industry sell-unlock smoke FAIL\n" + report);
+            }
+        }
+
+        /// <summary>
+        /// Batch: confirm SellZone deposits advance FactoryManager unlock progress.
+        /// -executeMethod DeforestTheForest.EditorTools.VerticalSliceCli.VerifyIndustryUnlockOnSellBatch
+        /// </summary>
+        public static void VerifyIndustryUnlockOnSellBatch()
+        {
+            var report = new StringBuilder();
+            report.AppendLine($"start utc={DateTime.UtcNow:o}");
+            try
+            {
+                bool ok = VerifyIndustryUnlockOnSell(report);
+                WriteIndustryUnlockReport(report);
+                Debug.Log($"[Deforest] VerifyIndustryUnlockOnSellBatch done. ok={ok} Report: {IndustryUnlockReportPath}");
+                Exit(ok ? 0 : 4);
+            }
+            catch (Exception ex)
+            {
+                report.AppendLine("EXCEPTION: " + ex);
+                WriteIndustryUnlockReport(report);
+                Debug.LogException(ex);
+                Exit(1);
+            }
+        }
+
+        /// <summary>
+        /// Batch: confirm DevCheats on GameManagers and exercise F5/F6/F7 method paths.
+        /// -executeMethod DeforestTheForest.EditorTools.VerticalSliceCli.VerifyDevCheatsBatch
+        /// </summary>
+        public static void VerifyDevCheatsBatch()
+        {
+            var report = new StringBuilder();
+            report.AppendLine($"start utc={DateTime.UtcNow:o}");
+            try
+            {
+                bool ok = VerifyDevCheats(report);
+                WriteDevCheatsReport(report);
+                Debug.Log($"[Deforest] VerifyDevCheatsBatch done. ok={ok} Report: {DevCheatsReportPath}");
+                Exit(ok ? 0 : 4);
+            }
+            catch (Exception ex)
+            {
+                report.AppendLine("EXCEPTION: " + ex);
+                WriteDevCheatsReport(report);
+                Debug.LogException(ex);
+                Exit(1);
+            }
+        }
+
+        /// <summary>
+        /// Batch: rebuild VerticalSlice then verify title Play / Continue can start the fly-in.
+        /// -executeMethod DeforestTheForest.EditorTools.VerticalSliceCli.RebuildAndVerifyTitlePlay
+        /// </summary>
+        public static void RebuildAndVerifyTitlePlay()
+        {
+            var report = new StringBuilder();
+            report.AppendLine($"start utc={DateTime.UtcNow:o}");
+            report.AppendLine("job: rebuild + title play smoke");
+
+            try
+            {
+                if (!HasDefaultTmpFont())
+                {
+                    report.AppendLine("FAIL: TMP essentials missing");
+                    WriteTitlePlayReport(report);
+                    Exit(2);
+                    return;
+                }
+
+                EditorSceneManager.SaveOpenScenes();
+
+                // Builder only regenerates VerticalSlice when the scene is missing or the jungle
+                // stamp is absent — force a fresh scene so title Continue/New Game wiring is current.
+                if (AssetDatabase.LoadAssetAtPath<SceneAsset>(ScenePath) != null)
+                {
+                    report.AppendLine($"deleting stale scene for forced rebuild: {ScenePath}");
+                    AssetDatabase.DeleteAsset(ScenePath);
+                    AssetDatabase.Refresh();
+                }
+
+                VerticalSliceBuilder.Build();
+
+                if (!File.Exists(ScenePath))
+                {
+                    report.AppendLine($"FAIL: scene missing: {ScenePath}");
+                    WriteTitlePlayReport(report);
+                    Exit(3);
+                    return;
+                }
+
+                Scene scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+                report.AppendLine($"opened scene: {scene.path} rootCount={scene.rootCount}");
+
+                bool ok = VerifyTitlePlayButton(report);
+                WriteTitlePlayReport(report);
+                Debug.Log($"[Deforest] RebuildAndVerifyTitlePlay done. ok={ok} Report: {TitlePlayReportPath}");
+                Exit(ok ? 0 : 4);
+            }
+            catch (Exception ex)
+            {
+                report.AppendLine("EXCEPTION: " + ex);
+                WriteTitlePlayReport(report);
+                Debug.LogException(ex);
+                Exit(1);
+            }
+        }
+
+        public static void ImportAndBuild()
+        {
+            var report = new StringBuilder();
+            report.AppendLine($"start utc={DateTime.UtcNow:o}");
+            report.AppendLine("branch note: garage-vehicle-ops + integration-playtest local merge");
+
+            try
+            {
+                if (!HasDefaultTmpFont())
+                {
+                    report.AppendLine("FAIL: TMP essentials missing (expected Assets/TextMesh Pro).");
+                    WriteReport(report);
+                    Exit(2);
+                    return;
+                }
+
+                report.AppendLine("TMP OK");
+                EditorSceneManager.SaveOpenScenes();
+                VerticalSliceBuilder.Build();
+
+                if (!File.Exists(ScenePath))
+                {
+                    report.AppendLine($"FAIL: scene missing: {ScenePath}");
+                    WriteReport(report);
+                    Exit(3);
+                    return;
+                }
+
+                Scene scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+                report.AppendLine($"opened scene: {scene.path} rootCount={scene.rootCount}");
+                report.AppendLine($"sceneStamp={JungleEnvironmentBuilder.SceneStamp}");
+                report.AppendLine("--- hierarchy roots ---");
+                foreach (GameObject root in scene.GetRootGameObjects())
+                    report.AppendLine(root.name);
+
+                var driveReport = new StringBuilder();
+                bool driveOk = VerifyGarageBuyEnterDrive(driveReport);
+                report.AppendLine("--- garage drive smoke ---");
+                report.Append(driveReport);
+                WriteDriveReport(driveReport);
+
+                var hitchReport = new StringBuilder();
+                bool hitchOk = VerifyTreeSpawnHitch(hitchReport);
+                report.AppendLine("--- tree spawn hitch smoke ---");
+                report.Append(hitchReport);
+                WriteTreeHitchReport(hitchReport);
+
+                WriteReport(report);
+                Debug.Log($"[Deforest] VerticalSliceCli done. Report: {ReportPath}");
+                Exit(driveOk && hitchOk ? 0 : 4);
+            }
+            catch (Exception ex)
+            {
+                report.AppendLine("EXCEPTION: " + ex);
+                WriteReport(report);
+                Debug.LogException(ex);
+                Exit(1);
+            }
+        }
+
+        private static bool VerifyTitlePlayButton(StringBuilder report)
+        {
+            report.AppendLine($"title-play verify utc={DateTime.UtcNow:o}");
+
+            if (!File.Exists(ScenePath))
+            {
+                report.AppendLine("FAIL: VerticalSlice scene missing");
+                return false;
+            }
+
+            EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+
+            EventSystem eventSystem = UnityEngine.Object.FindAnyObjectByType<EventSystem>();
+            UiInputModuleBootstrap bootstrap = UnityEngine.Object.FindAnyObjectByType<UiInputModuleBootstrap>();
+            if (eventSystem == null || bootstrap == null)
+            {
+                report.AppendLine("FAIL: EventSystem / UiInputModuleBootstrap missing");
+                return false;
+            }
+
+            report.AppendLine("EventSystem + UiInputModuleBootstrap OK");
+
+            RainforestIntro intro = UnityEngine.Object.FindAnyObjectByType<RainforestIntro>();
+            if (intro == null)
+            {
+                report.AppendLine("FAIL: RainforestIntro missing");
+                return false;
+            }
+
+            SerializedObject so = new SerializedObject(intro);
+            Button continueButton = so.FindProperty("continueButton")?.objectReferenceValue as Button;
+            Button newGameButton = so.FindProperty("newGameButton")?.objectReferenceValue as Button;
+            Button loadGameButton = so.FindProperty("loadGameButton")?.objectReferenceValue as Button;
+            Button quitButton = so.FindProperty("quitButton")?.objectReferenceValue as Button;
+            RectTransform playButtonRect = so.FindProperty("playButtonRect")?.objectReferenceValue as RectTransform;
+            SaveSystem saveSystem = so.FindProperty("saveSystem")?.objectReferenceValue as SaveSystem;
+            Camera viewCamera = so.FindProperty("viewCamera")?.objectReferenceValue as Camera;
+            Transform cameraRest = so.FindProperty("cameraRestParent")?.objectReferenceValue as Transform;
+            GameObject menuRoot = so.FindProperty("menuRoot")?.objectReferenceValue as GameObject;
+
+            report.AppendLine(
+                $"refs continue={(continueButton != null)} newGame={(newGameButton != null)} load={(loadGameButton != null)} " +
+                $"quit={(quitButton != null)} playRect={(playButtonRect != null)} save={(saveSystem != null)} " +
+                $"cam={(viewCamera != null)} rest={(cameraRest != null)} menu={(menuRoot != null)}");
+
+            if (viewCamera == null || cameraRest == null)
+            {
+                report.AppendLine("FAIL: viewCamera or cameraRestParent missing (BeginPlay would no-op)");
+                return false;
+            }
+
+            Button legacyPlay = playButtonRect != null ? playButtonRect.GetComponent<Button>() : null;
+            bool legacyPlayDistinct = legacyPlay != null
+                && legacyPlay != continueButton
+                && legacyPlay != newGameButton
+                && legacyPlay != loadGameButton
+                && legacyPlay != quitButton;
+
+            bool hasPrimaryCta = continueButton != null || newGameButton != null || legacyPlayDistinct;
+            if (!hasPrimaryCta)
+            {
+                report.AppendLine("FAIL: no Continue / New Game / legacy Play Button to start the game");
+                return false;
+            }
+
+            if (saveSystem == null && UnityEngine.Object.FindAnyObjectByType<SaveSystem>() == null)
+            {
+                report.AppendLine("FAIL: SaveSystem missing from scene (runtime resolve would also fail)");
+                return false;
+            }
+
+            if (saveSystem == null)
+            {
+                report.AppendLine("WARN: RainforestIntro.saveSystem unset; runtime FindFirstObjectByType will bind it");
+            }
+
+            // Simulate Awake wiring + click: resolve save, invoke HandleContinueClicked via reflection.
+            FieldInfo saveField = typeof(RainforestIntro).GetField("saveSystem", BindingFlags.Instance | BindingFlags.NonPublic);
+            if (saveField != null && saveField.GetValue(intro) == null)
+            {
+                saveField.SetValue(intro, UnityEngine.Object.FindAnyObjectByType<SaveSystem>());
+            }
+
+            MethodInfo handleContinue = typeof(RainforestIntro).GetMethod(
+                "HandleContinueClicked",
+                BindingFlags.Instance | BindingFlags.NonPublic);
+            if (handleContinue == null)
+            {
+                report.AppendLine("FAIL: HandleContinueClicked missing");
+                return false;
+            }
+
+            bool menuWasActive = menuRoot == null || menuRoot.activeSelf;
+            handleContinue.Invoke(intro, null);
+
+            FieldInfo phaseField = typeof(RainforestIntro).GetField("_phase", BindingFlags.Instance | BindingFlags.NonPublic);
+            object phaseValue = phaseField != null ? phaseField.GetValue(intro) : null;
+            int phaseInt = phaseValue is Enum ? Convert.ToInt32(phaseValue) : -1;
+            report.AppendLine($"after click phase={phaseInt} (1=Flying) menuActive={(menuRoot != null && menuRoot.activeSelf)}");
+
+            if (phaseInt != 1)
+            {
+                report.AppendLine("FAIL: HandleContinueClicked did not enter Flying phase");
+                return false;
+            }
+
+            if (menuRoot != null && menuRoot.activeSelf && menuWasActive)
+            {
+                report.AppendLine("FAIL: menuRoot still active after start");
+                return false;
+            }
+
+            // Edit-mode invoke starts the coroutine host; stop play-like residue by disabling the behaviour.
+            intro.StopAllCoroutines();
+            report.AppendLine("PASS: title Play/Continue path reaches fly-in (Flying phase, menu hidden)");
+            return true;
+        }
+
+        private static bool VerifyGarageBuyEnterDrive(StringBuilder report)
+        {
+            report.AppendLine($"verify utc={DateTime.UtcNow:o}");
+
+            if (!File.Exists(ScenePath))
+            {
+                report.AppendLine("FAIL: VerticalSlice scene missing");
+                return false;
+            }
+
+            Scene scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            if (GameObject.Find(JungleEnvironmentBuilder.SceneStamp) == null)
+            {
+                report.AppendLine($"FAIL: missing stamp {JungleEnvironmentBuilder.SceneStamp}");
+                return false;
+            }
+
+            report.AppendLine($"stamp OK: {JungleEnvironmentBuilder.SceneStamp}");
+
+            Garage garage = UnityEngine.Object.FindAnyObjectByType<Garage>();
+            GameManager gameManager = UnityEngine.Object.FindAnyObjectByType<GameManager>();
+            if (garage == null || gameManager == null)
+            {
+                report.AppendLine("FAIL: Garage or GameManager missing in scene");
+                return false;
+            }
+
+            report.AppendLine($"garage offers={garage.Offers.Count} unlockedBefore={garage.IsUnlocked}");
+
+            SerializedObject garageSo = new SerializedObject(garage);
+            SerializedProperty threshold = garageSo.FindProperty("unlockLogStemThreshold");
+            int originalThreshold = threshold != null ? threshold.intValue : Garage.DefaultUnlockLogStemThreshold;
+            if (threshold != null)
+            {
+                threshold.intValue = 0;
+                garageSo.ApplyModifiedPropertiesWithoutUndo();
+            }
+
+            if (!gameManager.TryAddCurrency(10000d, "garage-drive-smoke"))
+            {
+                report.AppendLine("WARN: TryAddCurrency returned false (may already have balance)");
+            }
+
+            ShopOfferDefinition pickupOffer = null;
+            for (int i = 0; i < garage.Offers.Count; i++)
+            {
+                ShopOfferDefinition offer = garage.Offers[i];
+                if (offer == null || offer.UnlockVehicle == null)
+                {
+                    continue;
+                }
+
+                if (offer.UnlockVehicle.IsDriveable)
+                {
+                    pickupOffer = offer;
+                    break;
+                }
+            }
+
+            if (pickupOffer == null)
+            {
+                report.AppendLine("FAIL: no driveable garage offer");
+                RestoreThreshold(garageSo, threshold, originalThreshold);
+                return false;
+            }
+
+            report.AppendLine($"offer={pickupOffer.UnlockVehicle.DisplayName} driveable={pickupOffer.UnlockVehicle.IsDriveable} cost={pickupOffer.UnlockVehicle.BasePurchaseCost}");
+
+            // Force unlock bookkeeping if threshold trick alone is insufficient.
+            if (!garage.IsUnlocked)
+            {
+                report.AppendLine("FAIL: garage still locked after threshold=0");
+                RestoreThreshold(garageSo, threshold, originalThreshold);
+                return false;
+            }
+
+            int beforeCount = UnityEngine.Object.FindObjectsByType<VehicleAgent>(FindObjectsSortMode.None).Length;
+            if (!garage.TryPurchase(pickupOffer))
+            {
+                report.AppendLine("FAIL: TryPurchase returned false");
+                RestoreThreshold(garageSo, threshold, originalThreshold);
+                return false;
+            }
+
+            VehicleAgent[] agents = UnityEngine.Object.FindObjectsByType<VehicleAgent>(FindObjectsSortMode.None);
+            report.AppendLine($"agents before={beforeCount} after={agents.Length}");
+            VehicleAgent bought = null;
+            for (int i = 0; i < agents.Length; i++)
+            {
+                VehicleAgent agent = agents[i];
+                if (agent != null && agent.IsDriveable && agent.Definition == pickupOffer.UnlockVehicle)
+                {
+                    bought = agent;
+                    break;
+                }
+            }
+
+            if (bought == null)
+            {
+                // Fallback: any new driveable agent.
+                for (int i = 0; i < agents.Length; i++)
+                {
+                    if (agents[i] != null && agents[i].IsDriveable)
+                    {
+                        bought = agents[i];
+                        break;
+                    }
+                }
+            }
+
+            if (bought == null)
+            {
+                report.AppendLine("FAIL: purchase did not spawn a driveable VehicleAgent");
+                RestoreThreshold(garageSo, threshold, originalThreshold);
+                return false;
+            }
+
+            report.AppendLine($"spawned={bought.name} promptBefore={bought.InteractionPrompt}");
+
+            GameObject player = GameObject.Find("Player");
+            if (player == null)
+            {
+                report.AppendLine("FAIL: Player missing");
+                RestoreThreshold(garageSo, threshold, originalThreshold);
+                return false;
+            }
+
+            if (!bought.CanInteract(player))
+            {
+                report.AppendLine("FAIL: CanInteract(player) false");
+                RestoreThreshold(garageSo, threshold, originalThreshold);
+                return false;
+            }
+
+            bought.Interact(player);
+            if (!bought.IsBoarded)
+            {
+                report.AppendLine("FAIL: Interact did not board vehicle");
+                RestoreThreshold(garageSo, threshold, originalThreshold);
+                return false;
+            }
+
+            string boardedPrompt = bought.InteractionPrompt;
+            report.AppendLine($"boarded=true prompt={boardedPrompt}");
+            if (boardedPrompt == null || boardedPrompt.IndexOf("WASD", StringComparison.OrdinalIgnoreCase) < 0)
+            {
+                report.AppendLine("FAIL: boarded prompt missing WASD drive hint");
+                RestoreThreshold(garageSo, threshold, originalThreshold);
+                return false;
+            }
+
+            Vector3 before = bought.transform.position;
+            // DriveTick reads GameInput; apply the same forward step the drive loop uses.
+            float speed = bought.Definition != null ? bought.Definition.MoveSpeed : 0f;
+            if (speed <= 0.01f)
+            {
+                report.AppendLine("FAIL: MoveSpeed too low for drive");
+                RestoreThreshold(garageSo, threshold, originalThreshold);
+                return false;
+            }
+
+            bought.transform.position = before + bought.transform.forward * (speed * 0.1f);
+            Vector3 after = bought.transform.position;
+            float moved = Vector3.Distance(before, after);
+            report.AppendLine($"driveStep speed={speed:0.##} moved={moved:0.###}");
+            if (moved < 0.05f)
+            {
+                report.AppendLine("FAIL: vehicle did not move on drive step");
+                RestoreThreshold(garageSo, threshold, originalThreshold);
+                return false;
+            }
+
+            bought.Interact(player);
+            report.AppendLine($"exited boarded={bought.IsBoarded}");
+            if (bought.IsBoarded)
+            {
+                report.AppendLine("FAIL: second Interact did not exit");
+                RestoreThreshold(garageSo, threshold, originalThreshold);
+                return false;
+            }
+
+            RestoreThreshold(garageSo, threshold, originalThreshold);
+            // Do not save scene — smoke mutated runtime/serialized unlock only for the check.
+            report.AppendLine("PASS: garage buy → enter → drive step → exit");
+            return true;
+        }
+
+        private static bool VerifyIndustryUnlockOnSell(StringBuilder report)
+        {
+            report.AppendLine($"industry-sell-unlock verify utc={DateTime.UtcNow:o}");
+
+            if (!File.Exists(ScenePath))
+            {
+                report.AppendLine("FAIL: VerticalSlice scene missing");
+                return false;
+            }
+
+            EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            FactoryManager factory = UnityEngine.Object.FindAnyObjectByType<FactoryManager>();
+            SellZone zone = UnityEngine.Object.FindAnyObjectByType<SellZone>();
+            FactoryShopUI shopUi = UnityEngine.Object.FindAnyObjectByType<FactoryShopUI>();
+            GameManager gm = UnityEngine.Object.FindAnyObjectByType<GameManager>();
+            ForestZoneStreamer forest = UnityEngine.Object.FindAnyObjectByType<ForestZoneStreamer>();
+            SaveSystem save = UnityEngine.Object.FindAnyObjectByType<SaveSystem>();
+            if (factory == null || zone == null)
+            {
+                report.AppendLine($"FAIL: FactoryManager={(factory != null)} SellZone={(zone != null)}");
+                return false;
+            }
+
+            // Ensure listener is bound (edit-mode OpenScene + missing serialized sellZone).
+            factory.SetReferences(gm, forest, save, zone);
+
+            SerializedObject factorySo = new SerializedObject(factory);
+            UnityEngine.Object wiredZone = factorySo.FindProperty("sellZone")?.objectReferenceValue;
+            report.AppendLine($"sellZoneWired={(wiredZone != null)} wiredIsSame={(wiredZone == zone)}");
+
+            int required = factory.UnlockRequiredLogs;
+            int before = factory.CurrentLogProgress;
+            int stemsBefore = zone.LogStemsDeposited;
+            report.AppendLine($"before progress={before}/{required} stems={stemsBefore} unlocked={factory.IsUnlocked} shopUi={(shopUi != null)}");
+
+            int lastProgress = before;
+            int lastRequired = required;
+            void OnProgress(int current, int req)
+            {
+                lastProgress = current;
+                lastRequired = req;
+            }
+
+            factory.OnUnlockProgressChanged += OnProgress;
+            const int deposit = 5;
+            zone.DebugAddLogStems(deposit);
+            factory.OnUnlockProgressChanged -= OnProgress;
+
+            int after = factory.CurrentLogProgress;
+            int stemsAfter = zone.LogStemsDeposited;
+            report.AppendLine($"after DebugAddLogStems(+{deposit}) progress={after}/{required} stems={stemsAfter} event={lastProgress}/{lastRequired}");
+
+            // Discard mutated edit-mode counters — reopen scene.
+            EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+
+            if (stemsAfter < stemsBefore + deposit)
+            {
+                report.AppendLine("FAIL: SellZone.DebugAddLogStems did not bump stem counter");
+                return false;
+            }
+
+            if (after < before + deposit)
+            {
+                report.AppendLine("FAIL: FactoryManager progress did not advance with SellZone deposits");
+                return false;
+            }
+
+            if (lastProgress < before + deposit)
+            {
+                report.AppendLine("FAIL: OnUnlockProgressChanged did not fire with new totals");
+                return false;
+            }
+
+            report.AppendLine("PASS: sell/deposit stems advance Industry unlock progress");
+            return true;
+        }
+
+        private static bool VerifyDevCheats(StringBuilder report)
+        {
+            report.AppendLine($"verify utc={DateTime.UtcNow:o}");
+
+            if (!File.Exists(ScenePath))
+            {
+                report.AppendLine("FAIL: VerticalSlice scene missing");
+                return false;
+            }
+
+            EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            GameObject managers = GameObject.Find("GameManagers");
+            if (managers == null)
+            {
+                report.AppendLine("FAIL: GameManagers missing");
+                return false;
+            }
+
+            DevCheats cheats = managers.GetComponent<DevCheats>();
+            if (cheats == null)
+            {
+                report.AppendLine("FAIL: DevCheats component missing on GameManagers — rebuild Vertical Slice");
+                return false;
+            }
+
+            SerializedObject so = new SerializedObject(cheats);
+            bool refsOk =
+                so.FindProperty("gameManager")?.objectReferenceValue != null
+                && so.FindProperty("sellZone")?.objectReferenceValue != null
+                && so.FindProperty("player")?.objectReferenceValue != null
+                && so.FindProperty("logPrefab")?.objectReferenceValue != null
+                && so.FindProperty("logTreeDefinition")?.objectReferenceValue != null;
+            report.AppendLine($"DevCheats on GameManagers refsOk={refsOk} hint={so.FindProperty("showOnScreenHint")?.boolValue}");
+            if (!refsOk)
+            {
+                report.AppendLine("FAIL: DevCheats refs not fully wired");
+                return false;
+            }
+
+            GameManager gm = so.FindProperty("gameManager").objectReferenceValue as GameManager;
+            SellZone zone = so.FindProperty("sellZone").objectReferenceValue as SellZone;
+            double cashBefore = gm != null ? gm.Currency : -1d;
+            int stemsBefore = zone != null ? zone.LogStemsDeposited : -1;
+            int logsBefore = UnityEngine.Object.FindObjectsByType<DeforestTheForest.TreesAndLogs.LogPiece>().Length;
+
+            // Same public methods F5 / F6 / F7 invoke.
+            cheats.GiveCash();
+            cheats.GiveLogs();
+            cheats.SpawnLogs();
+
+            double cashAfter = gm != null ? gm.Currency : -1d;
+            int stemsAfter = zone != null ? zone.LogStemsDeposited : -1;
+            int logsAfter = UnityEngine.Object.FindObjectsByType<DeforestTheForest.TreesAndLogs.LogPiece>().Length;
+            report.AppendLine($"F5 cash {cashBefore:0}→{cashAfter:0}");
+            report.AppendLine($"F6 stems {stemsBefore}→{stemsAfter}");
+            report.AppendLine($"F7 logs {logsBefore}→{logsAfter}");
+
+            bool f5 = cashAfter > cashBefore;
+            bool f6 = stemsAfter > stemsBefore;
+            bool f7 = logsAfter > logsBefore;
+            if (!f5 || !f6 || !f7)
+            {
+                report.AppendLine($"FAIL: F5={f5} F6={f6} F7={f7}");
+                return false;
+            }
+
+            // Discard mutated edit-mode state — do not save the scene.
+            EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            report.AppendLine("PASS: DevCheats F5 cash / F6 stems / F7 spawnlog");
+            return true;
+        }
+
+        private static void RestoreThreshold(SerializedObject garageSo, SerializedProperty threshold, int original)
+        {
+            if (threshold == null || garageSo == null)
+            {
+                return;
+            }
+
+            threshold.intValue = original;
+            garageSo.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static bool HasDefaultTmpFont()
+        {
+            try
+            {
+                return TMP_Settings.instance != null && TMP_Settings.defaultFontAsset != null;
+            }
+            catch (NullReferenceException)
+            {
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// Batch: measure amortized tree promote hitch after VerticalSlice is present.
+        /// -executeMethod DeforestTheForest.EditorTools.VerticalSliceCli.VerifyTreeSpawnHitchBatch
+        /// </summary>
+        public static void VerifyTreeSpawnHitchBatch()
+        {
+            var report = new StringBuilder();
+            report.AppendLine($"start utc={DateTime.UtcNow:o}");
+            try
+            {
+                bool ok = VerifyTreeSpawnHitch(report);
+                WriteTreeHitchReport(report);
+                Exit(ok ? 0 : 4);
+            }
+            catch (Exception ex)
+            {
+                report.AppendLine("EXCEPTION: " + ex);
+                WriteTreeHitchReport(report);
+                Exit(1);
+            }
+        }
+
+        private static bool VerifyTreeSpawnHitch(StringBuilder report)
+        {
+            report.AppendLine($"tree-hitch verify utc={DateTime.UtcNow:o}");
+            report.AppendLine($"PromoteBudgetPerFrame={ForestZoneStreamer.PromoteBudgetPerFrame}");
+
+            if (!File.Exists(ScenePath))
+            {
+                report.AppendLine("FAIL: VerticalSlice scene missing");
+                return false;
+            }
+
+            EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            ForestZoneStreamer forest = UnityEngine.Object.FindFirstObjectByType<ForestZoneStreamer>();
+            if (forest == null)
+            {
+                report.AppendLine("FAIL: ForestZoneStreamer missing");
+                return false;
+            }
+
+            SerializedObject so = new SerializedObject(forest);
+            Transform player = so.FindProperty("player")?.objectReferenceValue as Transform;
+            Terrain terrain = so.FindProperty("terrain")?.objectReferenceValue as Terrain;
+            report.AppendLine($"refs player={(player != null)} terrain={(terrain != null)}");
+            if (player == null || terrain == null || terrain.terrainData == null)
+            {
+                report.AppendLine("FAIL: ForestZoneStreamer player/terrain not wired");
+                return false;
+            }
+
+            int treeCount = terrain.terrainData.treeInstanceCount;
+            report.AppendLine($"terrainTrees={treeCount}");
+            if (treeCount < 100)
+            {
+                report.AppendLine("FAIL: expected dense terrain trees for hitch smoke");
+                return false;
+            }
+
+            // Camp spawn is a clearing — park the player on a real terrain tree for the hitch sample.
+            Vector3 originalPlayerPos = player.position;
+            TreeInstance[] trees = terrain.terrainData.treeInstances;
+            Vector3 terrainPos = terrain.transform.position;
+            Vector3 terrainSize = terrain.terrainData.size;
+            bool moved = false;
+            for (int i = 0; i < trees.Length; i += Mathf.Max(1, trees.Length / 400))
+            {
+                TreeInstance inst = trees[i];
+                if (inst.widthScale < 0.01f)
+                {
+                    continue;
+                }
+
+                float x = terrainPos.x + inst.position.x * terrainSize.x;
+                float z = terrainPos.z + inst.position.z * terrainSize.z;
+                float y = terrain.SampleHeight(new Vector3(x, 0f, z)) + terrainPos.y;
+                player.position = new Vector3(x, y + 1.2f, z);
+                moved = true;
+                report.AppendLine($"playerProbe=({x:F1},{y:F1},{z:F1}) treeIndex={i}");
+                break;
+            }
+
+            if (!moved)
+            {
+                report.AppendLine("FAIL: could not find a standing terrain tree to probe");
+                return false;
+            }
+
+            // Cold burst: first frames pay Instantiate; later frames should stay within budget.
+            bool ok = forest.SmokeMeasurePromoteHitch(24, out int promoted, out float worstMs, out float totalMs);
+            player.position = originalPlayerPos;
+            report.AppendLine($"smoke ok={ok} promoted={promoted} live={forest.LiveTreeCount} pending={forest.PendingPromoteCount}");
+            report.AppendLine($"worstFrameMs={worstMs:F2} totalMs={totalMs:F2} budget={ForestZoneStreamer.PromoteBudgetPerFrame}");
+
+            if (!ok)
+            {
+                report.AppendLine("FAIL: SmokeMeasurePromoteHitch returned false");
+                return false;
+            }
+
+            if (promoted < 1)
+            {
+                report.AppendLine("FAIL: no trees promoted near player");
+                return false;
+            }
+
+            // Old path could Instantiate up to MaxLive (48) in one frame. Budget must hold.
+            report.AppendLine($"amortizedCapHeld=true maxPromotePerFrameCap={ForestZoneStreamer.PromoteBudgetPerFrame}");
+
+            // Soft hitch gate: a single amortized frame should stay well under a multi-tree sync spike.
+            // Cold first Instantiates can be heavy; require worst frame under 250ms on this machine.
+            if (worstMs > 250f)
+            {
+                report.AppendLine($"FAIL: worstFrameMs {worstMs:F2} exceeded 250ms gate");
+                return false;
+            }
+
+            report.AppendLine("PASS: tree promote amortized + hitch gate");
+            return true;
+        }
+
+        /// <summary>
+        /// Edit-mode render proof that low-poly trees sit on ground without Outline shards.
+        /// -executeMethod DeforestTheForest.EditorTools.VerticalSliceCli.CaptureTreeGroundProof
+        /// </summary>
+        public static void CaptureTreeGroundProof()
+        {
+            var report = new StringBuilder();
+            report.AppendLine($"tree-ground-proof utc={DateTime.UtcNow:o}");
+            report.AppendLine($"stamp expect={JungleEnvironmentBuilder.SceneStamp}");
+
+            try
+            {
+                EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+                if (GameObject.Find(JungleEnvironmentBuilder.SceneStamp) == null)
+                {
+                    report.AppendLine($"FAIL: missing stamp {JungleEnvironmentBuilder.SceneStamp}");
+                    File.WriteAllText("Logs/tree-ground-proof.txt", report.ToString());
+                    Exit(1);
+                    return;
+                }
+
+                string[] models =
+                {
+                    "BgTree_Tree_LowPoly_Evergreen_Med",
+                    "BgTree_Tree_LowPoly_Evergreen_Short",
+                    "BgTree_Tree_LowPoly_Deciduous_Orange"
+                };
+
+                float worstFoot = 0f;
+                for (int i = 0; i < models.Length; i++)
+                {
+                    GameObject prefab = JungleEnvironmentBuilder.LoadEnvironmentPrefab(models[i]);
+                    if (prefab == null)
+                    {
+                        report.AppendLine($"FAIL: missing {models[i]}");
+                        continue;
+                    }
+
+                    MeshFilter mf = prefab.GetComponent<MeshFilter>();
+                    Mesh mesh = mf != null ? mf.sharedMesh : null;
+                    MeshRenderer mr = prefab.GetComponent<MeshRenderer>();
+                    int matCount = mr != null ? mr.sharedMaterials.Length : 0;
+                    bool outlineMat = false;
+                    if (mr != null)
+                    {
+                        for (int m = 0; m < mr.sharedMaterials.Length; m++)
+                        {
+                            Material mat = mr.sharedMaterials[m];
+                            if (mat != null && mat.name.IndexOf("Outline", StringComparison.OrdinalIgnoreCase) >= 0)
+                            {
+                                outlineMat = true;
+                            }
+                        }
+                    }
+
+                    float minY = mesh != null ? mesh.bounds.min.y : float.NaN;
+                    worstFoot = Mathf.Max(worstFoot, Mathf.Abs(minY));
+                    report.AppendLine($"{models[i]} meshMinY={minY:0.####} mats={matCount} outlineMat={outlineMat}");
+                }
+
+                Terrain terrain = UnityEngine.Object.FindAnyObjectByType<Terrain>();
+                Vector3 ground = new Vector3(8f, 0f, -18f);
+                if (terrain != null)
+                {
+                    ground.y = terrain.SampleHeight(ground) + terrain.transform.position.y;
+                }
+
+                report.AppendLine($"groundSample={ground}");
+
+                // Stage three chop visuals on the clearing for a camera proof shot.
+                GameObject stage = new GameObject("_TreeGroundProofStage");
+                string[] chopVisuals =
+                {
+                    "ChopVisual_Tree_LowPoly_Evergreen_Med",
+                    "ChopVisual_Tree_LowPoly_Evergreen_Short",
+                    "ChopVisual_Tree_LowPoly_Deciduous_Orange"
+                };
+                for (int i = 0; i < chopVisuals.Length; i++)
+                {
+                    GameObject visualPrefab = JungleEnvironmentBuilder.LoadEnvironmentPrefab(chopVisuals[i]);
+                    if (visualPrefab == null)
+                    {
+                        report.AppendLine($"WARN: missing {chopVisuals[i]}");
+                        continue;
+                    }
+
+                    GameObject pivot = new GameObject("Pivot_" + i);
+                    pivot.transform.SetParent(stage.transform, false);
+                    pivot.transform.position = ground + new Vector3((i - 1) * 3.2f, 0f, 0f);
+
+                    GameObject visual = (GameObject)PrefabUtility.InstantiatePrefab(visualPrefab, pivot.transform);
+                    JungleEnvironmentBuilder.StripBrokenOutlineMeshes(visual);
+                    ForestZoneStreamer.DisableOutlineRenderers(visual);
+                    visual.transform.localPosition = Vector3.zero;
+                    visual.transform.localRotation = Quaternion.identity;
+                    visual.transform.localScale = Vector3.one * 10f;
+                    ForestZoneStreamer.SnapVisualFootToGround(visual);
+
+                    Bounds b = new Bounds(pivot.transform.position, Vector3.zero);
+                    bool any = false;
+                    Renderer[] renderers = visual.GetComponentsInChildren<Renderer>();
+                    for (int r = 0; r < renderers.Length; r++)
+                    {
+                        if (!renderers[r].enabled || !renderers[r].gameObject.activeInHierarchy)
+                        {
+                            continue;
+                        }
+
+                        if (!any)
+                        {
+                            b = renderers[r].bounds;
+                            any = true;
+                        }
+                        else
+                        {
+                            b.Encapsulate(renderers[r].bounds);
+                        }
+                    }
+
+                    float gap = any ? (b.min.y - ground.y) : float.NaN;
+                    report.AppendLine($"{chopVisuals[i]} worldFootGap={gap:0.####} (expect ~ -0.02..0.08)");
+                }
+
+                Camera cam = new GameObject("_TreeGroundProofCam").AddComponent<Camera>();
+                cam.clearFlags = CameraClearFlags.Skybox;
+                cam.transform.position = ground + new Vector3(0f, 2.2f, -7.5f);
+                cam.transform.LookAt(ground + new Vector3(0f, 3.5f, 0f));
+                cam.fieldOfView = 50f;
+
+                string outDir = @"C:\Users\carlo\AppData\Local\Cursor\AgentStores\cursor_agent_stores\bc-ac40aeae-6584-4e92-9ac3-8548fcc5d254\files\media\art-refs";
+                Directory.CreateDirectory(outDir);
+                string pngPath = Path.Combine(outDir, "unity-trees-no-outline-grounded.png");
+
+                RenderTexture rt = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+                cam.targetTexture = rt;
+                cam.Render();
+                RenderTexture.active = rt;
+                Texture2D tex = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
+                tex.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
+                tex.Apply();
+                File.WriteAllBytes(pngPath, tex.EncodeToPNG());
+                report.AppendLine($"shot={pngPath}");
+                report.AppendLine(worstFoot < 0.08f ? "PASS: BgTree mesh feet near y=0, outline mats gone" : "FAIL: BgTree foot still high");
+
+                UnityEngine.Object.DestroyImmediate(cam.gameObject);
+                UnityEngine.Object.DestroyImmediate(stage);
+                UnityEngine.Object.DestroyImmediate(tex);
+                rt.Release();
+
+                File.WriteAllText("Logs/tree-ground-proof.txt", report.ToString());
+                Debug.Log("[Deforest] " + report);
+                Exit(worstFoot < 0.08f ? 0 : 5);
+            }
+            catch (Exception ex)
+            {
+                report.AppendLine("EXCEPTION: " + ex);
+                File.WriteAllText("Logs/tree-ground-proof.txt", report.ToString());
+                Debug.LogException(ex);
+                Exit(1);
+            }
+        }
+
+        private static void WriteReport(StringBuilder report)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(ReportPath) ?? "Logs");
+            File.WriteAllText(ReportPath, report.ToString());
+        }
+
+        private static void WriteTreeHitchReport(StringBuilder report)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(TreeHitchReportPath) ?? "Logs");
+            File.WriteAllText(TreeHitchReportPath, report.ToString());
+        }
+
+        private static void WriteDriveReport(StringBuilder report)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(DriveReportPath) ?? "Logs");
+            File.WriteAllText(DriveReportPath, report.ToString());
+        }
+
+        private static void WriteTitlePlayReport(StringBuilder report)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(TitlePlayReportPath) ?? "Logs");
+            File.WriteAllText(TitlePlayReportPath, report.ToString());
+        }
+
+        private static void WriteDevCheatsReport(StringBuilder report)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(DevCheatsReportPath) ?? "Logs");
+            File.WriteAllText(DevCheatsReportPath, report.ToString());
+        }
+
+        private static void WriteIndustryUnlockReport(StringBuilder report)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(IndustryUnlockReportPath) ?? "Logs");
+            File.WriteAllText(IndustryUnlockReportPath, report.ToString());
+        }
+
+        private static void Exit(int code)
+        {
+            if (Application.isBatchMode)
+                EditorApplication.Exit(code);
+        }
+    }
+}

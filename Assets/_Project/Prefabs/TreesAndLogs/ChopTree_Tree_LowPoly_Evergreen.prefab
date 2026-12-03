@@ -212,10 +212,6 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 4256372012403132024}
     m_Modifications:
-    - target: {fileID: 582832023170807768, guid: 6e2c15f7d3df0ad4f9d9ea79b3a0fea5, type: 3}
-      propertyPath: m_Layer
-      value: 9
-      objectReference: {fileID: 0}
     - target: {fileID: 2751882617789673409, guid: 6e2c15f7d3df0ad4f9d9ea79b3a0fea5, type: 3}
       propertyPath: m_Layer
       value: 9
@@ -238,7 +234,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 4494806638532491935, guid: 6e2c15f7d3df0ad4f9d9ea79b3a0fea5, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 0.21999997
+      value: 0.22000009
       objectReference: {fileID: 0}
     - target: {fileID: 4494806638532491935, guid: 6e2c15f7d3df0ad4f9d9ea79b3a0fea5, type: 3}
       propertyPath: m_LocalPosition.z
@@ -307,10 +303,6 @@ PrefabInstance:
       value: 9
       objectReference: {fileID: 0}
     - target: {fileID: 3247547175621211410, guid: 1fa61003b1f8b9842b6e101959bdb1c5, type: 3}
-      propertyPath: m_Layer
-      value: 9
-      objectReference: {fileID: 0}
-    - target: {fileID: 3726927366000915282, guid: 1fa61003b1f8b9842b6e101959bdb1c5, type: 3}
       propertyPath: m_Layer
       value: 9
       objectReference: {fileID: 0}
