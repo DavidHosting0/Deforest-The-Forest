@@ -15,6 +15,7 @@ namespace DeforestTheForest.Player
         private Transform _upperArm;
         private Transform _foreArm;
         private Transform _hand;
+        private Transform _tool;
         private bool _armed;
 
         private void Start()
@@ -50,7 +51,9 @@ namespace DeforestTheForest.Player
                 return;
             }
 
-            Vector3 target = _player.TransformPoint(new Vector3(0.24f, 1.42f, 0.58f));
+            Vector3 target = _tool != null
+                ? _tool.position
+                : _player.TransformPoint(new Vector3(0.34f, 1.28f, 0.62f));
             Vector3 pole = _player.TransformPoint(new Vector3(0.55f, 1.15f, -0.05f));
             for (int i = 0; i < 8; i++)
             {
@@ -106,27 +109,19 @@ namespace DeforestTheForest.Player
                 return;
             }
 
-            grip.Normalize();
-            Transform rigTransform = rig.transform;
-            Vector3 lossy = _hand.lossyScale;
-            rigTransform.SetParent(_hand, false);
-            rigTransform.localScale = new Vector3(
-                1f / Mathf.Max(0.0001f, lossy.x),
-                1f / Mathf.Max(0.0001f, lossy.y),
-                1f / Mathf.Max(0.0001f, lossy.z));
-
-            Vector3 blade = Vector3.ProjectOnPlane(_player.forward, grip);
-            if (blade.sqrMagnitude < 0.0001f)
+            Transform shake = _player.Find("CameraPivot/CameraShakeTarget");
+            if (shake == null)
             {
-                blade = Vector3.ProjectOnPlane(_player.right, grip);
+                return;
             }
 
-            blade.Normalize();
-            Quaternion world = Quaternion.LookRotation(Vector3.Cross(blade, grip), grip);
-            Vector3 worldPos = _hand.position - grip * 0.16f;
-            rigTransform.localRotation = Quaternion.Inverse(_hand.rotation) * world;
-            rigTransform.localPosition = _hand.InverseTransformPoint(worldPos);
+            Transform rigTransform = rig.transform;
+            rigTransform.SetParent(shake, false);
+            rigTransform.localScale = Vector3.one;
+            rigTransform.localPosition = new Vector3(0.36f, -0.34f, 0.62f);
+            rigTransform.localRotation = Quaternion.Euler(18f, -6f, 22f);
             rig.SetRestPose(Vector3.zero, Quaternion.identity);
+            _tool = rigTransform;
             _armed = true;
         }
 
