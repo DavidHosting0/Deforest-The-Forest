@@ -1,0 +1,33 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 39e34edbca604774f82721ed6f684b07, type: 3}
+  m_Name: VehicleDef_Chainsaw_Skidder
+  m_EditorClassIdentifier: Assembly-CSharp::DeforestTheForest.Machines.VehicleDefinition
+  vehicleId: pickup_truck
+  displayName: Pickup Truck
+  description: Fells nearby stands then skids logs home.
+  icon: {fileID: 0}
+  role: 1
+  basePurchaseCost: 350
+  costGrowthFactor: 1.45
+  workDurationSeconds: 8
+  unloadDurationSeconds: 2
+  cargoCapacity: 4
+  moveSpeed: 6.5
+  playerDriven: 1
+  driveable: 1
+  fellPower: 28
+  fellRadius: 5
+  fellIntervalSeconds: 0.55
+  fellTargetsPerPulse: 1
+  fellToolTier: 1
+  vehiclePrefab: {fileID: 92981944610638841, guid: 6158a1345014ee042af9f9668b424c46, type: 3}

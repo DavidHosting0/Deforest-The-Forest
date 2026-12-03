@@ -233,7 +233,16 @@ namespace DeforestTheForest.EditorTools
                 }
 
                 report.AppendLine("TMP OK");
-                EditorSceneManager.SaveOpenScenes();
+                // Batchmode has no save dialog — clear any untitled scene instead of SaveOpenScenes().
+                if (Application.isBatchMode)
+                {
+                    EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+                }
+                else
+                {
+                    EditorSceneManager.SaveOpenScenes();
+                }
+
                 VerticalSliceBuilder.Build();
 
                 if (!File.Exists(ScenePath))

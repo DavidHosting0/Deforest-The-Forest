@@ -9,6 +9,7 @@ There is **no live Blender↔Cursor plugin sync**. This folder is the handoff po
 | `deforest_design.blend` | Tree / prop Blender project |
 | `deforest_ground_lowpoly.blend` | Clearing ground mesh |
 | `deforest_shops_lowpoly.blend` | Camp shop sheds pack |
+| `deforest_vehicles_lowpoly.blend` | Garage fleet (driveable) pack |
 | `Export/` | Unity-ready FBX |
 | `Refs/` | Style refs + pack screenshots |
 
@@ -23,6 +24,21 @@ Deciduous: `Tree_LowPoly_Deciduous_Orange|Yellow|Ochre`
 Props: `Stump_LowPoly`, `Rock_LowPoly`
 Ground: `Ground_LowPoly_Clearing`
 Shops: `Shop_Tool_LowPoly`, `Shop_Camp_LowPoly`, `Shop_Industry_LowPoly`, `Shop_Garage_LowPoly` (+ `Gar_Gate` child), `Shop_SellBooth_LowPoly`
+Vehicles: `Vehicle_*_LowPoly` (7 garage driveables) → also mirrored under `Assets/_Project/Art/Vehicles/`
+
+## Garage vehicles
+
+| FBX | Catalog id | Tier notes |
+|-----|------------|------------|
+| `Vehicle_Pickup_Truck_LowPoly` | `pickup_truck` | Early — open ROPS, seat + dash + wheel |
+| `Vehicle_Chainsaw_Skidder_LowPoly` | `chainsaw_skidder` | Early-mid — open cage + saw boom |
+| `Vehicle_Flatbed_Hauler_LowPoly` | `flatbed_hauler` | Mid — enclosed cab + FPS cockpit |
+| `Vehicle_Forest_Harvester_LowPoly` | `forest_harvester` | Mid — enclosed cab + boom head |
+| `Vehicle_Heavy_Logging_Truck_LowPoly` | `heavy_logging_truck` | High — enclosed cab + bunks |
+| `Vehicle_Feller_Buncher_LowPoly` | `feller_buncher` | High — enclosed cab + claw |
+| `Vehicle_Mega_Saw_Crawler_LowPoly` | `mega_saw_crawler` | End — enclosed bridge + dual saws |
+
+Each FBX includes `Seat` + `CargoAnchor` empties. `VehicleVisualFactory` promotes them onto the `VehicleAgent` root so drive camera parents at the driver seat. Hand Cart stays camp-shop / primitive (not garage).
 
 ## Shop identity
 
