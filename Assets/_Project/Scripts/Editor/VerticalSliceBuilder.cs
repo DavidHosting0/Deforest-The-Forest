@@ -131,6 +131,11 @@ namespace DeforestTheForest.EditorTools
                 EditorSceneManager.SaveScene(workScene, ScenePath);
                 _created++;
             }
+            else
+            {
+                JungleEnvironmentBuilder.TunePlacedTerrain();
+                EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene());
+            }
 
             AddSceneToBuildSettings();
             AssetDatabase.SaveAssets();
