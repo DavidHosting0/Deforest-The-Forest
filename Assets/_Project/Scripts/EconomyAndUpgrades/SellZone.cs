@@ -37,6 +37,23 @@ namespace DeforestTheForest.EconomyAndUpgrades
         /// <summary>Fires after each log stem deposit with the running total.</summary>
         public event Action<int> OnLogStemDeposited;
 
+        /// <summary>
+        /// DEV/cheat helper: bumps the deposited stem counter and notifies listeners (e.g. Garage unlock).
+        /// No-op outside Editor / Development builds.
+        /// </summary>
+        public void DebugAddLogStems(int count)
+        {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if (count <= 0)
+            {
+                return;
+            }
+
+            _logStemsDeposited += count;
+            OnLogStemDeposited?.Invoke(_logStemsDeposited);
+#endif
+        }
+
         private void Reset()
         {
             Collider col = GetComponent<Collider>();
