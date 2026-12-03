@@ -32,11 +32,11 @@ Shops: `Shop_Tool_LowPoly`, `Shop_Camp_LowPoly`, `Shop_Industry_LowPoly`, `Shop_
 | `Shop_Camp_LowPoly` | Root = `UpgradeShop` + `UpgradeStation` (all upgrades) |
 | `Shop_Industry_LowPoly` | Root = `IndustryTerminal` + `FactoryShopTerminal` |
 | `Shop_Garage_LowPoly` | Root = `Garage` + gate as `LockedVisual` |
-| `Shop_SellBooth_LowPoly` | Root = `SellZone` + deposit trigger/colliders |
+| `Shop_SellBooth_LowPoly` | **Not spawned** — empty yellow/red stall removed from VerticalSlice |
 
-No unused Camp landmark; no Prim Axe/Spud/Timber upgrade benches.
+No unused Camp landmark; no Prim Axe/Spud/Timber upgrade benches; no unused SellBooth stall.
 
-Wooden sheds, striped roofs, warm interior glow panels, crates/props. Old Prim cube shops / wagon mesh are **not** spawned — functions remapped onto these prefab roots.
+Wooden sheds, striped roofs, warm interior glow panels, crates/props. Log sell uses the Prim timber **SellZone** wagon (`TIMBER SELL WAGON — DROP LOGS`) at `ShopSellWagonXz`, not the empty SellBooth mesh.
 
 ## FBX Unity defaults
 

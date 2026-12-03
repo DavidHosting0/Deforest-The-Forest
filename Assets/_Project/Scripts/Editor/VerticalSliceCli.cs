@@ -1420,6 +1420,27 @@ namespace DeforestTheForest.EditorTools
                     report.AppendLine($"toolGarageDistXZ={toolGarageDist:0.##} (expect >= 20)");
                 }
 
+                // Sell wagon restored; yellow/red SellBooth stall must not appear.
+                GameObject sellZone = GameObject.Find("SellZone");
+                bool hasWagon = sellZone != null && sellZone.transform.Find("WagonVisuals") != null;
+                Transform[] allXforms = UnityEngine.Object.FindObjectsByType<Transform>();
+                int sellBoothHits = 0;
+                for (int i = 0; i < allXforms.Length; i++)
+                {
+                    string n = allXforms[i].name;
+                    if (n.IndexOf("SellBooth", StringComparison.OrdinalIgnoreCase) >= 0 || n.IndexOf("Shop_SellBooth", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        sellBoothHits++;
+                        report.AppendLine("FAIL leftover SellBooth object: " + n);
+                    }
+                }
+
+                report.AppendLine($"sellWagonVisuals={hasWagon} sellBoothHits={sellBoothHits}");
+                if (!hasWagon || sellBoothHits > 0)
+                {
+                    allPresent = false;
+                }
+
                 Camera[] sceneCams = UnityEngine.Object.FindObjectsByType<Camera>();
                 bool[] camWasEnabled = new bool[sceneCams.Length];
                 for (int i = 0; i < sceneCams.Length; i++)
