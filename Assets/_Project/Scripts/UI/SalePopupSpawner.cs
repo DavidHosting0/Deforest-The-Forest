@@ -34,7 +34,7 @@ namespace DeforestTheForest.UI
             }
 
             WorldSpaceFeedbackText instance = Instantiate(feedbackPrefab, worldPos, Quaternion.identity);
-            instance.Initialize($"+{CurrencyFormatter.Format(amount)}\n{itemName}", popupColor);
+            instance.Initialize($"+{NumberFormatter.FormatCurrency(amount)}\n{itemName}", popupColor);
         }
     }
 }

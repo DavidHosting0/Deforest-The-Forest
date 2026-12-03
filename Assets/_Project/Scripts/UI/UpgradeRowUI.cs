@@ -40,6 +40,13 @@ namespace DeforestTheForest.UI
             }
         }
 
+        public UpgradeDefinition BoundDefinition => _definition;
+
+        public void PlayPurchaseJuice()
+        {
+            _purchasePunch = 1f;
+        }
+
         public void Bind(UpgradeDefinition definition, UpgradeManager upgradeManager)
         {
             _definition = definition;

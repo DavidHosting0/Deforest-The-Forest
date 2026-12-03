@@ -10,7 +10,7 @@ The fastest path to a playable vertical slice is one menu item. The manual refer
 4. Run **`Tools -> Deforest -> Build Vertical Slice`**.
 5. Open `Assets/_Project/Scenes/VerticalSlice.unity` (the builder leaves it open) and press **Play**.
 
-Play loop: fell a tree with the axe, buck the trunk into logs, switch to the spud (`2`) and debark a log, carry it (`E`) into the yellow sell pad, then press `Tab` and buy an upgrade.
+Play loop: buy an axe at the Tool Shop (`E`), fell a tree, buck the trunk into logs, buy/use the spud (`2`) to debark, carry logs (`E`) into the yellow sell pad, then walk to an upgrade bench (`E`) and buy an upgrade.
 
 ### What the builder creates (only when missing)
 
@@ -22,14 +22,14 @@ Play loop: fell a tree with the axe, buck the trunk into logs, switch to the spu
 | `Log`, `BarkScrap`, `ChopTree_JungleCedar`, `ChopTree_Mahogany`, tool view-models, `UpgradeRowUI`, `WorldSpaceFeedbackText` | `Assets/_Project/Prefabs/` |
 | Normalized (1 m tall, pivot at the base) wrapper prefabs of the Kenney models: `ChopVisual_*` (interactive trees), `BgTree_*` (terrain tree prototypes, trunk capsule collider), `Prop_*` (undergrowth) | `Assets/_Project/Prefabs/Environment/` |
 | `JungleTerrainData` (1.4 km noise hills, 4 splat layers, several thousand background tree instances) and the four `TerrainLayer` assets | `Assets/_Project/Data/Terrain/` |
-| `VerticalSlice` scene: `JungleTerrain`, dappled sun, fog/ambient/skybox settings, `GameManagers`, `SellZone`, `Player` (camera, tool rig, all controllers, `PlayerSpawnGuard`), `HUDCanvas` (main menu, HUD, upgrade shop), `ForestZones` (progress-unlocked choppable stands), `EventSystem`, 8 camp trees, about 3,600 static `Undergrowth` objects near camp | `Assets/_Project/Scenes/` |
+| `VerticalSlice` scene: `JungleTerrain`, dappled sun, fog/ambient/skybox settings, `GameManagers`, `SellZone`, `CampShop` (Tool Shop), upgrade benches (axe / spud / timber), `Garage` (unlocks after 12 log stems on the sell pad), `Player` (camera, tool rig, all controllers, `PlayerSpawnGuard`), `HUDCanvas` (main menu, HUD, station upgrade panel, shared tool/garage shop panel), `ForestZones` (progress-unlocked choppable stands), `EventSystem`, 8 camp trees, about 3,600 static `Undergrowth` objects near camp | `Assets/_Project/Scenes/` |
 
 All serialized references are assigned automatically, and the scene is added to Build Settings.
 
 ### Re-running and resetting
 
 - The builder does not duplicate layers, data assets or prefabs. It always refreshes the environment prefabs (`ChopVisual_*`, `BgTree_*`, `Prop_*`, `Stump_stump_round`), the `ChopTree_*` prefabs and `JungleTerrainData`, so a second run picks up tree, stump and terrain fixes. The console reports how many items were newly created.
-- A `VerticalSlice` scene without a `JungleBuild_v4` object is deleted and rebuilt automatically. Run `Tools -> Deforest -> Build Vertical Slice` once after pulling; do not delete assets by hand first. Later runs leave that scene in place. Play opens on a title card inside the canopy; Play flies the camera into the player's eyes, then the HUD fades in. Humid fog sits in the canopy. The top bar tracks trees cleared toward 100,000, and a terrain tree becomes a real tree you can fell once you walk up to it. Further choppable stands unlock as trees are felled.
+- A `VerticalSlice` scene without a `JungleBuild_v7` object is deleted and rebuilt automatically. Run `Tools -> Deforest -> Build Vertical Slice` once after pulling; do not delete assets by hand first. Later runs leave that scene in place. Play opens on a title card inside the canopy; Play flies the camera into the player's eyes, then the HUD fades in. Humid fog sits in the canopy. The top bar tracks trees cleared toward 100,000, and a terrain tree becomes a real tree you can fell once you walk up to it. Further choppable stands unlock as trees are felled.
 - Tools, logs, upgrades and other data assets are left as they are if they already exist. To regenerate one of those, delete that asset and run the menu item again. Deleting a prefab or data asset the scene already references requires deleting the scene too.
 - Asset and scene creation is not covered by `Ctrl+Z`. To revert, delete `Assets/_Project/{Data,Materials,Prefabs,Scenes}` and remove the five layers.
 
@@ -170,7 +170,7 @@ Wire component fields:
 2. **`WorldSpaceFeedbackText.prefab`**: World-space Canvas (scale `0.01`) with a `TMP_Text` child wired to `WorldSpaceFeedbackText.labelText`.
 3. **`HUDCanvas.prefab`**: Screen Space Overlay Canvas (`1920x1080` reference resolution) holding:
    - **`GameplayHudController`**: wire `moneyText`, `activeToolNameText`, `activeToolIcon`, `crosshairImage`, `promptContainer`, `interactPromptText`, `toolActionPromptText`, `debarkProgressContainer`, `debarkProgressFill` (`Image Type = Filled`), `debarkProgressText`, `staminaFillImage` (`Image Type = Filled`), `saleToastText`.
-   - **`UpgradeMenuUI`** (place on `HUDCanvas` root, NOT on the hidden panel): wire `menuRoot` (`UpgradeMenuPanel`), `rowsContainer` (inside a `VerticalLayoutGroup`), `rowPrefab` (`UpgradeRowUI.prefab`), `balanceText`, `closeButton`.
+   - **`UpgradeMenuUI`** (place on `HUDCanvas` root, NOT on the hidden panel): wire `menuRoot` (`UpgradeMenuPanel`), `rowsContainer` (inside a `VerticalLayoutGroup`), `rowPrefab` (`UpgradeRowUI.prefab`), `balanceText`, `titleText`, `closeButton`, `allowHotkeyToggle = false`. Opened from world `UpgradeStation` benches via `upgradeUiBehaviour`.
 
 ---
 
@@ -195,9 +195,10 @@ Wire component fields:
 | `W A S D` + `Shift` + `Space` | Move, Sprint (uses Stamina), Jump |
 | `1` / `2` or `Mouse Wheel` | Switch tools (`[1]` Starter Axe, `[2]` Debarking Spud) |
 | `Left Click` (hold or tap) | Chop/Buck tree (Axe) or Debark log (Debarking Spud) |
-| `E` | Pick up log / Drop carried log / Toggle machine |
+| `E` | Pick up log / Drop carried log / Open Tool Shop / Open upgrade bench / Open Garage / Cart attach |
 | `Right Click` | Toss carried log forward |
-| `Tab` or `B` (`Esc` to close) | Toggle Upgrade Menu |
+| `F` | Unload cart cargo to hands |
+| `Esc` | Close open shop / upgrade panel |
 
 
 ## Troubleshooting: player cannot walk

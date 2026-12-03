@@ -8,7 +8,11 @@ namespace DeforestTheForest.Core
     /// </summary>
     public static class CurrencyFormatter
     {
-        private static readonly string[] Suffixes = { "", "K", "M", "B", "T", "Qa", "Qi" };
+        // Covers HUD/tooltips from $0 through deep incremental values (Sx = sexdecillion).
+        private static readonly string[] Suffixes =
+        {
+            "", "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No", "Dc"
+        };
 
         /// <summary>
         /// Formats a monetary amount with an optional currency symbol (default "$").
@@ -47,6 +51,12 @@ namespace DeforestTheForest.Core
             {
                 absValue /= 1000d;
                 suffixIndex++;
+            }
+
+            // Beyond the last named suffix, fall back to scientific notation so values stay readable.
+            if (suffixIndex >= Suffixes.Length - 1 && absValue >= 1000d)
+            {
+                return $"{sign}{prefix}{absValue.ToString("0.##E+0", CultureInfo.InvariantCulture)}";
             }
 
             string format = absValue >= 100d ? "F0" : absValue >= 10d ? "F1" : "F2";

@@ -63,7 +63,7 @@ DeforestTheForest.Core         (InteractionInterfaces, ToolHitInfo, PlayerStatMo
 DeforestTheForest.Audio        (AudioCueDefinition, AudioEventChannel, AudioEventListener)
         ▲
         ├── DeforestTheForest.TreesAndLogs        (TreeDefinition, ChopableTree, LogPiece, BarkScrap)
-        ├── DeforestTheForest.EconomyAndUpgrades  (UpgradeDefinition, EconomyManager, UpgradeManager, SellZone)
+        ├── DeforestTheForest.EconomyAndUpgrades  (UpgradeDefinition, EconomyManager, UpgradeManager, UpgradeStation, SellZone)
         │        ▲
         │        ├── DeforestTheForest.Machines   (MachineDefinition, IMachine, MachineBase, AutoDebarkerMachine)
         │        ├── DeforestTheForest.Player     (FirstPersonController, PlayerInteractionController,
@@ -81,7 +81,7 @@ DeforestTheForest.Audio        (AudioCueDefinition, AudioEventChannel, AudioEven
 
 ### 1. `DeforestTheForest.Core`
 - **`InteractionInterfaces.cs`**: Defines `IInteractable`, `IHoldable`, `ICarryHandler`, `IChoppable`, `IDebarkable`, and `ISellable` so gameplay actors communicate through contracts instead of tight concrete coupling.
-- **`ToolHitInfo.cs`**: Defines `ToolCategory` (`Axe`, `Debarker`, `Saw`) and `ToolHitInfo` hit payload passed from `ToolController` to targets.
+- **`ToolHitInfo.cs`**: Defines `ToolCategory` (`Axe`, `Debarker`, `Saw`, `Hands`) and `ToolHitInfo` hit payload passed from `ToolController` to targets.
 - **`PlayerStatModifiers.cs`**: Defines `UpgradeStatType`, `StatSnapshot` (aggregated multipliers/bonuses), and `IStatProvider`.
 - **`CurrencyFormatter.cs`**: Formats `double` currency cleanly (`$0`, `$45`, `$1.25K`, `$3.40M`, `$12.5B`, `$1.20T`) for continuous non-prestige scaling without integer overflow.
 
@@ -102,7 +102,8 @@ DeforestTheForest.Audio        (AudioCueDefinition, AudioEventChannel, AudioEven
 - **`UpgradeDefinition`** (ScriptableObject): Continuous linear/exponential cost curve (`ceil((baseCost + linearCostIncrement * level) * costGrowthFactor^level)`), optional `maxLevel` (`0` = unlimited), and optional prerequisites.
 - **`EconomyManager`**: Authoritative `double` wallet with `OnMoneyChanged` and `OnSaleFeedback` events plus audio cues.
 - **`UpgradeManager`**: Tracks purchased levels, enforces prerequisites and affordability, recomputes `StatSnapshot`, and notifies listeners via `OnStatsChanged` and `OnUpgradePurchased`.
-- **`SellZone`**: Trigger zone that sells any `ISellable` dropped/tossed inside (protecting held logs unless `sellHeldItems` is enabled), awards multiplied currency, and triggers VFX, audio, and floating sale feedback.
+- **`SellZone`**: Trigger zone that sells any `ISellable` dropped/tossed inside (protecting held logs unless `sellHeldItems` is enabled), awards multiplied currency, counts `LogPiece` stem deposits for garage unlock, and triggers VFX, audio, and floating sale feedback.
+- **`Garage`** + **`IOfferShop`**: World-space vehicle bay locked until `SellZone.LogStemsDeposited` hits the seeded threshold (default **12**). Reuses camp-shop UI/purchase patterns to sell transport and tree-fell `VehicleDefinition`s at tiered prices.
 
 ### 5. `DeforestTheForest.Machines` & `DeforestTheForest.Audio`
 - **`MachineDefinition`**, **`IMachine`**, **`MachineBase`**, **`AutoDebarkerMachine`**: Extensible foundation for Milestone 2 automation (`AutoDebarker`, `Sawmill`, `Conveyor`, `AutoHarvester`, `WoodChipper`) scaled by `StatSnapshot.MachineSpeedMultiplier`.
@@ -110,7 +111,11 @@ DeforestTheForest.Audio        (AudioCueDefinition, AudioEventChannel, AudioEven
 
 ### 6. `DeforestTheForest.UI` (Diegetic & HUD Plan)
 - **`GameplayHudController`**: Event-driven money readout, stamina fill, active tool badge, crosshair target highlight, dual-line prompts (`[E]` pickup/drop, `[LMB]` chop/buck/debark + tool-switch hints), live debark progress bar, and sale toast.
-- **`UpgradeMenuUI`** & **`UpgradeRowUI`**: Toggleable (`[Tab]` / `[B]`) upgrade shop that locks player look/movement and dynamically refreshes costs, levels, prerequisites, and button interactability.
+- **`UpgradeStation`** & **`UpgradeMenuUI`** / **`UpgradeRowUI`**: World-space upgrade benches (`[E]`) near camp; Tab/B hotkey menu is disabled. Each station lists a tool/stat subset and purchases through `UpgradeManager`.
+- **`CampShop`** (Tool Shop), **`ShopOfferDefinition`**, **`CampShopUI`** & **`CampShopRowUI`**: World-space tool terminal (`[E]`) selling axes / debarker / hand-cart with `EconomyManager` double currency + `NumberFormatter` costs. Same UI also opens the unlocked **Garage**. Player starts on bare hands (`ToolCategory.Hands`). Purchase juice: balance punch, amber spend pop, row scale flash (Madajo dark-gold).
+- **`VehicleDefinition.Role`**: `Transport` vs `TreeFell` catalog tags used by garage rows.
+- **`VehicleAgent`** (player-driven Hand Cart): `[E]` attach/release & load while carrying a log, `[F]` unload to hands, tow hitch follow, cargo capacity from `VehicleDefinition`, auto-dump into `SellZone` on overlap.
+- **`UiJuice`** + HUD/XP hooks on `GameManager` (`OnXpGained` / `OnLevelUp` + optional audio cues): punchy XP bar, level-up banner/sparks, currency pops.
 - **`WorldSpaceFeedbackText`** & **`SalePopupSpawner`**: Diegetic camera-facing floating `+$XX` popups spawned above the `SellZone` on every sale.
 
 ---

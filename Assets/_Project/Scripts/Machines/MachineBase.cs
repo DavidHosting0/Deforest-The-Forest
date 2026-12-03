@@ -83,7 +83,7 @@ namespace DeforestTheForest.Machines
         public abstract bool TryAcceptInput(GameObject item);
         protected abstract void OnCycleCompleted();
 
-        protected float GetEffectiveCycleSeconds()
+        protected virtual float GetEffectiveCycleSeconds()
         {
             float baseSeconds = machineDefinition != null ? machineDefinition.BaseCycleSeconds : 3f;
             float speedMult = upgradeManager != null ? upgradeManager.CurrentStats.MachineSpeedMultiplier : 1f;

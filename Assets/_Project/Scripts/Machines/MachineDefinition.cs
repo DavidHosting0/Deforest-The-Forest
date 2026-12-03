@@ -38,6 +38,10 @@ namespace DeforestTheForest.Machines
         [Min(1)]
         [SerializeField] private int inputCapacity = 4;
 
+        [Header("Factory Recipe")]
+        [Tooltip("Optional RecipeDefinition id (firewood/planks/paper/furniture/bio_fuel) for factory processors.")]
+        [SerializeField] private string boundRecipeId;
+
         [Header("Placement")]
         [SerializeField] private GameObject machinePrefab;
         [SerializeField] private Vector2Int footprintSize = new Vector2Int(2, 2);
@@ -55,6 +59,7 @@ namespace DeforestTheForest.Machines
         public float BaseCycleSeconds => baseCycleSeconds;
         public float OutputValueMultiplier => outputValueMultiplier;
         public int InputCapacity => inputCapacity;
+        public string BoundRecipeId => boundRecipeId;
         public GameObject MachinePrefab => machinePrefab;
         public Vector2Int FootprintSize => footprintSize;
         public AudioCueDefinition CycleCompleteCue => cycleCompleteCue;
@@ -62,6 +67,30 @@ namespace DeforestTheForest.Machines
         public double GetPurchaseCost(int ownedCount)
         {
             return Math.Ceiling(ProgressionFormulas.GetScaledCost(basePurchaseCost, costGrowthFactor, Math.Max(0, ownedCount)));
+        }
+
+        /// <summary>Applies a catalog machine seed (debarker / sawmill / conveyor / bay / factories).</summary>
+        public void ApplySeed(
+            string id,
+            string name,
+            string seedDescription,
+            MachineRole machineRole,
+            double purchaseCost,
+            float cycleSeconds,
+            float valueMultiplier,
+            int capacity,
+            string recipeId = null)
+        {
+            machineId = id;
+            displayName = name;
+            description = seedDescription;
+            role = machineRole;
+            basePurchaseCost = purchaseCost;
+            costGrowthFactor = ProgressionFormulas.VehicleMachineBayGrowthFactor;
+            baseCycleSeconds = cycleSeconds;
+            outputValueMultiplier = valueMultiplier;
+            inputCapacity = capacity;
+            boundRecipeId = recipeId ?? string.Empty;
         }
 
         private void OnValidate()
