@@ -751,7 +751,7 @@ namespace DeForest.Factory
         {
             if (sellZone == null)
             {
-                sellZone = FindFirstObjectByType<SellZone>();
+                sellZone = FindAnyObjectByType<SellZone>();
             }
         }
 
