@@ -128,6 +128,12 @@ namespace DeforestTheForest.Core
                 return true;
             }
 
+            if (code >= KeyCode.F1 && code <= KeyCode.F12)
+            {
+                key = (Key)((int)Key.F1 + (code - KeyCode.F1));
+                return true;
+            }
+
             switch (code)
             {
                 case KeyCode.Alpha0: key = Key.Digit0; return true;
@@ -142,6 +148,8 @@ namespace DeforestTheForest.Core
                 case KeyCode.DownArrow: key = Key.DownArrow; return true;
                 case KeyCode.LeftArrow: key = Key.LeftArrow; return true;
                 case KeyCode.RightArrow: key = Key.RightArrow; return true;
+                case KeyCode.BackQuote: key = Key.Backquote; return true;
+                case KeyCode.Backspace: key = Key.Backspace; return true;
                 default: key = Key.None; return false;
             }
         }

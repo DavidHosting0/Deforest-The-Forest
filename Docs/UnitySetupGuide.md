@@ -199,6 +199,8 @@ Wire component fields:
 | `Right Click` | Toss carried log forward |
 | `F` | Unload cart cargo to hands |
 | `Esc` | Close open shop / upgrade panel |
+| `F5` / `F6` / `F7` (Editor or Development builds only) | DEV cheats: +$10k cash / +SellZone stems + `raw_log` / spawn log near player |
+| `` ` `` then `#money` / `#logs` / `#spawnlog` / `#help` | DEV cheat console (same build guard); also `Tools/Deforest/Dev Cheats` |
 
 
 ## Troubleshooting: player cannot walk

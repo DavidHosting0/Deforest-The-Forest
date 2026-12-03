@@ -898,6 +898,17 @@ namespace DeforestTheForest.EditorTools
             GameObject player = BuildPlayer(upgrades, out FirstPersonController controller, out PlayerInteractionController interaction,
                 out PlayerCarryController carry, out ToolController tools, out Camera viewCamera, out Transform cameraRest);
 
+            DevCheats devCheats = managers.AddComponent<DevCheats>();
+            Apply(devCheats, so =>
+            {
+                Set(so, "gameManager", gameManager);
+                Set(so, "sellZone", sellZone);
+                Set(so, "player", player.transform);
+                Set(so, "logPrefab", logPrefab);
+                Set(so, "logTreeDefinition", _cedar);
+                Set(so, "showOnScreenHint", true);
+            });
+
             RainforestMist mist = new GameObject("RainforestMist").AddComponent<RainforestMist>();
             Apply(mist, so => Set(so, "follow", player.transform));
 
