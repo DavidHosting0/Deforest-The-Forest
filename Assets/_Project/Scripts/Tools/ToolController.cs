@@ -119,6 +119,32 @@ namespace DeforestTheForest.Tools
             }
         }
 
+        public List<string> GetUnlockedToolIds()
+        {
+            List<string> ids = new List<string>(unlockedTools.Count);
+            for (int i = 0; i < unlockedTools.Count; i++)
+            {
+                if (unlockedTools[i] != null)
+                {
+                    ids.Add(!string.IsNullOrEmpty(unlockedTools[i].ToolId) ? unlockedTools[i].ToolId : unlockedTools[i].name);
+                }
+            }
+
+            return ids;
+        }
+
+        public void ApplyLoadedToolSelection(int activeIndex)
+        {
+            if (unlockedTools.Count == 0)
+            {
+                return;
+            }
+
+            int clamped = Mathf.Clamp(activeIndex, 0, unlockedTools.Count - 1);
+            _activeToolIndex = -1;
+            EquipTool(clamped);
+        }
+
         public bool TryUseActiveTool()
         {
             ToolDefinition tool = ActiveTool;

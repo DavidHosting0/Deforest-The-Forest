@@ -59,6 +59,48 @@ namespace DeforestTheForest.Player
         public float CurrentStamina => _currentStamina;
         public float MaxStamina => baseMaxStamina + (upgradeManager != null ? upgradeManager.CurrentStats.MaxStaminaBonus : 0f);
         public float StaminaNormalized => MaxStamina > 0f ? Mathf.Clamp01(_currentStamina / MaxStamina) : 1f;
+        public float Pitch => _pitch;
+
+        public void TeleportTo(Vector3 worldPosition, float yawDegrees, float pitchDegrees)
+        {
+            if (_controller == null)
+            {
+                _controller = GetComponent<CharacterController>();
+            }
+
+            bool wasEnabled = _controller != null && _controller.enabled;
+            if (_controller != null)
+            {
+                _controller.enabled = false;
+            }
+
+            Terrain activeTerrain = Terrain.activeTerrain;
+            if (activeTerrain != null)
+            {
+                float groundY = activeTerrain.SampleHeight(worldPosition) + activeTerrain.transform.position.y;
+                if (worldPosition.y < groundY + 0.05f)
+                {
+                    worldPosition.y = groundY + 0.12f;
+                }
+            }
+
+            transform.position = worldPosition;
+            transform.rotation = Quaternion.Euler(0f, yawDegrees, 0f);
+            _pitch = Mathf.Clamp(pitchDegrees, minPitch, maxPitch);
+            if (cameraPivot != null)
+            {
+                cameraPivot.localRotation = Quaternion.Euler(_pitch, 0f, 0f);
+            }
+
+            _verticalVelocity = 0f;
+            _planarVelocity = Vector3.zero;
+            Physics.SyncTransforms();
+
+            if (_controller != null)
+            {
+                _controller.enabled = wasEnabled;
+            }
+        }
 
         public event Action<float> OnStaminaChanged;
 

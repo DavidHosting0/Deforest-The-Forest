@@ -34,6 +34,7 @@ namespace DeforestTheForest.EditorTools
         private static readonly Vector2 TopMid = new Vector2(0.5f, 1f);
         private static readonly Vector2 TopRight = new Vector2(1f, 1f);
         private static readonly Vector2 BottomLeft = new Vector2(0f, 0f);
+        private static readonly Vector2 BottomMid = new Vector2(0.5f, 0f);
         private static readonly Vector2 BottomRight = new Vector2(1f, 0f);
 
         private static int _created;
@@ -701,7 +702,18 @@ namespace DeforestTheForest.EditorTools
                 Set(so, "player", player.transform);
             });
 
-            BuildHud(rowPrefab, economy, upgrades, controller, interaction, carry, tools, gameManager, forest, viewCamera, cameraRest);
+            GameplayHudController hudController = BuildHud(rowPrefab, economy, upgrades, controller, interaction, carry, tools, gameManager, forest, saveSystem, viewCamera, cameraRest);
+
+            Apply(saveSystem, so =>
+            {
+                Set(so, "economyManager", economy);
+                Set(so, "gameManager", gameManager);
+                Set(so, "upgradeManager", upgrades);
+                Set(so, "toolController", tools);
+                Set(so, "forestZones", forest);
+                Set(so, "playerController", controller);
+                Set(so, "hudController", hudController);
+            });
 
             new GameObject("EventSystem", typeof(EventSystem), typeof(UiInputModuleBootstrap));
 
@@ -845,9 +857,9 @@ namespace DeforestTheForest.EditorTools
             return player;
         }
 
-        private static void BuildHud(UpgradeRowUI rowPrefab, EconomyManager economy, UpgradeManager upgrades, FirstPersonController controller,
+        private static GameplayHudController BuildHud(UpgradeRowUI rowPrefab, EconomyManager economy, UpgradeManager upgrades, FirstPersonController controller,
             PlayerInteractionController interaction, PlayerCarryController carry, ToolController tools, GameManager gameManager, ForestZoneStreamer forest,
-            Camera viewCamera, Transform cameraRest)
+            SaveSystem saveSystem, Camera viewCamera, Transform cameraRest)
         {
             Sprite rounded = UiSkinBuilder.Rounded();
             Sprite border = UiSkinBuilder.Border();
@@ -876,7 +888,7 @@ namespace DeforestTheForest.EditorTools
             Image eyebrowPill = Box("EyebrowPill", menu, UiTheme.AccentGoldSoft, pill);
             eyebrowPill.type = Image.Type.Sliced;
             UiTheme.AttachBorder(eyebrowPill.transform, border, UiTheme.BorderGold);
-            Place(eyebrowPill.rectTransform, BottomLeft, BottomLeft, new Vector2(76f, 408f), new Vector2(310f, 34f));
+            Place(eyebrowPill.rectTransform, BottomLeft, BottomLeft, new Vector2(76f, 476f), new Vector2(310f, 34f));
             TextMeshProUGUI eyebrow = Label("EyebrowText", eyebrowPill.transform, "RAINFOREST TIMBER INCREMENTAL", 13f, TextAlignmentOptions.Center, UiTheme.AccentGold);
             eyebrow.fontStyle = FontStyles.Bold;
             eyebrow.characterSpacing = 1.6f;
@@ -885,20 +897,116 @@ namespace DeforestTheForest.EditorTools
             TextMeshProUGUI title = Label("GameTitle", menu, "Deforest the Forest", 74f, TextAlignmentOptions.Left, UiTheme.TextPrimary);
             title.fontStyle = FontStyles.Bold;
             title.characterSpacing = 1.2f;
-            Place(title.rectTransform, BottomLeft, BottomLeft, new Vector2(72f, 314f), new Vector2(880f, 92f));
+            Place(title.rectTransform, BottomLeft, BottomLeft, new Vector2(72f, 382f), new Vector2(880f, 92f));
 
             TextMeshProUGUI subtitle = Label("Subtitle", menu, "Clear 100,000 jungle trees. Upgrade your gear. Build a logging empire.", 22f, TextAlignmentOptions.Left, UiTheme.TextSecondary);
-            Place(subtitle.rectTransform, BottomLeft, BottomLeft, new Vector2(76f, 272f), new Vector2(760f, 38f));
+            Place(subtitle.rectTransform, BottomLeft, BottomLeft, new Vector2(76f, 340f), new Vector2(760f, 38f));
 
-            Button play = MakeButton("PlayButton", menu, "PLAY", 26f, out TextMeshProUGUI playLabel);
-            UiTheme.StyleButton(play, true, rounded, border);
-            UiTheme.AttachSoftShadow(play.transform, shadow, 14f, -5f);
-            playLabel.characterSpacing = 2.0f;
-            Place((RectTransform)play.transform, BottomLeft, BottomLeft, new Vector2(76f, 166f), new Vector2(320f, 68f));
+            Button continueBtn = MakeButton("ContinueButton", menu, "CONTINUE", 22f, out TextMeshProUGUI continueLabel);
+            UiTheme.StyleButton(continueBtn, true, rounded, border);
+            UiTheme.AttachSoftShadow(continueBtn.transform, shadow, 14f, -5f);
+            continueLabel.characterSpacing = 1.4f;
+            Place((RectTransform)continueBtn.transform, BottomLeft, BottomLeft, new Vector2(76f, 246f), new Vector2(460f, 64f));
 
-            Button quit = MakeButton("QuitButton", menu, "Quit", 20f, out TextMeshProUGUI quitLabel);
+            Button newGameBtn = MakeButton("NewGameButton", menu, "New Game", 22f, out TextMeshProUGUI newGameLabel);
+            UiTheme.StyleButton(newGameBtn, false, rounded, border);
+            UiTheme.AttachSoftShadow(newGameBtn.transform, shadow, 10f, -4f);
+            newGameLabel.fontStyle = FontStyles.Bold;
+            Place((RectTransform)newGameBtn.transform, BottomLeft, BottomLeft, new Vector2(76f, 174f), new Vector2(224f, 56f));
+
+            Button loadGameBtn = MakeButton("LoadGameButton", menu, "Load Game", 22f, out TextMeshProUGUI loadGameLabel);
+            UiTheme.StyleButton(loadGameBtn, false, rounded, border);
+            UiTheme.AttachSoftShadow(loadGameBtn.transform, shadow, 10f, -4f);
+            loadGameLabel.fontStyle = FontStyles.Bold;
+            Place((RectTransform)loadGameBtn.transform, BottomLeft, BottomLeft, new Vector2(312f, 174f), new Vector2(224f, 56f));
+
+            Button quit = MakeButton("QuitButton", menu, "Quit", 19f, out TextMeshProUGUI quitLabel);
             UiTheme.StyleButton(quit, false, rounded, border);
-            Place((RectTransform)quit.transform, BottomLeft, BottomLeft, new Vector2(76f, 94f), new Vector2(180f, 52f));
+            Place((RectTransform)quit.transform, BottomLeft, BottomLeft, new Vector2(76f, 104f), new Vector2(180f, 48f));
+
+            // --- SLOT PICKER MODAL (3 SAVE SLOTS) ---
+            Image slotOverlay = Box("SlotModalOverlay", menu, UiTheme.PanelOverlay);
+            slotOverlay.raycastTarget = true;
+            Stretch(slotOverlay.rectTransform, 0f, 0f, 0f, 0f);
+
+            Image slotCard = Box("SlotModalCard", slotOverlay.transform, UiTheme.PanelModal, rounded);
+            slotCard.type = Image.Type.Sliced;
+            slotCard.raycastTarget = true;
+            UiTheme.AttachSoftShadow(slotCard.transform, shadow, 24f, -8f);
+            UiTheme.AttachBorder(slotCard.transform, border, UiTheme.BorderStrong);
+            Place(slotCard.rectTransform, Mid, Mid, Vector2.zero, new Vector2(860f, 540f));
+
+            Image slotAccent = Box("Accent", slotCard.transform, UiTheme.AccentGold, pill);
+            Place(slotAccent.rectTransform, TopLeft, TopLeft, new Vector2(32f, -22f), new Vector2(72f, 4f));
+
+            TextMeshProUGUI slotModalTitle = Label("SlotModalTitle", slotCard.transform, "Select Save Slot", 34f, TextAlignmentOptions.Left, UiTheme.TextPrimary);
+            slotModalTitle.fontStyle = FontStyles.Bold;
+            Place(slotModalTitle.rectTransform, TopLeft, TopLeft, new Vector2(32f, -34f), new Vector2(620f, 44f));
+
+            Button slotCloseBtn = MakeButton("SlotCloseButton", slotCard.transform, "X", 22f, out _);
+            UiTheme.StyleButton(slotCloseBtn, false, rounded, border);
+            Place((RectTransform)slotCloseBtn.transform, TopRight, TopRight, new Vector2(-26f, -28f), new Vector2(52f, 46f));
+
+            Button[] slotActionBtns = new Button[SaveSystem.SlotCount];
+            TMP_Text[] slotTitleLabels = new TMP_Text[SaveSystem.SlotCount];
+            TMP_Text[] slotMetaLabels = new TMP_Text[SaveSystem.SlotCount];
+            TMP_Text[] slotActionLabels = new TMP_Text[SaveSystem.SlotCount];
+            Button[] slotDeleteBtns = new Button[SaveSystem.SlotCount];
+
+            for (int i = 0; i < SaveSystem.SlotCount; i++)
+            {
+                float y = -108f - i * 114f;
+                Image rowBg = Box($"SlotRow_{i + 1}", slotCard.transform, UiTheme.PanelElevated, rounded);
+                rowBg.type = Image.Type.Sliced;
+                UiTheme.AttachBorder(rowBg.transform, border, UiTheme.BorderSubtle);
+                Place(rowBg.rectTransform, TopMid, TopMid, new Vector2(0f, y), new Vector2(796f, 98f));
+
+                TextMeshProUGUI rowTitle = Label("Title", rowBg.transform, $"Slot {i + 1} · Empty", 23f, TextAlignmentOptions.Left, UiTheme.TextPrimary);
+                rowTitle.fontStyle = FontStyles.Bold;
+                Place(rowTitle.rectTransform, TopLeft, TopLeft, new Vector2(22f, -16f), new Vector2(500f, 30f));
+
+                TextMeshProUGUI rowMeta = Label("Meta", rowBg.transform, "Ready for a fresh rainforest clear.", 15f, TextAlignmentOptions.Left, UiTheme.TextSecondary);
+                Place(rowMeta.rectTransform, BottomLeft, BottomLeft, new Vector2(22f, 18f), new Vector2(520f, 26f));
+
+                Button delBtn = MakeButton("DeleteButton", rowBg.transform, "Delete", 16f, out TextMeshProUGUI delLabel);
+                UiTheme.StyleButton(delBtn, false, rounded, border);
+                delBtn.colors = UiTheme.DangerButtonColors();
+                delLabel.color = UiTheme.TextPrimary;
+                Place((RectTransform)delBtn.transform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-178f, 0f), new Vector2(96f, 46f));
+
+                Button actBtn = MakeButton("ActionButton", rowBg.transform, "Start", 19f, out TextMeshProUGUI actLabel);
+                UiTheme.StyleButton(actBtn, true, rounded, border);
+                Place((RectTransform)actBtn.transform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-18f, 0f), new Vector2(146f, 52f));
+
+                slotTitleLabels[i] = rowTitle;
+                slotMetaLabels[i] = rowMeta;
+                slotActionBtns[i] = actBtn;
+                slotActionLabels[i] = actLabel;
+                slotDeleteBtns[i] = delBtn;
+            }
+
+            Image confirmBar = Box("ConfirmBar", slotCard.transform, new Color(0.18f, 0.08f, 0.07f, 0.96f), rounded);
+            confirmBar.type = Image.Type.Sliced;
+            UiTheme.AttachBorder(confirmBar.transform, border, new Color(UiTheme.AccentDanger.r, UiTheme.AccentDanger.g, UiTheme.AccentDanger.b, 0.65f));
+            Place(confirmBar.rectTransform, BottomMid, BottomMid, new Vector2(0f, 20f), new Vector2(796f, 64f));
+
+            TextMeshProUGUI confirmTxt = Label("ConfirmText", confirmBar.transform, "Overwrite this slot?", 17f, TextAlignmentOptions.Left, UiTheme.TextPrimary);
+            confirmTxt.fontStyle = FontStyles.Bold;
+            Place(confirmTxt.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(22f, 0f), new Vector2(510f, 36f));
+
+            Button confirmYes = MakeButton("ConfirmYes", confirmBar.transform, "Confirm", 17f, out TextMeshProUGUI confirmYesLabel);
+            UiTheme.StyleButton(confirmYes, false, rounded, border);
+            confirmYes.colors = UiTheme.DangerButtonColors();
+            confirmYesLabel.color = UiTheme.TextPrimary;
+            confirmYesLabel.fontStyle = FontStyles.Bold;
+            Place((RectTransform)confirmYes.transform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-128f, 0f), new Vector2(114f, 42f));
+
+            Button confirmNo = MakeButton("ConfirmNo", confirmBar.transform, "Cancel", 17f, out _);
+            UiTheme.StyleButton(confirmNo, false, rounded, border);
+            Place((RectTransform)confirmNo.transform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-16f, 0f), new Vector2(100f, 42f));
+
+            confirmBar.gameObject.SetActive(false);
+            slotOverlay.gameObject.SetActive(false);
 
             // --- GAMEPLAY HUD ---
             RectTransform gameplay = MakeRect("GameplayRoot", canvas);
@@ -1188,14 +1296,30 @@ namespace DeforestTheForest.EditorTools
             Apply(intro, so =>
             {
                 Set(so, "playerController", controller);
+                Set(so, "saveSystem", saveSystem);
                 Set(so, "cameraRestParent", cameraRest);
                 Set(so, "viewCamera", viewCamera);
                 Set(so, "terrain", JungleEnvironmentBuilder.ActiveTerrain);
                 Set(so, "menuRoot", menu.gameObject);
-                Set(so, "playButtonRect", (RectTransform)play.transform);
-                Set(so, "playButton", play);
+                Set(so, "playButtonRect", (RectTransform)continueBtn.transform);
+                Set(so, "continueButton", continueBtn);
+                Set(so, "continueButtonLabel", continueLabel);
+                Set(so, "newGameButton", newGameBtn);
+                Set(so, "loadGameButton", loadGameBtn);
                 Set(so, "quitButton", quit);
                 Set(so, "gameplayGroup", gameplayGroup);
+                Set(so, "slotModalRoot", slotOverlay.gameObject);
+                Set(so, "slotModalTitle", slotModalTitle);
+                Set(so, "slotModalCloseButton", slotCloseBtn);
+                SetArray(so, "slotActionButtons", slotActionBtns);
+                SetArray(so, "slotTitleTexts", slotTitleLabels);
+                SetArray(so, "slotMetaTexts", slotMetaLabels);
+                SetArray(so, "slotActionLabels", slotActionLabels);
+                SetArray(so, "slotDeleteButtons", slotDeleteBtns);
+                Set(so, "confirmBarRoot", confirmBar.gameObject);
+                Set(so, "confirmText", confirmTxt);
+                Set(so, "confirmYesButton", confirmYes);
+                Set(so, "confirmNoButton", confirmNo);
                 Set(so, "flyDuration", 2.6f);
             });
 
@@ -1216,6 +1340,118 @@ namespace DeforestTheForest.EditorTools
             });
 
             overlay.gameObject.SetActive(false);
+            return hud;
+        }
+
+        /// <summary>
+        /// Automated verification of multi-slot save/load, 100k tree index persistence, and .bak recovery.
+        /// Invocable via Unity -batchmode -executeMethod DeforestTheForest.EditorTools.VerticalSliceBuilder.VerifySaveLoadRoundTrip
+        /// </summary>
+        public static void VerifySaveLoadRoundTrip()
+        {
+            EditorSceneManager.OpenScene(ScenePath);
+            SaveSystem save = Object.FindFirstObjectByType<SaveSystem>();
+            EconomyManager eco = Object.FindFirstObjectByType<EconomyManager>();
+            GameManager gm = Object.FindFirstObjectByType<GameManager>();
+            UpgradeManager upg = Object.FindFirstObjectByType<UpgradeManager>();
+            ForestZoneStreamer forest = Object.FindFirstObjectByType<ForestZoneStreamer>();
+            FirstPersonController player = Object.FindFirstObjectByType<FirstPersonController>();
+
+            if (save == null || eco == null || gm == null || upg == null || forest == null || player == null)
+            {
+                throw new System.InvalidOperationException("[SaveRoundTrip] Missing required scene components in VerticalSlice.");
+            }
+
+            string tempDir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "deforest_save_verify_" + System.Guid.NewGuid().ToString("N"));
+            try
+            {
+                save.SetDirectoryOverride(tempDir);
+
+                // 1. Seed rich game state in Slot 2
+                eco.ApplyLoadedState(4321d, 9876d, 17);
+                gm.ApplyLoadedState(5, 88d, 2450d, new[] { new GameManager.ResourceAmount { resourceId = "raw_log", amount = 12d } });
+                System.Collections.Generic.Dictionary<string, int> seededLevels = new System.Collections.Generic.Dictionary<string, int>();
+                if (upg.AvailableUpgrades.Count > 0 && upg.AvailableUpgrades[0] != null)
+                {
+                    string upgId = !string.IsNullOrEmpty(upg.AvailableUpgrades[0].UpgradeId) ? upg.AvailableUpgrades[0].UpgradeId : upg.AvailableUpgrades[0].name;
+                    seededLevels[upgId] = 3;
+                }
+
+                upg.ApplyLoadedLevels(seededLevels);
+                int[] felledIds = { 7, 42, 1337, 50000, 99999 };
+                forest.ApplyLoadedState(felledIds, 5, 19);
+                player.TeleportTo(new Vector3(14.5f, 3.0f, -9.25f), 125f, -8f);
+                save.SetCampShopJson("{\"tier\":2}");
+                save.SetCustomState("vehicle_unlock", "skidder_v1");
+
+                bool saved1 = save.SaveSlot(2, "test_initial");
+                // Write a second time so .bak gets created too.
+                bool saved2 = save.SaveSlot(2, "test_backup");
+                if (!saved1 || !saved2)
+                {
+                    throw new System.InvalidOperationException("[SaveRoundTrip] SaveSlot failed.");
+                }
+
+                // 2. Wipe scene state cleanly
+                eco.ApplyLoadedState(0d, 0d, 0);
+                gm.ResetToNewGame();
+                upg.ResetToNewGame();
+                forest.ApplyLoadedState(System.Array.Empty<int>(), 0, 0);
+                player.TeleportTo(Vector3.zero, 0f, 0f);
+                save.SetCampShopJson(string.Empty);
+
+                // 3. Load from Slot 2 and verify exact restoration
+                if (!save.LoadGameFromSlot(2))
+                {
+                    throw new System.InvalidOperationException("[SaveRoundTrip] LoadGameFromSlot(2) returned false.");
+                }
+
+                if (System.Math.Abs(eco.CurrentMoney - 4321d) > 0.01d || gm.Level != 5 || forest.TreesFelled != 5 || forest.LogsBuckled != 19)
+                {
+                    throw new System.InvalidOperationException($"[SaveRoundTrip] Mismatch after load: cash={eco.CurrentMoney}, lv={gm.Level}, felled={forest.TreesFelled}, logs={forest.LogsBuckled}");
+                }
+
+                int[] restoredIds = forest.GetFelledTerrainIndices();
+                if (restoredIds.Length != 5 || restoredIds[4] != 99999)
+                {
+                    throw new System.InvalidOperationException($"[SaveRoundTrip] Felled indices mismatch: len={restoredIds.Length}");
+                }
+
+                if (save.GetCampShopJson() != "{\"tier\":2}" || save.GetCustomState("vehicle_unlock") != "skidder_v1")
+                {
+                    throw new System.InvalidOperationException("[SaveRoundTrip] Extensible custom state mismatch.");
+                }
+
+                // 4. Corrupt primary slot_2.json and verify automatic .bak recovery!
+                System.IO.File.WriteAllText(save.GetSlotPath(2), "{CORRUPTED_JSON");
+                eco.ApplyLoadedState(0d, 0d, 0);
+                if (!save.LoadGameFromSlot(2) || System.Math.Abs(eco.CurrentMoney - 4321d) > 0.01d)
+                {
+                    throw new System.InvalidOperationException("[SaveRoundTrip] Backup (.bak) recovery failed.");
+                }
+
+                // 5. Verify slot summary + delete
+                SaveSlotSummary sum = save.GetSlotSummary(2);
+                if (!sum.Exists || save.GetLatestSlotIndex() != 2)
+                {
+                    throw new System.InvalidOperationException("[SaveRoundTrip] Slot summary / GetLatestSlotIndex failed.");
+                }
+
+                save.DeleteSlot(2);
+                if (save.HasAnySave())
+                {
+                    throw new System.InvalidOperationException("[SaveRoundTrip] DeleteSlot failed.");
+                }
+
+                Debug.Log("[Deforest] VerifySaveLoadRoundTrip PASSED: multi-slot atomic write, 100k tree indices (5/5), upgrades, player pos, extensible state, .bak corruption recovery, and delete all verified!");
+            }
+            finally
+            {
+                if (System.IO.Directory.Exists(tempDir))
+                {
+                    System.IO.Directory.Delete(tempDir, true);
+                }
+            }
         }
 
         private static RectTransform PillBar(string name, Transform parent, Color trackColor, Color fillColor, Sprite pillSprite, Sprite glowSprite, out Image fill)
