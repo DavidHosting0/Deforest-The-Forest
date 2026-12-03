@@ -142,6 +142,83 @@ namespace DeforestTheForest.TreesAndLogs
             }
         }
 
+        /// <summary>
+        /// Resets a streamed tree so ForestZoneStreamer can return it to the standing pool.
+        /// </summary>
+        public void PrepareForReuse()
+        {
+            if (_swayCoroutine != null)
+            {
+                StopCoroutine(_swayCoroutine);
+                _swayCoroutine = null;
+            }
+
+            StopAllCoroutines();
+            _state = TreeState.Standing;
+
+            if (trunkPivot != null)
+            {
+                trunkPivot.localRotation = _initialTrunkLocalRotation;
+                if (!trunkPivot.gameObject.activeSelf)
+                {
+                    trunkPivot.gameObject.SetActive(true);
+                }
+            }
+
+            if (trunkRigidbody != null)
+            {
+                trunkRigidbody.isKinematic = true;
+#if UNITY_6000_0_OR_NEWER
+                trunkRigidbody.linearVelocity = Vector3.zero;
+                trunkRigidbody.angularVelocity = Vector3.zero;
+#else
+                trunkRigidbody.velocity = Vector3.zero;
+                trunkRigidbody.angularVelocity = Vector3.zero;
+#endif
+            }
+
+            if (stumpObject != null)
+            {
+                stumpObject.SetActive(false);
+            }
+
+            if (buckReadyIndicator != null)
+            {
+                buckReadyIndicator.SetActive(false);
+            }
+
+            ConfigureSizeAndStats(_worldHeight);
+            SetPhysicsEnabled(true);
+        }
+
+        /// <summary>
+        /// Enables/disables trunk/stump colliders for distant streamed trees (keeps Madajo meshes).
+        /// </summary>
+        public void SetPhysicsEnabled(bool enabled)
+        {
+            Transform root = trunkPivot != null ? trunkPivot : transform;
+            Collider[] colliders = root.GetComponentsInChildren<Collider>(true);
+            for (int i = 0; i < colliders.Length; i++)
+            {
+                if (colliders[i] != null)
+                {
+                    colliders[i].enabled = enabled;
+                }
+            }
+
+            if (stumpObject != null)
+            {
+                Collider[] stumpColliders = stumpObject.GetComponentsInChildren<Collider>(true);
+                for (int i = 0; i < stumpColliders.Length; i++)
+                {
+                    if (stumpColliders[i] != null)
+                    {
+                        stumpColliders[i].enabled = enabled;
+                    }
+                }
+            }
+        }
+
         private void ConfigureSizeAndStats(float worldHeightOverride)
         {
             _worldHeight = worldHeightOverride > 0.5f ? worldHeightOverride : MeasureWorldHeight();
