@@ -501,7 +501,7 @@ namespace DeforestTheForest.Machines
                     turn = -turn;
                 }
 
-                transform.Rotate(0f, turn, 0f, SpaceRelativeTo.World);
+                transform.Rotate(0f, turn, 0f, Space.World);
             }
 
             if (Mathf.Abs(throttle) > 0.01f)
