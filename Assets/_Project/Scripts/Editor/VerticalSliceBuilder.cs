@@ -14,6 +14,7 @@ using DeforestTheForest.Player;
 using DeforestTheForest.Tools;
 using DeforestTheForest.TreesAndLogs;
 using DeforestTheForest.UI;
+using DeForest.Factory;
 
 namespace DeforestTheForest.EditorTools
 {
@@ -1015,6 +1016,18 @@ namespace DeforestTheForest.EditorTools
 
             GameplayHudController hudController = BuildHud(rowPrefab, shopRowPrefab, economy, upgrades, controller, interaction, carry, tools, gameManager, forest, saveSystem, viewCamera, cameraRest, campShop, garage, upgradeStations);
 
+            FactoryManager factoryManager = managers.AddComponent<FactoryManager>();
+            FactoryDataBuilder.BuildFactoryData();
+            IndustryConfigSO industryConfig = AssetDatabase.LoadAssetAtPath<IndustryConfigSO>($"{Root}/Data/Factory/IndustryConfig.asset");
+            Apply(factoryManager, so =>
+            {
+                Set(so, "config", industryConfig);
+                Set(so, "gameManager", gameManager);
+                Set(so, "forestZones", forest);
+                Set(so, "saveSystem", saveSystem);
+            });
+            BuildIndustryShopUi(factoryManager, controller);
+
             Apply(saveSystem, so =>
             {
                 Set(so, "economyManager", economy);
@@ -1498,6 +1511,162 @@ namespace DeforestTheForest.EditorTools
 
             SetLayer(garageRoot, _layerInteractable);
             return garage;
+        }
+
+        /// <summary>
+        /// Industry terminal + overlay shop (separate from CampShopUI). Unlocks via raw-log threshold.
+        /// </summary>
+        private static void BuildIndustryShopUi(FactoryManager factoryManager, FirstPersonController controller)
+        {
+            float x = 5f;
+            float z = -5f;
+            float y = JungleEnvironmentBuilder.GroundY(x, z);
+
+            GameObject terminal = new GameObject("IndustryTerminal");
+            terminal.transform.position = new Vector3(x, y, z);
+            BoxCollider hitbox = terminal.AddComponent<BoxCollider>();
+            hitbox.size = new Vector3(2.2f, 2.4f, 2.2f);
+            hitbox.center = new Vector3(0f, 1.2f, 0f);
+            Prim(PrimitiveType.Cube, "Console", terminal.transform, new Vector3(0f, 1f, 0f), new Vector3(1.6f, 2f, 1.1f), _mHandle, false);
+            Prim(PrimitiveType.Cube, "Screen", terminal.transform, new Vector3(0f, 1.45f, -0.56f), new Vector3(1.2f, 0.7f, 0.08f), _mPad, false);
+            SetLayer(terminal, _layerInteractable);
+
+            GameObject canvasObject = GameObject.Find("HUDCanvas");
+            if (canvasObject == null)
+            {
+                canvasObject = new GameObject("IndustryShopCanvas", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+                Canvas canvas = canvasObject.GetComponent<Canvas>();
+                canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+                canvas.sortingOrder = 40;
+            }
+
+            Transform gameplay = canvasObject.transform.Find("GameplayGroup");
+            if (gameplay == null)
+            {
+                gameplay = canvasObject.transform;
+            }
+
+            Sprite rounded = UiSkinBuilder.Rounded();
+            Sprite border = UiSkinBuilder.Border();
+            Sprite pill = UiSkinBuilder.Pill();
+            Sprite shadow = UiSkinBuilder.Shadow();
+
+            Image rootPanel = Box("IndustryShopPanel", gameplay, UiTheme.PanelModal, rounded);
+            rootPanel.type = Image.Type.Sliced;
+            rootPanel.raycastTarget = true;
+            UiTheme.AttachSoftShadow(rootPanel.transform, shadow, 26f, -8f);
+            UiTheme.AttachBorder(rootPanel.transform, border, UiTheme.BorderStrong);
+            Place(rootPanel.rectTransform, Mid, Mid, Vector2.zero, new Vector2(980f, 720f));
+
+            GameObject locked = new GameObject("LockedPanel", typeof(RectTransform));
+            locked.transform.SetParent(rootPanel.transform, false);
+            Stretch((RectTransform)locked.transform, 24f, 24f, 24f, 24f);
+            TextMeshProUGUI lockedTitle = Label("LockedTitle", locked.transform, "Industry Locked", 34f, TextAlignmentOptions.Center, UiTheme.TextPrimary);
+            lockedTitle.fontStyle = FontStyles.Bold;
+            Place(lockedTitle.rectTransform, TopMid, TopMid, new Vector2(0f, -40f), new Vector2(600f, 48f));
+            TextMeshProUGUI progress = Label("UnlockProgress", locked.transform, "0 / 50", 28f, TextAlignmentOptions.Center, UiTheme.AccentGold);
+            progress.fontStyle = FontStyles.Bold;
+            Place(progress.rectTransform, Mid, Mid, new Vector2(0f, 20f), new Vector2(400f, 40f));
+            GameObject sliderGo = new GameObject("UnlockSlider", typeof(RectTransform), typeof(Slider));
+            sliderGo.transform.SetParent(locked.transform, false);
+            Place((RectTransform)sliderGo.transform, Mid, Mid, new Vector2(0f, -30f), new Vector2(420f, 24f));
+            Slider slider = sliderGo.GetComponent<Slider>();
+            slider.minValue = 0f;
+            slider.maxValue = IndustryConfigSO.DefaultUnlockRequiredLogs;
+
+            GameObject unlocked = new GameObject("UnlockedPanel", typeof(RectTransform));
+            unlocked.transform.SetParent(rootPanel.transform, false);
+            Stretch((RectTransform)unlocked.transform, 24f, 24f, 24f, 24f);
+            TextMeshProUGUI title = Label("Title", unlocked.transform, "Industry Shop", 34f, TextAlignmentOptions.Left, UiTheme.TextPrimary);
+            title.fontStyle = FontStyles.Bold;
+            Place(title.rectTransform, TopLeft, TopLeft, new Vector2(16f, -8f), new Vector2(420f, 44f));
+            TextMeshProUGUI balance = Label("Balance", unlocked.transform, "$0", 24f, TextAlignmentOptions.Right, UiTheme.AccentGold);
+            balance.fontStyle = FontStyles.Bold;
+            Place(balance.rectTransform, TopRight, TopRight, new Vector2(-70f, -12f), new Vector2(220f, 36f));
+            TextMeshProUGUI bottlenecks = Label("Bottlenecks", unlocked.transform, "Flow clear", 16f, TextAlignmentOptions.Left, UiTheme.TextSecondary);
+            Place(bottlenecks.rectTransform, TopLeft, TopLeft, new Vector2(16f, -52f), new Vector2(700f, 28f));
+
+            RectTransform cards = MakeRect("CardsContainer", unlocked.transform);
+            Stretch(cards, 16f, 16f, 16f, 80f);
+            VerticalLayoutGroup layout = cards.gameObject.AddComponent<VerticalLayoutGroup>();
+            layout.spacing = 10f;
+            layout.childControlWidth = true;
+            layout.childControlHeight = true;
+            layout.childForceExpandWidth = true;
+            layout.childForceExpandHeight = false;
+            ScrollRect scroll = unlocked.AddComponent<ScrollRect>();
+            scroll.content = cards;
+            scroll.horizontal = false;
+            scroll.viewport = (RectTransform)unlocked.transform;
+
+            Button close = MakeButton("CloseButton", rootPanel.transform, "X", 22f, out _);
+            UiTheme.StyleButton(close, false, rounded, border);
+            Place((RectTransform)close.transform, TopRight, TopRight, new Vector2(-26f, -30f), new Vector2(52f, 48f));
+
+            // Card prefab
+            GameObject cardGo = new GameObject("FactoryShopCardPrefab", typeof(RectTransform), typeof(Image));
+            cardGo.transform.SetParent(rootPanel.transform, false);
+            cardGo.SetActive(false);
+            Image cardBg = cardGo.GetComponent<Image>();
+            cardBg.sprite = rounded;
+            cardBg.type = Image.Type.Sliced;
+            cardBg.color = UiTheme.TrackDark;
+            LayoutElement cardLayout = cardGo.AddComponent<LayoutElement>();
+            cardLayout.minHeight = 96f;
+            cardLayout.preferredHeight = 96f;
+            TextMeshProUGUI cardTitle = Label("Title", cardGo.transform, "Machine", 20f, TextAlignmentOptions.Left, UiTheme.TextPrimary);
+            cardTitle.fontStyle = FontStyles.Bold;
+            Place(cardTitle.rectTransform, TopLeft, TopLeft, new Vector2(16f, -10f), new Vector2(360f, 28f));
+            TextMeshProUGUI cardDesc = Label("Description", cardGo.transform, string.Empty, 14f, TextAlignmentOptions.Left, UiTheme.TextSecondary);
+            Place(cardDesc.rectTransform, TopLeft, TopLeft, new Vector2(16f, -38f), new Vector2(520f, 40f));
+            TextMeshProUGUI cardCost = Label("Cost", cardGo.transform, "$0", 18f, TextAlignmentOptions.Right, UiTheme.AccentGold);
+            cardCost.fontStyle = FontStyles.Bold;
+            Place(cardCost.rectTransform, TopRight, TopRight, new Vector2(-140f, -12f), new Vector2(140f, 28f));
+            TextMeshProUGUI cardOwned = Label("Owned", cardGo.transform, "Owned 0", 14f, TextAlignmentOptions.Right, UiTheme.TextSecondary);
+            Place(cardOwned.rectTransform, TopRight, TopRight, new Vector2(-140f, -40f), new Vector2(140f, 24f));
+            TextMeshProUGUI cardCat = Label("Category", cardGo.transform, "Machine", 12f, TextAlignmentOptions.Left, UiTheme.TextSecondary);
+            Place(cardCat.rectTransform, BottomLeft, BottomLeft, new Vector2(16f, 10f), new Vector2(160f, 20f));
+            Button buy = MakeButton("BuyButton", cardGo.transform, "Buy", 16f, out _);
+            UiTheme.StyleButton(buy, true, pill, border);
+            Place((RectTransform)buy.transform, BottomRight, BottomRight, new Vector2(-16f, 12f), new Vector2(110f, 36f));
+            FactoryShopCardUI cardUi = cardGo.AddComponent<FactoryShopCardUI>();
+            Apply(cardUi, so =>
+            {
+                Set(so, "titleText", cardTitle);
+                Set(so, "descriptionText", cardDesc);
+                Set(so, "costText", cardCost);
+                Set(so, "ownedText", cardOwned);
+                Set(so, "categoryText", cardCat);
+                Set(so, "buyButton", buy);
+            });
+
+            FactoryShopUI shopUi = canvasObject.AddComponent<FactoryShopUI>();
+            Apply(shopUi, so =>
+            {
+                Set(so, "factoryManager", factoryManager);
+                Set(so, "playerController", controller);
+                Set(so, "menuRoot", rootPanel.gameObject);
+                Set(so, "lockedPanel", locked);
+                Set(so, "unlockedPanel", unlocked);
+                Set(so, "cardsContainer", cards);
+                Set(so, "cardPrefab", cardUi);
+                Set(so, "closeButton", close);
+                Set(so, "lockedTitleText", lockedTitle);
+                Set(so, "unlockProgressText", progress);
+                Set(so, "unlockProgressSlider", slider);
+                Set(so, "titleText", title);
+                Set(so, "balanceText", balance);
+                Set(so, "bottleneckText", bottlenecks);
+            });
+
+            FactoryShopTerminal terminalComp = terminal.AddComponent<FactoryShopTerminal>();
+            Apply(terminalComp, so =>
+            {
+                Set(so, "factoryManager", factoryManager);
+                Set(so, "shopUi", shopUi);
+            });
+
+            rootPanel.gameObject.SetActive(false);
         }
 
         private static GameObject BuildPlayer(UpgradeManager upgrades, out FirstPersonController controller, out PlayerInteractionController interaction,
