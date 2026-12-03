@@ -43,6 +43,8 @@ namespace DeforestTheForest.TreesAndLogs
 
         [SerializeField] private GameObject cedarPrefab;
         [SerializeField] private GameObject mahoganyPrefab;
+        [Tooltip("Optional chop-tree prefabs aligned with TerrainData.treePrototypes order (low-poly pack).")]
+        [SerializeField] private GameObject[] chopTreePrefabs;
         [SerializeField] private Terrain terrain;
         [SerializeField] private GameManager gameManager;
         [SerializeField] private Transform player;
@@ -638,14 +640,14 @@ namespace DeforestTheForest.TreesAndLogs
                     Rigidbody body = pivot != null ? pivot.GetComponent<Rigidbody>() : null;
                     Transform stumpT = root.transform.Find("Stump");
                     GameObject stump = stumpT != null ? stumpT.gameObject : null;
-                    ChopableTree template = ResolveTemplate(visualPrefab);
+                    ChopableTree template = ResolveTemplate(visualPrefab, prototypeIndex);
                     chop.Bind(template, pivot, body, stump, inst.heightScale);
                     chop.SetPhysicsEnabled(false);
                 }
             }
             else
             {
-                root = BuildFreshTree(visualPrefab, inst, x, y, z, worldRot, out chop);
+                root = BuildFreshTree(visualPrefab, inst, prototypeIndex, x, y, z, worldRot, out chop);
             }
 
             if (root == null)
@@ -677,9 +679,9 @@ namespace DeforestTheForest.TreesAndLogs
             return true;
         }
 
-        private GameObject BuildFreshTree(GameObject visualPrefab, TreeInstance inst, float x, float y, float z, Quaternion worldRot, out ChopableTree chop)
+        private GameObject BuildFreshTree(GameObject visualPrefab, TreeInstance inst, int prototypeIndex, float x, float y, float z, Quaternion worldRot, out ChopableTree chop)
         {
-            ChopableTree template = ResolveTemplate(visualPrefab);
+            ChopableTree template = ResolveTemplate(visualPrefab, prototypeIndex);
             GameObject templateObject = template != null ? template.gameObject : null;
 
             GameObject root = new GameObject(visualPrefab.name);
@@ -720,11 +722,50 @@ namespace DeforestTheForest.TreesAndLogs
             return root;
         }
 
-        private ChopableTree ResolveTemplate(GameObject visualPrefab)
+        private ChopableTree ResolveTemplate(GameObject visualPrefab, int prototypeIndex = -1)
         {
+            if (chopTreePrefabs != null && prototypeIndex >= 0 && prototypeIndex < chopTreePrefabs.Length
+                && chopTreePrefabs[prototypeIndex] != null)
+            {
+                ChopableTree mapped = chopTreePrefabs[prototypeIndex].GetComponent<ChopableTree>();
+                if (mapped != null)
+                {
+                    return mapped;
+                }
+            }
+
+            if (visualPrefab != null && chopTreePrefabs != null)
+            {
+                string key = visualPrefab.name.Replace("BgTree_", string.Empty);
+                for (int i = 0; i < chopTreePrefabs.Length; i++)
+                {
+                    GameObject candidate = chopTreePrefabs[i];
+                    if (candidate == null)
+                    {
+                        continue;
+                    }
+
+                    if (candidate.name.IndexOf(key, StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        ChopableTree named = candidate.GetComponent<ChopableTree>();
+                        if (named != null)
+                        {
+                            return named;
+                        }
+                    }
+                }
+            }
+
             bool twisted = visualPrefab != null &&
-                           visualPrefab.name.IndexOf("Twisted", StringComparison.OrdinalIgnoreCase) >= 0;
+                           (visualPrefab.name.IndexOf("Twisted", StringComparison.OrdinalIgnoreCase) >= 0
+                            || visualPrefab.name.IndexOf("Dark", StringComparison.OrdinalIgnoreCase) >= 0
+                            || visualPrefab.name.IndexOf("Deciduous", StringComparison.OrdinalIgnoreCase) >= 0);
             GameObject templateObject = twisted ? mahoganyPrefab : cedarPrefab;
+            if (templateObject == null)
+            {
+                templateObject = cedarPrefab != null ? cedarPrefab : mahoganyPrefab;
+            }
+
             return templateObject != null ? templateObject.GetComponent<ChopableTree>() : null;
         }
 

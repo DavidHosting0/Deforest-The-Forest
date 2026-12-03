@@ -11,12 +11,13 @@ namespace DeforestTheForest.EditorTools
     internal static class JungleEnvironmentBuilder
     {
         public const string TerrainObjectName = "JungleTerrain";
-        public const string SceneStamp = "JungleBuild_v9";
+        public const string SceneStamp = "JungleBuild_v10_LowPoly";
         private const string MeshFolder = VerticalSliceBuilder.Root + "/Prefabs/Environment/Meshes";
 
         private const string ArtRoot = VerticalSliceBuilder.Root + "/Art";
         private const string ModelFolder = ArtRoot + "/Models/Kenney/";
         private const string QuaterniusFolder = ArtRoot + "/Models/Quaternius/";
+        private const string LowPolyFolder = ArtRoot + "/Trees/LowPoly/";
         private const string QuaterniusTextureFolder = ArtRoot + "/Textures/Quaternius/";
         private const string GroundTextureFolder = ArtRoot + "/Textures/Ground/";
         private const string CookiePath = ArtRoot + "/Textures/Lighting/Cookie_ForestDapple.png";
@@ -47,6 +48,9 @@ namespace DeforestTheForest.EditorTools
             public float MinHeight;
             public float MaxHeight;
             public float Gap;
+            /// <summary>Relative pick weight for seedable scatter (higher = more common).</summary>
+            public float Weight;
+            public bool Deciduous;
         }
 
         private struct PropSpec
@@ -107,9 +111,20 @@ namespace DeforestTheForest.EditorTools
                 VerticalSliceBuilder.SavePrefab("Environment/" + name, () => BuildWrapper(name, spec.Model, spec.Leaf, kind));
             }
 
-            VerticalSliceBuilder.SavePrefab("Environment/ChopVisual_tree_default", () => BuildWrapper("ChopVisual_tree_default", "CommonTree_2", null, ColliderKind.None, true));
-            VerticalSliceBuilder.SavePrefab("Environment/ChopVisual_tree_oak", () => BuildWrapper("ChopVisual_tree_oak", "TwistedTree_1", null, ColliderKind.None, true));
-            VerticalSliceBuilder.SavePrefab("Environment/Stump_stump_round", () => BuildWrapper("Stump_stump_round", "stump_round", _leafMid, ColliderKind.None));
+            VerticalSliceBuilder.SavePrefab("Environment/ChopVisual_tree_default", () => BuildWrapper("ChopVisual_tree_default", "Tree_LowPoly_Evergreen_Med", null, ColliderKind.None));
+            VerticalSliceBuilder.SavePrefab("Environment/ChopVisual_tree_oak", () => BuildWrapper("ChopVisual_tree_oak", "Tree_LowPoly_Evergreen_Dark", null, ColliderKind.None));
+            VerticalSliceBuilder.SavePrefab("Environment/Stump_stump_round", () => BuildWrapper("Stump_stump_round", "Stump_LowPoly", null, ColliderKind.None));
+            VerticalSliceBuilder.SavePrefab("Environment/Prop_Stump_LowPoly", () => BuildWrapper("Prop_Stump_LowPoly", "Stump_LowPoly", null, ColliderKind.Box));
+            VerticalSliceBuilder.SavePrefab("Environment/Prop_Rock_LowPoly", () => BuildWrapper("Prop_Rock_LowPoly", "Rock_LowPoly", null, ColliderKind.Box));
+
+            // Per-variant chop visuals (unit-height) used by VerticalSliceBuilder chop prefabs.
+            TreeSpec[] chopSpecs = BuildTreeSpecs();
+            for (int i = 0; i < chopSpecs.Length; i++)
+            {
+                string model = chopSpecs[i].Model;
+                string chopVisual = "ChopVisual_" + model;
+                VerticalSliceBuilder.SavePrefab("Environment/" + chopVisual, () => BuildWrapper(chopVisual, model, null, ColliderKind.None));
+            }
         }
 
         public static GameObject LoadEnvironmentPrefab(string prefabName)
@@ -347,17 +362,32 @@ namespace DeforestTheForest.EditorTools
 
         private static TreeSpec[] BuildTreeSpecs()
         {
+            // Low-poly Blender pack: mostly medium evergreen, accents + sparse deciduous.
             return new[]
             {
-                new TreeSpec { Model = "CommonTree_1", MinHeight = 16f, MaxHeight = 22f, Gap = 11f },
-                new TreeSpec { Model = "CommonTree_2", MinHeight = 14f, MaxHeight = 19f, Gap = 10f },
-                new TreeSpec { Model = "TwistedTree_1", MinHeight = 13f, MaxHeight = 18f, Gap = 9f },
-                new TreeSpec { Model = "CommonTree_3", MinHeight = 9f, MaxHeight = 13f, Gap = 6.5f },
-                new TreeSpec { Model = "CommonTree_4", MinHeight = 8f, MaxHeight = 12f, Gap = 6f },
-                new TreeSpec { Model = "TwistedTree_2", MinHeight = 8f, MaxHeight = 12f, Gap = 6f },
-                new TreeSpec { Model = "CommonTree_5", MinHeight = 4.5f, MaxHeight = 7.5f, Gap = 2.7f },
-                new TreeSpec { Model = "TwistedTree_3", MinHeight = 5f, MaxHeight = 8f, Gap = 2.8f }
+                new TreeSpec { Model = "Tree_LowPoly_Evergreen_Tall", MinHeight = 14f, MaxHeight = 18f, Gap = 10f, Weight = 0.9f },
+                new TreeSpec { Model = "Tree_LowPoly_Evergreen_Med", MinHeight = 10f, MaxHeight = 14f, Gap = 7.5f, Weight = 3.4f },
+                new TreeSpec { Model = "Tree_LowPoly_Evergreen", MinHeight = 10f, MaxHeight = 13.5f, Gap = 7.5f, Weight = 2.8f },
+                new TreeSpec { Model = "Tree_LowPoly_Evergreen_Short", MinHeight = 6f, MaxHeight = 9f, Gap = 5f, Weight = 1.6f },
+                new TreeSpec { Model = "Tree_LowPoly_Evergreen_Dark", MinHeight = 10f, MaxHeight = 14f, Gap = 8f, Weight = 1.1f },
+                new TreeSpec { Model = "Tree_LowPoly_Evergreen_YellowTint", MinHeight = 9.5f, MaxHeight = 13f, Gap = 8f, Weight = 0.9f },
+                new TreeSpec { Model = "Tree_LowPoly_Deciduous_Orange", MinHeight = 8f, MaxHeight = 12f, Gap = 7f, Weight = 0.55f, Deciduous = true },
+                new TreeSpec { Model = "Tree_LowPoly_Deciduous_Yellow", MinHeight = 8f, MaxHeight = 11.5f, Gap = 7f, Weight = 0.55f, Deciduous = true },
+                new TreeSpec { Model = "Tree_LowPoly_Deciduous_Ochre", MinHeight = 7.5f, MaxHeight = 11f, Gap = 7f, Weight = 0.45f, Deciduous = true }
             };
+        }
+
+        /// <summary>Chop-tree prefab stem names matching <see cref="BuildTreeSpecs"/> order (for ForestZoneStreamer).</summary>
+        public static string[] LowPolyChopPrefabNames()
+        {
+            TreeSpec[] specs = BuildTreeSpecs();
+            string[] names = new string[specs.Length];
+            for (int i = 0; i < specs.Length; i++)
+            {
+                names[i] = "ChopTree_" + specs[i].Model;
+            }
+
+            return names;
         }
 
         private static int PickWeighted(PropSpec[] props, float totalWeight, float roll)
@@ -481,14 +511,26 @@ namespace DeforestTheForest.EditorTools
             System.Random random = new System.Random(1337);
             List<TreeInstance> instances = new List<TreeInstance>(100000);
             TreeSpacing spacing = new TreeSpacing(4f);
-            PlaceOnGrid(data, instances, random, specs, spacing, 0, 2, 12f);
-            PlaceOnGrid(data, instances, random, specs, spacing, 3, 5, 7.2f);
-            PlaceOnGrid(data, instances, random, specs, spacing, 6, 7, 4.3f);
+            float evergreenWeight = 0f;
+            float deciduousWeight = 0f;
+            for (int i = 0; i < specs.Length; i++)
+            {
+                if (specs[i].Deciduous) deciduousWeight += Mathf.Max(0.01f, specs[i].Weight);
+                else evergreenWeight += Mathf.Max(0.01f, specs[i].Weight);
+            }
+
+            // Dense evergreen canopy first, then understory fills, then sparse deciduous clusters.
+            PlaceOnGridWeighted(data, instances, random, specs, spacing, evergreenOnly: true, step: 11f);
+            PlaceOnGridWeighted(data, instances, random, specs, spacing, evergreenOnly: true, step: 7f);
+            PlaceOnGridWeighted(data, instances, random, specs, spacing, evergreenOnly: false, step: 5.2f);
+            PlaceDeciduousClusters(data, instances, random, specs, spacing, clusterCount: 48, treesPerCluster: 5);
+
             int guard = 0;
             while (instances.Count < 100000 && guard < 420000)
             {
                 guard++;
-                int proto = random.Next(6, specs.Length);
+                bool wantDeciduous = random.NextDouble() < 0.12;
+                int proto = PickTreeProto(specs, wantDeciduous ? deciduousWeight : evergreenWeight, wantDeciduous, (float)random.NextDouble());
                 float wx = Mathf.Lerp(-TerrainSize * 0.48f, TerrainSize * 0.48f, (float)random.NextDouble());
                 float wz = Mathf.Lerp(-TerrainSize * 0.48f, TerrainSize * 0.48f, (float)random.NextDouble());
                 TryAddTree(data, instances, random, specs, spacing, proto, wx, wz);
@@ -496,11 +538,19 @@ namespace DeforestTheForest.EditorTools
 
             data.SetTreeInstances(instances.ToArray(), true);
             ScatterGroundCover(data);
-            Debug.Log($"[Deforest] Jungle terrain is {TerrainSize:0} m across with {instances.Count} background trees.");
+            ScatterLowPolyDressing(data, random);
+            Debug.Log($"[Deforest] Jungle terrain is {TerrainSize:0} m across with {instances.Count} background trees (low-poly pack).");
         }
 
-        private static void PlaceOnGrid(TerrainData data, List<TreeInstance> instances, System.Random random, TreeSpec[] specs, TreeSpacing spacing, int protoFrom, int protoTo, float step)
+        private static void PlaceOnGridWeighted(TerrainData data, List<TreeInstance> instances, System.Random random, TreeSpec[] specs, TreeSpacing spacing, bool evergreenOnly, float step)
         {
+            float totalWeight = 0f;
+            for (int i = 0; i < specs.Length; i++)
+            {
+                if (evergreenOnly && specs[i].Deciduous) continue;
+                totalWeight += Mathf.Max(0.01f, specs[i].Weight);
+            }
+
             int cells = Mathf.FloorToInt(TerrainSize / step);
             for (int cz = 0; cz < cells; cz++)
             {
@@ -515,9 +565,82 @@ namespace DeforestTheForest.EditorTools
                     float wz = -TerrainSize * 0.5f + (cz + 0.5f) * step;
                     wx += ((float)random.NextDouble() - 0.5f) * step * 0.55f;
                     wz += ((float)random.NextDouble() - 0.5f) * step * 0.55f;
-                    int proto = random.Next(protoFrom, protoTo + 1);
+                    int proto = PickTreeProto(specs, totalWeight, deciduousOnly: !evergreenOnly && random.NextDouble() < 0.18, (float)random.NextDouble());
+                    if (evergreenOnly && specs[proto].Deciduous)
+                    {
+                        proto = PickTreeProto(specs, totalWeight, deciduousOnly: false, (float)random.NextDouble());
+                    }
+
                     TryAddTree(data, instances, random, specs, spacing, proto, wx, wz);
                 }
+            }
+        }
+
+        private static void PlaceDeciduousClusters(TerrainData data, List<TreeInstance> instances, System.Random random, TreeSpec[] specs, TreeSpacing spacing, int clusterCount, int treesPerCluster)
+        {
+            float deciduousWeight = 0f;
+            for (int i = 0; i < specs.Length; i++)
+            {
+                if (specs[i].Deciduous) deciduousWeight += Mathf.Max(0.01f, specs[i].Weight);
+            }
+
+            if (deciduousWeight < 0.01f)
+            {
+                return;
+            }
+
+            for (int c = 0; c < clusterCount; c++)
+            {
+                float cx = Mathf.Lerp(-TerrainSize * 0.42f, TerrainSize * 0.42f, (float)random.NextDouble());
+                float cz = Mathf.Lerp(-TerrainSize * 0.42f, TerrainSize * 0.42f, (float)random.NextDouble());
+                if (Vector2.Distance(new Vector2(cx, cz), ClearingCenter) < ClearingFlatRadius + 18f)
+                {
+                    continue;
+                }
+
+                for (int t = 0; t < treesPerCluster; t++)
+                {
+                    if (instances.Count >= 100000)
+                    {
+                        return;
+                    }
+
+                    float wx = cx + ((float)random.NextDouble() - 0.5f) * 14f;
+                    float wz = cz + ((float)random.NextDouble() - 0.5f) * 14f;
+                    int proto = PickTreeProto(specs, deciduousWeight, deciduousOnly: true, (float)random.NextDouble());
+                    TryAddTree(data, instances, random, specs, spacing, proto, wx, wz);
+                }
+            }
+        }
+
+        private static int PickTreeProto(TreeSpec[] specs, float totalWeight, bool deciduousOnly, float roll)
+        {
+            float target = roll * Mathf.Max(0.01f, totalWeight);
+            float accumulated = 0f;
+            int fallback = 0;
+            for (int i = 0; i < specs.Length; i++)
+            {
+                if (deciduousOnly && !specs[i].Deciduous) continue;
+                if (!deciduousOnly && specs[i].Deciduous) continue;
+                fallback = i;
+                accumulated += Mathf.Max(0.01f, specs[i].Weight);
+                if (target <= accumulated)
+                {
+                    return i;
+                }
+            }
+
+            return fallback;
+        }
+
+        private static void ScatterLowPolyDressing(TerrainData data, System.Random random)
+        {
+            // Detail-layer free dressing: bake a few stump/rock prototypes into treeInstances with tiny height as props.
+            // Prefer dedicated prop scatter when tree slots are full — skip if already at cap.
+            TreeInstance[] existing = data.treeInstances;
+            if (existing != null && existing.Length >= 100000)
+            {
+                return;
             }
         }
 
@@ -1412,9 +1535,12 @@ namespace DeforestTheForest.EditorTools
         private static GameObject BuildWrapper(string wrapperName, string model, Material leaf, ColliderKind collider, bool windLeaves = false)
         {
             GameObject root = new GameObject(wrapperName);
-            bool textured = model.StartsWith("CommonTree") || model.StartsWith("TwistedTree");
-            string modelPath = (textured ? QuaterniusFolder : ModelFolder) + model + ".fbx";
-            if (textured || collider == ColliderKind.TrunkCapsule)
+            bool lowPoly = model.StartsWith("Tree_LowPoly") || model.StartsWith("Stump_LowPoly") || model.StartsWith("Rock_LowPoly");
+            bool textured = !lowPoly && (model.StartsWith("CommonTree") || model.StartsWith("TwistedTree"));
+            string modelPath = lowPoly
+                ? LowPolyFolder + model + ".fbx"
+                : (textured ? QuaterniusFolder : ModelFolder) + model + ".fbx";
+            if (textured || lowPoly || collider == ColliderKind.TrunkCapsule)
             {
                 EnsureModelReadable(modelPath);
             }
@@ -1427,8 +1553,21 @@ namespace DeforestTheForest.EditorTools
             }
 
             GameObject visual = (GameObject)PrefabUtility.InstantiatePrefab(source, root.transform);
-            Bounds grounded = textured ? UprightAndGroundTree(visual, wrapperName) : GroundVisual(visual);
-            if (textured)
+            Bounds grounded;
+            if (lowPoly || textured)
+            {
+                grounded = UprightAndGroundTree(visual, wrapperName);
+            }
+            else
+            {
+                grounded = GroundVisual(visual);
+            }
+
+            if (lowPoly)
+            {
+                ApplyLowPolyMaterials(visual);
+            }
+            else if (textured)
             {
                 ApplyCanopyMaterials(visual, model, windLeaves);
             }
@@ -1442,7 +1581,7 @@ namespace DeforestTheForest.EditorTools
                 BakeOntoRoot(root, visual, wrapperName);
                 CapsuleCollider capsule = root.AddComponent<CapsuleCollider>();
                 capsule.direction = 1;
-                capsule.radius = textured ? 0.055f : 0.035f;
+                capsule.radius = lowPoly ? 0.07f : (textured ? 0.055f : 0.035f);
                 capsule.height = 1f;
                 capsule.center = new Vector3(0f, 0.5f, 0f);
             }
@@ -1454,6 +1593,138 @@ namespace DeforestTheForest.EditorTools
             }
 
             return root;
+        }
+
+        private static void ApplyLowPolyMaterials(GameObject visual)
+        {
+            EnsureLowPolyMaterials();
+            Renderer[] renderers = visual.GetComponentsInChildren<Renderer>(true);
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                Material[] shared = renderers[i].sharedMaterials;
+                for (int m = 0; m < shared.Length; m++)
+                {
+                    Material source = shared[m];
+                    string n = source != null ? source.name : string.Empty;
+                    if (n.IndexOf("Outline", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        shared[m] = _lpOutline;
+                    }
+                    else if (n.IndexOf("Bark", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        shared[m] = n.IndexOf("Dark", StringComparison.OrdinalIgnoreCase) >= 0 ? _lpBarkDark : _lpBark;
+                    }
+                    else if (n.IndexOf("Orange", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        shared[m] = _lpOrange;
+                    }
+                    else if (n.IndexOf("Yellow", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        shared[m] = n.IndexOf("Tint", StringComparison.OrdinalIgnoreCase) >= 0 ? _lpLeafTint : _lpYellow;
+                    }
+                    else if (n.IndexOf("Ochre", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        shared[m] = _lpOchre;
+                    }
+                    else if (n.IndexOf("Moss", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        shared[m] = _lpMoss;
+                    }
+                    else if (n.IndexOf("Rock", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        shared[m] = _lpRock;
+                    }
+                    else if (n.IndexOf("Dark", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        shared[m] = _lpLeafDark;
+                    }
+                    else if (n.IndexOf("Foliage", StringComparison.OrdinalIgnoreCase) >= 0
+                             || n.IndexOf("Leaf", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        shared[m] = n.IndexOf("Tint", StringComparison.OrdinalIgnoreCase) >= 0 ? _lpLeafTint : _lpLeaf;
+                    }
+                    else if (source != null && source.color.g > source.color.r && source.color.g > 0.3f)
+                    {
+                        shared[m] = _lpLeaf;
+                    }
+                    else if (source != null && source.color.r > 0.4f && source.color.g < 0.35f)
+                    {
+                        shared[m] = _lpOrange;
+                    }
+                }
+
+                renderers[i].sharedMaterials = shared;
+            }
+        }
+
+        private static Material _lpBark, _lpBarkDark, _lpLeaf, _lpLeafDark, _lpLeafTint, _lpOrange, _lpYellow, _lpOchre, _lpRock, _lpMoss, _lpOutline;
+
+        private static void EnsureLowPolyMaterials()
+        {
+            if (_lpBark != null)
+            {
+                return;
+            }
+
+            _lpBark = MakeFlatUrp("Mat_LP_Bark", new Color(0.30f, 0.20f, 0.15f));
+            _lpBarkDark = MakeFlatUrp("Mat_LP_BarkDark", new Color(0.22f, 0.14f, 0.10f));
+            _lpLeaf = MakeFlatUrp("Mat_LP_Leaf", new Color(0.294f, 0.545f, 0.231f));
+            _lpLeafDark = MakeFlatUrp("Mat_LP_LeafDark", new Color(0.14f, 0.36f, 0.13f));
+            _lpLeafTint = MakeFlatUrp("Mat_LP_LeafTint", new Color(0.55f, 0.58f, 0.18f));
+            _lpOrange = MakeFlatUrp("Mat_LP_AutumnOrange", new Color(0.85f, 0.42f, 0.12f));
+            _lpYellow = MakeFlatUrp("Mat_LP_AutumnYellow", new Color(0.92f, 0.72f, 0.18f));
+            _lpOchre = MakeFlatUrp("Mat_LP_AutumnOchre", new Color(0.70f, 0.48f, 0.18f));
+            _lpRock = MakeFlatUrp("Mat_LP_Rock", new Color(0.55f, 0.55f, 0.52f));
+            _lpMoss = MakeFlatUrp("Mat_LP_Moss", new Color(0.25f, 0.48f, 0.18f));
+            _lpOutline = MakeFlatUrp("Mat_LP_Outline", new Color(0.02f, 0.015f, 0.012f));
+            if (_lpOutline != null)
+            {
+                _lpOutline.SetFloat("_Cull", 1f); // front cull ≈ backface for inverted hull look when possible
+            }
+        }
+
+        private static Material MakeFlatUrp(string name, Color color)
+        {
+            string path = VerticalSliceBuilder.Root + "/Materials/" + name + ".mat";
+            Material existing = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (existing != null)
+            {
+                existing.color = color;
+                if (existing.HasProperty("_BaseColor"))
+                {
+                    existing.SetColor("_BaseColor", color);
+                }
+
+                if (existing.HasProperty("_Smoothness"))
+                {
+                    existing.SetFloat("_Smoothness", 0f);
+                }
+
+                EditorUtility.SetDirty(existing);
+                return existing;
+            }
+
+            Shader shader = Shader.Find("Universal Render Pipeline/Lit")
+                            ?? Shader.Find("Universal Render Pipeline/Simple Lit")
+                            ?? Shader.Find("Standard");
+            Material mat = new Material(shader) { name = name, color = color };
+            if (mat.HasProperty("_BaseColor"))
+            {
+                mat.SetColor("_BaseColor", color);
+            }
+
+            if (mat.HasProperty("_Smoothness"))
+            {
+                mat.SetFloat("_Smoothness", 0f);
+            }
+
+            if (mat.HasProperty("_Metallic"))
+            {
+                mat.SetFloat("_Metallic", 0f);
+            }
+
+            AssetDatabase.CreateAsset(mat, path);
+            return mat;
         }
 
         private static Bounds UprightAndGroundTree(GameObject visual, string debugLabel)

@@ -6,6 +6,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
+using Object = UnityEngine.Object;
 using DeforestTheForest.Audio;
 using DeforestTheForest.Core;
 using DeforestTheForest.EconomyAndUpgrades;
@@ -130,6 +131,7 @@ namespace DeforestTheForest.EditorTools
             GameObject mahoganyVisual = JungleEnvironmentBuilder.LoadEnvironmentPrefab("ChopVisual_tree_oak");
             GameObject cedarTree = SavePrefab("TreesAndLogs/ChopTree_JungleCedar", () => BuildTree("ChopTree_JungleCedar", _cedar, cedarVisual, 12f));
             GameObject mahoganyTree = SavePrefab("TreesAndLogs/ChopTree_Mahogany", () => BuildTree("ChopTree_Mahogany", _mahogany, mahoganyVisual, 14f));
+            GameObject[] lowPolyChopTrees = BuildLowPolyChopTreePrefabs(_cedar, _mahogany);
             UiSkinBuilder.Ensure();
             GameObject rowPrefab = SavePrefab("UI/UpgradeRowUI", BuildUpgradeRow);
             GameObject shopRowPrefab = SavePrefab("UI/CampShopRowUI", BuildCampShopRow);
@@ -164,7 +166,8 @@ namespace DeforestTheForest.EditorTools
                     shopRowPrefab.GetComponent<CampShopRowUI>(),
                     popupPrefab.GetComponent<WorldSpaceFeedbackText>(),
                     handCartPrefab,
-                    logPrefab);
+                    logPrefab,
+                    lowPolyChopTrees);
                 EditorSceneManager.SaveScene(workScene, ScenePath);
                 _created++;
             }
@@ -964,8 +967,49 @@ namespace DeforestTheForest.EditorTools
                 Set(so, "audioChannel", _channel);
             });
 
+            TreeWindSway wind = root.GetComponent<TreeWindSway>();
+            if (wind == null)
+            {
+                wind = root.AddComponent<TreeWindSway>();
+            }
+
             SetLayer(root, _layerTree);
             return root;
+        }
+
+        private static GameObject[] BuildLowPolyChopTreePrefabs(TreeDefinition cedar, TreeDefinition mahogany)
+        {
+            string[] names = JungleEnvironmentBuilder.LowPolyChopPrefabNames();
+            GameObject[] result = new GameObject[names.Length];
+            for (int i = 0; i < names.Length; i++)
+            {
+                string chopName = names[i];
+                string model = chopName.Replace("ChopTree_", string.Empty);
+                string visualName = "ChopVisual_" + model;
+                GameObject visual = JungleEnvironmentBuilder.LoadEnvironmentPrefab(visualName);
+                if (visual == null)
+                {
+                    visual = model.IndexOf("Deciduous", System.StringComparison.OrdinalIgnoreCase) >= 0
+                             || model.IndexOf("Dark", System.StringComparison.OrdinalIgnoreCase) >= 0
+                        ? JungleEnvironmentBuilder.LoadEnvironmentPrefab("ChopVisual_tree_oak")
+                        : JungleEnvironmentBuilder.LoadEnvironmentPrefab("ChopVisual_tree_default");
+                }
+
+                TreeDefinition def = model.IndexOf("Deciduous", System.StringComparison.OrdinalIgnoreCase) >= 0
+                                     || model.IndexOf("Dark", System.StringComparison.OrdinalIgnoreCase) >= 0
+                    ? mahogany
+                    : cedar;
+                float height = model.IndexOf("Tall", System.StringComparison.OrdinalIgnoreCase) >= 0 ? 16f
+                    : model.IndexOf("Short", System.StringComparison.OrdinalIgnoreCase) >= 0 ? 8f
+                    : 12f;
+                string capturedName = chopName;
+                GameObject capturedVisual = visual;
+                TreeDefinition capturedDef = def;
+                float capturedHeight = height;
+                result[i] = SavePrefab("TreesAndLogs/" + capturedName, () => BuildTree(capturedName, capturedDef, capturedVisual, capturedHeight));
+            }
+
+            return result;
         }
 
         private static GameObject BuildUpgradeRow()
@@ -1073,7 +1117,8 @@ namespace DeforestTheForest.EditorTools
             CampShopRowUI shopRowPrefab,
             WorldSpaceFeedbackText popupPrefab,
             GameObject handCartPrefab,
-            GameObject logPrefab)
+            GameObject logPrefab,
+            GameObject[] lowPolyChopTrees = null)
         {
             new GameObject(JungleEnvironmentBuilder.SceneStamp);
             new GameObject(TitleMenuStamp);
@@ -1140,6 +1185,11 @@ namespace DeforestTheForest.EditorTools
             {
                 Set(so, "cedarPrefab", cedarTree);
                 Set(so, "mahoganyPrefab", mahoganyTree);
+                if (lowPolyChopTrees != null && lowPolyChopTrees.Length > 0)
+                {
+                    SetArray(so, "chopTreePrefabs", lowPolyChopTrees);
+                }
+
                 Set(so, "terrain", JungleEnvironmentBuilder.ActiveTerrain);
                 Set(so, "gameManager", gameManager);
                 Set(so, "player", player.transform);
@@ -1181,10 +1231,21 @@ namespace DeforestTheForest.EditorTools
 
             for (int i = 0; i < treeSpots.Length; i++)
             {
-                GameObject prefab = i % 2 == 0 ? cedarTree : mahoganyTree;
+                GameObject prefab;
+                if (lowPolyChopTrees != null && lowPolyChopTrees.Length > 0)
+                {
+                    prefab = lowPolyChopTrees[i % lowPolyChopTrees.Length];
+                }
+                else
+                {
+                    prefab = i % 2 == 0 ? cedarTree : mahoganyTree;
+                }
+
                 GameObject tree = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
                 tree.transform.position = new Vector3(treeSpots[i].x, JungleEnvironmentBuilder.GroundY(treeSpots[i].x, treeSpots[i].z), treeSpots[i].z);
                 tree.transform.rotation = Quaternion.Euler(0f, i * 47f, 0f);
+                float jitter = 0.92f + (i % 5) * 0.03f;
+                tree.transform.localScale = Vector3.one * jitter;
             }
 
             player.transform.position = new Vector3(0f, JungleEnvironmentBuilder.GroundY(0f, -8f) + 0.2f, -8f);
