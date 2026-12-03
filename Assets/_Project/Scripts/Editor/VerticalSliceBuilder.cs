@@ -26,6 +26,11 @@ namespace DeforestTheForest.EditorTools
         internal const string Root = "Assets/_Project";
         private const string ScenePath = Root + "/Scenes/VerticalSlice.unity";
         private const string TagManagerPath = "ProjectSettings/TagManager.asset";
+        /// <summary>
+        /// Empty GameObject marker. Bump when RainforestIntro title-menu wiring changes so
+        /// existing VerticalSlice scenes rebuild and re-stamp Continue / New Game / Load refs.
+        /// </summary>
+        private const string TitleMenuStamp = "TitleMenu_v1";
         private const int FirstUserLayer = 8;
         private const int MaxLayers = 32;
 
@@ -133,9 +138,15 @@ namespace DeforestTheForest.EditorTools
             if (!needsScene)
             {
                 EditorSceneManager.OpenScene(ScenePath);
-                if (GameObject.Find(JungleEnvironmentBuilder.SceneStamp) == null)
+                bool missingJungle = GameObject.Find(JungleEnvironmentBuilder.SceneStamp) == null;
+                bool missingTitleMenu = GameObject.Find(TitleMenuStamp) == null;
+                bool missingTitleRefs = TitleMenuRefsMissing();
+                if (missingJungle || missingTitleMenu || missingTitleRefs)
                 {
-                    Debug.Log("[Deforest] Rebuilding VerticalSlice so the terrain, grounded trees and undergrowth match the current builder.");
+                    string reason = missingJungle
+                        ? "the terrain, grounded trees and undergrowth"
+                        : "RainforestIntro Continue / New Game / Load button refs";
+                    Debug.Log($"[Deforest] Rebuilding VerticalSlice so {reason} match the current builder.");
                     workScene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
                     AssetDatabase.DeleteAsset(ScenePath);
                     needsScene = true;
@@ -166,6 +177,27 @@ namespace DeforestTheForest.EditorTools
 
             Debug.Log($"[Deforest] Vertical slice ready: {_created} new item(s) created. Environment prefabs, chop-tree prefabs and JungleTerrainData were refreshed. Open {ScenePath} and press Play. " +
                       "To revert, delete Assets/_Project/{Data,Materials,Prefabs,Scenes} (the Art folder holds the imported third-party models and textures) and the five layers; asset creation is not covered by Ctrl+Z.");
+        }
+
+        /// <summary>
+        /// True when the open VerticalSlice has no RainforestIntro, or Continue / New Game / Load
+        /// button refs are unset (legacy PlayButton-era scenes after the multi-slot menu landed).
+        /// </summary>
+        private static bool TitleMenuRefsMissing()
+        {
+            RainforestIntro intro = Object.FindFirstObjectByType<RainforestIntro>();
+            if (intro == null)
+            {
+                return true;
+            }
+
+            SerializedObject so = new SerializedObject(intro);
+            SerializedProperty continueButton = so.FindProperty("continueButton");
+            SerializedProperty newGameButton = so.FindProperty("newGameButton");
+            SerializedProperty loadGameButton = so.FindProperty("loadGameButton");
+            return continueButton == null || continueButton.objectReferenceValue == null
+                || newGameButton == null || newGameButton.objectReferenceValue == null
+                || loadGameButton == null || loadGameButton.objectReferenceValue == null;
         }
 
         private static void EnsureFolders()
@@ -956,6 +988,7 @@ namespace DeforestTheForest.EditorTools
             GameObject handCartPrefab)
         {
             new GameObject(JungleEnvironmentBuilder.SceneStamp);
+            new GameObject(TitleMenuStamp);
             JungleEnvironmentBuilder.BuildTerrain();
 
             GameObject sun = new GameObject("Directional Light");
@@ -2065,6 +2098,12 @@ namespace DeforestTheForest.EditorTools
                 Set(so, "juiceParent", cashCard.rectTransform);
             });
 
+            // Stamp every RainforestIntro scene field the multi-slot title menu needs.
+            // Primary CTA fields: continueButton, continueButtonLabel, newGameButton, loadGameButton,
+            // playButtonRect (Continue), quitButton, menuRoot, gameplayGroup.
+            // Also: playerController, saveSystem, cameraRestParent, viewCamera, terrain,
+            // slotModalRoot/Title/Close + slotActionButtons/TitleTexts/MetaTexts/ActionLabels/DeleteButtons,
+            // confirmBarRoot/Text/Yes/No, flyDuration.
             RainforestIntro intro = canvasObject.AddComponent<RainforestIntro>();
             Apply(intro, so =>
             {
