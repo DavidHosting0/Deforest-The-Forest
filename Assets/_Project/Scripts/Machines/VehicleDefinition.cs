@@ -4,6 +4,13 @@ using DeforestTheForest.Core;
 
 namespace DeforestTheForest.Machines
 {
+    /// <summary>Garage / catalog role for logging vehicles.</summary>
+    public enum VehicleRole
+    {
+        Transport = 0,
+        TreeFell = 1
+    }
+
     /// <summary>
     /// Data-driven logging vehicle. Purchase cost uses the shared 1.45 vehicles/machines/bays growth factor.
     /// </summary>
@@ -16,6 +23,7 @@ namespace DeforestTheForest.Machines
         [TextArea(2, 4)]
         [SerializeField] private string description = "Entry-level logging truck that hauls raw logs back to the depot.";
         [SerializeField] private Sprite icon;
+        [SerializeField] private VehicleRole role = VehicleRole.Transport;
 
         [Header("Continuous Scaling (No Prestige)")]
         [SerializeField] private double basePurchaseCost = 100d;
@@ -43,6 +51,7 @@ namespace DeforestTheForest.Machines
         public string DisplayName => displayName;
         public string Description => description;
         public Sprite Icon => icon;
+        public VehicleRole Role => role;
         public double BasePurchaseCost => basePurchaseCost;
         public double CostGrowthFactor => costGrowthFactor;
         public float WorkDurationSeconds => workDurationSeconds;
@@ -58,7 +67,7 @@ namespace DeforestTheForest.Machines
             return Math.Ceiling(ProgressionFormulas.GetScaledCost(basePurchaseCost, costGrowthFactor, Math.Max(0, ownedCount)));
         }
 
-        /// <summary>Applies a catalog vehicle seed (Pickup → Mega Saw-Crawler).</summary>
+        /// <summary>Applies a catalog vehicle seed (Hand Cart → Mega Saw-Crawler).</summary>
         public void ApplySeed(
             string id,
             string name,
@@ -68,11 +77,13 @@ namespace DeforestTheForest.Machines
             float unloadSeconds,
             int capacity,
             float speed,
-            bool drivenByPlayer = false)
+            bool drivenByPlayer = false,
+            VehicleRole vehicleRole = VehicleRole.Transport)
         {
             vehicleId = id;
             displayName = name;
             description = seedDescription;
+            role = vehicleRole;
             basePurchaseCost = purchaseCost;
             costGrowthFactor = ProgressionFormulas.VehicleMachineBayGrowthFactor;
             workDurationSeconds = workSeconds;

@@ -9,7 +9,7 @@ using DeforestTheForest.Player;
 namespace DeforestTheForest.UI
 {
     /// <summary>
-    /// Camp shop panel opened from the world-space <see cref="CampShop"/> terminal ([E]).
+    /// Shared offer-shop panel opened from world-space <see cref="CampShop"/> or <see cref="Garage"/> ([E]).
     /// Mirrors UpgradeMenuUI patterns: locks look/move, lists buy rows, formats costs with NumberFormatter.
     /// </summary>
     public class CampShopUI : MonoBehaviour, ICampShopUi
@@ -33,7 +33,7 @@ namespace DeforestTheForest.UI
 
         private readonly List<CampShopRowUI> _spawnedRows = new List<CampShopRowUI>();
         private bool _isOpen;
-        private CampShop _activeShop;
+        private IOfferShop _activeShop;
         private float _balancePunch;
         private float _balanceFlash;
         private Color _balanceBaseColor = UiJuice.Gold;
@@ -113,7 +113,7 @@ namespace DeforestTheForest.UI
             }
         }
 
-        public void OpenFromShop(CampShop shop)
+        public void OpenFromShop(IOfferShop shop)
         {
             if (shop == null || !GameplayLive)
             {
@@ -124,7 +124,11 @@ namespace DeforestTheForest.UI
             {
                 UnbindShopEvents(_activeShop);
                 _activeShop = shop;
-                campShop = shop;
+                if (shop is CampShop concreteCamp)
+                {
+                    campShop = concreteCamp;
+                }
+
                 BindShopEvents(_activeShop);
                 BuildRows(_activeShop);
             }
@@ -171,7 +175,7 @@ namespace DeforestTheForest.UI
             {
                 if (titleText != null)
                 {
-                    titleText.text = "Camp Shop";
+                    titleText.text = _activeShop != null ? _activeShop.ShopTitle : "Camp Shop";
                 }
 
                 RefreshAll();
@@ -182,7 +186,7 @@ namespace DeforestTheForest.UI
             }
         }
 
-        private void BindShopEvents(CampShop shop)
+        private void BindShopEvents(IOfferShop shop)
         {
             if (shop != null)
             {
@@ -190,7 +194,7 @@ namespace DeforestTheForest.UI
             }
         }
 
-        private void UnbindShopEvents(CampShop shop)
+        private void UnbindShopEvents(IOfferShop shop)
         {
             if (shop != null)
             {
@@ -198,7 +202,7 @@ namespace DeforestTheForest.UI
             }
         }
 
-        private void BuildRows(CampShop shop)
+        private void BuildRows(IOfferShop shop)
         {
             for (int i = 0; i < _spawnedRows.Count; i++)
             {

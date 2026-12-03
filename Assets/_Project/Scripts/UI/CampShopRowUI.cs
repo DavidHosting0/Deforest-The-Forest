@@ -3,6 +3,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using DeforestTheForest.Core;
 using DeforestTheForest.EconomyAndUpgrades;
+using DeforestTheForest.Machines;
 
 namespace DeforestTheForest.UI
 {
@@ -17,7 +18,7 @@ namespace DeforestTheForest.UI
         [SerializeField] private Button buyButton;
 
         private ShopOfferDefinition _offer;
-        private CampShop _shop;
+        private IOfferShop _shop;
         private float _punch;
         private Vector3 _baseScale = Vector3.one;
 
@@ -57,7 +58,7 @@ namespace DeforestTheForest.UI
             }
         }
 
-        public void Bind(ShopOfferDefinition offer, CampShop shop)
+        public void Bind(ShopOfferDefinition offer, IOfferShop shop)
         {
             _offer = offer;
             _shop = shop;
@@ -105,11 +106,17 @@ namespace DeforestTheForest.UI
             {
                 if (soldOut)
                 {
-                    statusText.text = _offer.OfferKind == ShopOfferKind.Tool ? "Owned" : "Owned";
+                    statusText.text = "Owned";
                 }
                 else if (_offer.MaxPurchases > 1)
                 {
                     statusText.text = $"Owned {owned}/{_offer.MaxPurchases}";
+                }
+                else if (_offer.OfferKind == ShopOfferKind.Vehicle && _offer.UnlockVehicle != null)
+                {
+                    statusText.text = _offer.UnlockVehicle.Role == VehicleRole.TreeFell
+                        ? "Tree-Fell"
+                        : "Transport";
                 }
                 else
                 {
