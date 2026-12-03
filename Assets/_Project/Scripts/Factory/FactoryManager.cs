@@ -9,7 +9,7 @@ namespace DeForest.Factory
 {
     /// <summary>
     /// Owns industry unlock, machine/belt registries, simulation ticks, auto-sell, and save hooks.
-    /// Unlock watches <see cref="ForestZoneStreamer.LogsBuckled"/> (raw logs produced).
+    /// Unlock watches <see cref="SellZone.LogStemsDeposited"/> (raw logs sold / deposited at the sell wagon).
     /// Currency & resource IO goes through <see cref="GameManager"/> doubles/events.
     /// </summary>
     public class FactoryManager : MonoBehaviour
@@ -21,6 +21,8 @@ namespace DeForest.Factory
 
         [Header("References")]
         [SerializeField] private GameManager gameManager;
+        [SerializeField] private SellZone sellZone;
+        [Tooltip("Optional legacy ref; industry unlock no longer uses LogsBuckled (sold/deposited stems count instead).")]
         [SerializeField] private ForestZoneStreamer forestZones;
         [SerializeField] private SaveSystem saveSystem;
         [SerializeField] private Transform machineRoot;
@@ -81,10 +83,7 @@ namespace DeForest.Factory
 
         private void OnEnable()
         {
-            if (forestZones != null)
-            {
-                forestZones.OnProgressChanged += HandleForestProgress;
-            }
+            BindSellZoneListener();
 
             if (saveSystem != null)
             {
@@ -94,10 +93,7 @@ namespace DeForest.Factory
 
         private void OnDisable()
         {
-            if (forestZones != null)
-            {
-                forestZones.OnProgressChanged -= HandleForestProgress;
-            }
+            UnbindSellZoneListener();
 
             if (saveSystem != null)
             {
@@ -107,6 +103,8 @@ namespace DeForest.Factory
 
         private void Start()
         {
+            // SellZone may enable after FactoryManager — re-resolve and bind before first progress refresh.
+            BindSellZoneListener();
             RefreshLogProgress(forceEvent: true);
             TryLoadFromSaveSystem();
         }
@@ -142,10 +140,12 @@ namespace DeForest.Factory
 
         public void SetReferences(GameManager gm, ForestZoneStreamer forest, SaveSystem save)
         {
-            if (forestZones != null)
-            {
-                forestZones.OnProgressChanged -= HandleForestProgress;
-            }
+            SetReferences(gm, forest, save, sellZone);
+        }
+
+        public void SetReferences(GameManager gm, ForestZoneStreamer forest, SaveSystem save, SellZone zone)
+        {
+            UnbindSellZoneListener();
 
             if (saveSystem != null)
             {
@@ -155,13 +155,11 @@ namespace DeForest.Factory
             gameManager = gm;
             forestZones = forest;
             saveSystem = save;
+            sellZone = zone;
 
             if (isActiveAndEnabled)
             {
-                if (forestZones != null)
-                {
-                    forestZones.OnProgressChanged += HandleForestProgress;
-                }
+                BindSellZoneListener();
 
                 if (saveSystem != null)
                 {
@@ -727,29 +725,19 @@ namespace DeForest.Factory
             _ownedBeltCounts.Clear();
         }
 
-        private void HandleForestProgress(int felled, int logs, string notice)
+        private void HandleLogStemDeposited(int totalDeposited)
         {
-            _trackedLogs = Math.Max(_trackedLogs, logs);
+            _trackedLogs = Math.Max(_trackedLogs, totalDeposited);
             EvaluateUnlock();
             OnUnlockProgressChanged?.Invoke(_trackedLogs, UnlockRequiredLogs);
         }
 
         private void RefreshLogProgress(bool forceEvent)
         {
-            if (forestZones != null)
+            ResolveSellZone();
+            if (sellZone != null)
             {
-                _trackedLogs = Math.Max(_trackedLogs, forestZones.LogsBuckled);
-            }
-
-            // Also count GameManager raw_log stock + any previously tracked lifetime.
-            if (gameManager != null)
-            {
-                int inventoryLogs = (int)Math.Floor(gameManager.GetResource(FactoryItemIds.RawLog));
-                // Inventory alone should not unlock; it only pads progress display when forest is missing.
-                if (forestZones == null)
-                {
-                    _trackedLogs = Math.Max(_trackedLogs, inventoryLogs);
-                }
+                _trackedLogs = Math.Max(_trackedLogs, sellZone.LogStemsDeposited);
             }
 
             EvaluateUnlock();
@@ -757,6 +745,36 @@ namespace DeForest.Factory
             {
                 OnUnlockProgressChanged?.Invoke(_trackedLogs, UnlockRequiredLogs);
             }
+        }
+
+        private void ResolveSellZone()
+        {
+            if (sellZone == null)
+            {
+                sellZone = FindFirstObjectByType<SellZone>();
+            }
+        }
+
+        private void BindSellZoneListener()
+        {
+            ResolveSellZone();
+            if (sellZone == null)
+            {
+                return;
+            }
+
+            sellZone.OnLogStemDeposited -= HandleLogStemDeposited;
+            sellZone.OnLogStemDeposited += HandleLogStemDeposited;
+        }
+
+        private void UnbindSellZoneListener()
+        {
+            if (sellZone == null)
+            {
+                return;
+            }
+
+            sellZone.OnLogStemDeposited -= HandleLogStemDeposited;
         }
 
         private void EvaluateUnlock()
