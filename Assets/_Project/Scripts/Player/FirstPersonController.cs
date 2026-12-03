@@ -114,6 +114,16 @@ namespace DeforestTheForest.Player
             _externalSpeedMultiplier = Mathf.Clamp(multiplier, 0.35f, 1.5f);
         }
 
+        /// <summary>Resets FPS pitch (used when boarding so the view looks down the hood).</summary>
+        public void SetLookPitch(float pitchDegrees)
+        {
+            _pitch = Mathf.Clamp(pitchDegrees, minPitch, maxPitch);
+            if (cameraPivot != null)
+            {
+                cameraPivot.localRotation = Quaternion.Euler(_pitch, 0f, 0f);
+            }
+        }
+
         /// <summary>
         /// Suppresses walk/sprint/jump while keeping mouse look (boarded vehicles).
         /// Also toggles the CharacterController so parenting onto a seat is safe.

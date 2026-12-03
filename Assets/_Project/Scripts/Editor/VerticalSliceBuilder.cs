@@ -584,14 +584,30 @@ namespace DeforestTheForest.EditorTools
             GameObject root = new GameObject(prefabName);
             VehicleVisualFactory.BuildInto(root, seed.VehicleId);
 
+            Bounds visualBounds = ComputeRendererBounds(root.transform);
+            Vector3 hitSize = visualBounds.size;
+            if (hitSize.sqrMagnitude < 0.01f)
+            {
+                hitSize = new Vector3(1.8f, 1.4f, 3.2f);
+            }
+
+            hitSize.x = Mathf.Max(1.4f, hitSize.x * 0.92f);
+            hitSize.y = Mathf.Max(1.0f, hitSize.y * 0.85f);
+            hitSize.z = Mathf.Max(2.4f, hitSize.z * 0.92f);
+            Vector3 hitCenter = visualBounds.center - root.transform.position;
+            if (visualBounds.size.sqrMagnitude < 0.01f)
+            {
+                hitCenter = new Vector3(0f, hitSize.y * 0.5f, 0f);
+            }
+
             BoxCollider hit = root.AddComponent<BoxCollider>();
-            hit.center = new Vector3(0f, 0.7f, 0f);
-            hit.size = new Vector3(1.8f, 1.4f, 3.2f);
+            hit.center = hitCenter;
+            hit.size = hitSize;
 
             BoxCollider dump = root.AddComponent<BoxCollider>();
             dump.isTrigger = true;
-            dump.center = new Vector3(0f, 0.5f, 0f);
-            dump.size = new Vector3(2.0f, 1.2f, 3.4f);
+            dump.center = hitCenter;
+            dump.size = hitSize + new Vector3(0.25f, 0.15f, 0.3f);
 
             Rigidbody body = root.AddComponent<Rigidbody>();
             body.isKinematic = true;
@@ -1353,46 +1369,161 @@ namespace DeforestTheForest.EditorTools
 
         private static SellZone BuildSellZone(EconomyManager economy, UpgradeManager upgrades)
         {
-            // SellZone functions remapped onto Blender sell booth — old Prim wagon mesh removed.
-            GameObject zone = JungleEnvironmentBuilder.SpawnShopBuilding(
-                "Shop_SellBooth_LowPoly",
-                "SellZone",
-                JungleEnvironmentBuilder.ShopSellBoothXz);
-            if (zone == null)
-            {
-                zone = new GameObject("SellZone");
-                float x = JungleEnvironmentBuilder.ShopSellBoothXz.x;
-                float z = JungleEnvironmentBuilder.ShopSellBoothXz.z;
-                zone.transform.position = new Vector3(x, JungleEnvironmentBuilder.GroundY(x, z), z);
-            }
+            // Madajo timber sell wagon — clear log-sell visual. Do NOT spawn Shop_SellBooth_LowPoly
+            // (empty yellow/red stall reads as an unused shop with no seller).
+            float wagonX = JungleEnvironmentBuilder.ShopSellWagonXz.x;
+            float wagonZ = JungleEnvironmentBuilder.ShopSellWagonXz.z;
+            GameObject zone = new GameObject("SellZone");
+            zone.transform.position = new Vector3(wagonX, JungleEnvironmentBuilder.GroundY(wagonX, wagonZ), wagonZ);
+            FaceTowardClearing(zone.transform);
 
-            // Deposit pad in front of the booth (toward clearing / +Z after FaceTowardClearing).
-            const float padLen = 3.4f;
-            const float padWid = 2.6f;
-            const float padY = 0.08f;
-            const float padZ = 2.1f;
+            Material plankMat = GetMaterial("Mat_WagonPlanks", new Color(0.74f, 0.56f, 0.36f));
+            ApplySurfaceTexture(plankMat,
+                "Assets/_Project/Art/Textures/Bark/Bark012_1K-JPG_Color.jpg",
+                "Assets/_Project/Art/Textures/Bark/Bark012_1K-JPG_NormalGL.jpg",
+                new Vector2(1.6f, 1.0f), 0.16f);
 
-            BoxCollider trigger = zone.GetComponent<BoxCollider>();
-            if (trigger == null)
-            {
-                trigger = zone.AddComponent<BoxCollider>();
-            }
+            Material timberMat = GetMaterial("Mat_WagonTimberDark", new Color(0.46f, 0.31f, 0.19f));
+            ApplySurfaceTexture(timberMat,
+                "Assets/_Project/Art/Textures/Bark/Bark012_1K-JPG_Color.jpg",
+                "Assets/_Project/Art/Textures/Bark/Bark012_1K-JPG_NormalGL.jpg",
+                new Vector2(1.2f, 1.2f), 0.14f);
 
+            Material ironMat = GetMaterial("Mat_WagonIron", new Color(0.24f, 0.25f, 0.27f));
+            ApplySurfaceTexture(ironMat,
+                "Assets/_Project/Art/Textures/Ground/Rock030_1K-JPG_Color.jpg",
+                "Assets/_Project/Art/Textures/Ground/Rock030_1K-JPG_NormalGL.jpg",
+                new Vector2(2f, 2f), 0.44f);
+            ironMat.SetFloat("_Metallic", 0.72f);
+
+            Material brassMat = GetMaterial("Mat_WagonBrass", new Color(0.86f, 0.66f, 0.24f));
+            brassMat.SetFloat("_Metallic", 0.68f);
+            brassMat.SetFloat("_Glossiness", 0.55f);
+
+            const float bedLen = 3.6f;
+            const float bedWid = 2.3f;
+            const float deckTopY = 0.76f;
+            const float wheelRadius = 0.52f;
+
+            BoxCollider trigger = zone.AddComponent<BoxCollider>();
             trigger.isTrigger = true;
-            trigger.size = new Vector3(padWid + 0.2f, 1.5f, padLen + 0.2f);
-            trigger.center = new Vector3(0f, 0.85f, padZ);
+            trigger.size = new Vector3(bedWid + 0.12f, 1.45f, bedLen + 0.12f);
+            trigger.center = new Vector3(0f, deckTopY + 0.68f, 0f);
 
-            Transform cols = Child("SellDepositColliders", zone.transform, Vector3.zero);
-            AddBoxCollider("FloorCollider", cols, new Vector3(0f, padY, padZ), new Vector3(padWid, 0.16f, padLen));
-            AddBoxCollider("LeftRail", cols, new Vector3(-padWid * 0.5f + 0.06f, 0.45f, padZ), new Vector3(0.12f, 0.7f, padLen));
-            AddBoxCollider("RightRail", cols, new Vector3(padWid * 0.5f - 0.06f, 0.45f, padZ), new Vector3(0.12f, 0.7f, padLen));
-            AddBoxCollider("BackStop", cols, new Vector3(0f, 0.45f, padZ + padLen * 0.5f - 0.06f), new Vector3(padWid, 0.7f, 0.12f));
+            Transform visuals = Child("WagonVisuals", zone.transform, Vector3.zero);
+
+            Prim(PrimitiveType.Cube, "StringerL", visuals, new Vector3(-0.74f, deckTopY - 0.14f, 0f), new Vector3(0.14f, 0.14f, bedLen - 0.12f), timberMat, false);
+            Prim(PrimitiveType.Cube, "StringerR", visuals, new Vector3(0.74f, deckTopY - 0.14f, 0f), new Vector3(0.14f, 0.14f, bedLen - 0.12f), timberMat, false);
+            float[] bolsterZs = { -1.15f, 0f, 1.15f };
+            for (int i = 0; i < bolsterZs.Length; i++)
+            {
+                Prim(PrimitiveType.Cube, $"Bolster_{i}", visuals, new Vector3(0f, deckTopY - 0.12f, bolsterZs[i]), new Vector3(bedWid - 0.08f, 0.12f, 0.14f), timberMat, false);
+            }
+
+            const int plankCount = 8;
+            float plankW = (bedWid - 0.14f) / plankCount;
+            for (int i = 0; i < plankCount; i++)
+            {
+                float px = -bedWid * 0.5f + 0.07f + plankW * (i + 0.5f);
+                Prim(PrimitiveType.Cube, $"DeckPlank_{i}", visuals, new Vector3(px, deckTopY - 0.035f, 0f), new Vector3(plankW - 0.018f, 0.07f, bedLen), plankMat, false);
+            }
+
+            float halfW = bedWid * 0.5f;
+            float halfL = bedLen * 0.5f;
+            float[] postZs = { -halfL + 0.07f, 0f, halfL - 0.07f };
+            float sideRailH = 0.62f;
+
+            for (int side = -1; side <= 1; side += 2)
+            {
+                string tag = side < 0 ? "L" : "R";
+                float postX = side * (halfW - 0.055f);
+
+                for (int p = 0; p < postZs.Length; p++)
+                {
+                    Prim(PrimitiveType.Cube, $"Post_{tag}_{p}", visuals, new Vector3(postX, deckTopY + sideRailH * 0.5f - 0.04f, postZs[p]), new Vector3(0.11f, sideRailH + 0.14f, 0.11f), timberMat, false);
+                }
+
+                Prim(PrimitiveType.Cube, $"SideSlatLow_{tag}", visuals, new Vector3(side * (halfW - 0.02f), deckTopY + 0.20f, 0f), new Vector3(0.06f, 0.18f, bedLen), plankMat, false);
+                Prim(PrimitiveType.Cube, $"SideSlatHigh_{tag}", visuals, new Vector3(side * (halfW - 0.02f), deckTopY + 0.48f, 0f), new Vector3(0.06f, 0.18f, bedLen), plankMat, false);
+                Prim(PrimitiveType.Cube, $"SideCap_{tag}", visuals, new Vector3(side * (halfW - 0.045f), deckTopY + sideRailH + 0.02f, 0f), new Vector3(0.11f, 0.05f, bedLen + 0.04f), timberMat, false);
+
+                for (int end = -1; end <= 1; end += 2)
+                {
+                    float ez = end * (halfL - 0.02f);
+                    Prim(PrimitiveType.Cube, $"CornerBracketLow_{tag}_{end}", visuals, new Vector3(side * halfW, deckTopY + 0.20f, ez), new Vector3(0.08f, 0.07f, 0.22f), ironMat, false);
+                    Prim(PrimitiveType.Cube, $"CornerBracketHigh_{tag}_{end}", visuals, new Vector3(side * halfW, deckTopY + 0.48f, ez), new Vector3(0.08f, 0.07f, 0.22f), ironMat, false);
+                }
+            }
+
+            Prim(PrimitiveType.Cube, "FrontSlat_0", visuals, new Vector3(0f, deckTopY + 0.16f, halfL - 0.03f), new Vector3(bedWid - 0.10f, 0.16f, 0.06f), plankMat, false);
+            Prim(PrimitiveType.Cube, "FrontSlat_1", visuals, new Vector3(0f, deckTopY + 0.36f, halfL - 0.03f), new Vector3(bedWid - 0.10f, 0.16f, 0.06f), plankMat, false);
+            Prim(PrimitiveType.Cube, "FrontSlat_2", visuals, new Vector3(0f, deckTopY + 0.56f, halfL - 0.03f), new Vector3(bedWid - 0.10f, 0.16f, 0.06f), plankMat, false);
+            Prim(PrimitiveType.Cube, "FrontCap", visuals, new Vector3(0f, deckTopY + 0.67f, halfL - 0.045f), new Vector3(bedWid + 0.02f, 0.06f, 0.11f), timberMat, false);
+
+            Prim(PrimitiveType.Cube, "RearTailgate", visuals, new Vector3(0f, deckTopY + 0.15f, -halfL + 0.03f), new Vector3(bedWid - 0.12f, 0.22f, 0.06f), plankMat, false);
+            Prim(PrimitiveType.Cube, "RearIronHingeL", visuals, new Vector3(-0.78f, deckTopY + 0.04f, -halfL - 0.01f), new Vector3(0.08f, 0.18f, 0.04f), ironMat, false);
+            Prim(PrimitiveType.Cube, "RearIronHingeR", visuals, new Vector3(0.78f, deckTopY + 0.04f, -halfL - 0.01f), new Vector3(0.08f, 0.18f, 0.04f), ironMat, false);
+
+            Prim(PrimitiveType.Cube, "SellPlaqueL", visuals, new Vector3(-halfW - 0.025f, deckTopY + 0.34f, 0f), new Vector3(0.03f, 0.24f, 1.08f), brassMat, false);
+            Prim(PrimitiveType.Cube, "SellPlaqueR", visuals, new Vector3(halfW + 0.025f, deckTopY + 0.34f, 0f), new Vector3(0.03f, 0.24f, 1.08f), brassMat, false);
+
+            float[] axleZs = { -1.15f, 1.15f };
+            for (int a = 0; a < axleZs.Length; a++)
+            {
+                float az = axleZs[a];
+                GameObject axle = Prim(PrimitiveType.Cylinder, $"Axle_{a}", visuals, new Vector3(0f, wheelRadius, az), new Vector3(0.11f, halfW + 0.24f, 0.11f), timberMat, false);
+                axle.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
+
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    string wheelTag = side < 0 ? "L" : "R";
+                    BuildWagonWheel($"Wheel_{a}_{wheelTag}", visuals, new Vector3(side * (halfW + 0.12f), wheelRadius, az), wheelRadius, timberMat, plankMat, ironMat);
+                }
+            }
+
+            Transform hitch = Child("WagonTongue", visuals, new Vector3(0f, wheelRadius + 0.04f, halfL - 0.18f));
+            hitch.localRotation = Quaternion.Euler(14f, 0f, 0f);
+            Prim(PrimitiveType.Cube, "TongueBeam", hitch, new Vector3(0f, 0f, 1.05f), new Vector3(0.10f, 0.09f, 2.15f), timberMat, false);
+            Prim(PrimitiveType.Cube, "DoubleTree", hitch, new Vector3(0f, 0.03f, 0.38f), new Vector3(1.18f, 0.07f, 0.10f), plankMat, false);
+            Prim(PrimitiveType.Cube, "HitchCollar", hitch, new Vector3(0f, 0f, 2.08f), new Vector3(0.14f, 0.12f, 0.16f), ironMat, false);
+            Prim(PrimitiveType.Cylinder, "HitchRing", hitch, new Vector3(0f, 0f, 2.20f), new Vector3(0.16f, 0.025f, 0.16f), ironMat, false);
+
+            Prim(PrimitiveType.Cube, "SignPostL", visuals, new Vector3(-0.78f, deckTopY + 0.80f, halfL - 0.045f), new Vector3(0.08f, 0.34f, 0.08f), timberMat, false);
+            Prim(PrimitiveType.Cube, "SignPostR", visuals, new Vector3(0.78f, deckTopY + 0.80f, halfL - 0.045f), new Vector3(0.08f, 0.34f, 0.08f), timberMat, false);
+            Prim(PrimitiveType.Cube, "SignBoardBacking", visuals, new Vector3(0f, deckTopY + 0.94f, halfL - 0.045f), new Vector3(1.98f, 0.44f, 0.06f), timberMat, false);
+
+            for (int face = 0; face < 2; face++)
+            {
+                bool facingRear = face == 0;
+                GameObject signRoot = new GameObject(facingRear ? "WagonSignFront" : "WagonSignBack", typeof(RectTransform), typeof(Canvas));
+                signRoot.transform.SetParent(visuals, false);
+                signRoot.transform.localPosition = new Vector3(0f, deckTopY + 0.94f, halfL - (facingRear ? 0.082f : 0.008f));
+                signRoot.transform.localRotation = Quaternion.Euler(0f, facingRear ? 0f : 180f, 0f);
+                Canvas signCanvas = signRoot.GetComponent<Canvas>();
+                signCanvas.renderMode = RenderMode.WorldSpace;
+                RectTransform signRect = (RectTransform)signRoot.transform;
+                signRect.sizeDelta = new Vector2(460f, 96f);
+                signRect.localScale = Vector3.one * 0.0042f;
+
+                TextMeshProUGUI signLabel = Label("SignLabel", signRoot.transform, "TIMBER SELL WAGON — DROP LOGS", 32f, TextAlignmentOptions.Center, UiTheme.AccentGold);
+                signLabel.fontStyle = FontStyles.Bold;
+                signLabel.characterSpacing = 1.2f;
+                Stretch(signLabel.rectTransform, 8f, 4f, 8f, 4f);
+            }
+
+            Transform cols = Child("WagonColliders", zone.transform, Vector3.zero);
+            AddBoxCollider("FloorCollider", cols, new Vector3(0f, deckTopY - 0.08f, 0f), new Vector3(bedWid, 0.16f, bedLen));
+            AddBoxCollider("LeftWallCollider", cols, new Vector3(-halfW + 0.04f, deckTopY + sideRailH * 0.5f, 0f), new Vector3(0.12f, sideRailH, bedLen));
+            AddBoxCollider("RightWallCollider", cols, new Vector3(halfW - 0.04f, deckTopY + sideRailH * 0.5f, 0f), new Vector3(0.12f, sideRailH, bedLen));
+            AddBoxCollider("FrontWallCollider", cols, new Vector3(0f, deckTopY + sideRailH * 0.5f, halfL - 0.04f), new Vector3(bedWid, sideRailH, 0.12f));
+            AddBoxCollider("RearTailgateCollider", cols, new Vector3(0f, deckTopY + 0.14f, -halfL + 0.04f), new Vector3(bedWid, 0.28f, 0.12f));
+            AddBoxCollider("UndercarriageCollider", cols, new Vector3(0f, wheelRadius * 0.72f, 0f), new Vector3(bedWid + 0.30f, wheelRadius * 1.1f, bedLen - 0.45f));
 
             GameObject feedback = new GameObject("FeedbackSpawnPoint");
             feedback.transform.SetParent(zone.transform, false);
-            feedback.transform.localPosition = new Vector3(0f, 1.6f, padZ);
+            feedback.transform.localPosition = new Vector3(0f, deckTopY + 1.15f, 0f);
 
-            SellZone sell = zone.GetComponent<SellZone>() ?? zone.AddComponent<SellZone>();
+            SellZone sell = zone.AddComponent<SellZone>();
             Apply(sell, so =>
             {
                 Set(so, "economyManager", economy);
@@ -1405,6 +1536,43 @@ namespace DeforestTheForest.EditorTools
             SetLayer(zone, _layerSellZone);
             SetLayer(cols.gameObject, 0);
             return sell;
+        }
+
+        private static void BuildWagonWheel(string name, Transform parent, Vector3 localPos, float radius, Material hubWood, Material spokeWood, Material ironRim)
+        {
+            Transform wheel = Child(name, parent, localPos);
+
+            GameObject hub = Prim(PrimitiveType.Cylinder, "Hub", wheel, Vector3.zero, new Vector3(0.22f, 0.11f, 0.22f), hubWood, false);
+            hub.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
+            GameObject cap = Prim(PrimitiveType.Cylinder, "IronCap", wheel, Vector3.zero, new Vector3(0.12f, 0.135f, 0.12f), ironRim, false);
+            cap.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
+
+            const int spokeCount = 8;
+            for (int i = 0; i < spokeCount; i++)
+            {
+                float angle = i * (360f / spokeCount);
+                GameObject spoke = Prim(PrimitiveType.Cube, $"Spoke_{i}", wheel, Vector3.zero, new Vector3(0.055f, radius * 1.78f, 0.055f), spokeWood, false);
+                spoke.transform.localRotation = Quaternion.Euler(angle, 0f, 0f);
+            }
+
+            const int segs = 12;
+            float innerR = radius - 0.065f;
+            float outerR = radius - 0.014f;
+            float woodChord = 2f * innerR * Mathf.Sin(Mathf.PI / segs) + 0.025f;
+            float ironChord = 2f * outerR * Mathf.Sin(Mathf.PI / segs) + 0.015f;
+
+            for (int i = 0; i < segs; i++)
+            {
+                float deg = i * (360f / segs);
+                float rad = deg * Mathf.Deg2Rad;
+                Vector3 dir = new Vector3(0f, Mathf.Cos(rad), Mathf.Sin(rad));
+
+                GameObject felloe = Prim(PrimitiveType.Cube, $"Felloe_{i}", wheel, dir * innerR, new Vector3(0.095f, 0.075f, woodChord), hubWood, false);
+                felloe.transform.localRotation = Quaternion.Euler(deg, 0f, 0f);
+
+                GameObject tire = Prim(PrimitiveType.Cube, $"IronTire_{i}", wheel, dir * outerR, new Vector3(0.105f, 0.026f, ironChord), ironRim, false);
+                tire.transform.localRotation = Quaternion.Euler(deg, 0f, 0f);
+            }
         }
 
         private static void AddBoxCollider(string name, Transform parent, Vector3 localCenter, Vector3 size)
@@ -2606,6 +2774,26 @@ namespace DeforestTheForest.EditorTools
             {
                 property.GetArrayElementAtIndex(i).objectReferenceValue = items[i];
             }
+        }
+
+        private static Bounds ComputeRendererBounds(Transform root)
+        {
+            Renderer[] renderers = root.GetComponentsInChildren<Renderer>(true);
+            if (renderers == null || renderers.Length == 0)
+            {
+                return new Bounds(root.position, Vector3.zero);
+            }
+
+            Bounds bounds = renderers[0].bounds;
+            for (int i = 1; i < renderers.Length; i++)
+            {
+                if (renderers[i] != null)
+                {
+                    bounds.Encapsulate(renderers[i].bounds);
+                }
+            }
+
+            return bounds;
         }
 
         private static void SetLayer(GameObject go, int layer)
