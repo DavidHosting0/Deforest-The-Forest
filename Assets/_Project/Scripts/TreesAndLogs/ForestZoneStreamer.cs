@@ -6,8 +6,8 @@ using DeforestTheForest.EconomyAndUpgrades;
 namespace DeforestTheForest.TreesAndLogs
 {
     /// <summary>
-    /// The 100,000 terrain trees are the forest. The ones in reach of the axe become
-    /// real choppable trees, then go back to terrain instances when the player walks off.
+    /// Streams any of the 100,000 terrain trees near the player into real choppable ChopableTree
+    /// GameObjects via a fast 2D spatial grid, keeps TerrainCollider in sync, and persists felled trees.
     /// </summary>
     public class ForestZoneStreamer : MonoBehaviour
     {
@@ -20,9 +20,13 @@ namespace DeforestTheForest.TreesAndLogs
             public float Height;
         }
 
-        private const float PromoteRadius = 9f;
-        private const float ReleaseRadius = 14f;
-        private const int MaxLive = 24;
+        private const float PromoteRadius = 18f;
+        private const float ReleaseRadius = 26f;
+        private const int MaxLive = 48;
+        private const float RefreshInterval = 0.15f;
+        private const float GridCellSize = 20f;
+
+        public static ForestZoneStreamer Instance { get; private set; }
 
         [SerializeField] private GameObject cedarPrefab;
         [SerializeField] private GameObject mahoganyPrefab;
@@ -35,6 +39,11 @@ namespace DeforestTheForest.TreesAndLogs
 
         private readonly List<LiveChop> _live = new List<LiveChop>();
         private readonly HashSet<int> _liveIds = new HashSet<int>();
+        private readonly HashSet<int> _felledTerrainIndices = new HashSet<int>();
+        private readonly Dictionary<long, List<int>> _spatialGrid = new Dictionary<long, List<int>>();
+        private readonly List<int> _queryBuffer = new List<int>(64);
+
+        private TreeInstance[] _instances;
         private Material _windLeaf;
         private Transform _folder;
         private int _felled;
@@ -47,6 +56,20 @@ namespace DeforestTheForest.TreesAndLogs
         public int ZonesUnlocked => 1;
 
         public event Action<int, int, string> OnProgressChanged;
+        public event Action<int> OnFelledCountChanged;
+
+        private void Awake()
+        {
+            Instance = this;
+        }
+
+        private void OnDestroy()
+        {
+            if (Instance == this)
+            {
+                Instance = null;
+            }
+        }
 
         private void OnEnable()
         {
@@ -65,6 +88,11 @@ namespace DeforestTheForest.TreesAndLogs
             EnsureRuntimeTerrain();
             _folder = new GameObject("TreesInReach").transform;
             _folder.SetParent(transform, false);
+            if (player != null)
+            {
+                RefreshPromotion();
+            }
+
             OnProgressChanged?.Invoke(_felled, _logs, null);
         }
 
@@ -76,8 +104,108 @@ namespace DeforestTheForest.TreesAndLogs
                 return;
             }
 
-            _refreshTimer = 0.45f;
+            _refreshTimer = RefreshInterval;
             RefreshPromotion();
+        }
+
+        /// <summary>
+        /// Instant on-demand promotion if the player aims at a terrain tree before the periodic tick runs.
+        /// </summary>
+        public bool TryPromoteNearRay(Ray ray, float maxDistance)
+        {
+            EnsureRuntimeTerrain();
+            if (_instances == null || terrain == null || terrain.terrainData == null)
+            {
+                return false;
+            }
+
+            Vector3 origin = terrain.transform.position;
+            Vector3 size = terrain.terrainData.size;
+            Vector3 probeCenter = ray.origin + ray.direction * (maxDistance * 0.5f);
+            float searchRadius = maxDistance + 3.5f;
+
+            QueryGrid(probeCenter.x, probeCenter.z, searchRadius, _queryBuffer);
+            bool promotedAny = false;
+            for (int i = 0; i < _queryBuffer.Count; i++)
+            {
+                int idx = _queryBuffer[i];
+                if (_liveIds.Contains(idx) || _felledTerrainIndices.Contains(idx))
+                {
+                    continue;
+                }
+
+                TreeInstance inst = _instances[idx];
+                if (inst.widthScale < 0.01f)
+                {
+                    continue;
+                }
+
+                float wx = origin.x + inst.position.x * size.x;
+                float wz = origin.z + inst.position.z * size.z;
+                float dx = wx - probeCenter.x;
+                float dz = wz - probeCenter.z;
+                if (dx * dx + dz * dz > searchRadius * searchRadius)
+                {
+                    continue;
+                }
+
+                if (Promote(idx, origin, size))
+                {
+                    promotedAny = true;
+                }
+            }
+
+            if (promotedAny)
+            {
+                terrain.terrainData.SetTreeInstances(_instances, false);
+            }
+
+            return promotedAny;
+        }
+
+        public int[] GetFelledTerrainIndices()
+        {
+            int[] result = new int[_felledTerrainIndices.Count];
+            _felledTerrainIndices.CopyTo(result);
+            Array.Sort(result);
+            return result;
+        }
+
+        public void ApplyLoadedState(int[] felledIndices, int totalFelled, int totalLogs)
+        {
+            EnsureRuntimeTerrain();
+            ReleaseAllLiveTrees(restoreStanding: true);
+            _felledTerrainIndices.Clear();
+
+            if (_instances != null && felledIndices != null)
+            {
+                for (int i = 0; i < felledIndices.Length; i++)
+                {
+                    int idx = felledIndices[i];
+                    if (idx < 0 || idx >= _instances.Length)
+                    {
+                        continue;
+                    }
+
+                    _felledTerrainIndices.Add(idx);
+                    TreeInstance inst = _instances[idx];
+                    inst.widthScale = 0f;
+                    inst.heightScale = 0f;
+                    _instances[idx] = inst;
+                }
+
+                terrain.terrainData.SetTreeInstances(_instances, false);
+            }
+
+            _felled = Mathf.Clamp(Mathf.Max(totalFelled, _felledTerrainIndices.Count), 0, ClearGoal);
+            _logs = Mathf.Max(0, totalLogs);
+
+            if (player != null)
+            {
+                RefreshPromotion();
+            }
+
+            OnProgressChanged?.Invoke(_felled, _logs, null);
         }
 
         private void HandleAnyFelled(ChopableTree tree)
@@ -90,7 +218,9 @@ namespace DeforestTheForest.TreesAndLogs
 
             if (gameManager != null)
             {
-                gameManager.AddXp(xpPerFelledTree);
+                float xpMult = tree != null ? tree.XpMultiplier : 1f;
+                double awardedXp = Math.Max(1d, Math.Round(xpPerFelledTree * xpMult));
+                gameManager.AddXp(awardedXp);
             }
 
             if (tree != null)
@@ -102,20 +232,22 @@ namespace DeforestTheForest.TreesAndLogs
                     {
                         live.Felled = true;
                         _live[i] = live;
+                        _felledTerrainIndices.Add(live.Index);
                         break;
                     }
                 }
             }
 
             OnProgressChanged?.Invoke(_felled, _logs, null);
+            OnFelledCountChanged?.Invoke(_felled);
         }
 
         private void HandleAnyBucked(ChopableTree tree)
         {
             int segments = 1;
-            if (tree != null && tree.Definition != null)
+            if (tree != null)
             {
-                segments = Mathf.Max(1, tree.Definition.LogSegmentCount);
+                segments = Mathf.Max(1, tree.ScaledLogCount);
             }
 
             _logs += segments;
@@ -125,70 +257,67 @@ namespace DeforestTheForest.TreesAndLogs
         private void RefreshPromotion()
         {
             EnsureRuntimeTerrain();
-            if (terrain == null || terrain.terrainData == null)
-            {
-                return;
-            }
-
-            TerrainData data = terrain.terrainData;
-            TreeInstance[] instances = data.treeInstances;
-            if (instances == null || instances.Length == 0)
+            if (_instances == null || terrain == null || terrain.terrainData == null)
             {
                 return;
             }
 
             Vector3 origin = terrain.transform.position;
-            Vector3 size = data.size;
+            Vector3 size = terrain.terrainData.size;
             Vector3 playerPos = player.position;
-            bool dirty = ReleaseFarTrees(instances, origin, size);
+            bool dirty = ReleaseFarTrees(origin, size);
 
-            int spawned = 0;
-            float best = PromoteRadius * PromoteRadius;
-            for (int n = 0; n < MaxLive && spawned < 6; n++)
+            if (_live.Count < MaxLive)
             {
-                int found = -1;
-                float foundSqr = best;
-                for (int i = 0; i < instances.Length; i++)
+                QueryGrid(playerPos.x, playerPos.z, PromoteRadius, _queryBuffer);
+                float maxSqr = PromoteRadius * PromoteRadius;
+
+                // Sort nearby candidates by squared distance so closest trees always promote first.
+                List<(int index, float sqr)> candidates = new List<(int, float)>();
+                for (int i = 0; i < _queryBuffer.Count; i++)
                 {
-                    if (_liveIds.Contains(i) || instances[i].widthScale < 0.01f)
+                    int idx = _queryBuffer[i];
+                    if (_liveIds.Contains(idx) || _felledTerrainIndices.Contains(idx))
                     {
                         continue;
                     }
 
-                    float x = origin.x + instances[i].position.x * size.x;
-                    float z = origin.z + instances[i].position.z * size.z;
+                    TreeInstance inst = _instances[idx];
+                    if (inst.widthScale < 0.01f)
+                    {
+                        continue;
+                    }
+
+                    float x = origin.x + inst.position.x * size.x;
+                    float z = origin.z + inst.position.z * size.z;
                     float dx = x - playerPos.x;
                     float dz = z - playerPos.z;
                     float sqr = dx * dx + dz * dz;
-                    if (sqr < foundSqr)
+                    if (sqr <= maxSqr)
                     {
-                        foundSqr = sqr;
-                        found = i;
+                        candidates.Add((idx, sqr));
                     }
                 }
 
-                if (found < 0)
+                candidates.Sort((a, b) => a.sqr.CompareTo(b.sqr));
+                int slots = MaxLive - _live.Count;
+                int limit = Mathf.Min(slots, candidates.Count);
+                for (int i = 0; i < limit; i++)
                 {
-                    break;
+                    if (Promote(candidates[i].index, origin, size))
+                    {
+                        dirty = true;
+                    }
                 }
-
-                if (!Promote(instances, found, origin, size))
-                {
-                    _liveIds.Add(found);
-                    continue;
-                }
-
-                spawned++;
-                dirty = true;
             }
 
             if (dirty)
             {
-                data.SetTreeInstances(instances, true);
+                terrain.terrainData.SetTreeInstances(_instances, false);
             }
         }
 
-        private bool ReleaseFarTrees(TreeInstance[] instances, Vector3 origin, Vector3 size)
+        private bool ReleaseFarTrees(Vector3 origin, Vector3 size)
         {
             bool dirty = false;
             float limit = ReleaseRadius * ReleaseRadius;
@@ -196,20 +325,20 @@ namespace DeforestTheForest.TreesAndLogs
             for (int i = _live.Count - 1; i >= 0; i--)
             {
                 LiveChop live = _live[i];
-                float x = origin.x + instances[live.Index].position.x * size.x;
-                float z = origin.z + instances[live.Index].position.z * size.z;
+                float x = origin.x + _instances[live.Index].position.x * size.x;
+                float z = origin.z + _instances[live.Index].position.z * size.z;
                 float sqr = (new Vector2(x, z) - playerFlat).sqrMagnitude;
                 if (sqr <= limit)
                 {
                     continue;
                 }
 
-                if (!live.Felled && live.Index >= 0 && live.Index < instances.Length)
+                if (!live.Felled && !_felledTerrainIndices.Contains(live.Index) && live.Index >= 0 && live.Index < _instances.Length)
                 {
-                    TreeInstance inst = instances[live.Index];
+                    TreeInstance inst = _instances[live.Index];
                     inst.widthScale = live.Width;
                     inst.heightScale = live.Height;
-                    instances[live.Index] = inst;
+                    _instances[live.Index] = inst;
                     dirty = true;
                 }
 
@@ -225,9 +354,32 @@ namespace DeforestTheForest.TreesAndLogs
             return dirty;
         }
 
-        private bool Promote(TreeInstance[] instances, int index, Vector3 origin, Vector3 size)
+        private void ReleaseAllLiveTrees(bool restoreStanding)
         {
-            TreeInstance inst = instances[index];
+            for (int i = _live.Count - 1; i >= 0; i--)
+            {
+                LiveChop live = _live[i];
+                if (restoreStanding && _instances != null && live.Index >= 0 && live.Index < _instances.Length)
+                {
+                    TreeInstance inst = _instances[live.Index];
+                    inst.widthScale = live.Width;
+                    inst.heightScale = live.Height;
+                    _instances[live.Index] = inst;
+                }
+
+                if (live.Object != null)
+                {
+                    Destroy(live.Object);
+                }
+            }
+
+            _live.Clear();
+            _liveIds.Clear();
+        }
+
+        private bool Promote(int index, Vector3 origin, Vector3 size)
+        {
+            TreeInstance inst = _instances[index];
             TreePrototype[] prototypes = terrain.terrainData.treePrototypes;
             GameObject visualPrefab = prototypes != null && inst.prototypeIndex >= 0 && inst.prototypeIndex < prototypes.Length
                 ? prototypes[inst.prototypeIndex].prefab
@@ -257,6 +409,8 @@ namespace DeforestTheForest.TreesAndLogs
                 if (stumpSource != null)
                 {
                     stump = Instantiate(stumpSource.gameObject, root.transform);
+                    float stumpScale = Mathf.Clamp(inst.widthScale / 11f, 0.65f, 1.8f);
+                    stump.transform.localScale = Vector3.Scale(stumpSource.localScale, new Vector3(stumpScale, stumpScale, stumpScale));
                     stump.SetActive(false);
                 }
             }
@@ -275,13 +429,13 @@ namespace DeforestTheForest.TreesAndLogs
             ApplyWind(visual);
 
             ChopableTree chop = root.AddComponent<ChopableTree>();
-            chop.Bind(template, pivot.transform, body, stump);
+            chop.Bind(template, pivot.transform, body, stump, inst.heightScale);
 
             float width = inst.widthScale;
             float height = inst.heightScale;
             inst.widthScale = 0f;
             inst.heightScale = 0f;
-            instances[index] = inst;
+            _instances[index] = inst;
 
             _live.Add(new LiveChop
             {
@@ -348,17 +502,76 @@ namespace DeforestTheForest.TreesAndLogs
                 return;
             }
 
-            terrain.terrainData = Instantiate(terrain.terrainData);
+            TerrainData runtimeData = Instantiate(terrain.terrainData);
+            terrain.terrainData = runtimeData;
+            TerrainCollider tc = terrain.GetComponent<TerrainCollider>();
+            if (tc != null)
+            {
+                tc.terrainData = runtimeData;
+            }
+
+            _instances = runtimeData.treeInstances;
+            BuildSpatialGrid();
             _runtimeTerrainReady = true;
+        }
+
+        private void BuildSpatialGrid()
+        {
+            _spatialGrid.Clear();
+            if (_instances == null || terrain == null || terrain.terrainData == null)
+            {
+                return;
+            }
+
+            Vector3 origin = terrain.transform.position;
+            Vector3 size = terrain.terrainData.size;
+            for (int i = 0; i < _instances.Length; i++)
+            {
+                float wx = origin.x + _instances[i].position.x * size.x;
+                float wz = origin.z + _instances[i].position.z * size.z;
+                long key = CellKey(Mathf.FloorToInt(wx / GridCellSize), Mathf.FloorToInt(wz / GridCellSize));
+                if (!_spatialGrid.TryGetValue(key, out List<int> bucket))
+                {
+                    bucket = new List<int>(8);
+                    _spatialGrid[key] = bucket;
+                }
+
+                bucket.Add(i);
+            }
+        }
+
+        private void QueryGrid(float wx, float wz, float radius, List<int> results)
+        {
+            results.Clear();
+            int minCx = Mathf.FloorToInt((wx - radius) / GridCellSize);
+            int maxCx = Mathf.FloorToInt((wx + radius) / GridCellSize);
+            int minCz = Mathf.FloorToInt((wz - radius) / GridCellSize);
+            int maxCz = Mathf.FloorToInt((wz + radius) / GridCellSize);
+
+            for (int cz = minCz; cz <= maxCz; cz++)
+            {
+                for (int cx = minCx; cx <= maxCx; cx++)
+                {
+                    if (_spatialGrid.TryGetValue(CellKey(cx, cz), out List<int> bucket))
+                    {
+                        results.AddRange(bucket);
+                    }
+                }
+            }
+        }
+
+        private static long CellKey(int cx, int cz)
+        {
+            return ((long)cx << 32) ^ (uint)cz;
         }
 
         private static void SetLayer(GameObject go, int layer)
         {
             go.layer = layer;
-            Transform transform = go.transform;
-            for (int i = 0; i < transform.childCount; i++)
+            Transform t = go.transform;
+            for (int i = 0; i < t.childCount; i++)
             {
-                SetLayer(transform.GetChild(i).gameObject, layer);
+                SetLayer(t.GetChild(i).gameObject, layer);
             }
         }
     }

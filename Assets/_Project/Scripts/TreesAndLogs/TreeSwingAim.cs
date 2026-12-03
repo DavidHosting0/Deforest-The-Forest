@@ -3,7 +3,8 @@ using UnityEngine;
 namespace DeforestTheForest.TreesAndLogs
 {
     /// <summary>
-    /// A standing tree's collider is only a thin trunk. This treats the whole crown and trunk as the target.
+    /// Assists close-range axe aiming against both standing trunks and fallen logs ready for bucking.
+    /// Respects exact tool reach measured to the trunk surface rather than the tree pivot.
     /// </summary>
     public static class TreeSwingAim
     {
@@ -39,74 +40,125 @@ namespace DeforestTheForest.TreesAndLogs
 
         private static bool Intersects(Ray ray, ChopableTree tree, float range, out float distance)
         {
-            Renderer[] renderers = tree.GetComponentsInChildren<Renderer>();
+            distance = 0f;
+            Transform pivot = tree.TrunkPivot;
+            float height = Mathf.Max(3f, tree.WorldHeight);
+            float trunkRadius = Mathf.Clamp(height * 0.055f, 0.38f, 1.05f);
+
+            if (tree.CurrentState == ChopableTree.TreeState.FallenForBucking)
+            {
+                Vector3 a = pivot.position;
+                Vector3 b = pivot.position + pivot.up * (height * 0.78f);
+                return RayCapsule(ray, a, b, Mathf.Max(0.45f, trunkRadius * 1.15f), range, out distance);
+            }
+
+            Vector3 trunkBase = pivot.position;
+            float flatDist = Vector2.Distance(new Vector2(ray.origin.x, ray.origin.z), new Vector2(trunkBase.x, trunkBase.z));
+            if (flatDist > range + trunkRadius + 2.5f)
+            {
+                return false;
+            }
+
+            if (RayVerticalCylinder(ray, trunkBase, height * 0.78f, trunkRadius, range, out distance))
+            {
+                return true;
+            }
+
+            // Allow hitting low hanging crown/branches if within actual axe reach.
+            Renderer[] renderers = pivot.GetComponentsInChildren<Renderer>();
             bool hasBounds = false;
             Bounds bounds = new Bounds();
             for (int i = 0; i < renderers.Length; i++)
             {
-                Renderer renderer = renderers[i];
-                if (renderer == null || !renderer.enabled)
-                {
-                    continue;
-                }
-
+                if (renderers[i] == null || !renderers[i].enabled) continue;
                 if (!hasBounds)
                 {
-                    bounds = renderer.bounds;
+                    bounds = renderers[i].bounds;
                     hasBounds = true;
                 }
                 else
                 {
-                    bounds.Encapsulate(renderer.bounds);
+                    bounds.Encapsulate(renderers[i].bounds);
                 }
             }
 
             if (!hasBounds)
             {
-                distance = 0f;
                 return false;
             }
 
-            float reach = Mathf.Max(bounds.extents.x, bounds.extents.z);
-            float trunkRadius = Mathf.Clamp(reach * 0.18f, 1.05f, 2f);
-            Vector3 trunkBase = new Vector3(bounds.center.x, bounds.min.y, bounds.center.z);
-            if (RayVerticalCylinder(ray, trunkBase, bounds.size.y * 0.72f, trunkRadius, range, out distance))
+            if (bounds.IntersectRay(ray, out float boxDist) && boxDist >= 0f && boxDist <= range)
             {
+                distance = Mathf.Max(0.05f, boxDist);
                 return true;
             }
 
-            Vector3 crown = new Vector3(bounds.center.x, bounds.min.y + bounds.size.y * 0.7f, bounds.center.z);
-            float crownRadius = Mathf.Max(1.4f, reach);
-            return RaySphere(ray, crown, crownRadius, range, out distance);
+            return false;
         }
 
-        private static bool RaySphere(Ray ray, Vector3 center, float radius, float maxDistance, out float distance)
+        private static bool RayCapsule(Ray ray, Vector3 a, Vector3 b, float radius, float maxDistance, out float distance)
         {
-            Vector3 offset = ray.origin - center;
-            float along = Vector3.Dot(offset, ray.direction);
-            float closest = offset.sqrMagnitude - radius * radius;
-            float discriminant = along * along - closest;
-            if (discriminant < 0f)
+            distance = 0f;
+            Vector3 ab = b - a;
+            float len = ab.magnitude;
+            if (len < 0.01f)
             {
-                distance = 0f;
                 return false;
             }
 
-            if (closest <= 0f)
+            // Sample along the ray analytically by finding closest points between ray and segment AB.
+            Vector3 u = ray.direction;
+            Vector3 v = ab / len;
+            Vector3 w0 = ray.origin - a;
+            float bDot = Vector3.Dot(u, v);
+            float d = Vector3.Dot(u, w0);
+            float e = Vector3.Dot(v, w0);
+            float denom = 1f - bDot * bDot;
+
+            float s;
+            float t;
+            if (denom < 0.0001f)
             {
-                Vector3 toCenter = center - ray.origin;
-                if (toCenter.sqrMagnitude > 0.0001f && Vector3.Dot(ray.direction, toCenter.normalized) < 0.25f)
+                s = Mathf.Clamp(-d, 0f, maxDistance);
+                t = Mathf.Clamp(e + bDot * s, 0f, len);
+            }
+            else
+            {
+                s = (bDot * e - d) / denom;
+                t = (e - bDot * d) / denom;
+                if (t < 0f)
                 {
-                    distance = 0f;
-                    return false;
+                    t = 0f;
+                    s = -d;
+                }
+                else if (t > len)
+                {
+                    t = len;
+                    s = Vector3.Dot(u, b - ray.origin);
                 }
 
-                distance = 0.05f;
-                return true;
+                s = Mathf.Clamp(s, 0f, maxDistance);
+                t = Mathf.Clamp(Vector3.Dot(v, (ray.origin + u * s) - a), 0f, len);
             }
 
-            distance = -along - Mathf.Sqrt(discriminant);
-            return distance >= 0f && distance <= maxDistance;
+            Vector3 pRay = ray.origin + u * s;
+            Vector3 pSeg = a + v * t;
+            float distSq = (pRay - pSeg).sqrMagnitude;
+            if (distSq > radius * radius)
+            {
+                return false;
+            }
+
+            // Surface distance is closer than axis point by the chord inside the cylinder.
+            float surfaceOffset = Mathf.Sqrt(Mathf.Max(0f, radius * radius - distSq));
+            float hitDist = Mathf.Max(0.05f, s - surfaceOffset);
+            if (hitDist > maxDistance)
+            {
+                return false;
+            }
+
+            distance = hitDist;
+            return true;
         }
 
         private static bool RayVerticalCylinder(Ray ray, Vector3 bottom, float height, float radius, float maxDistance, out float distance)
@@ -147,7 +199,7 @@ namespace DeforestTheForest.TreesAndLogs
                 Vector3 toAxis = new Vector3(bottom.x - origin.x, 0f, bottom.z - origin.z);
                 Vector3 flatDir = new Vector3(direction.x, 0f, direction.z);
                 bool lookingAtTrunk = toAxis.sqrMagnitude < 0.04f
-                    || (flatDir.sqrMagnitude > 0.0001f && Vector3.Dot(flatDir.normalized, toAxis.normalized) >= 0.25f);
+                    || (flatDir.sqrMagnitude > 0.0001f && Vector3.Dot(flatDir.normalized, toAxis.normalized) >= 0.2f);
                 near = lookingAtTrunk ? 0.05f : -1f;
             }
 
@@ -161,12 +213,7 @@ namespace DeforestTheForest.TreesAndLogs
                 return true;
             }
 
-            if (RayHitsDisk(ray, new Vector3(bottom.x, minY, bottom.z), radius, maxDistance, out distance))
-            {
-                return true;
-            }
-
-            return RayHitsDisk(ray, new Vector3(bottom.x, maxY, bottom.z), radius, maxDistance, out distance);
+            return false;
         }
 
         private static bool Accept(Vector3 origin, Vector3 direction, float t, float minY, float maxY, float maxDistance, out float distance)
@@ -186,25 +233,6 @@ namespace DeforestTheForest.TreesAndLogs
 
             distance = Mathf.Max(0.05f, t);
             return true;
-        }
-
-        private static bool RayHitsDisk(Ray ray, Vector3 center, float radius, float maxDistance, out float distance)
-        {
-            if (Mathf.Abs(ray.direction.y) < 0.0001f)
-            {
-                distance = 0f;
-                return false;
-            }
-
-            distance = (center.y - ray.origin.y) / ray.direction.y;
-            if (distance < 0f || distance > maxDistance)
-            {
-                return false;
-            }
-
-            Vector3 point = ray.GetPoint(distance);
-            float flat = (point.x - center.x) * (point.x - center.x) + (point.z - center.z) * (point.z - center.z);
-            return flat <= radius * radius;
         }
 
         private static bool RayHitsYSlab(float originY, float directionY, float minY, float maxY, float maxDistance, out float distance)

@@ -176,7 +176,12 @@ namespace DeforestTheForest.Tools
             Vector3 origin = cameraTransform.position;
             Ray ray = new Ray(origin, aim);
             bool chopping = tool.Category == ToolCategory.Axe || tool.Category == ToolCategory.Saw;
-            float range = chopping ? Mathf.Max(tool.HitRange, 16f) : tool.HitRange;
+            float range = Mathf.Max(0.5f, tool.HitRange);
+            if (chopping && ForestZoneStreamer.Instance != null)
+            {
+                ForestZoneStreamer.Instance.TryPromoteNearRay(ray, range + 1.2f);
+            }
+
             bool hitSomething = Physics.Raycast(ray, out RaycastHit hit, range, toolHitMask, QueryTriggerInteraction.Collide);
 
             if (!hitSomething && tool.HitSphereRadius > 0f)

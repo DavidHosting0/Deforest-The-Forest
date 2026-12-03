@@ -94,7 +94,7 @@ namespace DeforestTheForest.EditorTools
             SetRefIfNull(_axe, "viewModelPrefab", axeModel);
             SetRefIfNull(_spud, "viewModelPrefab", spudModel);
 
-            GameObject logPrefab = GetPrefab("TreesAndLogs/Log", BuildLog);
+            GameObject logPrefab = SavePrefab("TreesAndLogs/Log", BuildLog);
             GameObject scrapPrefab = GetPrefab("TreesAndLogs/BarkScrap", BuildBarkScrap);
             foreach (TreeDefinition def in new[] { _cedar, _mahogany })
             {
@@ -213,13 +213,57 @@ namespace DeforestTheForest.EditorTools
 
         private static void CreateMaterials()
         {
-            _mBarkCedar = GetMaterial("Mat_BarkCedar", new Color(0.35f, 0.22f, 0.12f));
-            _mWoodCedar = GetMaterial("Mat_WoodCedar", new Color(0.82f, 0.62f, 0.38f));
-            _mBarkMahogany = GetMaterial("Mat_BarkMahogany", new Color(0.28f, 0.12f, 0.08f));
-            _mWoodMahogany = GetMaterial("Mat_WoodMahogany", new Color(0.65f, 0.30f, 0.20f));
+            _mBarkCedar = GetMaterial("Mat_BarkCedar", new Color(0.86f, 0.80f, 0.72f));
+            ApplySurfaceTexture(_mBarkCedar,
+                "Assets/_Project/Art/Quaternius/Textures/Bark_NormalTree.png",
+                "Assets/_Project/Art/Quaternius/Textures/Bark_NormalTree_Normal.png",
+                new Vector2(1.4f, 1.4f), 0.14f);
+
+            _mWoodCedar = GetMaterial("Mat_WoodCedar", new Color(0.92f, 0.78f, 0.56f));
+            ApplySurfaceTexture(_mWoodCedar,
+                "Assets/_Project/Art/Textures/Bark/Bark012_1K-JPG_Color.jpg",
+                "Assets/_Project/Art/Textures/Bark/Bark012_1K-JPG_NormalGL.jpg",
+                new Vector2(1.2f, 2.2f), 0.24f);
+
+            _mBarkMahogany = GetMaterial("Mat_BarkMahogany", new Color(0.82f, 0.66f, 0.58f));
+            ApplySurfaceTexture(_mBarkMahogany,
+                "Assets/_Project/Art/Quaternius/Textures/Bark_TwistedTree.png",
+                "Assets/_Project/Art/Quaternius/Textures/Bark_TwistedTree_Normal.png",
+                new Vector2(1.4f, 1.4f), 0.12f);
+
+            _mWoodMahogany = GetMaterial("Mat_WoodMahogany", new Color(0.76f, 0.44f, 0.30f));
+            ApplySurfaceTexture(_mWoodMahogany,
+                "Assets/_Project/Art/Textures/Bark/Bark012_1K-JPG_Color.jpg",
+                "Assets/_Project/Art/Textures/Bark/Bark012_1K-JPG_NormalGL.jpg",
+                new Vector2(1.2f, 2.2f), 0.28f);
+
             _mPad = GetMaterial("Mat_SellPad", new Color(0.90f, 0.75f, 0.20f));
             _mMetal = GetMaterial("Mat_ToolMetal", new Color(0.60f, 0.62f, 0.65f));
             _mHandle = GetMaterial("Mat_ToolHandle", new Color(0.40f, 0.28f, 0.15f));
+        }
+
+        private static void ApplySurfaceTexture(Material mat, string albedoPath, string normalPath, Vector2 tiling, float smoothness)
+        {
+            if (mat == null) return;
+            Texture2D albedo = AssetDatabase.LoadAssetAtPath<Texture2D>(albedoPath);
+            Texture2D normal = AssetDatabase.LoadAssetAtPath<Texture2D>(normalPath);
+            if (albedo != null)
+            {
+                mat.mainTexture = albedo;
+                mat.mainTextureScale = tiling;
+            }
+
+            if (normal != null && mat.HasProperty("_BumpMap"))
+            {
+                mat.SetTexture("_BumpMap", normal);
+                mat.SetTextureScale("_BumpMap", tiling);
+                mat.EnableKeyword("_NORMALMAP");
+            }
+
+            mat.SetFloat("_Glossiness", smoothness);
+            mat.SetFloat("_Metallic", 0f);
+            mat.enableInstancing = true;
+            EditorUtility.SetDirty(mat);
         }
 
         private static void CreateDataAssets()
@@ -273,11 +317,12 @@ namespace DeforestTheForest.EditorTools
                 Set(so, "basePower", 15f);
                 Set(so, "baseSwingCooldown", 0.6f);
                 Set(so, "hitDelaySeconds", 0.14f);
-                Set(so, "hitRange", 16f);
+                Set(so, "hitRange", 2.8f);
                 Set(so, "hitSphereRadius", 0.15f);
                 Set(so, "staminaCost", 6f);
                 Set(so, "cameraImpulseStrength", 0.08f);
             });
+            Apply(_axe, so => Set(so, "hitRange", 2.8f));
 
             _spud = GetAsset<ToolDefinition>("Data/Tools/ToolDef_DebarkingSpud", so =>
             {
@@ -292,6 +337,34 @@ namespace DeforestTheForest.EditorTools
                 Set(so, "hitSphereRadius", 0.18f);
                 Set(so, "staminaCost", 3f);
                 Set(so, "cameraImpulseStrength", 0.04f);
+            });
+            Apply(_spud, so => Set(so, "hitRange", 3.0f));
+
+            Apply(_cedar, so =>
+            {
+                Set(so, "barkMaterial", _mBarkCedar);
+                Set(so, "debarkedWoodMaterial", _mWoodCedar);
+                Set(so, "referenceHeight", 10f);
+                Set(so, "healthSizeExponent", 1.35f);
+                Set(so, "minHealthMultiplier", 0.40f);
+                Set(so, "maxHealthMultiplier", 4.50f);
+                Set(so, "logCountSizeExponent", 1.05f);
+                Set(so, "minLogSegments", 1);
+                Set(so, "maxLogSegments", 9);
+                Set(so, "xpSizeExponent", 1.25f);
+            });
+            Apply(_mahogany, so =>
+            {
+                Set(so, "barkMaterial", _mBarkMahogany);
+                Set(so, "debarkedWoodMaterial", _mWoodMahogany);
+                Set(so, "referenceHeight", 10f);
+                Set(so, "healthSizeExponent", 1.35f);
+                Set(so, "minHealthMultiplier", 0.45f);
+                Set(so, "maxHealthMultiplier", 4.50f);
+                Set(so, "logCountSizeExponent", 1.05f);
+                Set(so, "minLogSegments", 2);
+                Set(so, "maxLogSegments", 10);
+                Set(so, "xpSizeExponent", 1.25f);
             });
 
             Upgrades.Add(MakeUpgrade("UpgradeDef_ChopDamage", "chop_damage", "Sharper Axe Edge", "+25% chop damage per level.", UpgradeStatType.ChopDamage, 0.25f, 25d, ProgressionFormulas.StatsGrowthFactor));
@@ -397,16 +470,31 @@ namespace DeforestTheForest.EditorTools
             GameObject root = new GameObject("Log");
             Rigidbody body = root.AddComponent<Rigidbody>();
             body.mass = 12f;
+            body.angularDamping = 1.4f;
+            body.linearDamping = 0.25f;
             body.collisionDetectionMode = CollisionDetectionMode.Continuous;
 
-            GameObject mesh = Prim(PrimitiveType.Cylinder, "LogMesh", root.transform, Vector3.zero, new Vector3(0.45f, 1.1f, 0.45f), _mBarkCedar, true);
+            CapsuleCollider capsule = root.AddComponent<CapsuleCollider>();
+            capsule.direction = 1;
+            capsule.radius = 0.24f;
+            capsule.height = 2.0f;
+            capsule.center = Vector3.zero;
+
+            GameObject visual = new GameObject("Visual");
+            visual.transform.SetParent(root.transform, false);
+            MeshFilter mf = visual.AddComponent<MeshFilter>();
+            mf.sharedMesh = JungleEnvironmentBuilder.GetOrBuildLogMesh();
+            MeshRenderer mr = visual.AddComponent<MeshRenderer>();
+            mr.sharedMaterials = new[] { _mBarkCedar, JungleEnvironmentBuilder.GetLogCutEndMaterial() };
+
             LogPiece piece = root.AddComponent<LogPiece>();
             Apply(piece, so =>
             {
                 Set(so, "treeDefinition", _cedar);
                 Set(so, "logRigidbody", body);
-                SetArray(so, "logColliders", mesh.GetComponent<Collider>());
-                Set(so, "logRenderer", mesh.GetComponent<Renderer>());
+                SetArray(so, "logColliders", capsule);
+                Set(so, "logRenderer", mr);
+                Set(so, "barkMaterialIndex", 0);
                 Set(so, "audioChannel", _channel);
                 Set(so, "carryWeight", 1f);
             });
@@ -727,7 +815,8 @@ namespace DeforestTheForest.EditorTools
                 Set(so, "cameraTransform", cameraObject.transform);
                 Set(so, "playerController", fpc);
                 Set(so, "carryController", carryController);
-                Set(so, "interactRange", 16f);
+                Set(so, "toolController", toolController);
+                Set(so, "interactRange", 3.2f);
                 Set(so, "interactionLayerMask", interactMask);
             });
             Apply(toolController, so =>
