@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using DeforestTheForest.Audio;
 using DeforestTheForest.Core;
 
 namespace DeforestTheForest.EconomyAndUpgrades
@@ -31,6 +32,11 @@ namespace DeforestTheForest.EconomyAndUpgrades
         [Tooltip("Optional resource id/amount pairs applied on Awake (e.g. raw_log).")]
         [SerializeField] private List<ResourceAmount> startingResources = new List<ResourceAmount>();
 
+        [Header("Audio")]
+        [SerializeField] private AudioEventChannel audioChannel;
+        [SerializeField] private AudioCueDefinition xpGainCue;
+        [SerializeField] private AudioCueDefinition levelUpCue;
+
         private readonly Dictionary<string, double> _resources = new Dictionary<string, double>(StringComparer.Ordinal);
         private int _level;
         private double _xp;
@@ -48,7 +54,11 @@ namespace DeforestTheForest.EconomyAndUpgrades
         public event Action<double, double> OnCurrencyChanged;
         public event Action<string, double> OnResourceChanged;
         public event Action<double, double> OnXpChanged;
+        /// <summary>Fired with (currentXp, required, gainedAmount) after each XP grant.</summary>
+        public event Action<double, double, double> OnXpGained;
         public event Action<int> OnLevelChanged;
+        /// <summary>Fired once per level gained inside a single AddXp call (may fire multiple times).</summary>
+        public event Action<int> OnLevelUp;
 
         [Serializable]
         public struct ResourceAmount
@@ -171,16 +181,32 @@ namespace DeforestTheForest.EconomyAndUpgrades
             _xp += amount;
             _lifetimeXp += amount;
 
+            bool leveled = false;
             while (_xp >= ProgressionFormulas.GetXpRequiredForLevel(_level + 1) &&
                    ProgressionFormulas.GetXpRequiredForLevel(_level + 1) > 0d)
             {
                 double required = ProgressionFormulas.GetXpRequiredForLevel(_level + 1);
                 _xp -= required;
                 _level++;
+                leveled = true;
                 OnLevelChanged?.Invoke(_level);
+                OnLevelUp?.Invoke(_level);
+            }
+
+            if (audioChannel != null)
+            {
+                if (leveled && levelUpCue != null)
+                {
+                    audioChannel.RaisePlay2D(levelUpCue);
+                }
+                else if (xpGainCue != null)
+                {
+                    audioChannel.RaisePlay2D(xpGainCue);
+                }
             }
 
             OnXpChanged?.Invoke(_xp, XpRequiredForNextLevel);
+            OnXpGained?.Invoke(_xp, XpRequiredForNextLevel, amount);
         }
 
         public bool TryAddCurrency(double amount, string sourceLabel = null, Vector3? worldPosition = null)

@@ -30,6 +30,9 @@ namespace DeforestTheForest.UI
 
         private readonly List<UpgradeRowUI> _spawnedRows = new List<UpgradeRowUI>();
         private bool _isOpen;
+        private float _balancePunch;
+        private float _balanceFlash;
+        private Color _balanceBaseColor = UiJuice.Gold;
 
         public bool IsOpen => _isOpen;
 
@@ -38,6 +41,11 @@ namespace DeforestTheForest.UI
             if (closeButton != null)
             {
                 closeButton.onClick.AddListener(CloseMenu);
+            }
+
+            if (balanceText != null)
+            {
+                _balanceBaseColor = balanceText.color;
             }
         }
 
@@ -85,6 +93,12 @@ namespace DeforestTheForest.UI
 
         private void Update()
         {
+            if (_isOpen && balanceText != null)
+            {
+                UiJuice.TickPunch(balanceText.rectTransform, ref _balancePunch, 2.8f, 0.18f);
+                UiJuice.TickColorFlash(balanceText, _balanceBaseColor, ref _balanceFlash, 3.2f, Color.white);
+            }
+
             if (!GameplayLive)
             {
                 return;
@@ -173,6 +187,19 @@ namespace DeforestTheForest.UI
                 balanceText.text = NumberFormatter.FormatCurrency(balance);
             }
 
+            if (_isOpen && delta < 0d && balanceText != null)
+            {
+                _balancePunch = 1f;
+                _balanceFlash = 1f;
+                RectTransform parent = balanceText.rectTransform.parent as RectTransform;
+                if (parent != null)
+                {
+                    Vector2 pop = balanceText.rectTransform.anchoredPosition + new Vector2(-40f, -28f);
+                    UiJuice.SpawnFloatingLabel(parent, pop, UiJuice.FormatDeltaCurrency(delta), UiJuice.SpendAmber, 28f);
+                    UiJuice.SpawnSparkBurst(parent, pop, UiJuice.Gold, 10);
+                }
+            }
+
             if (_isOpen)
             {
                 RefreshRows();
@@ -182,6 +209,17 @@ namespace DeforestTheForest.UI
         private void HandleUpgradePurchased(UpgradeDefinition upgrade, int newLevel)
         {
             RefreshAll();
+            for (int i = 0; i < _spawnedRows.Count; i++)
+            {
+                UpgradeRowUI row = _spawnedRows[i];
+                if (row != null && ReferenceEquals(row.BoundDefinition, upgrade))
+                {
+                    row.PlayPurchaseJuice();
+                }
+            }
+
+            _balancePunch = 1f;
+            _balanceFlash = 1f;
         }
 
         private void RefreshAll()

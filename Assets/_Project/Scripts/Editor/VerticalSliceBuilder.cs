@@ -359,12 +359,17 @@ namespace DeforestTheForest.EditorTools
                     Set(so, "displayName", "Hand Cart");
                     Set(so, "description", "Push cart for hauling a couple of logs from the clearing.");
                     Set(so, "basePurchaseCost", 50d);
+                    Set(so, "playerDriven", true);
                     Set(so, "costGrowthFactor", ProgressionFormulas.VehicleMachineBayGrowthFactor);
                     Set(so, "workDurationSeconds", 4f);
                     Set(so, "unloadDurationSeconds", 1f);
                     Set(so, "cargoCapacity", 2);
                     Set(so, "moveSpeed", 3.5f);
                 });
+            }
+            else
+            {
+                Apply(_handCart, so => Set(so, "playerDriven", true));
             }
 
             ShopOffers.Add(MakeShopOffer(
@@ -456,6 +461,7 @@ namespace DeforestTheForest.EditorTools
                     Set(so, "unloadDurationSeconds", seed.UnloadDurationSeconds);
                     Set(so, "cargoCapacity", seed.CargoCapacity);
                     Set(so, "moveSpeed", seed.MoveSpeed);
+                    Set(so, "playerDriven", seed.VehicleId == "hand_cart");
                 });
             }
 
@@ -528,12 +534,36 @@ namespace DeforestTheForest.EditorTools
             Prim(PrimitiveType.Cube, "HandleBar", root.transform, new Vector3(0f, 0.85f, -0.85f), new Vector3(0.7f, 0.08f, 0.08f), _mMetal, false);
             Prim(PrimitiveType.Cylinder, "WheelL", root.transform, new Vector3(-0.55f, 0.28f, 0.35f), new Vector3(0.08f, 0.28f, 0.28f), _mMetal, false);
             Prim(PrimitiveType.Cylinder, "WheelR", root.transform, new Vector3(0.55f, 0.28f, 0.35f), new Vector3(0.08f, 0.28f, 0.28f), _mMetal, false);
+
+            BoxCollider hit = root.AddComponent<BoxCollider>();
+            hit.center = new Vector3(0f, 0.55f, -0.1f);
+            hit.size = new Vector3(1.3f, 1.1f, 2.0f);
+
+            BoxCollider dump = root.AddComponent<BoxCollider>();
+            dump.isTrigger = true;
+            dump.center = new Vector3(0f, 0.45f, 0.1f);
+            dump.size = new Vector3(1.4f, 0.9f, 1.8f);
+
+            Rigidbody body = root.AddComponent<Rigidbody>();
+            body.isKinematic = true;
+            body.useGravity = false;
+
+            GameObject cargo = new GameObject("CargoAnchor");
+            cargo.transform.SetParent(root.transform, false);
+            cargo.transform.localPosition = new Vector3(0f, 0.55f, 0.1f);
+
             VehicleAgent agent = root.AddComponent<VehicleAgent>();
             if (_handCart != null)
             {
-                Apply(agent, so => Set(so, "definition", _handCart));
+                Apply(agent, so =>
+                {
+                    Set(so, "definition", _handCart);
+                    Set(so, "cargoAnchor", cargo.transform);
+                    Set(so, "audioChannel", _channel);
+                });
             }
 
+            SetLayer(root, _layerInteractable);
             return root;
         }
 
@@ -790,6 +820,7 @@ namespace DeforestTheForest.EditorTools
                 Set(so, "economyManager", economy);
                 Set(so, "saveSystem", saveSystem);
                 Set(so, "startingLevel", 1);
+                Set(so, "audioChannel", _channel);
             });
             Apply(audioListener, so => Set(so, "audioChannel", _channel));
             Apply(popups, so =>
@@ -1158,7 +1189,7 @@ namespace DeforestTheForest.EditorTools
             Stretch(notice.rectTransform, 16f, 6f, 16f, 6f);
             noticeCard.gameObject.SetActive(false);
 
-            TextMeshProUGUI hint = Label("ControlsHint", gameplay, "WASD move    Shift sprint    LMB punch/chop    E interact/shop/carry    RMB toss    Tab upgrades", 16f,
+            TextMeshProUGUI hint = Label("ControlsHint", gameplay, "WASD move    Shift sprint    LMB punch/chop    E interact/shop/carry/cart    F cart load/unload    RMB toss    Tab upgrades", 16f,
                 TextAlignmentOptions.Center, new Color(0.93f, 0.95f, 0.90f, 0.45f));
             Place(hint.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 8f), new Vector2(1400f, 24f));
 
@@ -1251,6 +1282,10 @@ namespace DeforestTheForest.EditorTools
                 Set(so, "noticeGroup", noticeGroup);
                 Set(so, "forestProgressFill", progressFill);
                 Set(so, "forestProgressText", progressText);
+                Set(so, "juiceParent", cashCard.rectTransform);
+                Set(so, "moneyBaseColor", gold);
+                Set(so, "levelBaseColor", cream);
+                Set(so, "xpFillBaseColor", new Color(0.42f, 0.78f, 0.40f, 1f));
             });
 
             RainforestIntro intro = canvasObject.AddComponent<RainforestIntro>();

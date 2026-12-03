@@ -18,12 +18,42 @@ namespace DeforestTheForest.UI
 
         private UpgradeDefinition _definition;
         private UpgradeManager _upgradeManager;
+        private float _punch;
+        private Vector3 _baseScale = Vector3.one;
+
+        private void Awake()
+        {
+            _baseScale = transform.localScale;
+        }
+
+        private void Update()
+        {
+            if (_punch <= 0f)
+            {
+                return;
+            }
+
+            _punch = Mathf.MoveTowards(_punch, 0f, Time.deltaTime * 3.2f);
+            float scale = 1f + Mathf.Sin(_punch * Mathf.PI) * 0.08f;
+            transform.localScale = _baseScale * scale;
+        }
 
         private void OnDestroy()
         {
             if (buyButton != null)
             {
                 buyButton.onClick.RemoveListener(HandleBuyClicked);
+            }
+        }
+
+        public UpgradeDefinition BoundDefinition => _definition;
+
+        public void PlayPurchaseJuice()
+        {
+            _punch = 1f;
+            if (costText != null)
+            {
+                costText.color = UiJuice.Gold;
             }
         }
 

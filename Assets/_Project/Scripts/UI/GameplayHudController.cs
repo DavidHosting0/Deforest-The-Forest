@@ -3,6 +3,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using DeforestTheForest.Core;
 using DeforestTheForest.EconomyAndUpgrades;
+using DeforestTheForest.Machines;
 using DeforestTheForest.Player;
 using DeforestTheForest.Tools;
 using DeforestTheForest.TreesAndLogs;
@@ -59,8 +60,19 @@ namespace DeforestTheForest.UI
         [SerializeField] private Image forestProgressFill;
         [SerializeField] private TMP_Text forestProgressText;
 
+        [Header("Juice")]
+        [SerializeField] private RectTransform juiceParent;
+        [SerializeField] private Color moneyBaseColor = new Color(0.95f, 0.82f, 0.46f, 1f);
+        [SerializeField] private Color levelBaseColor = new Color(0.93f, 0.95f, 0.90f, 1f);
+        [SerializeField] private Color xpFillBaseColor = new Color(0.42f, 0.78f, 0.40f, 1f);
+
         private float _saleToastTimer;
         private float _moneyPunch;
+        private float _xpPunch;
+        private float _levelPunch;
+        private float _moneyFlash;
+        private float _levelFlash;
+        private float _xpFlash;
         private float _noticeTimer;
         private int _level = 1;
         private double _xp;
@@ -87,7 +99,9 @@ namespace DeforestTheForest.UI
             if (gameManager != null)
             {
                 gameManager.OnXpChanged += HandleXpChanged;
+                gameManager.OnXpGained += HandleXpGained;
                 gameManager.OnLevelChanged += HandleLevelChanged;
+                gameManager.OnLevelUp += HandleLevelUp;
             }
 
             if (forestZones != null)
@@ -117,7 +131,9 @@ namespace DeforestTheForest.UI
             if (gameManager != null)
             {
                 gameManager.OnXpChanged -= HandleXpChanged;
+                gameManager.OnXpGained -= HandleXpGained;
                 gameManager.OnLevelChanged -= HandleLevelChanged;
+                gameManager.OnLevelUp -= HandleLevelUp;
             }
 
             if (forestZones != null)
@@ -162,7 +178,7 @@ namespace DeforestTheForest.UI
             UpdatePromptsAndDebarkBar();
             UpdateSaleToast();
             UpdateNotice();
-            UpdateMoneyPunch();
+            UpdateJuice();
             RefreshHolding();
         }
 
@@ -173,9 +189,24 @@ namespace DeforestTheForest.UI
                 moneyText.text = NumberFormatter.FormatCurrency(newBalance);
             }
 
-            if (delta > 0d)
+            if (delta == 0d)
             {
-                _moneyPunch = 1f;
+                return;
+            }
+
+            _moneyPunch = Mathf.Max(_moneyPunch, delta > 0d ? 1f : 0.7f);
+            _moneyFlash = 1f;
+
+            RectTransform parent = ResolveJuiceParent();
+            if (parent != null && moneyText != null)
+            {
+                Vector2 popPos = moneyText.rectTransform.anchoredPosition + new Vector2(120f, 18f);
+                Color color = delta > 0d ? UiJuice.GainGreen : UiJuice.SpendAmber;
+                UiJuice.SpawnFloatingLabel(parent, popPos, UiJuice.FormatDeltaCurrency(delta), color, 26f);
+                if (delta > 0d)
+                {
+                    UiJuice.SpawnSparkBurst(parent, popPos, UiJuice.Gold, 6);
+                }
             }
         }
 
@@ -186,10 +217,44 @@ namespace DeforestTheForest.UI
             RefreshProgressLabels();
         }
 
+        private void HandleXpGained(double xp, double required, double gained)
+        {
+            _xp = xp;
+            _xpRequired = required > 0d ? required : 1d;
+            _xpPunch = 1f;
+            _xpFlash = 1f;
+            RefreshProgressLabels();
+
+            RectTransform parent = ResolveJuiceParent();
+            if (parent != null && xpFillImage != null && gained > 0d)
+            {
+                Vector2 popPos = xpFillImage.rectTransform.anchoredPosition + new Vector2(40f, 22f);
+                UiJuice.SpawnFloatingLabel(parent, popPos, $"+{NumberFormatter.Format(gained)} XP", UiJuice.GainGreen, 22f);
+            }
+        }
+
         private void HandleLevelChanged(int level)
         {
             _level = level;
             RefreshProgressLabels();
+        }
+
+        private void HandleLevelUp(int level)
+        {
+            _level = level;
+            _levelPunch = 1f;
+            _levelFlash = 1f;
+            _xpPunch = 1f;
+            RefreshProgressLabels();
+            ShowNotice($"LEVEL UP — Lv {level}");
+
+            RectTransform parent = ResolveJuiceParent();
+            if (parent != null && levelText != null)
+            {
+                Vector2 popPos = levelText.rectTransform.anchoredPosition + new Vector2(80f, 36f);
+                UiJuice.SpawnFloatingLabel(parent, popPos, $"LEVEL {level}!", UiJuice.Gold, 34f);
+                UiJuice.SpawnSparkBurst(parent, popPos, UiJuice.Gold, 12);
+            }
         }
 
         private void HandleForestProgress(int felled, int logs, string notice)
@@ -276,17 +341,28 @@ namespace DeforestTheForest.UI
             }
 
             bool isCarrying = carryController != null && carryController.IsCarrying;
+            VehicleAgent vehicle = interactionController.CurrentVehicle;
 
             if (crosshairImage != null)
             {
-                crosshairImage.color = (!isCarrying && interactionController.HasAnyTarget)
+                crosshairImage.color = (!isCarrying && interactionController.HasAnyTarget) ||
+                                      (isCarrying && vehicle != null && vehicle.CanAcceptLogFrom(carryController)) ||
+                                      (vehicle != null && vehicle.IsTowing)
                     ? targetCrosshairColor
                     : defaultCrosshairColor;
             }
 
             if (isCarrying)
             {
-                SetPromptsVisible(true, "[E] Drop  |  [RMB] Toss", string.Empty);
+                if (vehicle != null && vehicle.CanAcceptLogFrom(carryController))
+                {
+                    SetPromptsVisible(true, $"[E] Load onto cart ({vehicle.CargoCount}/{vehicle.CargoCapacity})", "[RMB] Toss instead");
+                }
+                else
+                {
+                    SetPromptsVisible(true, "[E] Drop  |  [RMB] Toss", string.Empty);
+                }
+
                 SetDebarkBarVisible(false, 0f);
                 return;
             }
@@ -471,16 +547,40 @@ namespace DeforestTheForest.UI
             }
         }
 
-        private void UpdateMoneyPunch()
+        private void UpdateJuice()
         {
-            if (moneyText == null || _moneyPunch <= 0f)
+            if (moneyText != null)
             {
-                return;
+                UiJuice.TickPunch(moneyText.rectTransform, ref _moneyPunch, 2.6f, 0.14f);
+                UiJuice.TickColorFlash(moneyText, moneyBaseColor, ref _moneyFlash, 3.2f, Color.white);
             }
 
-            _moneyPunch = Mathf.MoveTowards(_moneyPunch, 0f, Time.deltaTime * 2.4f);
-            float scale = 1f + Mathf.Sin(_moneyPunch * Mathf.PI) * 0.08f;
-            moneyText.rectTransform.localScale = new Vector3(scale, scale, 1f);
+            if (levelText != null)
+            {
+                UiJuice.TickPunch(levelText.rectTransform, ref _levelPunch, 2.1f, 0.22f);
+                UiJuice.TickColorFlash(levelText, levelBaseColor, ref _levelFlash, 2.4f, UiJuice.Gold);
+            }
+
+            if (xpFillImage != null)
+            {
+                UiJuice.TickPunch(xpFillImage.rectTransform, ref _xpPunch, 2.8f, 0.1f);
+                UiJuice.TickColorFlash(xpFillImage, xpFillBaseColor, ref _xpFlash, 3.5f, UiJuice.Gold);
+            }
+        }
+
+        private RectTransform ResolveJuiceParent()
+        {
+            if (juiceParent != null)
+            {
+                return juiceParent;
+            }
+
+            if (moneyText != null)
+            {
+                return moneyText.rectTransform.parent as RectTransform;
+            }
+
+            return transform as RectTransform;
         }
 
         private void RefreshHolding()
@@ -491,10 +591,22 @@ namespace DeforestTheForest.UI
             }
 
             bool holding = carryController != null && carryController.IsCarrying;
-            holdingText.gameObject.SetActive(holding);
+            VehicleAgent tow = VehicleAgent.ActiveTow;
             if (holding)
             {
+                holdingText.gameObject.SetActive(true);
                 holdingText.text = "Log in hand";
+            }
+            else if (tow != null && tow.IsTowing)
+            {
+                holdingText.gameObject.SetActive(true);
+                holdingText.text = tow.HasCargo
+                    ? $"Pulling cart ({tow.CargoCount}/{tow.CargoCapacity})"
+                    : "Pulling cart";
+            }
+            else
+            {
+                holdingText.gameObject.SetActive(false);
             }
         }
 

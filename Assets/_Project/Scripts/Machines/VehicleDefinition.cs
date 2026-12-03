@@ -33,6 +33,8 @@ namespace DeforestTheForest.Machines
         [SerializeField] private int cargoCapacity = 4;
         [Min(0.5f)]
         [SerializeField] private float moveSpeed = 6f;
+        [Tooltip("When true (Hand Cart), the player attaches, pulls, and loads cargo instead of the AI work loop.")]
+        [SerializeField] private bool playerDriven;
 
         [Header("Placement")]
         [SerializeField] private GameObject vehiclePrefab;
@@ -47,6 +49,8 @@ namespace DeforestTheForest.Machines
         public float UnloadDurationSeconds => unloadDurationSeconds;
         public int CargoCapacity => cargoCapacity;
         public float MoveSpeed => moveSpeed;
+        /// <summary>True for Hand Cart; also inferred from vehicleId when the serialized flag is unset on older assets.</summary>
+        public bool IsPlayerDriven => playerDriven || string.Equals(vehicleId, "hand_cart", StringComparison.Ordinal);
         public GameObject VehiclePrefab => vehiclePrefab;
 
         public double GetPurchaseCost(int ownedCount)
@@ -63,7 +67,8 @@ namespace DeforestTheForest.Machines
             float workSeconds,
             float unloadSeconds,
             int capacity,
-            float speed)
+            float speed,
+            bool drivenByPlayer = false)
         {
             vehicleId = id;
             displayName = name;
@@ -74,6 +79,7 @@ namespace DeforestTheForest.Machines
             unloadDurationSeconds = unloadSeconds;
             cargoCapacity = capacity;
             moveSpeed = speed;
+            playerDriven = drivenByPlayer || string.Equals(id, "hand_cart", StringComparison.Ordinal);
         }
 
         private void OnValidate()
