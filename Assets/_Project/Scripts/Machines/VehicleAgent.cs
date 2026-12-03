@@ -20,8 +20,8 @@ namespace DeforestTheForest.Machines
     }
 
     /// <summary>
-    /// Logging vehicle brain. Player-driven carts (Hand Cart) support attach/tow, cargo load/unload, and sell-zone dump.
-    /// Later vehicles keep the Seeking → Working → ReturningToDepot → Unloading stub loop.
+    /// Logging vehicle brain. Hand Cart: tow hitch + cargo. Garage fleet: board/drive, haul cargo,
+    /// and (TreeFell) auto-chop nearby stands while boarded.
     /// </summary>
     public class VehicleAgent : MonoBehaviour, IInteractable
     {
@@ -39,6 +39,13 @@ namespace DeforestTheForest.Machines
         [SerializeField] private float towYawLerp = 10f;
         [SerializeField] private float loadedMoveSpeedMultiplier = 0.82f;
 
+        [Header("Drive")]
+        [SerializeField] private Transform seatPoint;
+        [SerializeField] private float turnSpeedDegrees = 95f;
+        [SerializeField] private float groundProbeHeight = 2.5f;
+        [SerializeField] private float groundOffset = 0.05f;
+        [SerializeField] private Vector3 exitOffset = new Vector3(1.6f, 0f, 0f);
+
         [Header("Cargo")]
         [SerializeField] private Transform cargoAnchor;
         [SerializeField] private Vector3 cargoSlotSpacing = new Vector3(0f, 0.28f, 0.55f);
@@ -50,8 +57,10 @@ namespace DeforestTheForest.Machines
         [SerializeField] private AudioCueDefinition unloadCue;
 
         private static VehicleAgent _activeTow;
+        private static VehicleAgent _activeDriver;
 
         private readonly List<LogPiece> _cargo = new List<LogPiece>(8);
+        private readonly Collider[] _fellHits = new Collider[24];
         private VehicleWorkState _state;
         private float _stateTimer;
         private int _cargoCount;
@@ -59,22 +68,52 @@ namespace DeforestTheForest.Machines
         private FirstPersonController _towController;
         private PlayerCarryController _towCarry;
         private bool _physicsReady;
+        private bool _boarded;
+        private FirstPersonController _driverController;
+        private Transform _driverRoot;
+        private Transform _driverOriginalParent;
+        private float _fellTimer;
+        private CharacterController _driverCc;
 
         public static VehicleAgent ActiveTow => _activeTow;
+        public static VehicleAgent ActiveDriver => _activeDriver;
 
         public VehicleDefinition Definition => definition;
         public VehicleWorkState State => _state;
         public int CargoCount => _cargo.Count;
         public int CargoCapacity => definition != null ? Mathf.Max(1, definition.CargoCapacity) : 2;
         public bool IsPlayerDriven => definition != null && definition.IsPlayerDriven;
+        public bool IsDriveable => definition != null && definition.IsDriveable;
+        public bool IsTowMode => definition != null && definition.IsTowMode;
         public bool IsTowing => _towTarget != null;
+        public bool IsBoarded => _boarded;
         public bool HasCargoSpace => _cargo.Count < CargoCapacity;
         public bool HasCargo => _cargo.Count > 0;
+        public bool IsTreeFell => definition != null && definition.Role == VehicleRole.TreeFell;
 
         public string InteractionPrompt
         {
             get
             {
+                if (IsDriveable)
+                {
+                    if (_boarded)
+                    {
+                        string cargo = HasCargo
+                            ? $"  |  [F] Take log ({_cargo.Count}/{CargoCapacity})"
+                            : string.Empty;
+                        string fell = IsTreeFell ? "  |  Auto-fell ON" : string.Empty;
+                        return $"[E] Exit  |  WASD Drive{cargo}{fell}";
+                    }
+
+                    if (HasCargo)
+                    {
+                        return $"[E] Enter {DisplayName}  |  [F] Take log ({_cargo.Count}/{CargoCapacity})";
+                    }
+
+                    return $"[E] Enter {DisplayName}";
+                }
+
                 if (IsTowing)
                 {
                     if (HasCargo)
@@ -94,13 +133,17 @@ namespace DeforestTheForest.Machines
             }
         }
 
+        private string DisplayName => definition != null ? definition.DisplayName : "Vehicle";
+
         public event Action<VehicleWorkState, VehicleWorkState> OnStateChanged;
         public event Action<int> OnCargoChanged;
+        public event Action<bool> OnBoardedChanged;
 
         private void Awake()
         {
             EnsurePhysicsSetup();
             EnsureCargoAnchor();
+            EnsureSeat();
         }
 
         private void OnEnable()
@@ -121,12 +164,28 @@ namespace DeforestTheForest.Machines
             {
                 DetachFromPlayer(restoreSpeed: true);
             }
+
+            if (_boarded)
+            {
+                ExitVehicle(force: true);
+            }
         }
 
         private void Update()
         {
             if (definition == null)
             {
+                return;
+            }
+
+            if (_boarded && IsDriveable)
+            {
+                DriveTick();
+                if (IsTreeFell)
+                {
+                    FellTick();
+                }
+
                 return;
             }
 
@@ -188,7 +247,13 @@ namespace DeforestTheForest.Machines
 
         private void OnTriggerStay(Collider other)
         {
-            if (!IsPlayerDriven || !HasCargo)
+            if ((!IsPlayerDriven && !IsDriveable) || !HasCargo)
+            {
+                return;
+            }
+
+            // Dump while towing or while driving through the sell pad.
+            if (!IsTowing && !_boarded)
             {
                 return;
             }
@@ -210,22 +275,27 @@ namespace DeforestTheForest.Machines
 
             EnsurePhysicsSetup();
             EnsureCargoAnchor();
+            EnsureSeat();
         }
 
         public bool CanInteract(GameObject interactor)
         {
-            if (!IsPlayerDriven || interactor == null)
+            if (interactor == null)
             {
                 return false;
             }
 
-            // While towing, still allow interact for release / load.
-            return true;
+            if (IsDriveable)
+            {
+                return true;
+            }
+
+            return IsPlayerDriven;
         }
 
         public void Interact(GameObject interactor)
         {
-            if (!IsPlayerDriven || interactor == null)
+            if (interactor == null)
             {
                 return;
             }
@@ -234,6 +304,25 @@ namespace DeforestTheForest.Machines
             if (carry != null && carry.IsCarrying && carry.HeldItem is LogPiece)
             {
                 TryLoadFromCarrier(carry);
+                return;
+            }
+
+            if (IsDriveable)
+            {
+                if (_boarded)
+                {
+                    ExitVehicle(force: false);
+                }
+                else
+                {
+                    TryEnterVehicle(interactor);
+                }
+
+                return;
+            }
+
+            if (!IsPlayerDriven)
+            {
                 return;
             }
 
@@ -254,7 +343,11 @@ namespace DeforestTheForest.Machines
                 return false;
             }
 
-            // Drop without throw so we can re-parent into cargo.
+            if (!IsPlayerDriven && !IsDriveable)
+            {
+                return false;
+            }
+
             carry.DropHeldItem(false);
             if (log == null || log.IsSold || log.IsHeld)
             {
@@ -293,7 +386,252 @@ namespace DeforestTheForest.Machines
 
         public bool CanAcceptLogFrom(PlayerCarryController carry)
         {
-            return IsPlayerDriven && HasCargoSpace && carry != null && carry.IsCarrying && carry.HeldItem is LogPiece;
+            return (IsPlayerDriven || IsDriveable) && HasCargoSpace && carry != null && carry.IsCarrying && carry.HeldItem is LogPiece;
+        }
+
+        private void TryEnterVehicle(GameObject interactor)
+        {
+            if (_boarded || interactor == null)
+            {
+                return;
+            }
+
+            FirstPersonController controller = interactor.GetComponentInParent<FirstPersonController>();
+            Transform root = controller != null ? controller.transform : interactor.transform;
+            if (root == null)
+            {
+                return;
+            }
+
+            if (_activeDriver != null && !ReferenceEquals(_activeDriver, this))
+            {
+                _activeDriver.ExitVehicle(force: true);
+            }
+
+            if (IsTowing)
+            {
+                DetachFromPlayer(restoreSpeed: true);
+            }
+
+            _boarded = true;
+            _driverController = controller;
+            _driverRoot = root;
+            _driverOriginalParent = root.parent;
+            _driverCc = root.GetComponent<CharacterController>();
+            _activeDriver = this;
+            _fellTimer = 0.15f;
+
+            EnsureSeat();
+            if (_driverCc != null)
+            {
+                _driverCc.enabled = false;
+            }
+
+            controller?.SetMotorSuppressed(true);
+            root.SetParent(seatPoint != null ? seatPoint : transform, false);
+            root.localPosition = Vector3.zero;
+            root.localRotation = Quaternion.identity;
+
+            SetState(VehicleWorkState.PlayerDriven, force: true);
+            PlayCue(attachCue);
+            OnBoardedChanged?.Invoke(true);
+        }
+
+        private void ExitVehicle(bool force)
+        {
+            if (!_boarded && !force)
+            {
+                return;
+            }
+
+            Transform root = _driverRoot;
+            FirstPersonController controller = _driverController;
+            CharacterController cc = _driverCc;
+
+            if (root != null)
+            {
+                root.SetParent(_driverOriginalParent, true);
+                Vector3 exitPos = transform.TransformPoint(exitOffset);
+                if (Physics.Raycast(exitPos + Vector3.up * 2f, Vector3.down, out RaycastHit hit, 6f, ~0, QueryTriggerInteraction.Ignore))
+                {
+                    exitPos.y = hit.point.y + 0.05f;
+                }
+
+                root.position = exitPos;
+                Vector3 flat = transform.forward;
+                flat.y = 0f;
+                if (flat.sqrMagnitude > 0.001f)
+                {
+                    root.rotation = Quaternion.LookRotation(flat.normalized, Vector3.up);
+                }
+            }
+
+            if (cc != null)
+            {
+                cc.enabled = true;
+            }
+
+            controller?.SetMotorSuppressed(false);
+
+            if (ReferenceEquals(_activeDriver, this))
+            {
+                _activeDriver = null;
+            }
+
+            _boarded = false;
+            _driverController = null;
+            _driverRoot = null;
+            _driverOriginalParent = null;
+            _driverCc = null;
+            OnBoardedChanged?.Invoke(false);
+        }
+
+        private void DriveTick()
+        {
+            Vector2 move = GameInput.MoveAxis;
+            float throttle = move.y;
+            float steer = move.x;
+
+            float speed = definition.MoveSpeed * (HasCargo ? loadedMoveSpeedMultiplier : 1f);
+            if (Mathf.Abs(steer) > 0.01f)
+            {
+                float turn = steer * turnSpeedDegrees * Time.deltaTime;
+                if (throttle < -0.05f)
+                {
+                    turn = -turn;
+                }
+
+                transform.Rotate(0f, turn, 0f, SpaceRelativeTo.World);
+            }
+
+            if (Mathf.Abs(throttle) > 0.01f)
+            {
+                Vector3 delta = transform.forward * (throttle * speed * Time.deltaTime);
+                Vector3 next = transform.position + delta;
+                SnapToGround(ref next);
+                transform.position = next;
+            }
+            else
+            {
+                Vector3 pos = transform.position;
+                SnapToGround(ref pos);
+                transform.position = pos;
+            }
+
+            RefreshCargoLayout();
+        }
+
+        private void SnapToGround(ref Vector3 position)
+        {
+            Vector3 probe = position + Vector3.up * groundProbeHeight;
+            float maxDist = groundProbeHeight + 4f;
+            RaycastHit[] hits = Physics.RaycastAll(probe, Vector3.down, maxDist, ~0, QueryTriggerInteraction.Ignore);
+            float bestY = float.MinValue;
+            bool found = false;
+            for (int i = 0; i < hits.Length; i++)
+            {
+                Collider col = hits[i].collider;
+                if (col == null)
+                {
+                    continue;
+                }
+
+                // Ignore our own colliders (root + children).
+                if (col.transform == transform || col.transform.IsChildOf(transform))
+                {
+                    continue;
+                }
+
+                if (hits[i].point.y > bestY)
+                {
+                    bestY = hits[i].point.y;
+                    found = true;
+                }
+            }
+
+            if (found)
+            {
+                position.y = bestY + groundOffset;
+            }
+        }
+
+        private void FellTick()
+        {
+            if (definition == null || definition.FellPower <= 0f)
+            {
+                return;
+            }
+
+            _fellTimer -= Time.deltaTime;
+            if (_fellTimer > 0f)
+            {
+                return;
+            }
+
+            _fellTimer = Mathf.Max(0.1f, definition.FellIntervalSeconds);
+            PulseFell();
+        }
+
+        private void PulseFell()
+        {
+            float radius = Mathf.Max(0.5f, definition.FellRadius);
+            int count = Physics.OverlapSphereNonAlloc(transform.position + transform.forward * (radius * 0.35f), radius, _fellHits, ~0, QueryTriggerInteraction.Collide);
+            if (count <= 0)
+            {
+                return;
+            }
+
+            int remaining = definition.FellTargetsPerPulse;
+            float power = definition.FellPower;
+            int tier = definition.FellToolTier;
+
+            // Prefer trees in front of the vehicle.
+            for (int pass = 0; pass < 2 && remaining > 0; pass++)
+            {
+                for (int i = 0; i < count && remaining > 0; i++)
+                {
+                    Collider col = _fellHits[i];
+                    if (col == null)
+                    {
+                        continue;
+                    }
+
+                    ChopableTree tree = col.GetComponentInParent<ChopableTree>();
+                    if (tree == null || !tree.CanBeChopped)
+                    {
+                        continue;
+                    }
+
+                    Vector3 toTree = tree.transform.position - transform.position;
+                    toTree.y = 0f;
+                    float forwardDot = Vector3.Dot(transform.forward, toTree.sqrMagnitude > 0.001f ? toTree.normalized : transform.forward);
+                    bool inFront = forwardDot > 0.05f;
+                    if (pass == 0 && !inFront)
+                    {
+                        continue;
+                    }
+
+                    if (pass == 1 && inFront)
+                    {
+                        continue;
+                    }
+
+                    Vector3 hitPoint = tree.transform.position + Vector3.up * 1.2f;
+                    ToolHitInfo info = new ToolHitInfo
+                    {
+                        Instigator = gameObject,
+                        Category = ToolCategory.Saw,
+                        Power = power,
+                        IsCritical = false,
+                        HitPoint = hitPoint,
+                        HitNormal = -transform.forward,
+                        HitDirection = transform.forward,
+                        ToolTier = tier
+                    };
+                    tree.ApplyChopHit(info);
+                    remaining--;
+                }
+            }
         }
 
         private void TryAttachToPlayer(GameObject interactor)
@@ -359,7 +697,6 @@ namespace DeforestTheForest.Machines
                 return;
             }
 
-            // Force held-style kinematic parenting without going through carry.
             if (log.IsHeld)
             {
                 log.OnDropped(Vector3.zero);
@@ -395,7 +732,6 @@ namespace DeforestTheForest.Machines
                 return;
             }
 
-            // Copy first — Release mutates the list.
             LogPiece[] dump = _cargo.ToArray();
             _cargo.Clear();
             _cargoCount = 0;
@@ -452,6 +788,8 @@ namespace DeforestTheForest.Machines
         private void RefreshCargoLayout()
         {
             Transform anchor = cargoAnchor != null ? cargoAnchor : transform;
+            float spacingY = cargoSlotSpacing.y;
+            float spacingZ = cargoSlotSpacing.z;
             for (int i = 0; i < _cargo.Count; i++)
             {
                 LogPiece log = _cargo[i];
@@ -462,7 +800,7 @@ namespace DeforestTheForest.Machines
 
                 float row = i / 2;
                 float col = (i % 2 == 0) ? -0.28f : 0.28f;
-                Vector3 local = new Vector3(col, 0.12f + row * cargoSlotSpacing.y, 0.15f - row * cargoSlotSpacing.z);
+                Vector3 local = new Vector3(col, 0.12f + row * spacingY, 0.15f - row * spacingZ);
                 log.transform.SetParent(anchor, false);
                 log.transform.localPosition = local;
                 log.transform.localRotation = Quaternion.Euler(0f, 90f, 90f);
@@ -490,6 +828,26 @@ namespace DeforestTheForest.Machines
             cargoAnchor = anchor.transform;
         }
 
+        private void EnsureSeat()
+        {
+            if (seatPoint != null)
+            {
+                return;
+            }
+
+            Transform existing = transform.Find("Seat");
+            if (existing != null)
+            {
+                seatPoint = existing;
+                return;
+            }
+
+            GameObject seat = new GameObject("Seat");
+            seat.transform.SetParent(transform, false);
+            seat.transform.localPosition = new Vector3(0f, 1.35f, 0.35f);
+            seatPoint = seat.transform;
+        }
+
         private void EnsurePhysicsSetup()
         {
             if (_physicsReady)
@@ -500,11 +858,10 @@ namespace DeforestTheForest.Machines
             if (GetComponent<Collider>() == null)
             {
                 BoxCollider box = gameObject.AddComponent<BoxCollider>();
-                box.center = new Vector3(0f, 0.55f, -0.1f);
-                box.size = new Vector3(1.3f, 1.1f, 2.0f);
+                box.center = new Vector3(0f, 0.7f, 0f);
+                box.size = IsDriveable ? new Vector3(1.8f, 1.4f, 3.2f) : new Vector3(1.3f, 1.1f, 2.0f);
             }
 
-            // Trigger volume so SellZone dump fires when the bed overlaps the pad.
             BoxCollider dumpTrigger = null;
             BoxCollider[] boxes = GetComponents<BoxCollider>();
             for (int i = 0; i < boxes.Length; i++)
@@ -520,8 +877,8 @@ namespace DeforestTheForest.Machines
             {
                 dumpTrigger = gameObject.AddComponent<BoxCollider>();
                 dumpTrigger.isTrigger = true;
-                dumpTrigger.center = new Vector3(0f, 0.45f, 0.1f);
-                dumpTrigger.size = new Vector3(1.4f, 0.9f, 1.8f);
+                dumpTrigger.center = new Vector3(0f, 0.5f, 0f);
+                dumpTrigger.size = IsDriveable ? new Vector3(2.0f, 1.2f, 3.4f) : new Vector3(1.4f, 0.9f, 1.8f);
             }
 
             Rigidbody body = GetComponent<Rigidbody>();

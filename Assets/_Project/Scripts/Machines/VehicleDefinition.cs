@@ -43,6 +43,25 @@ namespace DeforestTheForest.Machines
         [SerializeField] private float moveSpeed = 6f;
         [Tooltip("When true (Hand Cart), the player attaches, pulls, and loads cargo instead of the AI work loop.")]
         [SerializeField] private bool playerDriven;
+        [Tooltip("When true, the player enters a seat and drives with WASD (garage fleet).")]
+        [SerializeField] private bool driveable;
+
+        [Header("Tree-Fell")]
+        [Tooltip("Chop power applied each auto-fell pulse while boarded (TreeFell role).")]
+        [Min(0f)]
+        [SerializeField] private float fellPower = 0f;
+        [Tooltip("Auto-fell search radius while boarded.")]
+        [Min(0.5f)]
+        [SerializeField] private float fellRadius = 5f;
+        [Tooltip("Seconds between auto-fell pulses.")]
+        [Min(0.1f)]
+        [SerializeField] private float fellIntervalSeconds = 0.55f;
+        [Tooltip("Max trees damaged per pulse.")]
+        [Min(1)]
+        [SerializeField] private int fellTargetsPerPulse = 1;
+        [Tooltip("Tool tier granted to vehicle chop hits.")]
+        [Min(1)]
+        [SerializeField] private int fellToolTier = 1;
 
         [Header("Placement")]
         [SerializeField] private GameObject vehiclePrefab;
@@ -58,8 +77,17 @@ namespace DeforestTheForest.Machines
         public float UnloadDurationSeconds => unloadDurationSeconds;
         public int CargoCapacity => cargoCapacity;
         public float MoveSpeed => moveSpeed;
-        /// <summary>True for Hand Cart; also inferred from vehicleId when the serialized flag is unset on older assets.</summary>
-        public bool IsPlayerDriven => playerDriven || string.Equals(vehicleId, "hand_cart", StringComparison.Ordinal);
+        /// <summary>True for Hand Cart tow mode; also inferred from vehicleId when the serialized flag is unset on older assets.</summary>
+        public bool IsPlayerDriven => playerDriven || string.Equals(vehicleId, "hand_cart", StringComparison.Ordinal) || driveable;
+        /// <summary>True when the player boards and drives (garage fleet). Hand Cart stays tow-only.</summary>
+        public bool IsDriveable => driveable && !string.Equals(vehicleId, "hand_cart", StringComparison.Ordinal);
+        /// <summary>Hand-cart style hitch tow (not a seated driveable).</summary>
+        public bool IsTowMode => IsPlayerDriven && !IsDriveable;
+        public float FellPower => fellPower;
+        public float FellRadius => fellRadius;
+        public float FellIntervalSeconds => fellIntervalSeconds;
+        public int FellTargetsPerPulse => Mathf.Max(1, fellTargetsPerPulse);
+        public int FellToolTier => Mathf.Max(1, fellToolTier);
         public GameObject VehiclePrefab => vehiclePrefab;
 
         public double GetPurchaseCost(int ownedCount)
@@ -78,7 +106,13 @@ namespace DeforestTheForest.Machines
             int capacity,
             float speed,
             bool drivenByPlayer = false,
-            VehicleRole vehicleRole = VehicleRole.Transport)
+            VehicleRole vehicleRole = VehicleRole.Transport,
+            bool isDriveable = false,
+            float seedFellPower = 0f,
+            float seedFellRadius = 5f,
+            float seedFellInterval = 0.55f,
+            int seedFellTargets = 1,
+            int seedFellTier = 1)
         {
             vehicleId = id;
             displayName = name;
@@ -90,13 +124,23 @@ namespace DeforestTheForest.Machines
             unloadDurationSeconds = unloadSeconds;
             cargoCapacity = capacity;
             moveSpeed = speed;
-            playerDriven = drivenByPlayer || string.Equals(id, "hand_cart", StringComparison.Ordinal);
+            driveable = isDriveable && !string.Equals(id, "hand_cart", StringComparison.Ordinal);
+            playerDriven = drivenByPlayer || driveable || string.Equals(id, "hand_cart", StringComparison.Ordinal);
+            fellPower = seedFellPower;
+            fellRadius = seedFellRadius;
+            fellIntervalSeconds = seedFellInterval;
+            fellTargetsPerPulse = Mathf.Max(1, seedFellTargets);
+            fellToolTier = Mathf.Max(1, seedFellTier);
         }
 
         private void OnValidate()
         {
             if (basePurchaseCost < 1d) basePurchaseCost = 1d;
             if (costGrowthFactor < 1d) costGrowthFactor = 1d;
+            if (string.Equals(vehicleId, "hand_cart", StringComparison.Ordinal))
+            {
+                driveable = false;
+            }
         }
     }
 }

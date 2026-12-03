@@ -357,7 +357,7 @@ namespace DeforestTheForest.UI
             {
                 crosshairImage.color = (!isCarrying && interactionController.HasAnyTarget) ||
                                       (isCarrying && vehicle != null && vehicle.CanAcceptLogFrom(carryController)) ||
-                                      (vehicle != null && vehicle.IsTowing)
+                                      (vehicle != null && (vehicle.IsTowing || vehicle.IsBoarded))
                     ? targetCrosshairColor
                     : defaultCrosshairColor;
             }
@@ -614,10 +614,19 @@ namespace DeforestTheForest.UI
 
             bool holding = carryController != null && carryController.IsCarrying;
             VehicleAgent tow = VehicleAgent.ActiveTow;
+            VehicleAgent driver = VehicleAgent.ActiveDriver;
             if (holding)
             {
                 holdingText.gameObject.SetActive(true);
                 holdingText.text = "Log in hand";
+            }
+            else if (driver != null && driver.IsBoarded)
+            {
+                holdingText.gameObject.SetActive(true);
+                string role = driver.IsTreeFell ? "Tree-Fell" : "Transport";
+                holdingText.text = driver.HasCargo
+                    ? $"Driving {role} ({driver.CargoCount}/{driver.CargoCapacity})"
+                    : $"Driving {role}";
             }
             else if (tow != null && tow.IsTowing)
             {
