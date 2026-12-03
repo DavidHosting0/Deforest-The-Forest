@@ -40,6 +40,8 @@ namespace DeforestTheForest.Player
         private CharacterController _controller;
         private float _pitch;
         private float _verticalVelocity;
+        private Vector3 _planarVelocity;
+        private float _bobPhase;
         private float _currentStamina;
         private float _staminaRegenTimer;
         private bool _isSprinting;
@@ -57,6 +59,48 @@ namespace DeforestTheForest.Player
         public float CurrentStamina => _currentStamina;
         public float MaxStamina => baseMaxStamina + (upgradeManager != null ? upgradeManager.CurrentStats.MaxStaminaBonus : 0f);
         public float StaminaNormalized => MaxStamina > 0f ? Mathf.Clamp01(_currentStamina / MaxStamina) : 1f;
+        public float Pitch => _pitch;
+
+        public void TeleportTo(Vector3 worldPosition, float yawDegrees, float pitchDegrees)
+        {
+            if (_controller == null)
+            {
+                _controller = GetComponent<CharacterController>();
+            }
+
+            bool wasEnabled = _controller != null && _controller.enabled;
+            if (_controller != null)
+            {
+                _controller.enabled = false;
+            }
+
+            Terrain activeTerrain = Terrain.activeTerrain;
+            if (activeTerrain != null)
+            {
+                float groundY = activeTerrain.SampleHeight(worldPosition) + activeTerrain.transform.position.y;
+                if (worldPosition.y < groundY + 0.05f)
+                {
+                    worldPosition.y = groundY + 0.12f;
+                }
+            }
+
+            transform.position = worldPosition;
+            transform.rotation = Quaternion.Euler(0f, yawDegrees, 0f);
+            _pitch = Mathf.Clamp(pitchDegrees, minPitch, maxPitch);
+            if (cameraPivot != null)
+            {
+                cameraPivot.localRotation = Quaternion.Euler(_pitch, 0f, 0f);
+            }
+
+            _verticalVelocity = 0f;
+            _planarVelocity = Vector3.zero;
+            Physics.SyncTransforms();
+
+            if (_controller != null)
+            {
+                _controller.enabled = wasEnabled;
+            }
+        }
 
         public event Action<float> OnStaminaChanged;
 
@@ -84,6 +128,7 @@ namespace DeforestTheForest.Player
             {
                 _isMoving = false;
                 _isSprinting = false;
+                _planarVelocity = Vector3.zero;
                 UpdateStaminaRegen();
                 return;
             }
@@ -183,6 +228,8 @@ namespace DeforestTheForest.Player
 
             float moveSpeedMult = upgradeManager != null ? upgradeManager.CurrentStats.MoveSpeedMultiplier : 1f;
             float targetSpeed = (_isSprinting ? sprintSpeed : walkSpeed) * moveSpeedMult;
+            Vector3 targetPlanar = moveDir * targetSpeed;
+            _planarVelocity = targetPlanar;
 
             if (_controller.isGrounded)
             {
@@ -199,7 +246,7 @@ namespace DeforestTheForest.Player
 
             _verticalVelocity += gravity * Time.deltaTime;
 
-            Vector3 velocity = moveDir * targetSpeed;
+            Vector3 velocity = _planarVelocity;
             velocity.y = _verticalVelocity;
             _controller.Move(velocity * Time.deltaTime);
         }
@@ -254,7 +301,16 @@ namespace DeforestTheForest.Player
                 _shakeIntensity = 0f;
             }
 
-            cameraShakeTarget.localPosition = _impulsePosOffset + microShake;
+            Vector3 bob = Vector3.zero;
+            if (_isMoving && _controller != null && _controller.isGrounded)
+            {
+                float freq = _isSprinting ? 11.5f : 8.2f;
+                _bobPhase += freq * dt;
+                float amp = _isSprinting ? 0.045f : 0.03f;
+                bob = new Vector3(Mathf.Cos(_bobPhase * 0.5f) * amp * 0.6f, Mathf.Abs(Mathf.Sin(_bobPhase)) * amp, 0f);
+            }
+
+            cameraShakeTarget.localPosition = _impulsePosOffset + microShake + bob;
             cameraShakeTarget.localRotation = Quaternion.Euler(_impulseRotOffset);
         }
     }

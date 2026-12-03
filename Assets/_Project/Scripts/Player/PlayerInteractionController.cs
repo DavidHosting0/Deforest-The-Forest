@@ -1,5 +1,7 @@
 using UnityEngine;
 using DeforestTheForest.Core;
+using DeforestTheForest.Tools;
+using DeforestTheForest.TreesAndLogs;
 
 namespace DeforestTheForest.Player
 {
@@ -9,10 +11,11 @@ namespace DeforestTheForest.Player
         [SerializeField] private Transform cameraTransform;
         [SerializeField] private FirstPersonController playerController;
         [SerializeField] private PlayerCarryController carryController;
+        [SerializeField] private ToolController toolController;
 
         [Header("Raycast Settings")]
         [Min(0.5f)]
-        [SerializeField] private float interactRange = 3.5f;
+        [SerializeField] private float interactRange = 3.2f;
         [SerializeField] private LayerMask interactionLayerMask = ~0;
 
         [Header("Input")]
@@ -23,6 +26,14 @@ namespace DeforestTheForest.Player
         public IChoppable CurrentChoppable { get; private set; }
         public IDebarkable CurrentDebarkable { get; private set; }
         public bool HasAnyTarget => CurrentInteractable != null || CurrentChoppable != null || CurrentDebarkable != null;
+
+        private void Awake()
+        {
+            if (toolController == null)
+            {
+                toolController = GetComponent<ToolController>();
+            }
+        }
 
         private void Update()
         {
@@ -45,28 +56,55 @@ namespace DeforestTheForest.Player
                 return;
             }
 
-            Ray ray = new Ray(cameraTransform.position, cameraTransform.forward);
-            if (!Physics.Raycast(ray, out RaycastHit hit, interactRange, interactionLayerMask, QueryTriggerInteraction.Ignore))
+            Vector3 aim = cameraTransform.forward;
+            Vector3 origin = cameraTransform.position;
+            Ray ray = new Ray(origin, aim);
+
+            float toolRange = toolController != null && toolController.ActiveTool != null
+                ? Mathf.Max(0.5f, toolController.ActiveTool.HitRange)
+                : 2.8f;
+            float maxRayRange = Mathf.Max(interactRange, toolRange);
+
+            if (ForestZoneStreamer.Instance != null)
             {
-                return;
+                ForestZoneStreamer.Instance.TryPromoteNearRay(ray, toolRange + 1.2f);
             }
 
-            IInteractable interactable = hit.collider.GetComponentInParent<IInteractable>();
-            if (interactable != null && interactable.CanInteract(gameObject))
+            bool hitSomething = Physics.Raycast(ray, out RaycastHit hit, maxRayRange, interactionLayerMask, QueryTriggerInteraction.Collide);
+            if (hitSomething)
             {
-                CurrentInteractable = interactable;
+                if (hit.distance <= interactRange)
+                {
+                    IInteractable interactable = hit.collider.GetComponentInParent<IInteractable>();
+                    if (interactable != null && interactable.CanInteract(gameObject))
+                    {
+                        CurrentInteractable = interactable;
+                    }
+                }
+
+                if (hit.distance <= toolRange)
+                {
+                    IChoppable choppable = hit.collider.GetComponentInParent<IChoppable>();
+                    if (choppable != null && choppable.CanBeChopped)
+                    {
+                        CurrentChoppable = choppable;
+                    }
+
+                    IDebarkable debarkable = hit.collider.GetComponentInParent<IDebarkable>();
+                    if (debarkable != null && debarkable.CanBeDebarked)
+                    {
+                        CurrentDebarkable = debarkable;
+                    }
+                }
             }
 
-            IChoppable choppable = hit.collider.GetComponentInParent<IChoppable>();
-            if (choppable != null && choppable.CanBeChopped)
+            if (CurrentChoppable == null && TreeSwingAim.TryFind(ray, toolRange, out ChopableTree tree, out float treeDistance))
             {
-                CurrentChoppable = choppable;
-            }
-
-            IDebarkable debarkable = hit.collider.GetComponentInParent<IDebarkable>();
-            if (debarkable != null && debarkable.CanBeDebarked)
-            {
-                CurrentDebarkable = debarkable;
+                bool blocked = hitSomething && hit.distance + 0.15f < treeDistance;
+                if (!blocked)
+                {
+                    CurrentChoppable = tree;
+                }
             }
         }
 

@@ -227,6 +227,36 @@ namespace DeforestTheForest.EconomyAndUpgrades
             return ProgressionFormulas.GetXpRequiredForLevel(level);
         }
 
+        public void ApplyLoadedState(int level, double xp, double lifetimeXp, IReadOnlyList<ResourceAmount> resources)
+        {
+            _level = Math.Max(1, level);
+            _xp = Math.Max(0d, xp);
+            _lifetimeXp = Math.Max(_xp, lifetimeXp);
+            _resources.Clear();
+            if (resources != null)
+            {
+                for (int i = 0; i < resources.Count; i++)
+                {
+                    if (!string.IsNullOrWhiteSpace(resources[i].resourceId) && resources[i].amount > 0d)
+                    {
+                        _resources[resources[i].resourceId] = resources[i].amount;
+                    }
+                }
+            }
+
+            OnLevelChanged?.Invoke(_level);
+            OnXpChanged?.Invoke(_xp, XpRequiredForNextLevel);
+            foreach (KeyValuePair<string, double> pair in _resources)
+            {
+                OnResourceChanged?.Invoke(pair.Key, pair.Value);
+            }
+        }
+
+        public void ResetToNewGame()
+        {
+            ApplyLoadedState(Math.Max(1, startingLevel), Math.Max(0d, startingXp), Math.Max(0d, startingXp), startingResources);
+        }
+
         private void HandleMoneyChanged(double currentMoney, double delta)
         {
             OnCurrencyChanged?.Invoke(currentMoney, delta);

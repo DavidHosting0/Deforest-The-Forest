@@ -55,13 +55,13 @@ namespace DeforestTheForest.TreesAndLogs
             }
         }
 
-        public string InteractionPrompt => $"[E] Pick up {DisplayName}";
+        public string InteractionPrompt => $"Pick up  ·  {DisplayName}";
         public bool CanBeDebarked => !_isDebarked && !_isHeld && !_isSold && treeDefinition != null;
         public float DebarkProgress => treeDefinition != null && treeDefinition.DebarkWorkRequired > 0f
             ? Mathf.Clamp01(_debarkWorkDone / treeDefinition.DebarkWorkRequired)
             : (_isDebarked ? 1f : 0f);
         public string DebarkPrompt => CanBeDebarked
-            ? $"[LMB] Debark {DisplayName} ({Mathf.FloorToInt(DebarkProgress * 100f)}%)"
+            ? $"Click to strip bark  ·  {Mathf.FloorToInt(DebarkProgress * 100f)}%"
             : string.Empty;
         public bool CanBeSold => !_isSold;
 
@@ -90,11 +90,39 @@ namespace DeforestTheForest.TreesAndLogs
 
         public void Initialize(TreeDefinition definition)
         {
+            Initialize(definition, 1f);
+        }
+
+        public void Initialize(TreeDefinition definition, float sizeScale)
+        {
             treeDefinition = definition;
             _debarkWorkDone = 0f;
             _isDebarked = false;
             _isSold = false;
+            ApplyVariation(sizeScale);
             ApplyCurrentMaterial();
+        }
+
+        private void ApplyVariation(float sizeScale)
+        {
+            float clamped = Mathf.Clamp(sizeScale, 0.72f, 1.38f);
+            float radiusVar = Mathf.Lerp(0.84f, 1.24f, Mathf.InverseLerp(0.72f, 1.38f, clamped))
+                * UnityEngine.Random.Range(0.93f, 1.07f);
+            float lengthVar = Mathf.Lerp(0.86f, 1.16f, Mathf.InverseLerp(0.72f, 1.38f, clamped))
+                * UnityEngine.Random.Range(0.93f, 1.07f);
+
+            Transform visual = transform.Find("Visual");
+            if (visual != null)
+            {
+                visual.localScale = new Vector3(radiusVar, lengthVar, radiusVar);
+            }
+
+            CapsuleCollider capsule = GetComponent<CapsuleCollider>();
+            if (capsule != null)
+            {
+                capsule.radius = 0.24f * radiusVar;
+                capsule.height = 2.0f * lengthVar;
+            }
         }
 
         public bool CanInteract(GameObject interactor)

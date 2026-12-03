@@ -1,6 +1,9 @@
+using System;
 using System.Collections.Generic;
+using System.IO;
 using UnityEditor;
 using UnityEngine;
+using Object = UnityEngine.Object;
 using UnityEngine.Rendering;
 
 namespace DeforestTheForest.EditorTools
@@ -8,28 +11,30 @@ namespace DeforestTheForest.EditorTools
     internal static class JungleEnvironmentBuilder
     {
         public const string TerrainObjectName = "JungleTerrain";
-        public const string SceneStamp = "JungleBuild_v2";
+        public const string SceneStamp = "JungleBuild_v9";
         private const string MeshFolder = VerticalSliceBuilder.Root + "/Prefabs/Environment/Meshes";
 
         private const string ArtRoot = VerticalSliceBuilder.Root + "/Art";
         private const string ModelFolder = ArtRoot + "/Models/Kenney/";
+        private const string QuaterniusFolder = ArtRoot + "/Models/Quaternius/";
+        private const string QuaterniusTextureFolder = ArtRoot + "/Textures/Quaternius/";
         private const string GroundTextureFolder = ArtRoot + "/Textures/Ground/";
         private const string CookiePath = ArtRoot + "/Textures/Lighting/Cookie_ForestDapple.png";
         private const string TerrainDataPath = VerticalSliceBuilder.Root + "/Data/Terrain/JungleTerrainData.asset";
         private const string SkyboxPath = VerticalSliceBuilder.Root + "/Materials/Mat_RainforestSky.mat";
 
-        private const float TerrainSize = 300f;
-        private const float TerrainHeight = 100f;
-        private const float BaseOffset = 30f;
+        private const float TerrainSize = 1400f;
+        private const float TerrainHeight = 160f;
+        private const float BaseOffset = 40f;
         private const int HeightmapResolution = 513;
-        private const int AlphamapResolution = 256;
+        private const int AlphamapResolution = 1024;
 
         private const float ClearingFlatRadius = 28f;
-        private const float ClearingBlendRadius = 70f;
+        private const float ClearingBlendRadius = 78f;
         private static readonly Vector2 ClearingCenter = new Vector2(3f, -6f);
 
-        private const int UndergrowthTarget = 3200;
-        private const float UndergrowthRadius = 115f;
+        private const int UndergrowthTarget = 4500;
+        private const float UndergrowthRadius = 185f;
 
         private static Material _leafDeep, _leafMid, _leafBright, _leafDark;
         private static Material _bark, _barkDark, _woodInner, _dirt, _shroomRed, _shroomTan, _rock;
@@ -41,6 +46,7 @@ namespace DeforestTheForest.EditorTools
             public Material Leaf;
             public float MinHeight;
             public float MaxHeight;
+            public float Gap;
         }
 
         private struct PropSpec
@@ -72,7 +78,12 @@ namespace DeforestTheForest.EditorTools
             ConfigureTexture(GroundTextureFolder + "Moss002_1K-JPG_NormalGL.jpg", TextureImporterType.NormalMap);
             ConfigureTexture(GroundTextureFolder + "Ground071_1K-JPG_NormalGL.jpg", TextureImporterType.NormalMap);
             ConfigureTexture(GroundTextureFolder + "Rock030_1K-JPG_NormalGL.jpg", TextureImporterType.NormalMap);
+            ConfigureTexture(ArtRoot + "/Textures/Bark/Bark012_1K-JPG_NormalGL.jpg", TextureImporterType.NormalMap);
             ConfigureTexture(CookiePath, TextureImporterType.Cookie);
+            PaintTrunks();
+            PrepareForestFloorTextures();
+            PrepareGroundCover();
+            PrepareCanopyTextures();
         }
 
         public static Material TrunkBark => _bark;
@@ -96,8 +107,8 @@ namespace DeforestTheForest.EditorTools
                 VerticalSliceBuilder.SavePrefab("Environment/" + name, () => BuildWrapper(name, spec.Model, spec.Leaf, kind));
             }
 
-            VerticalSliceBuilder.SavePrefab("Environment/ChopVisual_tree_default", () => BuildWrapper("ChopVisual_tree_default", "tree_default", _leafMid, ColliderKind.None));
-            VerticalSliceBuilder.SavePrefab("Environment/ChopVisual_tree_oak", () => BuildWrapper("ChopVisual_tree_oak", "tree_oak", _leafDeep, ColliderKind.None));
+            VerticalSliceBuilder.SavePrefab("Environment/ChopVisual_tree_default", () => BuildWrapper("ChopVisual_tree_default", "CommonTree_2", null, ColliderKind.None, true));
+            VerticalSliceBuilder.SavePrefab("Environment/ChopVisual_tree_oak", () => BuildWrapper("ChopVisual_tree_oak", "TwistedTree_1", null, ColliderKind.None, true));
             VerticalSliceBuilder.SavePrefab("Environment/Stump_stump_round", () => BuildWrapper("Stump_stump_round", "stump_round", _leafMid, ColliderKind.None));
         }
 
@@ -149,36 +160,64 @@ namespace DeforestTheForest.EditorTools
             terrainObject.transform.position = new Vector3(-TerrainSize * 0.5f, -BaseOffset, -TerrainSize * 0.5f);
 
             _terrain = terrainObject.GetComponent<Terrain>();
-            _terrain.treeDistance = 350f;
             _terrain.drawInstanced = true;
-            _terrain.heightmapPixelError = 6f;
+            _terrain.heightmapPixelError = 5f;
+            _terrain.basemapDistance = 420f;
+            _terrain.treeDistance = 160f;
+            _terrain.treeBillboardDistance = 160f;
+            _terrain.treeCrossFadeLength = 0f;
+            _terrain.treeMaximumFullLODCount = 4500;
+            _terrain.detailObjectDistance = 120f;
+            _terrain.detailObjectDensity = 1f;
         }
+
+        public static void TunePlacedTerrain()
+        {
+            Terrain terrain = Object.FindFirstObjectByType<Terrain>();
+            if (terrain == null)
+            {
+                return;
+            }
+
+            terrain.drawInstanced = true;
+            terrain.heightmapPixelError = 5f;
+            terrain.basemapDistance = 420f;
+            terrain.treeDistance = 160f;
+            terrain.treeBillboardDistance = 160f;
+            terrain.treeCrossFadeLength = 0f;
+            terrain.treeMaximumFullLODCount = 4500;
+            terrain.detailObjectDistance = 120f;
+            terrain.detailObjectDensity = 1f;
+            EditorUtility.SetDirty(terrain);
+        }
+
+        public static Terrain ActiveTerrain => _terrain;
 
         public static void ApplyAtmosphere(Light sun)
         {
             sun.color = new Color(1f, 0.92f, 0.76f);
-            sun.intensity = 1.25f;
+            sun.intensity = 1.15f;
             sun.shadows = LightShadows.Soft;
-            sun.shadowStrength = 0.9f;
-            sun.transform.rotation = Quaternion.Euler(48f, -35f, 0f);
+            sun.shadowStrength = 0.82f;
+            sun.transform.rotation = Quaternion.Euler(58f, -28f, 0f);
 
             Texture2D cookie = AssetDatabase.LoadAssetAtPath<Texture2D>(CookiePath);
             if (cookie != null)
             {
                 sun.cookie = cookie;
-                sun.cookieSize = 22f;
+                sun.cookieSize2D = new Vector2(80f, 80f);
             }
 
             RenderSettings.sun = sun;
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
-            RenderSettings.fogColor = new Color(0.26f, 0.34f, 0.30f);
-            RenderSettings.fogDensity = 0.018f;
+            RenderSettings.fogColor = new Color(0.64f, 0.75f, 0.66f);
+            RenderSettings.fogDensity = 0.012f;
 
             RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(0.24f, 0.33f, 0.29f);
-            RenderSettings.ambientEquatorColor = new Color(0.13f, 0.19f, 0.15f);
-            RenderSettings.ambientGroundColor = new Color(0.05f, 0.08f, 0.05f);
+            RenderSettings.ambientSkyColor = new Color(0.42f, 0.52f, 0.44f);
+            RenderSettings.ambientEquatorColor = new Color(0.20f, 0.28f, 0.18f);
+            RenderSettings.ambientGroundColor = new Color(0.05f, 0.07f, 0.04f);
 
             Material sky = GetSkyboxMaterial();
             if (sky != null)
@@ -223,20 +262,31 @@ namespace DeforestTheForest.EditorTools
                 }
 
                 float distance = Vector2.Distance(new Vector2(x, z), ClearingCenter);
-                if (distance > UndergrowthRadius || distance < ClearingFlatRadius * 0.8f)
+                if (distance > UndergrowthRadius || distance < ClearingFlatRadius * 0.58f)
                 {
                     continue;
                 }
 
-                float density = Mathf.Lerp(0.35f, 1f, Noise(x, z, 1f / 18f, 2, 5f));
-                float nearClearing = Mathf.InverseLerp(ClearingFlatRadius * 0.8f, ClearingFlatRadius + 20f, distance);
-                if ((float)random.NextDouble() > density * Mathf.Lerp(0.35f, 1f, nearClearing))
+                // Keep a clean walkway around spawn (0, -8) and sell wagon (7, -5).
+                if (Vector2.Distance(new Vector2(x, z), new Vector2(0f, -8f)) < 8f ||
+                    Vector2.Distance(new Vector2(x, z), new Vector2(7f, -5f)) < 8f)
+                {
+                    continue;
+                }
+
+                float density = Mathf.Lerp(0.40f, 1f, Noise(x, z, 1f / 18f, 2, 5f));
+                float nearClearing = Mathf.InverseLerp(ClearingFlatRadius * 0.58f, ClearingFlatRadius + 16f, distance);
+                if ((float)random.NextDouble() > density * Mathf.Lerp(0.45f, 1f, nearClearing))
                 {
                     continue;
                 }
 
                 int index = PickWeighted(props, totalWeight, (float)random.NextDouble());
                 PropSpec spec = props[index];
+                if (spec.Solid && distance < ClearingFlatRadius * 0.92f)
+                {
+                    continue;
+                }
 
                 float slope = _terrain.terrainData.GetSteepness((x + half) / TerrainSize, (z + half) / TerrainSize);
                 if (slope > 48f || (spec.Solid && slope > 30f))
@@ -299,12 +349,14 @@ namespace DeforestTheForest.EditorTools
         {
             return new[]
             {
-                new TreeSpec { Model = "tree_tall", Leaf = _leafDeep, MinHeight = 15f, MaxHeight = 26f },
-                new TreeSpec { Model = "tree_default", Leaf = _leafMid, MinHeight = 12f, MaxHeight = 21f },
-                new TreeSpec { Model = "tree_fat", Leaf = _leafDeep, MinHeight = 10f, MaxHeight = 17f },
-                new TreeSpec { Model = "tree_oak", Leaf = _leafMid, MinHeight = 10f, MaxHeight = 17f },
-                new TreeSpec { Model = "tree_palmTall", Leaf = _leafBright, MinHeight = 9f, MaxHeight = 16f },
-                new TreeSpec { Model = "tree_palmDetailedTall", Leaf = _leafBright, MinHeight = 9f, MaxHeight = 16f }
+                new TreeSpec { Model = "CommonTree_1", MinHeight = 16f, MaxHeight = 22f, Gap = 11f },
+                new TreeSpec { Model = "CommonTree_2", MinHeight = 14f, MaxHeight = 19f, Gap = 10f },
+                new TreeSpec { Model = "TwistedTree_1", MinHeight = 13f, MaxHeight = 18f, Gap = 9f },
+                new TreeSpec { Model = "CommonTree_3", MinHeight = 9f, MaxHeight = 13f, Gap = 6.5f },
+                new TreeSpec { Model = "CommonTree_4", MinHeight = 8f, MaxHeight = 12f, Gap = 6f },
+                new TreeSpec { Model = "TwistedTree_2", MinHeight = 8f, MaxHeight = 12f, Gap = 6f },
+                new TreeSpec { Model = "CommonTree_5", MinHeight = 4.5f, MaxHeight = 7.5f, Gap = 2.7f },
+                new TreeSpec { Model = "TwistedTree_3", MinHeight = 5f, MaxHeight = 8f, Gap = 2.8f }
             };
         }
 
@@ -345,10 +397,11 @@ namespace DeforestTheForest.EditorTools
 
             data.terrainLayers = new[]
             {
-                MakeLayer("TerrainLayer_ForestFloor", "Ground037", 9f, 0.05f),
-                MakeLayer("TerrainLayer_Moss", "Moss002", 7f, 0.05f),
-                MakeLayer("TerrainLayer_Mud", "Ground071", 9f, 0.02f),
-                MakeLayer("TerrainLayer_Rock", "Rock030", 12f, 0.1f)
+                MakeLayer("TerrainLayer_ForestFloor", GroundTextureFolder + "Ground071_1K-JPG_Color.jpg", GroundTextureFolder + "Ground071_1K-JPG_NormalGL.jpg", 4.4f, 0.08f, 1.45f),
+                MakeLayer("TerrainLayer_Moss", GroundTextureFolder + "Moss002_1K-JPG_Color.jpg", GroundTextureFolder + "Moss002_1K-JPG_NormalGL.jpg", 3.8f, 0.06f, 1.55f),
+                MakeLayer("TerrainLayer_Mud", GroundTextureFolder + "Ground037_1K-JPG_Color.jpg", GroundTextureFolder + "Ground037_1K-JPG_NormalGL.jpg", 4.8f, 0.05f, 1.35f),
+                MakeLayer("TerrainLayer_RootsMulch", GroundTextureFolder + "ForestRoots_Color.png", GroundTextureFolder + "ForestRoots_Normal.png", 3.6f, 0.05f, 1.50f),
+                MakeLayer("TerrainLayer_Rock", GroundTextureFolder + "Rock030_1K-JPG_Color.jpg", GroundTextureFolder + "Rock030_1K-JPG_NormalGL.jpg", 6.2f, 0.14f, 1.65f)
             };
 
             data.alphamapResolution = AlphamapResolution;
@@ -362,7 +415,7 @@ namespace DeforestTheForest.EditorTools
 
         private static float[,,] BuildSplatmap(TerrainData data)
         {
-            float[,,] alpha = new float[AlphamapResolution, AlphamapResolution, 4];
+            float[,,] alpha = new float[AlphamapResolution, AlphamapResolution, 5];
             for (int zi = 0; zi < AlphamapResolution; zi++)
             {
                 for (int xi = 0; xi < AlphamapResolution; xi++)
@@ -374,21 +427,38 @@ namespace DeforestTheForest.EditorTools
                     float slope = data.GetSteepness(u, v);
                     float distance = Vector2.Distance(new Vector2(wx, wz), ClearingCenter);
 
-                    float clearing = Mathf.Clamp01(1f - Mathf.InverseLerp(ClearingFlatRadius * 0.55f, ClearingFlatRadius + 8f, distance));
-                    float rock = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(26f, 40f, slope));
-                    float mud = Mathf.Clamp01(clearing * 0.9f + Mathf.InverseLerp(0.6f, 0.78f, Noise(wx, wz, 1f / 30f, 3, 91f)) * 0.6f);
-                    float moss = Mathf.InverseLerp(0.45f, 0.65f, Noise(wx, wz, 1f / 22f, 3, 71f)) * 0.85f;
+                    float warpX = (Noise(wx, wz, 1f / 38f, 2, 13f) - 0.5f) * 14f;
+                    float warpZ = (Noise(wx, wz, 1f / 38f, 2, 29f) - 0.5f) * 14f;
+                    float sx = wx + warpX;
+                    float sz = wz + warpZ;
 
-                    float w0 = 1f;
-                    float w1 = moss;
-                    float w2 = mud * 1.5f;
-                    float w3 = rock * 3f;
-                    float sum = w0 + w1 + w2 + w3;
+                    float micro = Noise(wx, wz, 1f / 6.5f, 2, 143f);
+                    float midNoise = Noise(sx, sz, 1f / 20f, 3, 71f);
+                    float macroNoise = Noise(sx, sz, 1f / 54f, 3, 91f);
+                    float rootNoise = Noise(sx, sz, 1f / 11f, 3, 211f);
+
+                    float clearingInner = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(ClearingFlatRadius * 0.35f, ClearingFlatRadius * 0.95f, distance + warpX * 0.35f));
+                    float clearingRing = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(ClearingFlatRadius * 0.55f, ClearingFlatRadius * 1.15f, distance))
+                        * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(ClearingFlatRadius * 1.1f, ClearingFlatRadius + 24f, distance)));
+
+                    float rock = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(21f, 36f, slope + (micro - 0.5f) * 6f));
+                    float forestLoam = Mathf.Lerp(0.45f, 1.15f, macroNoise) * (1f - clearingInner * 0.35f) + clearingInner * 0.42f;
+                    float moss = Mathf.SmoothStep(0.36f, 0.72f, midNoise * 0.75f + micro * 0.25f) * Mathf.Lerp(0.25f, 1.35f, 1f - clearingInner);
+                    float meadow = clearingInner * Mathf.Lerp(0.55f, 1.05f, micro) + clearingRing * 0.85f + Mathf.SmoothStep(0.50f, 0.82f, Noise(sx, sz, 1f / 26f, 2, 317f)) * 0.55f;
+                    float rootsMulch = Mathf.SmoothStep(0.46f, 0.78f, rootNoise * 0.72f + (1f - micro) * 0.28f) * Mathf.Lerp(0.35f, 1.15f, 1f - clearingInner * 0.6f) + clearingRing * 0.45f;
+
+                    float w0 = Mathf.Max(0.05f, forestLoam);
+                    float w1 = Mathf.Max(0f, moss);
+                    float w2 = Mathf.Max(0f, meadow);
+                    float w3 = Mathf.Max(0f, rootsMulch);
+                    float w4 = rock * 3.8f;
+                    float sum = w0 + w1 + w2 + w3 + w4;
 
                     alpha[zi, xi, 0] = w0 / sum;
                     alpha[zi, xi, 1] = w1 / sum;
                     alpha[zi, xi, 2] = w2 / sum;
                     alpha[zi, xi, 3] = w3 / sum;
+                    alpha[zi, xi, 4] = w4 / sum;
                 }
             }
 
@@ -409,82 +479,942 @@ namespace DeforestTheForest.EditorTools
             data.treePrototypes = prototypes;
 
             System.Random random = new System.Random(1337);
-            List<TreeInstance> instances = new List<TreeInstance>();
-            const float spacing = 6.5f;
-            int cells = Mathf.FloorToInt(TerrainSize / spacing);
+            List<TreeInstance> instances = new List<TreeInstance>(100000);
+            TreeSpacing spacing = new TreeSpacing(4f);
+            PlaceOnGrid(data, instances, random, specs, spacing, 0, 2, 12f);
+            PlaceOnGrid(data, instances, random, specs, spacing, 3, 5, 7.2f);
+            PlaceOnGrid(data, instances, random, specs, spacing, 6, 7, 4.3f);
+            int guard = 0;
+            while (instances.Count < 100000 && guard < 420000)
+            {
+                guard++;
+                int proto = random.Next(6, specs.Length);
+                float wx = Mathf.Lerp(-TerrainSize * 0.48f, TerrainSize * 0.48f, (float)random.NextDouble());
+                float wz = Mathf.Lerp(-TerrainSize * 0.48f, TerrainSize * 0.48f, (float)random.NextDouble());
+                TryAddTree(data, instances, random, specs, spacing, proto, wx, wz);
+            }
 
+            data.SetTreeInstances(instances.ToArray(), true);
+            ScatterGroundCover(data);
+            Debug.Log($"[Deforest] Jungle terrain is {TerrainSize:0} m across with {instances.Count} background trees.");
+        }
+
+        private static void PlaceOnGrid(TerrainData data, List<TreeInstance> instances, System.Random random, TreeSpec[] specs, TreeSpacing spacing, int protoFrom, int protoTo, float step)
+        {
+            int cells = Mathf.FloorToInt(TerrainSize / step);
             for (int cz = 0; cz < cells; cz++)
             {
                 for (int cx = 0; cx < cells; cx++)
                 {
-                    float wx = -TerrainSize * 0.5f + (cx + (float)random.NextDouble()) * spacing;
-                    float wz = -TerrainSize * 0.5f + (cz + (float)random.NextDouble()) * spacing;
-                    float distance = Vector2.Distance(new Vector2(wx, wz), ClearingCenter);
-                    if (distance < ClearingFlatRadius + 5f)
+                    if (instances.Count >= 100000)
                     {
-                        continue;
+                        return;
                     }
 
-                    float cluster = Mathf.Lerp(0.45f, 1f, Noise(wx, wz, 1f / 45f, 2, 23f));
-                    if ((float)random.NextDouble() > cluster)
+                    float wx = -TerrainSize * 0.5f + (cx + 0.5f) * step;
+                    float wz = -TerrainSize * 0.5f + (cz + 0.5f) * step;
+                    wx += ((float)random.NextDouble() - 0.5f) * step * 0.55f;
+                    wz += ((float)random.NextDouble() - 0.5f) * step * 0.55f;
+                    int proto = random.Next(protoFrom, protoTo + 1);
+                    TryAddTree(data, instances, random, specs, spacing, proto, wx, wz);
+                }
+            }
+        }
+
+        private static void TryAddTree(TerrainData data, List<TreeInstance> instances, System.Random random, TreeSpec[] specs, TreeSpacing spacing, int proto, float wx, float wz)
+        {
+            if (instances.Count >= 100000 || proto < 0 || proto >= specs.Length)
+            {
+                return;
+            }
+
+            float distance = Vector2.Distance(new Vector2(wx, wz), ClearingCenter);
+            if (distance < ClearingFlatRadius + 6f)
+            {
+                return;
+            }
+
+            float u = (wx + TerrainSize * 0.5f) / TerrainSize;
+            float v = (wz + TerrainSize * 0.5f) / TerrainSize;
+            if (u <= 0.012f || u >= 0.988f || v <= 0.012f || v >= 0.988f)
+            {
+                return;
+            }
+
+            if (data.GetSteepness(u, v) > 42f)
+            {
+                return;
+            }
+
+            if (!spacing.Fits(wx, wz, specs[proto].Gap))
+            {
+                return;
+            }
+
+            float height = Mathf.Lerp(specs[proto].MinHeight, specs[proto].MaxHeight, (float)random.NextDouble());
+            float wide = height * Mathf.Lerp(0.92f, 1.06f, (float)random.NextDouble());
+            instances.Add(new TreeInstance
+            {
+                position = new Vector3(u, 0f, v),
+                prototypeIndex = proto,
+                widthScale = wide,
+                heightScale = height,
+                rotation = (float)random.NextDouble() * Mathf.PI * 2f,
+                color = Color.white,
+                lightmapColor = Color.white
+            });
+            spacing.Add(wx, wz, specs[proto].Gap);
+        }
+
+        private static void PaintTrunks()
+        {
+            Texture2D albedo = AssetDatabase.LoadAssetAtPath<Texture2D>(ArtRoot + "/Textures/Bark/Bark012_1K-JPG_Color.jpg");
+            Texture2D normal = AssetDatabase.LoadAssetAtPath<Texture2D>(ArtRoot + "/Textures/Bark/Bark012_1K-JPG_NormalGL.jpg");
+            if (albedo == null)
+            {
+                return;
+            }
+
+            Paint(_bark, albedo, normal, new Vector2(1.1f, 2.6f), 0.16f, new Color(0.72f, 0.64f, 0.52f));
+            Paint(_barkDark, albedo, normal, new Vector2(1.3f, 3f), 0.1f, new Color(0.45f, 0.36f, 0.28f));
+            Paint(_woodInner, albedo, null, new Vector2(1f, 1.6f), 0.22f, new Color(0.85f, 0.72f, 0.5f));
+        }
+
+        private static void Paint(Material material, Texture2D albedo, Texture2D normal, Vector2 scale, float smoothness, Color tint)
+        {
+            if (material == null)
+            {
+                return;
+            }
+
+            material.color = tint;
+            material.mainTexture = albedo;
+            material.mainTextureScale = scale;
+            if (normal != null)
+            {
+                material.SetTexture("_BumpMap", normal);
+                material.SetTextureScale("_BumpMap", scale);
+                material.EnableKeyword("_NORMALMAP");
+            }
+
+            material.SetFloat("_Glossiness", smoothness);
+            material.SetFloat("_Metallic", 0f);
+            material.enableInstancing = true;
+            EditorUtility.SetDirty(material);
+        }
+
+        private static void PrepareGroundCover()
+        {
+            string colorPath = ArtRoot + "/Textures/Foliage/Foliage005_1K-JPG_Color.jpg";
+            string opacityPath = ArtRoot + "/Textures/Foliage/Foliage005_1K-JPG_Opacity.jpg";
+            string outputPath = ArtRoot + "/Textures/Foliage/Foliage005_ColorAlpha.png";
+            TextureImporter colorImporter = AssetImporter.GetAtPath(colorPath) as TextureImporter;
+            TextureImporter opacityImporter = AssetImporter.GetAtPath(opacityPath) as TextureImporter;
+            if (colorImporter == null || opacityImporter == null)
+            {
+                return;
+            }
+
+            bool changed = false;
+            if (!colorImporter.isReadable)
+            {
+                colorImporter.isReadable = true;
+                changed = true;
+            }
+
+            if (!opacityImporter.isReadable)
+            {
+                opacityImporter.isReadable = true;
+                changed = true;
+            }
+
+            if (changed)
+            {
+                colorImporter.SaveAndReimport();
+                opacityImporter.SaveAndReimport();
+            }
+
+            Texture2D color = AssetDatabase.LoadAssetAtPath<Texture2D>(colorPath);
+            Texture2D opacity = AssetDatabase.LoadAssetAtPath<Texture2D>(opacityPath);
+            if (color == null || opacity == null)
+            {
+                return;
+            }
+
+            int width = color.width;
+            int height = color.height;
+            Color[] colors = color.GetPixels();
+            Color[] mask = opacity.GetPixels();
+            int count = Mathf.Min(colors.Length, mask.Length);
+            for (int i = 0; i < count; i++)
+            {
+                colors[i].a = mask[i].grayscale;
+            }
+
+            Texture2D combined = new Texture2D(width, height, TextureFormat.RGBA32, false);
+            combined.SetPixels(colors);
+            combined.Apply();
+            string absolute = Path.Combine(Directory.GetParent(Application.dataPath).FullName, outputPath.Replace('/', Path.DirectorySeparatorChar));
+            Directory.CreateDirectory(Path.GetDirectoryName(absolute) ?? Application.dataPath);
+            File.WriteAllBytes(absolute, combined.EncodeToPNG());
+            Object.DestroyImmediate(combined);
+            AssetDatabase.ImportAsset(outputPath, ImportAssetOptions.ForceUpdate);
+            TextureImporter output = AssetImporter.GetAtPath(outputPath) as TextureImporter;
+            if (output != null)
+            {
+                output.textureType = TextureImporterType.Default;
+                output.alphaIsTransparency = true;
+                output.mipmapEnabled = true;
+                output.wrapMode = TextureWrapMode.Clamp;
+                output.SaveAndReimport();
+            }
+        }
+
+        private static void PrepareCanopyTextures()
+        {
+            ConfigureTexture(QuaterniusTextureFolder + "Bark_NormalTree_Normal.png", TextureImporterType.NormalMap);
+            ConfigureTexture(QuaterniusTextureFolder + "Bark_TwistedTree_Normal.png", TextureImporterType.NormalMap);
+            PackLeaf("Leaves_NormalTree");
+            PackLeaf("Leaves_TwistedTree");
+        }
+
+        private static void PackLeaf(string leafName)
+        {
+            string colorPath = QuaterniusTextureFolder + leafName + ".png";
+            string maskPath = QuaterniusTextureFolder + leafName + "_C.png";
+            string outputPath = QuaterniusTextureFolder + leafName + "_A.png";
+            TextureImporter colorImporter = AssetImporter.GetAtPath(colorPath) as TextureImporter;
+            TextureImporter maskImporter = AssetImporter.GetAtPath(maskPath) as TextureImporter;
+            if (colorImporter == null || maskImporter == null)
+            {
+                return;
+            }
+
+            bool changed = false;
+            if (!colorImporter.isReadable || colorImporter.textureType != TextureImporterType.Default)
+            {
+                colorImporter.textureType = TextureImporterType.Default;
+                colorImporter.isReadable = true;
+                colorImporter.sRGBTexture = true;
+                changed = true;
+            }
+
+            if (!maskImporter.isReadable)
+            {
+                maskImporter.isReadable = true;
+                changed = true;
+            }
+
+            if (changed)
+            {
+                colorImporter.SaveAndReimport();
+                maskImporter.SaveAndReimport();
+            }
+
+            Texture2D color = AssetDatabase.LoadAssetAtPath<Texture2D>(colorPath);
+            Texture2D mask = AssetDatabase.LoadAssetAtPath<Texture2D>(maskPath);
+            if (color == null || mask == null)
+            {
+                return;
+            }
+
+            Color[] colors = color.GetPixels();
+            Color[] masks = mask.GetPixels();
+            int count = Mathf.Min(colors.Length, masks.Length);
+            for (int i = 0; i < count; i++)
+            {
+                colors[i].a = masks[i].grayscale;
+            }
+
+            Texture2D combined = new Texture2D(color.width, color.height, TextureFormat.RGBA32, false);
+            combined.SetPixels(colors);
+            combined.Apply();
+            string absolute = Path.Combine(Directory.GetParent(Application.dataPath).FullName, outputPath.Replace('/', Path.DirectorySeparatorChar));
+            File.WriteAllBytes(absolute, combined.EncodeToPNG());
+            Object.DestroyImmediate(combined);
+            AssetDatabase.ImportAsset(outputPath, ImportAssetOptions.ForceUpdate);
+            TextureImporter output = AssetImporter.GetAtPath(outputPath) as TextureImporter;
+            if (output != null)
+            {
+                output.textureType = TextureImporterType.Default;
+                output.alphaIsTransparency = true;
+                output.mipmapEnabled = true;
+                output.wrapMode = TextureWrapMode.Clamp;
+                output.SaveAndReimport();
+            }
+        }
+
+        private static void ApplyCanopyMaterials(GameObject visual, string model, bool windLeaves)
+        {
+            bool twisted = model.StartsWith("Twisted");
+            string leafTexture = QuaterniusTextureFolder + (twisted ? "Leaves_TwistedTree_A.png" : "Leaves_NormalTree_A.png");
+            string barkTexture = QuaterniusTextureFolder + (twisted ? "Bark_TwistedTree.png" : "Bark_NormalTree.png");
+            string barkNormal = QuaterniusTextureFolder + (twisted ? "Bark_TwistedTree_Normal.png" : "Bark_NormalTree_Normal.png");
+            Material leaves = CanopyLeafMaterial(twisted ? "Mat_TwistedLeaves" : "Mat_CanopyLeaves", leafTexture, windLeaves);
+            Material bark = CanopyBarkMaterial(twisted ? "Mat_TwistedBark" : "Mat_CanopyBark", barkTexture, barkNormal);
+
+            Renderer[] renderers = visual.GetComponentsInChildren<Renderer>();
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                Material[] slots = renderers[i].sharedMaterials;
+                for (int s = 0; s < slots.Length; s++)
+                {
+                    string sourceName = slots[s] != null ? slots[s].name : string.Empty;
+                    bool isLeaf = sourceName.IndexOf("Leaf", StringComparison.OrdinalIgnoreCase) >= 0
+                        || sourceName.IndexOf("Leav", StringComparison.OrdinalIgnoreCase) >= 0
+                        || sourceName.IndexOf("Foliage", StringComparison.OrdinalIgnoreCase) >= 0
+                        || (slots.Length > 1 && s == slots.Length - 1 && sourceName.IndexOf("Bark", StringComparison.OrdinalIgnoreCase) < 0);
+                    slots[s] = isLeaf ? leaves : bark;
+                }
+
+                renderers[i].sharedMaterials = slots;
+                renderers[i].shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+            }
+        }
+
+        private static Material CanopyLeafMaterial(string name, string texturePath, bool wind)
+        {
+            string path = VerticalSliceBuilder.Root + "/Materials/" + name + (wind ? "_Wind" : "") + ".mat";
+            Shader shader = Shader.Find("Deforest/FoliageWind");
+            if (shader == null)
+            {
+                shader = Shader.Find("Transparent/Cutout/VertexLit");
+            }
+
+            Material material = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (material == null)
+            {
+                material = new Material(shader) { name = name };
+                AssetDatabase.CreateAsset(material, path);
+            }
+            else if (material.shader != shader)
+            {
+                material.shader = shader;
+            }
+
+            material.mainTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(texturePath);
+            material.color = new Color(0.95f, 1f, 0.9f, 1f);
+            if (material.HasProperty("_Cutoff"))
+            {
+                material.SetFloat("_Cutoff", 0.45f);
+            }
+
+            if (material.HasProperty("_WindStrength"))
+            {
+                material.SetFloat("_WindStrength", 0.03f);
+            }
+
+            material.SetOverrideTag("RenderType", "TransparentCutout");
+            material.SetInt("_Cull", 0);
+            material.renderQueue = 2450;
+            material.enableInstancing = true;
+            EditorUtility.SetDirty(material);
+            return material;
+        }
+
+        private static Material CanopyBarkMaterial(string name, string texturePath, string normalPath)
+        {
+            string path = VerticalSliceBuilder.Root + "/Materials/" + name + ".mat";
+            Shader shader = Shader.Find("Standard");
+            Material material = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (material == null)
+            {
+                material = new Material(shader) { name = name };
+                AssetDatabase.CreateAsset(material, path);
+            }
+            else if (material.shader != shader)
+            {
+                material.shader = shader;
+            }
+
+            Texture2D albedo = AssetDatabase.LoadAssetAtPath<Texture2D>(texturePath);
+            material.mainTexture = albedo;
+            material.color = Color.white;
+            material.SetFloat("_Glossiness", 0.12f);
+            material.SetFloat("_Metallic", 0f);
+            Texture2D normal = AssetDatabase.LoadAssetAtPath<Texture2D>(normalPath);
+            if (normal != null && material.HasProperty("_BumpMap"))
+            {
+                material.SetTexture("_BumpMap", normal);
+                material.EnableKeyword("_NORMALMAP");
+            }
+
+            material.SetOverrideTag("RenderType", "Opaque");
+            material.renderQueue = -1;
+            material.enableInstancing = true;
+            EditorUtility.SetDirty(material);
+            return material;
+        }
+
+        private static void PrepareForestFloorTextures()
+        {
+            string dirtPath = GroundTextureFolder + "Ground071_1K-JPG_Color.jpg";
+            string dirtNormPath = GroundTextureFolder + "Ground071_1K-JPG_NormalGL.jpg";
+            string barkPath = ArtRoot + "/Textures/Bark/Bark012_1K-JPG_Color.jpg";
+            string barkNormPath = ArtRoot + "/Textures/Bark/Bark012_1K-JPG_NormalGL.jpg";
+            string outColorPath = GroundTextureFolder + "ForestRoots_Color.png";
+            string outNormalPath = GroundTextureFolder + "ForestRoots_Normal.png";
+
+            EnsureTextureReadable(dirtPath);
+            EnsureTextureReadable(dirtNormPath);
+            EnsureTextureReadable(barkPath);
+            EnsureTextureReadable(barkNormPath);
+
+            Texture2D dirt = AssetDatabase.LoadAssetAtPath<Texture2D>(dirtPath);
+            Texture2D dirtNorm = AssetDatabase.LoadAssetAtPath<Texture2D>(dirtNormPath);
+            Texture2D bark = AssetDatabase.LoadAssetAtPath<Texture2D>(barkPath);
+            Texture2D barkNorm = AssetDatabase.LoadAssetAtPath<Texture2D>(barkNormPath);
+            if (dirt != null && bark != null)
+            {
+                const int size = 512;
+                Texture2D colTex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+                Texture2D nrmTex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+                Color[] colPixels = new Color[size * size];
+                Color[] nrmPixels = new Color[size * size];
+
+                for (int y = 0; y < size; y++)
+                {
+                    float v = y / (float)size;
+                    for (int x = 0; x < size; x++)
                     {
-                        continue;
+                        float u = x / (float)size;
+                        Color d = dirt.GetPixelBilinear(u, v);
+                        Color b = bark.GetPixelBilinear(u * 1.5f, v * 1.5f);
+                        float rootBand = Mathf.Sin((u * 3f + Mathf.Sin(v * Mathf.PI * 2f) * 0.22f) * Mathf.PI * 2f) * 0.5f + 0.5f;
+                        float crossBand = Mathf.Sin((v * 2f + Mathf.Cos(u * Mathf.PI * 2f) * 0.28f) * Mathf.PI * 2f) * 0.5f + 0.5f;
+                        float rootMask = Mathf.SmoothStep(0.58f, 0.86f, Mathf.Max(rootBand, crossBand * 0.85f));
+                        float litterSpeck = Mathf.PerlinNoise(u * 24f + 3f, v * 24f + 7f);
+
+                        Color blended = Color.Lerp(d * 0.86f, b * 0.78f, rootMask * 0.72f);
+                        if (litterSpeck > 0.72f && rootMask < 0.45f)
+                        {
+                            float t = Mathf.InverseLerp(0.72f, 0.92f, litterSpeck) * 0.48f;
+                            blended = Color.Lerp(blended, new Color(0.36f, 0.22f, 0.10f, 1f), t);
+                        }
+
+                        blended.a = 1f;
+                        colPixels[y * size + x] = blended;
+
+                        Color dn = dirtNorm != null ? dirtNorm.GetPixelBilinear(u, v) : new Color(0.5f, 0.5f, 1f, 1f);
+                        Color bn = barkNorm != null ? barkNorm.GetPixelBilinear(u * 1.5f, v * 1.5f) : dn;
+                        nrmPixels[y * size + x] = Color.Lerp(dn, bn, rootMask * 0.75f);
                     }
+                }
 
-                    float u = (wx + TerrainSize * 0.5f) / TerrainSize;
-                    float v = (wz + TerrainSize * 0.5f) / TerrainSize;
-                    if (data.GetSteepness(u, v) > 42f)
+                colTex.SetPixels(colPixels);
+                colTex.Apply();
+                nrmTex.SetPixels(nrmPixels);
+                nrmTex.Apply();
+
+                WriteTexturePng(outColorPath, colTex, TextureImporterType.Default, TextureWrapMode.Repeat, false);
+                WriteTexturePng(outNormalPath, nrmTex, TextureImporterType.NormalMap, TextureWrapMode.Repeat, false);
+                Object.DestroyImmediate(colTex);
+                Object.DestroyImmediate(nrmTex);
+            }
+
+            GenerateGrassAndFernBillboards();
+            GenerateWoodEndRingTextures();
+        }
+
+        private static void GenerateGrassAndFernBillboards()
+        {
+            string grassPath = ArtRoot + "/Textures/Foliage/GrassTuft_ColorAlpha.png";
+            string fernPath = ArtRoot + "/Textures/Foliage/FernCluster_ColorAlpha.png";
+
+            const int size = 256;
+            Texture2D grass = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            Color[] gp = new Color[size * size];
+            for (int i = 0; i < gp.Length; i++) gp[i] = new Color(0.18f, 0.34f, 0.11f, 0f);
+
+            System.Random rng = new System.Random(2026);
+            for (int b = 0; b < 34; b++)
+            {
+                float baseX = Mathf.Lerp(0.12f, 0.88f, (float)rng.NextDouble());
+                float height = Mathf.Lerp(0.42f, 0.92f, (float)rng.NextDouble());
+                float lean = ((float)rng.NextDouble() - 0.5f) * 0.36f;
+                float halfW = Mathf.Lerp(0.012f, 0.026f, (float)rng.NextDouble());
+                Color baseCol = Color.Lerp(new Color(0.12f, 0.28f, 0.08f, 1f), new Color(0.20f, 0.42f, 0.12f, 1f), (float)rng.NextDouble());
+                Color tipCol = Color.Lerp(new Color(0.32f, 0.58f, 0.18f, 1f), new Color(0.48f, 0.68f, 0.22f, 1f), (float)rng.NextDouble());
+
+                int maxY = Mathf.Clamp(Mathf.RoundToInt(height * size), 2, size - 1);
+                for (int y = 0; y <= maxY; y++)
+                {
+                    float t = y / (float)maxY;
+                    float cx = (baseX + lean * t * t) * size;
+                    float w = halfW * size * (1f - t * 0.86f);
+                    Color bladeCol = Color.Lerp(baseCol, tipCol, t);
+                    int x0 = Mathf.Clamp(Mathf.FloorToInt(cx - w - 1f), 0, size - 1);
+                    int x1 = Mathf.Clamp(Mathf.CeilToInt(cx + w + 1f), 0, size - 1);
+                    for (int x = x0; x <= x1; x++)
                     {
-                        continue;
+                        float dist = Mathf.Abs(x - cx) - w;
+                        float a = Mathf.Clamp01(0.75f - dist * 0.8f);
+                        if (a > gp[y * size + x].a)
+                        {
+                            gp[y * size + x] = new Color(bladeCol.r, bladeCol.g, bladeCol.b, a);
+                        }
                     }
-
-                    int proto = random.Next(specs.Length);
-                    float height = Mathf.Lerp(specs[proto].MinHeight, specs[proto].MaxHeight, (float)random.NextDouble());
-                    float wide = height * Mathf.Lerp(0.9f, 1.25f, (float)random.NextDouble());
-
-                    instances.Add(new TreeInstance
-                    {
-                        position = new Vector3(u, 0f, v),
-                        prototypeIndex = proto,
-                        widthScale = wide,
-                        heightScale = height,
-                        rotation = (float)random.NextDouble() * Mathf.PI * 2f,
-                        color = Color.white,
-                        lightmapColor = Color.white
-                    });
                 }
             }
 
-            data.SetTreeInstances(instances.ToArray(), true);
-        }
+            grass.SetPixels(gp);
+            grass.Apply();
+            WriteTexturePng(grassPath, grass, TextureImporterType.Default, TextureWrapMode.Clamp, true);
+            Object.DestroyImmediate(grass);
 
-        private static TerrainLayer MakeLayer(string assetName, string textureId, float tileSize, float smoothness)
-        {
-            string path = $"{VerticalSliceBuilder.Root}/Data/Terrain/{assetName}.terrainlayer";
-            TerrainLayer existing = AssetDatabase.LoadAssetAtPath<TerrainLayer>(path);
-            if (existing != null)
+            Texture2D fern = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            Color[] fp = new Color[size * size];
+            for (int i = 0; i < fp.Length; i++) fp[i] = new Color(0.14f, 0.30f, 0.10f, 0f);
+
+            int fronds = 7;
+            for (int f = 0; f < fronds; f++)
             {
-                return existing;
+                float angle = Mathf.Lerp(-52f, 52f, f / (float)(fronds - 1)) * Mathf.Deg2Rad;
+                float length = Mathf.Lerp(0.62f, 0.90f, 1f - Mathf.Abs((f - 3f) / 3f) * 0.45f) * size;
+                Vector2 dir = new Vector2(Mathf.Sin(angle), Mathf.Cos(angle));
+                Vector2 perp = new Vector2(dir.y, -dir.x);
+                Vector2 rootPos = new Vector2(size * 0.5f + Mathf.Sin(angle) * 14f, 4f);
+
+                for (float s = 0f; s < length; s += 1.2f)
+                {
+                    float t = s / length;
+                    Vector2 spine = rootPos + dir * s + new Vector2(0f, -t * t * 18f);
+                    float pinnaLen = Mathf.Sin(t * Mathf.PI) * size * 0.14f;
+                    float stemW = Mathf.Lerp(3.2f, 1.1f, t);
+                    Color c = Color.Lerp(new Color(0.11f, 0.27f, 0.08f, 1f), new Color(0.32f, 0.56f, 0.16f, 1f), t);
+                    StampDisk(fp, size, spine, stemW, c);
+
+                    if (t > 0.12f && t < 0.95f && ((int)s % 7 == 0))
+                    {
+                        for (int side = -1; side <= 1; side += 2)
+                        {
+                            for (float p = 0f; p < pinnaLen; p += 1.5f)
+                            {
+                                float pt = p / Mathf.Max(1f, pinnaLen);
+                                Vector2 pos = spine + (perp * side + dir * 0.35f).normalized * p;
+                                float pw = Mathf.Sin(pt * Mathf.PI) * 4.2f * (1f - t * 0.35f) + 0.8f;
+                                Color pc = Color.Lerp(c, new Color(0.38f, 0.64f, 0.20f, 1f), pt * 0.5f);
+                                StampDisk(fp, size, pos, pw, pc);
+                            }
+                        }
+                    }
+                }
             }
 
-            TerrainLayer layer = new TerrainLayer
+            fern.SetPixels(fp);
+            fern.Apply();
+            WriteTexturePng(fernPath, fern, TextureImporterType.Default, TextureWrapMode.Clamp, true);
+            Object.DestroyImmediate(fern);
+        }
+
+        private static void StampDisk(Color[] pixels, int size, Vector2 center, float radius, Color col)
+        {
+            int x0 = Mathf.Clamp(Mathf.FloorToInt(center.x - radius - 1f), 0, size - 1);
+            int x1 = Mathf.Clamp(Mathf.CeilToInt(center.x + radius + 1f), 0, size - 1);
+            int y0 = Mathf.Clamp(Mathf.FloorToInt(center.y - radius - 1f), 0, size - 1);
+            int y1 = Mathf.Clamp(Mathf.CeilToInt(center.y + radius + 1f), 0, size - 1);
+            for (int y = y0; y <= y1; y++)
             {
-                diffuseTexture = AssetDatabase.LoadAssetAtPath<Texture2D>($"{GroundTextureFolder}{textureId}_1K-JPG_Color.jpg"),
-                normalMapTexture = AssetDatabase.LoadAssetAtPath<Texture2D>($"{GroundTextureFolder}{textureId}_1K-JPG_NormalGL.jpg"),
-                tileSize = new Vector2(tileSize, tileSize),
-                smoothness = smoothness,
-                metallic = 0f,
-                normalScale = 1f
-            };
-            AssetDatabase.CreateAsset(layer, path);
+                for (int x = x0; x <= x1; x++)
+                {
+                    float d = Vector2.Distance(new Vector2(x, y), center) - radius;
+                    float a = Mathf.Clamp01(0.75f - d * 0.85f);
+                    if (a > pixels[y * size + x].a)
+                    {
+                        pixels[y * size + x] = new Color(col.r, col.g, col.b, a);
+                    }
+                }
+            }
+        }
+
+        private static void GenerateWoodEndRingTextures()
+        {
+            string colPath = ArtRoot + "/Textures/Bark/WoodEndRings_Color.png";
+            string nrmPath = ArtRoot + "/Textures/Bark/WoodEndRings_Normal.png";
+            const int size = 512;
+            Texture2D colTex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            Texture2D nrmTex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            float[] heightMap = new float[size * size];
+            Color[] colors = new Color[size * size];
+
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float nx = (x / (float)(size - 1)) * 2f - 1f;
+                    float ny = (y / (float)(size - 1)) * 2f - 1f;
+                    float angle = Mathf.Atan2(ny, nx);
+                    float wobble = (Mathf.PerlinNoise(Mathf.Cos(angle) * 2.2f + 5f, Mathf.Sin(angle) * 2.2f + 5f) - 0.5f) * 0.10f;
+                    float r = Mathf.Sqrt(nx * nx + ny * ny) + wobble;
+
+                    float ringWave = Mathf.Sin(r * 58f + Mathf.PerlinNoise(nx * 4f + 12f, ny * 4f + 12f) * 3.8f) * 0.5f + 0.5f;
+                    float fineGrain = Mathf.PerlinNoise(nx * 22f + 30f, ny * 22f + 30f);
+                    float heartwood = 1f - Mathf.SmoothStep(0.32f, 0.72f, r);
+                    float barkRim = Mathf.SmoothStep(0.86f, 0.96f, r);
+
+                    // Subtle radial drying cracks near the center.
+                    float crackAngle = Mathf.Abs(Mathf.Sin(angle * 3.5f + 0.4f));
+                    float crack = (1f - Mathf.SmoothStep(0.0f, 0.045f, crackAngle)) * (1f - Mathf.SmoothStep(0.08f, 0.65f, r));
+
+                    Color lightWood = new Color(0.84f, 0.67f, 0.44f, 1f);
+                    Color darkRing = new Color(0.56f, 0.38f, 0.21f, 1f);
+                    Color heartCol = new Color(0.46f, 0.28f, 0.15f, 1f);
+                    Color barkCol = new Color(0.24f, 0.16f, 0.10f, 1f);
+
+                    Color c = Color.Lerp(darkRing, lightWood, Mathf.SmoothStep(0.25f, 0.8f, ringWave));
+                    c = Color.Lerp(c, heartCol, heartwood * 0.45f);
+                    c *= Mathf.Lerp(0.88f, 1.08f, fineGrain);
+                    c = Color.Lerp(c, new Color(0.20f, 0.12f, 0.06f, 1f), crack * 0.75f);
+                    c = Color.Lerp(c, barkCol, barkRim);
+                    c.a = 1f;
+                    colors[y * size + x] = c;
+                    heightMap[y * size + x] = ringWave * 0.4f + fineGrain * 0.25f - crack * 0.85f + barkRim * 0.35f;
+                }
+            }
+
+            Color[] normals = new Color[size * size];
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float hL = heightMap[y * size + Mathf.Max(0, x - 1)];
+                    float hR = heightMap[y * size + Mathf.Min(size - 1, x + 1)];
+                    float hD = heightMap[Mathf.Max(0, y - 1) * size + x];
+                    float hU = heightMap[Mathf.Min(size - 1, y + 1) * size + x];
+                    Vector3 n = new Vector3((hL - hR) * 2.2f, (hD - hU) * 2.2f, 1f).normalized;
+                    normals[y * size + x] = new Color(n.x * 0.5f + 0.5f, n.y * 0.5f + 0.5f, n.z * 0.5f + 0.5f, 1f);
+                }
+            }
+
+            colTex.SetPixels(colors);
+            colTex.Apply();
+            nrmTex.SetPixels(normals);
+            nrmTex.Apply();
+            WriteTexturePng(colPath, colTex, TextureImporterType.Default, TextureWrapMode.Clamp, false);
+            WriteTexturePng(nrmPath, nrmTex, TextureImporterType.NormalMap, TextureWrapMode.Clamp, false);
+            Object.DestroyImmediate(colTex);
+            Object.DestroyImmediate(nrmTex);
+        }
+
+        private static void EnsureTextureReadable(string path)
+        {
+            TextureImporter importer = AssetImporter.GetAtPath(path) as TextureImporter;
+            if (importer != null && !importer.isReadable)
+            {
+                importer.isReadable = true;
+                importer.SaveAndReimport();
+            }
+        }
+
+        private static void WriteTexturePng(string assetPath, Texture2D tex, TextureImporterType type, TextureWrapMode wrap, bool alphaTransparency)
+        {
+            string absolute = Path.Combine(Directory.GetParent(Application.dataPath).FullName, assetPath.Replace('/', Path.DirectorySeparatorChar));
+            Directory.CreateDirectory(Path.GetDirectoryName(absolute) ?? Application.dataPath);
+            File.WriteAllBytes(absolute, tex.EncodeToPNG());
+            AssetDatabase.ImportAsset(assetPath, ImportAssetOptions.ForceUpdate);
+            TextureImporter importer = AssetImporter.GetAtPath(assetPath) as TextureImporter;
+            if (importer != null)
+            {
+                importer.textureType = type;
+                importer.alphaIsTransparency = alphaTransparency;
+                importer.mipmapEnabled = true;
+                importer.wrapMode = wrap;
+                importer.SaveAndReimport();
+            }
+        }
+
+        public static Mesh GetOrBuildLogMesh()
+        {
+            const string meshName = "LogPiece_Tapered";
+            const int rings = 6;
+            const int sides = 14;
+            const float length = 2.0f;
+            const float halfLen = length * 0.5f;
+            const float baseRadius = 0.25f;
+            const float topRadius = 0.20f;
+
+            List<Vector3> verts = new List<Vector3>();
+            List<Vector3> norms = new List<Vector3>();
+            List<Vector2> uvs = new List<Vector2>();
+            List<int> barkTris = new List<int>();
+            List<int> capTris = new List<int>();
+
+            // Submesh 0: organic tapered bark cylinder along local Y axis.
+            for (int r = 0; r <= rings; r++)
+            {
+                float v = r / (float)rings;
+                float y = Mathf.Lerp(-halfLen, halfLen, v);
+                float ringRadius = Mathf.Lerp(baseRadius, topRadius, v);
+                for (int s = 0; s <= sides; s++)
+                {
+                    float u = s / (float)sides;
+                    float a = u * Mathf.PI * 2f;
+                    float lump = 1f + Mathf.Sin(a * 3f + v * 4.5f) * 0.045f + Mathf.Cos(a * 5f - v * 3f) * 0.025f;
+                    float rad = ringRadius * lump;
+                    float x = Mathf.Cos(a) * rad;
+                    float z = Mathf.Sin(a) * rad;
+                    verts.Add(new Vector3(x, y, z));
+                    norms.Add(new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)).normalized);
+                    uvs.Add(new Vector2(u * 2f, v * 2.2f));
+                }
+            }
+
+            int stride = sides + 1;
+            for (int r = 0; r < rings; r++)
+            {
+                for (int s = 0; s < sides; s++)
+                {
+                    int i0 = r * stride + s;
+                    int i1 = i0 + 1;
+                    int i2 = (r + 1) * stride + s;
+                    int i3 = i2 + 1;
+                    barkTris.Add(i0);
+                    barkTris.Add(i2);
+                    barkTris.Add(i1);
+                    barkTris.Add(i1);
+                    barkTris.Add(i2);
+                    barkTris.Add(i3);
+                }
+            }
+
+            // Submesh 1: bottom and top cut-ring end caps.
+            AddEndCap(verts, norms, uvs, capTris, -halfLen, baseRadius, Vector3.down, true, sides, 0f);
+            AddEndCap(verts, norms, uvs, capTris, halfLen, topRadius, Vector3.up, false, sides, 1f);
+
+            Mesh mesh = new Mesh { name = meshName };
+            mesh.SetVertices(verts);
+            mesh.SetNormals(norms);
+            mesh.SetUVs(0, uvs);
+            mesh.subMeshCount = 2;
+            mesh.SetTriangles(barkTris, 0);
+            mesh.SetTriangles(capTris, 1);
+            mesh.RecalculateNormals();
+            mesh.RecalculateTangents();
+            mesh.RecalculateBounds();
+            return SaveMeshAsset(mesh, meshName);
+        }
+
+        private static void AddEndCap(List<Vector3> verts, List<Vector3> norms, List<Vector2> uvs, List<int> tris,
+            float y, float radius, Vector3 normal, bool flipWinding, int sides, float vPhase)
+        {
+            int centerIndex = verts.Count;
+            verts.Add(new Vector3(0f, y, 0f));
+            norms.Add(normal);
+            uvs.Add(new Vector2(0.5f, 0.5f));
+
+            int ringStart = verts.Count;
+            for (int s = 0; s <= sides; s++)
+            {
+                float u = s / (float)sides;
+                float a = u * Mathf.PI * 2f;
+                float lump = 1f + Mathf.Sin(a * 3f + vPhase * 4.5f) * 0.045f + Mathf.Cos(a * 5f - vPhase * 3f) * 0.025f;
+                float rad = radius * lump;
+                float cx = Mathf.Cos(a);
+                float sz = Mathf.Sin(a);
+                verts.Add(new Vector3(cx * rad, y, sz * rad));
+                norms.Add(normal);
+                uvs.Add(new Vector2(0.5f + cx * 0.46f, 0.5f + sz * 0.46f));
+            }
+
+            for (int s = 0; s < sides; s++)
+            {
+                int a = centerIndex;
+                int b = ringStart + s;
+                int c = ringStart + s + 1;
+                if (flipWinding)
+                {
+                    tris.Add(a);
+                    tris.Add(b);
+                    tris.Add(c);
+                }
+                else
+                {
+                    tris.Add(a);
+                    tris.Add(c);
+                    tris.Add(b);
+                }
+            }
+        }
+
+        public static Material GetLogCutEndMaterial()
+        {
+            string path = VerticalSliceBuilder.Root + "/Materials/Mat_LogCutEnd.mat";
+            Material mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (mat == null)
+            {
+                mat = new Material(Shader.Find("Standard")) { name = "Mat_LogCutEnd" };
+                AssetDatabase.CreateAsset(mat, path);
+            }
+
+            Texture2D albedo = AssetDatabase.LoadAssetAtPath<Texture2D>(ArtRoot + "/Textures/Bark/WoodEndRings_Color.png");
+            Texture2D normal = AssetDatabase.LoadAssetAtPath<Texture2D>(ArtRoot + "/Textures/Bark/WoodEndRings_Normal.png");
+            mat.mainTexture = albedo;
+            mat.color = Color.white;
+            mat.SetFloat("_Glossiness", 0.14f);
+            mat.SetFloat("_Metallic", 0f);
+            if (normal != null)
+            {
+                mat.SetTexture("_BumpMap", normal);
+                mat.EnableKeyword("_NORMALMAP");
+            }
+
+            mat.enableInstancing = true;
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        private static void ScatterGroundCover(TerrainData data)
+        {
+            Texture2D jungleFrond = AssetDatabase.LoadAssetAtPath<Texture2D>(ArtRoot + "/Textures/Foliage/Foliage005_ColorAlpha.png");
+            Texture2D grassTuft = AssetDatabase.LoadAssetAtPath<Texture2D>(ArtRoot + "/Textures/Foliage/GrassTuft_ColorAlpha.png");
+            Texture2D fernCluster = AssetDatabase.LoadAssetAtPath<Texture2D>(ArtRoot + "/Textures/Foliage/FernCluster_ColorAlpha.png");
+
+            List<DetailPrototype> protos = new List<DetailPrototype>();
+            if (jungleFrond != null)
+            {
+                protos.Add(new DetailPrototype
+                {
+                    prototypeTexture = jungleFrond,
+                    usePrototypeMesh = false,
+                    renderMode = DetailRenderMode.GrassBillboard,
+                    healthyColor = new Color(0.58f, 0.78f, 0.38f),
+                    dryColor = new Color(0.32f, 0.46f, 0.20f),
+                    minWidth = 0.85f,
+                    maxWidth = 1.65f,
+                    minHeight = 0.9f,
+                    maxHeight = 1.9f,
+                    noiseSpread = 0.4f
+                });
+            }
+
+            if (grassTuft != null)
+            {
+                protos.Add(new DetailPrototype
+                {
+                    prototypeTexture = grassTuft,
+                    usePrototypeMesh = false,
+                    renderMode = DetailRenderMode.GrassBillboard,
+                    healthyColor = new Color(0.76f, 0.90f, 0.56f),
+                    dryColor = new Color(0.50f, 0.62f, 0.30f),
+                    minWidth = 0.55f,
+                    maxWidth = 1.15f,
+                    minHeight = 0.32f,
+                    maxHeight = 0.72f,
+                    noiseSpread = 0.55f
+                });
+            }
+
+            if (fernCluster != null)
+            {
+                protos.Add(new DetailPrototype
+                {
+                    prototypeTexture = fernCluster,
+                    usePrototypeMesh = false,
+                    renderMode = DetailRenderMode.GrassBillboard,
+                    healthyColor = new Color(0.62f, 0.84f, 0.42f),
+                    dryColor = new Color(0.34f, 0.52f, 0.22f),
+                    minWidth = 0.75f,
+                    maxWidth = 1.45f,
+                    minHeight = 0.45f,
+                    maxHeight = 0.95f,
+                    noiseSpread = 0.48f
+                });
+            }
+
+            if (protos.Count == 0)
+            {
+                return;
+            }
+
+            data.detailPrototypes = protos.ToArray();
+            const int resolution = 512;
+            data.SetDetailResolution(resolution, 16);
+            float step = TerrainSize / resolution;
+
+            for (int p = 0; p < protos.Count; p++)
+            {
+                int[,] layer = new int[resolution, resolution];
+                for (int z = 0; z < resolution; z++)
+                {
+                    for (int x = 0; x < resolution; x++)
+                    {
+                        float wx = -TerrainSize * 0.5f + (x + 0.5f) * step;
+                        float wz = -TerrainSize * 0.5f + (z + 0.5f) * step;
+                        float distance = Vector2.Distance(new Vector2(wx, wz), ClearingCenter);
+
+                        if (p == 0)
+                        {
+                            // Tall jungle fronds outside the clearing.
+                            if (distance < ClearingFlatRadius * 0.85f) continue;
+                            float cover = Noise(wx, wz, 1f / 18f, 2, 4f);
+                            if (cover < 0.40f) continue;
+                            layer[z, x] = cover > 0.72f ? 3 : cover > 0.56f ? 2 : 1;
+                        }
+                        else if (p == 1)
+                        {
+                            // Soft grass tufts feathering into the outer clearing and sunlit patches.
+                            if (Vector2.Distance(new Vector2(wx, wz), new Vector2(0f, -8f)) < 5.5f ||
+                                Vector2.Distance(new Vector2(wx, wz), new Vector2(7f, -5f)) < 6.0f)
+                            {
+                                continue;
+                            }
+
+                            float cover = Noise(wx, wz, 1f / 14f, 2, 53f);
+                            float clearingFade = Mathf.InverseLerp(8f, ClearingFlatRadius * 0.95f, distance);
+                            float thresh = Mathf.Lerp(0.62f, 0.34f, clearingFade);
+                            if (cover < thresh) continue;
+                            layer[z, x] = cover > 0.74f ? 5 : cover > 0.55f ? 3 : 2;
+                        }
+                        else
+                        {
+                            // Low ferns in mossy canopy floor and around the clearing edge.
+                            if (distance < ClearingFlatRadius * 0.65f) continue;
+                            float cover = Noise(wx, wz, 1f / 15f, 2, 109f);
+                            if (cover < 0.42f) continue;
+                            layer[z, x] = cover > 0.72f ? 4 : cover > 0.56f ? 2 : 1;
+                        }
+                    }
+                }
+
+                data.SetDetailLayer(0, 0, p, layer);
+            }
+        }
+
+        private static TerrainLayer MakeLayer(string assetName, string diffusePath, string normalPath, float tileSize, float smoothness, float normalScale)
+        {
+            string path = $"{VerticalSliceBuilder.Root}/Data/Terrain/{assetName}.terrainlayer";
+            TerrainLayer layer = AssetDatabase.LoadAssetAtPath<TerrainLayer>(path);
+            bool created = layer == null;
+            if (created)
+            {
+                layer = new TerrainLayer();
+            }
+
+            layer.diffuseTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(diffusePath);
+            layer.normalMapTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(normalPath);
+            layer.tileSize = new Vector2(tileSize, tileSize);
+            layer.smoothness = smoothness;
+            layer.metallic = 0f;
+            layer.normalScale = normalScale;
+
+            if (created)
+            {
+                AssetDatabase.CreateAsset(layer, path);
+            }
+            else
+            {
+                EditorUtility.SetDirty(layer);
+            }
+
             return layer;
         }
 
-        private static GameObject BuildWrapper(string wrapperName, string model, Material leaf, ColliderKind collider)
+        private static GameObject BuildWrapper(string wrapperName, string model, Material leaf, ColliderKind collider, bool windLeaves = false)
         {
             GameObject root = new GameObject(wrapperName);
-            string modelPath = ModelFolder + model + ".fbx";
-            if (collider == ColliderKind.TrunkCapsule)
+            bool textured = model.StartsWith("CommonTree") || model.StartsWith("TwistedTree");
+            string modelPath = (textured ? QuaterniusFolder : ModelFolder) + model + ".fbx";
+            if (textured || collider == ColliderKind.TrunkCapsule)
             {
                 EnsureModelReadable(modelPath);
             }
@@ -497,15 +1427,22 @@ namespace DeforestTheForest.EditorTools
             }
 
             GameObject visual = (GameObject)PrefabUtility.InstantiatePrefab(source, root.transform);
-            Bounds grounded = GroundVisual(visual);
-            RemapRenderers(visual, leaf);
+            Bounds grounded = textured ? UprightAndGroundTree(visual, wrapperName) : GroundVisual(visual);
+            if (textured)
+            {
+                ApplyCanopyMaterials(visual, model, windLeaves);
+            }
+            else
+            {
+                RemapRenderers(visual, leaf);
+            }
 
             if (collider == ColliderKind.TrunkCapsule)
             {
                 BakeOntoRoot(root, visual, wrapperName);
                 CapsuleCollider capsule = root.AddComponent<CapsuleCollider>();
                 capsule.direction = 1;
-                capsule.radius = 0.035f;
+                capsule.radius = textured ? 0.055f : 0.035f;
                 capsule.height = 1f;
                 capsule.center = new Vector3(0f, 0.5f, 0f);
             }
@@ -517,6 +1454,136 @@ namespace DeforestTheForest.EditorTools
             }
 
             return root;
+        }
+
+        private static Bounds UprightAndGroundTree(GameObject visual, string debugLabel)
+        {
+            // Step 1: measure raw trunk axis from base (0..12%) to mid-trunk (25..55%) and rotate upright.
+            if (TryComputeTrunkAxis(visual, out Vector3 baseCenter, out Vector3 trunkDir))
+            {
+                float beforeDeg = Vector3.Angle(trunkDir, Vector3.up);
+                if (beforeDeg > 0.5f && beforeDeg < 75f)
+                {
+                    Quaternion fix = Quaternion.FromToRotation(trunkDir, Vector3.up);
+                    visual.transform.localRotation = fix * visual.transform.localRotation;
+                }
+
+                // Second pass refines residual tilt caused by asymmetric flares.
+                if (TryComputeTrunkAxis(visual, out _, out Vector3 refinedDir))
+                {
+                    float residualDeg = Vector3.Angle(refinedDir, Vector3.up);
+                    if (residualDeg > 0.4f && residualDeg < 45f)
+                    {
+                        Quaternion refine = Quaternion.FromToRotation(refinedDir, Vector3.up);
+                        visual.transform.localRotation = refine * visual.transform.localRotation;
+                    }
+                }
+
+                TryComputeTrunkAxis(visual, out _, out Vector3 afterDir);
+                Debug.Log($"[Deforest] Upright {debugLabel}: lean {beforeDeg:0.0} deg -> {Vector3.Angle(afterDir, Vector3.up):0.0} deg");
+            }
+
+            // Step 2: normalize height to 1.0 meter.
+            Bounds bounds = MeasureMeshBounds(visual);
+            float factor = 1f / Mathf.Max(0.0001f, bounds.size.y);
+            visual.transform.localScale = Vector3.Scale(visual.transform.localScale, new Vector3(factor, factor, factor));
+
+            // Step 3: anchor the TRUNK BASE (not the asymmetric canopy center) on (0, -0.025, 0)
+            // so trunks sit squarely on the pivot and roots never float on hillsides.
+            bounds = MeasureMeshBounds(visual);
+            Vector3 anchorXZ = TryComputeTrunkAxis(visual, out Vector3 trunkBase, out _)
+                ? trunkBase
+                : bounds.center;
+            visual.transform.position += new Vector3(-anchorXZ.x, -bounds.min.y - 0.025f, -anchorXZ.z);
+            return MeasureMeshBounds(visual);
+        }
+
+        private static bool TryComputeTrunkAxis(GameObject visual, out Vector3 baseCenter, out Vector3 trunkDir)
+        {
+            baseCenter = Vector3.zero;
+            trunkDir = Vector3.up;
+
+            Bounds total = MeasureMeshBounds(visual);
+            float height = total.size.y;
+            if (height < 0.001f)
+            {
+                return false;
+            }
+
+            float minY = total.min.y;
+            float baseMaxY = minY + height * 0.12f;
+            float midMinY = minY + height * 0.24f;
+            float midMaxY = minY + height * 0.54f;
+
+            Vector3 baseSum = Vector3.zero;
+            int baseCount = 0;
+            Vector3 midSum = Vector3.zero;
+            int midCount = 0;
+
+            MeshFilter[] filters = visual.GetComponentsInChildren<MeshFilter>();
+            for (int i = 0; i < filters.Length; i++)
+            {
+                Mesh mesh = filters[i].sharedMesh;
+                if (mesh == null || !mesh.isReadable)
+                {
+                    continue;
+                }
+
+                Vector3[] verts = mesh.vertices;
+                Transform t = filters[i].transform;
+                // Submesh 0 on Quaternius trees is the trunk/branches; sample only trunk vertices when available.
+                int[] sub0 = mesh.subMeshCount > 1 ? mesh.GetTriangles(0) : null;
+                if (sub0 != null && sub0.Length > 0)
+                {
+                    for (int k = 0; k < sub0.Length; k += 3)
+                    {
+                        Vector3 wp = t.TransformPoint(verts[sub0[k]]);
+                        if (wp.y <= baseMaxY)
+                        {
+                            baseSum += wp;
+                            baseCount++;
+                        }
+                        else if (wp.y >= midMinY && wp.y <= midMaxY)
+                        {
+                            midSum += wp;
+                            midCount++;
+                        }
+                    }
+                }
+                else
+                {
+                    for (int v = 0; v < verts.Length; v++)
+                    {
+                        Vector3 wp = t.TransformPoint(verts[v]);
+                        if (wp.y <= baseMaxY)
+                        {
+                            baseSum += wp;
+                            baseCount++;
+                        }
+                        else if (wp.y >= midMinY && wp.y <= midMaxY)
+                        {
+                            midSum += wp;
+                            midCount++;
+                        }
+                    }
+                }
+            }
+
+            if (baseCount == 0 || midCount == 0)
+            {
+                return false;
+            }
+
+            baseCenter = baseSum / baseCount;
+            Vector3 midCenter = midSum / midCount;
+            Vector3 delta = midCenter - baseCenter;
+            if (delta.sqrMagnitude < 0.0001f || delta.y <= 0f)
+            {
+                return false;
+            }
+
+            trunkDir = delta.normalized;
+            return true;
         }
 
         private static Bounds GroundVisual(GameObject visual)
@@ -632,6 +1699,13 @@ namespace DeforestTheForest.EditorTools
 
             Mesh baked = new Mesh { name = assetName };
             baked.CombineMeshes(combines.ToArray(), false, true);
+            Color[] white = new Color[baked.vertexCount];
+            for (int c = 0; c < white.Length; c++)
+            {
+                white[c] = Color.white;
+            }
+
+            baked.colors = white;
             baked = SaveMeshAsset(baked, assetName);
 
             if (PrefabUtility.IsPartOfPrefabInstance(visual))
@@ -796,16 +1870,18 @@ namespace DeforestTheForest.EditorTools
 
         private static float HeightMeters(float wx, float wz)
         {
-            float broad = Noise(wx, wz, 1f / 140f, 4, 11f);
-            float ridge = 1f - Mathf.Abs(2f * Noise(wx, wz, 1f / 60f, 3, 37f) - 1f);
-            float height = (broad - 0.5f) * 70f + ridge * 7f - 3.5f;
+            float broad = Noise(wx, wz, 1f / 320f, 4, 11f);
+            float mid = Noise(wx, wz, 1f / 90f, 3, 19f);
+            float ridge = 1f - Mathf.Abs(2f * Noise(wx, wz, 1f / 55f, 3, 37f) - 1f);
+            float height = (broad - 0.5f) * 96f + (mid - 0.5f) * 18f + ridge * 10f;
 
             float distance = Vector2.Distance(new Vector2(wx, wz), ClearingCenter);
             float blend = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(ClearingFlatRadius, ClearingBlendRadius, distance));
             height *= blend;
 
             float edge = Mathf.Max(Mathf.Abs(wx), Mathf.Abs(wz));
-            height += Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(95f, 146f, edge)) * 32f;
+            float rim = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(TerrainSize * 0.46f, TerrainSize * 0.5f - 6f, edge));
+            height += rim * 42f;
             return height;
         }
 
@@ -824,6 +1900,78 @@ namespace DeforestTheForest.EditorTools
             }
 
             return sum / norm;
+        }
+
+        private sealed class TreeSpacing
+        {
+            private readonly float _cell;
+            private readonly int _width;
+            private readonly List<int>[] _cells;
+            private readonly List<Vector2> _points = new List<Vector2>();
+            private readonly List<float> _gaps = new List<float>();
+
+            public TreeSpacing(float cell)
+            {
+                _cell = cell;
+                _width = Mathf.CeilToInt(TerrainSize / cell) + 2;
+                _cells = new List<int>[_width * _width];
+            }
+
+            public bool Fits(float x, float z, float gap)
+            {
+                int cx = Cell(x);
+                int cz = Cell(z);
+                for (int oz = -3; oz <= 3; oz++)
+                {
+                    for (int ox = -3; ox <= 3; ox++)
+                    {
+                        int ix = cx + ox;
+                        int iz = cz + oz;
+                        if (ix < 0 || iz < 0 || ix >= _width || iz >= _width)
+                        {
+                            continue;
+                        }
+
+                        List<int> bucket = _cells[iz * _width + ix];
+                        if (bucket == null)
+                        {
+                            continue;
+                        }
+
+                        for (int i = 0; i < bucket.Count; i++)
+                        {
+                            int id = bucket[i];
+                            float need = Mathf.Max(2.5f, Mathf.Min(gap, _gaps[id]));
+                            if ((new Vector2(x, z) - _points[id]).sqrMagnitude < need * need)
+                            {
+                                return false;
+                            }
+                        }
+                    }
+                }
+
+                return true;
+            }
+
+            public void Add(float x, float z, float gap)
+            {
+                int id = _points.Count;
+                _points.Add(new Vector2(x, z));
+                _gaps.Add(gap);
+                int index = Cell(z) * _width + Cell(x);
+                if (_cells[index] == null)
+                {
+                    _cells[index] = new List<int>(4);
+                }
+
+                _cells[index].Add(id);
+            }
+
+            private int Cell(float value)
+            {
+                int cell = Mathf.FloorToInt((value + TerrainSize * 0.5f) / _cell);
+                return Mathf.Clamp(cell, 0, _width - 1);
+            }
         }
     }
 }

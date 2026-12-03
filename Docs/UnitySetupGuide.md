@@ -21,15 +21,15 @@ Play loop: fell a tree with the axe, buck the trunk into logs, switch to the spu
 | Placeholder and jungle materials (created with the render pipeline's default lit shader, GPU instancing on) and the procedural rainforest skybox | `Assets/_Project/Materials/` |
 | `Log`, `BarkScrap`, `ChopTree_JungleCedar`, `ChopTree_Mahogany`, tool view-models, `UpgradeRowUI`, `WorldSpaceFeedbackText` | `Assets/_Project/Prefabs/` |
 | Normalized (1 m tall, pivot at the base) wrapper prefabs of the Kenney models: `ChopVisual_*` (interactive trees), `BgTree_*` (terrain tree prototypes, trunk capsule collider), `Prop_*` (undergrowth) | `Assets/_Project/Prefabs/Environment/` |
-| `JungleTerrainData` (noise hills, 4 splat layers, about 1,500 background tree instances) and the four `TerrainLayer` assets | `Assets/_Project/Data/Terrain/` |
-| `VerticalSlice` scene: `JungleTerrain`, dappled sun, fog/ambient/skybox settings, `GameManagers`, `SellZone`, `Player` (camera, tool rig, all controllers, `PlayerSpawnGuard`), `HUDCanvas` with TMP text and upgrade menu, `EventSystem`, 8 chopable trees, about 3,200 static `Undergrowth` objects | `Assets/_Project/Scenes/` |
+| `JungleTerrainData` (1.4 km noise hills, 4 splat layers, several thousand background tree instances) and the four `TerrainLayer` assets | `Assets/_Project/Data/Terrain/` |
+| `VerticalSlice` scene: `JungleTerrain`, dappled sun, fog/ambient/skybox settings, `GameManagers`, `SellZone`, `Player` (camera, tool rig, all controllers, `PlayerSpawnGuard`), `HUDCanvas` (main menu, HUD, upgrade shop), `ForestZones` (progress-unlocked choppable stands), `EventSystem`, 8 camp trees, about 3,600 static `Undergrowth` objects near camp | `Assets/_Project/Scenes/` |
 
 All serialized references are assigned automatically, and the scene is added to Build Settings.
 
 ### Re-running and resetting
 
 - The builder does not duplicate layers, data assets or prefabs. It always refreshes the environment prefabs (`ChopVisual_*`, `BgTree_*`, `Prop_*`, `Stump_stump_round`), the `ChopTree_*` prefabs and `JungleTerrainData`, so a second run picks up tree, stump and terrain fixes. The console reports how many items were newly created.
-- A `VerticalSlice` scene without a `JungleBuild_v2` object is deleted and rebuilt automatically. Run `Tools -> Deforest -> Build Vertical Slice` once after pulling; do not delete assets by hand first. Later runs leave that scene in place.
+- A `VerticalSlice` scene without a `JungleBuild_v4` object is deleted and rebuilt automatically. Run `Tools -> Deforest -> Build Vertical Slice` once after pulling; do not delete assets by hand first. Later runs leave that scene in place. Play opens on a title card inside the canopy; Play flies the camera into the player's eyes, then the HUD fades in. Humid fog sits in the canopy. The top bar tracks trees cleared toward 100,000, and a terrain tree becomes a real tree you can fell once you walk up to it. Further choppable stands unlock as trees are felled.
 - Tools, logs, upgrades and other data assets are left as they are if they already exist. To regenerate one of those, delete that asset and run the menu item again. Deleting a prefab or data asset the scene already references requires deleting the scene too.
 - Asset and scene creation is not covered by `Ctrl+Z`. To revert, delete `Assets/_Project/{Data,Materials,Prefabs,Scenes}` and remove the five layers.
 

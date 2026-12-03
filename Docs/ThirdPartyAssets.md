@@ -13,8 +13,8 @@ Used files (FBX, flat-colour materials; the builder replaces the materials with 
 
 | File | Used for |
 | --- | --- |
-| `tree_default.fbx`, `tree_oak.fbx` | Interactive `ChopableTree` visuals; also background trees (`tree_default`, `tree_oak`) |
-| `tree_tall.fbx`, `tree_fat.fbx`, `tree_palmTall.fbx`, `tree_palmDetailedTall.fbx` | Background (terrain) trees |
+| `tree_default.fbx`, `tree_oak.fbx` | Kept in the project; the playable forest now uses the Quaternius trees below |
+| `tree_tall.fbx`, `tree_fat.fbx`, `tree_palmTall.fbx`, `tree_palmDetailedTall.fbx` | Kept as spare Kenney variants |
 | `tree_thin.fbx`, `tree_detailed.fbx` | Imported, currently unused spare variants |
 | `plant_bush.fbx`, `plant_bushDetailed.fbx`, `plant_bushLarge.fbx`, `plant_flatTall.fbx`, `plant_flatShort.fbx` | Undergrowth (bushes, fern-like plants) |
 | `grass_large.fbx`, `grass_leafsLarge.fbx` | Undergrowth (grass) |
@@ -22,12 +22,20 @@ Used files (FBX, flat-colour materials; the builder replaces the materials with 
 | `rock_largeA.fbx`, `rock_largeB.fbx`, `rock_tallA.fbx` | Rocks (solid) |
 | `log_large.fbx`, `stump_oldTall.fbx`, `stump_round.fbx` | Fallen logs and stumps (solid) |
 
+## Trees: Quaternius Stylized Nature MegaKit (standard)
+
+- Source: https://quaternius.com/packs/stylizednaturemegakit.html (the free standard zip, also mirrored on OpenGameArt)
+- Author: Quaternius
+- License: Creative Commons Zero (CC0 1.0). `License_Standard.txt` is kept in `Assets/_Project/Art/Models/Quaternius/`.
+- Photogrammetry scans were not used: the free rainforest-scale scans are millions of triangles each and would not run as a forest of 100,000 trees.
+- Used files: `CommonTree_1`–`CommonTree_5`, `TwistedTree_1`–`TwistedTree_3`, plus their bark and leaf textures. Leaf masks are packed into an alpha channel when the scene is built.
+
 ## Ground textures: ambientCG
 
 - Source: https://ambientcg.com
 - Author: ambientCG (Lennart Demes and contributors)
 - License: Creative Commons CC0 1.0 Universal, https://docs.ambientcg.com/license/
-- Files: 1K-JPG `Color` and `NormalGL` maps, in `Assets/_Project/Art/Textures/Ground/`.
+- Files: 1K-JPG `Color` and `NormalGL` maps, in `Assets/_Project/Art/Textures/Ground/`. Bark012 (trunk albedo and normal) is in `Assets/_Project/Art/Textures/Bark/`. Foliage005 (understory billboard, color plus opacity) is in `Assets/_Project/Art/Textures/Foliage/`.
 
 | Asset | URL | Terrain layer |
 | --- | --- | --- |
@@ -35,6 +43,15 @@ Used files (FBX, flat-colour materials; the builder replaces the materials with 
 | Moss002 | https://ambientcg.com/a/Moss002 | Moss patches |
 | Ground071 | https://ambientcg.com/a/Ground071 | Mud (clearing and wet patches) |
 | Rock030 | https://ambientcg.com/a/Rock030 | Rock (steep slopes) |
+| Bark012 | https://ambientcg.com/a/Bark012 | Tree trunks |
+| Foliage005 | https://ambientcg.com/a/Foliage005 | Forest-floor plants |
+
+## Player: Kenney Animated Characters Protagonists
+
+- Source: https://kenney.nl/assets/animated-characters-protagonists (mirror used for the zip: OpenGameArt, same CC0 pack)
+- Author: Kenney (www.kenney.nl)
+- License: Creative Commons Zero (CC0 1.0). `License.txt` is kept in `Assets/_Project/Art/Models/Player/`.
+- Used files: `character-medium.fbx`, `idle.fbx`, `walk.fbx`, `run.fbx`, skin `adventurer.png`.
 
 ## Generated in this repository
 

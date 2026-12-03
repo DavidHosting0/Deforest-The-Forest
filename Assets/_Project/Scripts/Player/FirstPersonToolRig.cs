@@ -53,6 +53,17 @@ namespace DeforestTheForest.Player
             _baseSocketLocalRot = toolSocket.localRotation;
         }
 
+        public void SetRestPose(Vector3 localPosition, Quaternion localRotation)
+        {
+            _baseSocketLocalPos = localPosition;
+            _baseSocketLocalRot = localRotation;
+            if (toolSocket != null)
+            {
+                toolSocket.localPosition = localPosition;
+                toolSocket.localRotation = localRotation;
+            }
+        }
+
         private void Update()
         {
             float targetHide = _isHidden ? 1f : 0f;

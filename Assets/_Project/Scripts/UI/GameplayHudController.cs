@@ -5,6 +5,7 @@ using DeforestTheForest.Core;
 using DeforestTheForest.EconomyAndUpgrades;
 using DeforestTheForest.Player;
 using DeforestTheForest.Tools;
+using DeforestTheForest.TreesAndLogs;
 
 namespace DeforestTheForest.UI
 {
@@ -26,8 +27,8 @@ namespace DeforestTheForest.UI
 
         [Header("Crosshair & Prompts")]
         [SerializeField] private Image crosshairImage;
-        [SerializeField] private Color defaultCrosshairColor = Color.white;
-        [SerializeField] private Color targetCrosshairColor = new Color(1f, 0.85f, 0.25f, 1f);
+        [SerializeField] private Color defaultCrosshairColor = new Color(1f, 1f, 1f, 0.88f);
+        [SerializeField] private Color targetCrosshairColor = new Color(0.98f, 0.79f, 0.32f, 1f);
         [SerializeField] private GameObject promptContainer;
         [SerializeField] private TMP_Text interactPromptText;
         [SerializeField] private TMP_Text toolActionPromptText;
@@ -39,12 +40,49 @@ namespace DeforestTheForest.UI
 
         [Header("Stamina Bar")]
         [SerializeField] private Image staminaFillImage;
+        [SerializeField] private TMP_Text staminaValueText;
 
         [Header("Sale Toast")]
         [SerializeField] private TMP_Text saleToastText;
-        [SerializeField] private float saleToastDuration = 2.5f;
+        [SerializeField] private CanvasGroup saleToastGroup;
+        [SerializeField] private float saleToastDuration = 2.6f;
+
+        [Header("Progress")]
+        [SerializeField] private GameManager gameManager;
+        [SerializeField] private ForestZoneStreamer forestZones;
+        [SerializeField] private TMP_Text levelText;
+        [SerializeField] private Image xpFillImage;
+        [SerializeField] private TMP_Text felledText;
+        [SerializeField] private TMP_Text logsText;
+        [SerializeField] private TMP_Text holdingText;
+        [SerializeField] private TMP_Text noticeText;
+        [SerializeField] private CanvasGroup noticeGroup;
+        [SerializeField] private Image forestProgressFill;
+        [SerializeField] private TMP_Text forestProgressText;
+
+        [Header("Autosave Indicator")]
+        [SerializeField] private CanvasGroup saveIndicatorGroup;
+        [SerializeField] private TMP_Text saveIndicatorText;
 
         private float _saleToastTimer;
+        private float _moneyPunch;
+        private float _levelPunch;
+        private float _noticeTimer;
+        private float _saveIndicatorTimer;
+        private bool _savingActive;
+        private int _level = 1;
+        private bool _initializedLevel;
+        private double _xp;
+        private double _xpRequired = 1d;
+        private double _targetMoney;
+        private double _displayedMoney;
+        private float _displayedXpFill;
+        private float _displayedForestFill;
+        private float _displayedStamina = 1f;
+        private float _targetStamina = 1f;
+        private Vector2 _toastBasePos;
+        private Vector2 _noticeBasePos;
+        private bool _capturedPositions;
 
         private void OnEnable()
         {
@@ -62,6 +100,17 @@ namespace DeforestTheForest.UI
             if (playerController != null)
             {
                 playerController.OnStaminaChanged += HandleStaminaChanged;
+            }
+
+            if (gameManager != null)
+            {
+                gameManager.OnXpChanged += HandleXpChanged;
+                gameManager.OnLevelChanged += HandleLevelChanged;
+            }
+
+            if (forestZones != null)
+            {
+                forestZones.OnProgressChanged += HandleForestProgress;
             }
         }
 
@@ -82,13 +131,31 @@ namespace DeforestTheForest.UI
             {
                 playerController.OnStaminaChanged -= HandleStaminaChanged;
             }
+
+            if (gameManager != null)
+            {
+                gameManager.OnXpChanged -= HandleXpChanged;
+                gameManager.OnLevelChanged -= HandleLevelChanged;
+            }
+
+            if (forestZones != null)
+            {
+                forestZones.OnProgressChanged -= HandleForestProgress;
+            }
         }
 
         private void Start()
         {
+            CaptureBasePositions();
+
             if (economyManager != null)
             {
-                HandleMoneyChanged(economyManager.CurrentMoney, 0d);
+                _targetMoney = economyManager.CurrentMoney;
+                _displayedMoney = _targetMoney;
+                if (moneyText != null)
+                {
+                    moneyText.text = CurrencyFormatter.Format(_displayedMoney);
+                }
             }
 
             if (toolController != null && toolController.ActiveTool != null)
@@ -98,26 +165,131 @@ namespace DeforestTheForest.UI
 
             if (playerController != null)
             {
-                HandleStaminaChanged(playerController.StaminaNormalized);
+                _targetStamina = playerController.StaminaNormalized;
+                _displayedStamina = _targetStamina;
+                ApplyStaminaVisuals(_displayedStamina);
             }
 
             if (saleToastText != null)
             {
-                saleToastText.gameObject.SetActive(false);
+                SetToastVisible(false);
             }
+
+            if (noticeText != null)
+            {
+                SetNoticeVisible(false);
+            }
+
+            if (saveIndicatorGroup != null)
+            {
+                saveIndicatorGroup.alpha = 0f;
+            }
+
+            RefreshProgressLabels();
+            RefreshHolding();
         }
 
         private void Update()
         {
             UpdatePromptsAndDebarkBar();
+            UpdateAnimatedCounters();
             UpdateSaleToast();
+            UpdateNotice();
+            UpdateSaveIndicator();
+            RefreshHolding();
+        }
+
+        public void ShowSavingIndicator(bool saving)
+        {
+            if (saveIndicatorGroup == null || saveIndicatorText == null)
+            {
+                return;
+            }
+
+            _savingActive = saving;
+            saveIndicatorGroup.gameObject.SetActive(true);
+            saveIndicatorText.text = saving ? "Saving..." : "Saved";
+            saveIndicatorText.color = saving ? UiTheme.AccentGold : UiTheme.AccentEmerald;
+            _saveIndicatorTimer = saving ? 10f : 2.0f;
+            saveIndicatorGroup.alpha = 1f;
+        }
+
+        public void ShowNotice(string message)
+        {
+            if (noticeText == null || string.IsNullOrEmpty(message))
+            {
+                return;
+            }
+
+            noticeText.text = message;
+            SetNoticeVisible(true);
+            _noticeTimer = 3.2f;
+        }
+
+        private void CaptureBasePositions()
+        {
+            if (_capturedPositions)
+            {
+                return;
+            }
+
+            _capturedPositions = true;
+            if (saleToastGroup != null)
+            {
+                _toastBasePos = ((RectTransform)saleToastGroup.transform).anchoredPosition;
+            }
+
+            if (noticeGroup != null)
+            {
+                _noticeBasePos = ((RectTransform)noticeGroup.transform).anchoredPosition;
+            }
         }
 
         private void HandleMoneyChanged(double newBalance, double delta)
         {
-            if (moneyText != null)
+            _targetMoney = newBalance;
+            if (delta > 0d)
             {
-                moneyText.text = CurrencyFormatter.Format(newBalance);
+                _moneyPunch = 1f;
+            }
+            else if (Mathf.Approximately((float)delta, 0f))
+            {
+                _displayedMoney = newBalance;
+                if (moneyText != null)
+                {
+                    moneyText.text = CurrencyFormatter.Format(_displayedMoney);
+                }
+            }
+        }
+
+        private void HandleXpChanged(double xp, double required)
+        {
+            _xp = xp;
+            _xpRequired = required > 0d ? required : 1d;
+            RefreshProgressLabels();
+        }
+
+        private void HandleLevelChanged(int level)
+        {
+            bool leveledUp = _initializedLevel && level > _level;
+            _level = level;
+            _initializedLevel = true;
+            RefreshProgressLabels();
+
+            if (leveledUp)
+            {
+                _levelPunch = 1f;
+                ShowNotice($"Level Up!  Now Level {_level}");
+            }
+        }
+
+        private void HandleForestProgress(int felled, int logs, string notice)
+        {
+            RefreshProgressLabels();
+
+            if (!string.IsNullOrEmpty(notice))
+            {
+                ShowNotice(notice);
             }
         }
 
@@ -125,26 +297,19 @@ namespace DeforestTheForest.UI
         {
             if (activeToolNameText != null)
             {
-                activeToolNameText.text = tool != null ? $"[{slotIndex + 1}] {tool.DisplayName}" : string.Empty;
+                activeToolNameText.text = tool != null ? tool.DisplayName : string.Empty;
             }
 
-            if (activeToolIcon != null)
+            if (activeToolIcon != null && tool != null && tool.Icon != null)
             {
-                bool hasIcon = tool != null && tool.Icon != null;
-                activeToolIcon.enabled = hasIcon;
-                if (hasIcon)
-                {
-                    activeToolIcon.sprite = tool.Icon;
-                }
+                activeToolIcon.sprite = tool.Icon;
+                activeToolIcon.enabled = true;
             }
         }
 
         private void HandleStaminaChanged(float normalizedStamina)
         {
-            if (staminaFillImage != null)
-            {
-                staminaFillImage.fillAmount = Mathf.Clamp01(normalizedStamina);
-            }
+            _targetStamina = Mathf.Clamp01(normalizedStamina);
         }
 
         private void HandleSaleFeedback(string itemName, double amount, Vector3 worldPos)
@@ -154,9 +319,105 @@ namespace DeforestTheForest.UI
                 return;
             }
 
-            saleToastText.text = $"+{CurrencyFormatter.Format(amount)} ({itemName})";
-            saleToastText.gameObject.SetActive(true);
+            saleToastText.text = $"+{CurrencyFormatter.Format(amount)}   ·   {itemName}";
+            SetToastVisible(true);
             _saleToastTimer = saleToastDuration;
+            _moneyPunch = 1f;
+        }
+
+        private void UpdateAnimatedCounters()
+        {
+            float dt = Time.deltaTime;
+
+            // Smooth rolling cash counter.
+            if (moneyText != null)
+            {
+                double diff = _targetMoney - _displayedMoney;
+                if (System.Math.Abs(diff) > 0.05d)
+                {
+                    double step = diff * System.Math.Min(1d, dt * 10d);
+                    if (System.Math.Abs(step) < 0.25d)
+                    {
+                        _displayedMoney = _targetMoney;
+                    }
+                    else
+                    {
+                        _displayedMoney += step;
+                    }
+
+                    moneyText.text = CurrencyFormatter.Format(System.Math.Round(_displayedMoney));
+                }
+                else if (_displayedMoney != _targetMoney)
+                {
+                    _displayedMoney = _targetMoney;
+                    moneyText.text = CurrencyFormatter.Format(_displayedMoney);
+                }
+
+                if (_moneyPunch > 0f)
+                {
+                    _moneyPunch = Mathf.MoveTowards(_moneyPunch, 0f, dt * 2.8f);
+                    float scale = 1f + Mathf.Sin(_moneyPunch * Mathf.PI) * 0.11f;
+                    moneyText.rectTransform.localScale = new Vector3(scale, scale, 1f);
+                    moneyText.color = Color.Lerp(UiTheme.AccentGold, Color.white, Mathf.Sin(_moneyPunch * Mathf.PI) * 0.55f);
+                }
+                else
+                {
+                    moneyText.rectTransform.localScale = Vector3.one;
+                    moneyText.color = UiTheme.AccentGold;
+                }
+            }
+
+            // Smooth level badge punch on level up.
+            if (levelText != null && _levelPunch > 0f)
+            {
+                _levelPunch = Mathf.MoveTowards(_levelPunch, 0f, dt * 2.0f);
+                float s = 1f + Mathf.Sin(_levelPunch * Mathf.PI) * 0.16f;
+                Transform badge = levelText.transform.parent != null ? levelText.transform.parent : levelText.transform;
+                badge.localScale = new Vector3(s, s, 1f);
+            }
+
+            // Smooth XP bar fill.
+            if (xpFillImage != null)
+            {
+                float targetXp = Mathf.Clamp01((float)(_xp / _xpRequired));
+                _displayedXpFill = Mathf.Lerp(_displayedXpFill, targetXp, Mathf.Clamp01(dt * 8f));
+                xpFillImage.fillAmount = _displayedXpFill;
+            }
+
+            // Smooth 100k forest progress fill.
+            if (forestProgressFill != null && forestZones != null)
+            {
+                float goal = Mathf.Max(1, ForestZoneStreamer.ClearGoal);
+                float target = Mathf.Clamp01(forestZones.TreesFelled / goal);
+                _displayedForestFill = Mathf.Lerp(_displayedForestFill, target, Mathf.Clamp01(dt * 8f));
+                forestProgressFill.fillAmount = _displayedForestFill;
+            }
+
+            // Smooth stamina bar & color gradient.
+            if (staminaFillImage != null)
+            {
+                _displayedStamina = Mathf.Lerp(_displayedStamina, _targetStamina, Mathf.Clamp01(dt * 12f));
+                ApplyStaminaVisuals(_displayedStamina);
+            }
+        }
+
+        private void ApplyStaminaVisuals(float amount)
+        {
+            if (staminaFillImage == null)
+            {
+                return;
+            }
+
+            staminaFillImage.fillAmount = Mathf.Clamp01(amount);
+            Color col = amount > 0.45f
+                ? Color.Lerp(UiTheme.AccentAmber, UiTheme.AccentEmerald, Mathf.InverseLerp(0.45f, 0.9f, amount))
+                : Color.Lerp(UiTheme.AccentDanger, UiTheme.AccentAmber, Mathf.InverseLerp(0.12f, 0.45f, amount));
+            staminaFillImage.color = col;
+
+            if (staminaValueText != null)
+            {
+                staminaValueText.text = $"{Mathf.RoundToInt(amount * 100f)}%";
+            }
         }
 
         private void UpdatePromptsAndDebarkBar()
@@ -175,17 +436,20 @@ namespace DeforestTheForest.UI
             }
 
             bool isCarrying = carryController != null && carryController.IsCarrying;
+            bool hasTarget = !isCarrying && interactionController.HasAnyTarget;
 
             if (crosshairImage != null)
             {
-                crosshairImage.color = (!isCarrying && interactionController.HasAnyTarget)
-                    ? targetCrosshairColor
-                    : defaultCrosshairColor;
+                Color targetCol = hasTarget ? targetCrosshairColor : defaultCrosshairColor;
+                crosshairImage.color = Color.Lerp(crosshairImage.color, targetCol, Time.deltaTime * 16f);
+                float targetScale = hasTarget ? 1.38f : 1f;
+                float currentScale = Mathf.Lerp(crosshairImage.rectTransform.localScale.x, targetScale, Time.deltaTime * 16f);
+                crosshairImage.rectTransform.localScale = new Vector3(currentScale, currentScale, 1f);
             }
 
             if (isCarrying)
             {
-                SetPromptsVisible(true, "[E] Drop  |  [RMB] Toss", string.Empty);
+                SetPromptsVisible(true, "E / Click to drop log", "Right Click to throw into wagon");
                 SetDebarkBarVisible(false, 0f);
                 return;
             }
@@ -234,12 +498,12 @@ namespace DeforestTheForest.UI
 
             if (debarkable != null && debarkable.CanBeDebarked)
             {
-                return "Switch to Debarker [2] to strip bark";
+                return "Press 2 to switch to Debarking Spud";
             }
 
             if (choppable != null && choppable.CanBeChopped)
             {
-                return "Switch to Axe [1] to chop";
+                return "Press 1 to switch to Axe";
             }
 
             return string.Empty;
@@ -247,9 +511,21 @@ namespace DeforestTheForest.UI
 
         private void SetPromptsVisible(bool visible, string interactLine, string toolLine)
         {
+            if (string.IsNullOrEmpty(interactLine) && !string.IsNullOrEmpty(toolLine))
+            {
+                interactLine = toolLine;
+                toolLine = string.Empty;
+            }
+
             if (promptContainer != null)
             {
                 promptContainer.SetActive(visible);
+                RectTransform card = promptContainer.GetComponent<RectTransform>();
+                bool twoLines = !string.IsNullOrEmpty(interactLine) && !string.IsNullOrEmpty(toolLine);
+                if (card != null)
+                {
+                    card.sizeDelta = new Vector2(twoLines ? 540f : 490f, twoLines ? 78f : 48f);
+                }
             }
 
             if (interactPromptText != null)
@@ -284,7 +560,7 @@ namespace DeforestTheForest.UI
 
             if (debarkProgressText != null)
             {
-                debarkProgressText.text = $"Debarking {Mathf.FloorToInt(progress * 100f)}%";
+                debarkProgressText.text = $"Stripping bark  ·  {Mathf.FloorToInt(progress * 100f)}%";
             }
         }
 
@@ -296,9 +572,126 @@ namespace DeforestTheForest.UI
             }
 
             _saleToastTimer -= Time.deltaTime;
+            if (saleToastGroup != null)
+            {
+                float fadeIn = Mathf.Clamp01((saleToastDuration - _saleToastTimer) / 0.18f);
+                float fadeOut = Mathf.Clamp01(_saleToastTimer / 0.42f);
+                float alpha = Mathf.Min(fadeIn, fadeOut);
+                saleToastGroup.alpha = alpha;
+
+                RectTransform rect = (RectTransform)saleToastGroup.transform;
+                rect.anchoredPosition = _toastBasePos + new Vector2(0f, (1f - fadeIn) * 14f);
+            }
+
             if (_saleToastTimer <= 0f)
             {
-                saleToastText.gameObject.SetActive(false);
+                SetToastVisible(false);
+            }
+        }
+
+        private void SetToastVisible(bool visible)
+        {
+            GameObject root = saleToastGroup != null ? saleToastGroup.gameObject : saleToastText.gameObject;
+            root.SetActive(visible);
+            if (saleToastGroup != null)
+            {
+                saleToastGroup.alpha = visible ? 1f : 0f;
+            }
+        }
+
+        private void SetNoticeVisible(bool visible)
+        {
+            GameObject root = noticeGroup != null ? noticeGroup.gameObject : noticeText.gameObject;
+            root.SetActive(visible);
+            if (noticeGroup != null)
+            {
+                noticeGroup.alpha = visible ? 1f : 0f;
+            }
+        }
+
+        private void UpdateNotice()
+        {
+            if (_noticeTimer <= 0f || noticeText == null)
+            {
+                return;
+            }
+
+            _noticeTimer -= Time.deltaTime;
+            if (noticeGroup != null)
+            {
+                float fadeIn = Mathf.Clamp01((3.2f - _noticeTimer) / 0.2f);
+                float fadeOut = Mathf.Clamp01(_noticeTimer / 0.45f);
+                noticeGroup.alpha = Mathf.Min(fadeIn, fadeOut);
+                RectTransform rect = (RectTransform)noticeGroup.transform;
+                rect.anchoredPosition = _noticeBasePos + new Vector2(0f, (1f - fadeIn) * 12f);
+            }
+
+            if (_noticeTimer <= 0f)
+            {
+                SetNoticeVisible(false);
+            }
+        }
+
+        private void UpdateSaveIndicator()
+        {
+            if (saveIndicatorGroup == null || _saveIndicatorTimer <= 0f)
+            {
+                return;
+            }
+
+            if (_savingActive)
+            {
+                saveIndicatorGroup.alpha = 0.72f + Mathf.Sin(Time.unscaledTime * 6f) * 0.25f;
+                return;
+            }
+
+            _saveIndicatorTimer -= Time.unscaledDeltaTime;
+            saveIndicatorGroup.alpha = Mathf.Clamp01(_saveIndicatorTimer / 0.5f);
+            if (_saveIndicatorTimer <= 0f)
+            {
+                saveIndicatorGroup.alpha = 0f;
+            }
+        }
+
+        private void RefreshHolding()
+        {
+            if (holdingText == null)
+            {
+                return;
+            }
+
+            bool holding = carryController != null && carryController.IsCarrying;
+            Transform target = holdingText.transform.parent != null && holdingText.transform.parent.name == "HoldingPill"
+                ? holdingText.transform.parent
+                : holdingText.transform;
+            target.gameObject.SetActive(holding);
+            if (holding)
+            {
+                holdingText.text = "CARRYING LOG";
+            }
+        }
+
+        private void RefreshProgressLabels()
+        {
+            if (levelText != null)
+            {
+                levelText.text = $"LV. {_level}";
+            }
+
+            if (felledText != null && forestZones != null)
+            {
+                felledText.text = forestZones.TreesFelled.ToString("N0");
+            }
+
+            if (logsText != null && forestZones != null)
+            {
+                logsText.text = forestZones.LogsBuckled.ToString("N0");
+            }
+
+            if (forestZones != null && forestProgressText != null)
+            {
+                float pct = (forestZones.TreesFelled / (float)Mathf.Max(1, ForestZoneStreamer.ClearGoal)) * 100f;
+                forestProgressText.text = $"{forestZones.TreesFelled:N0} / {ForestZoneStreamer.ClearGoal:N0}   ({pct:0.00}%)";
             }
         }
     }
