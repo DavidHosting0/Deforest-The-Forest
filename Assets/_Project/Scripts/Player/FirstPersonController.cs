@@ -94,7 +94,7 @@ namespace DeforestTheForest.Player
             {
                 _isMoving = false;
                 _isSprinting = false;
-                _planarVelocity = Vector3.MoveTowards(_planarVelocity, Vector3.zero, 20f * Time.deltaTime);
+                _planarVelocity = Vector3.zero;
                 UpdateStaminaRegen();
                 return;
             }
@@ -194,10 +194,8 @@ namespace DeforestTheForest.Player
 
             float moveSpeedMult = upgradeManager != null ? upgradeManager.CurrentStats.MoveSpeedMultiplier : 1f;
             float targetSpeed = (_isSprinting ? sprintSpeed : walkSpeed) * moveSpeedMult * _externalSpeedMultiplier;
-            float accel = _isMoving ? (_isSprinting ? 16f : 12f) : 20f;
             Vector3 targetPlanar = moveDir * targetSpeed;
-            _planarVelocity = Vector3.MoveTowards(_planarVelocity, targetPlanar, accel * Time.deltaTime);
-            _isMoving = _planarVelocity.sqrMagnitude > 0.08f;
+            _planarVelocity = targetPlanar;
 
             if (_controller.isGrounded)
             {

@@ -6,6 +6,7 @@ using DeforestTheForest.Audio;
 using DeforestTheForest.Core;
 using DeforestTheForest.EconomyAndUpgrades;
 using DeforestTheForest.Player;
+using DeforestTheForest.TreesAndLogs;
 
 namespace DeforestTheForest.Tools
 {
@@ -195,26 +196,35 @@ namespace DeforestTheForest.Tools
             Vector3 aim = cameraTransform.forward;
             Vector3 origin = cameraTransform.position;
             Ray ray = new Ray(origin, aim);
-            bool hitSomething = Physics.Raycast(ray, out RaycastHit hit, tool.HitRange, toolHitMask, QueryTriggerInteraction.Ignore);
+            // Hands share Madajo's wide chop + TreeSwingAim path (bare-hands start, no axe viewmodel).
+            bool chopping = tool.Category == ToolCategory.Axe ||
+                            tool.Category == ToolCategory.Saw ||
+                            tool.Category == ToolCategory.Hands;
+            float range = chopping ? Mathf.Max(tool.HitRange, 16f) : tool.HitRange;
+            bool hitSomething = Physics.Raycast(ray, out RaycastHit hit, range, toolHitMask, QueryTriggerInteraction.Collide);
 
             if (!hitSomething && tool.HitSphereRadius > 0f)
             {
-                hitSomething = Physics.SphereCast(ray, tool.HitSphereRadius, out hit, tool.HitRange, toolHitMask, QueryTriggerInteraction.Ignore);
-            }
-
-            if (!hitSomething)
-            {
-                return;
+                hitSomething = Physics.SphereCast(ray, tool.HitSphereRadius, out hit, range, toolHitMask, QueryTriggerInteraction.Collide);
             }
 
             bool isCrit = UnityEngine.Random.value < stats.CritChance;
             float critFactor = isCrit ? stats.CritMultiplier : 1f;
 
-            if (tool.Category == ToolCategory.Axe ||
-                tool.Category == ToolCategory.Saw ||
-                tool.Category == ToolCategory.Hands)
+            if (chopping)
             {
-                IChoppable choppable = hit.collider.GetComponentInParent<IChoppable>();
+                IChoppable choppable = hitSomething ? hit.collider.GetComponentInParent<IChoppable>() : null;
+                if ((choppable == null || !choppable.CanBeChopped) && TreeSwingAim.TryFind(ray, range, out ChopableTree tree, out float treeDistance))
+                {
+                    bool blocked = hitSomething && hit.distance + 0.15f < treeDistance;
+                    if (!blocked)
+                    {
+                        choppable = tree;
+                        hit.point = ray.GetPoint(treeDistance);
+                        hit.normal = -ray.direction;
+                    }
+                }
+
                 if (choppable == null || !choppable.CanBeChopped)
                 {
                     return;
@@ -227,6 +237,11 @@ namespace DeforestTheForest.Tools
             }
             else if (tool.Category == ToolCategory.Debarker)
             {
+                if (!hitSomething)
+                {
+                    return;
+                }
+
                 IDebarkable debarkable = hit.collider.GetComponentInParent<IDebarkable>();
                 if (debarkable == null || !debarkable.CanBeDebarked)
                 {

@@ -162,12 +162,28 @@ namespace DeforestTheForest.EditorTools
             _terrain.drawInstanced = true;
             _terrain.heightmapPixelError = 8f;
             _terrain.basemapDistance = 280f;
-            _terrain.treeDistance = 240f;
-            _terrain.treeBillboardDistance = 42f;
-            _terrain.treeCrossFadeLength = 12f;
-            _terrain.treeMaximumFullLODCount = 60;
+            _terrain.treeDistance = 120f;
+            _terrain.treeBillboardDistance = 120f;
+            _terrain.treeCrossFadeLength = 0f;
+            _terrain.treeMaximumFullLODCount = 4000;
             _terrain.detailObjectDistance = 70f;
             _terrain.detailObjectDensity = 1f;
+        }
+
+        public static void TunePlacedTerrain()
+        {
+            Terrain terrain = Object.FindFirstObjectByType<Terrain>();
+            if (terrain == null)
+            {
+                return;
+            }
+
+            terrain.drawInstanced = true;
+            terrain.treeDistance = 120f;
+            terrain.treeBillboardDistance = 120f;
+            terrain.treeCrossFadeLength = 0f;
+            terrain.treeMaximumFullLODCount = 4000;
+            EditorUtility.SetDirty(terrain);
         }
 
         public static Terrain ActiveTerrain => _terrain;
@@ -721,38 +737,38 @@ namespace DeforestTheForest.EditorTools
         private static Material CanopyLeafMaterial(string name, string texturePath, bool wind)
         {
             string path = VerticalSliceBuilder.Root + "/Materials/" + name + (wind ? "_Wind" : "") + ".mat";
-            Shader shader = wind
-                ? Shader.Find("Deforest/FoliageWind")
-                : Shader.Find("Nature/Tree Soft Occlusion Leaves");
+            Shader shader = Shader.Find("Deforest/FoliageWind");
             if (shader == null)
             {
-                shader = Shader.Find("Deforest/FoliageWind");
+                shader = Shader.Find("Transparent/Cutout/VertexLit");
             }
 
             Material material = AssetDatabase.LoadAssetAtPath<Material>(path);
-            if (material == null || material.shader != shader)
+            if (material == null)
             {
-                if (material != null)
-                {
-                    AssetDatabase.DeleteAsset(path);
-                }
-
                 material = new Material(shader) { name = name };
                 AssetDatabase.CreateAsset(material, path);
             }
+            else if (material.shader != shader)
+            {
+                material.shader = shader;
+            }
 
             material.mainTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(texturePath);
-            material.color = new Color(0.82f, 0.92f, 0.68f, 1f);
+            material.color = new Color(0.95f, 1f, 0.9f, 1f);
             if (material.HasProperty("_Cutoff"))
             {
-                material.SetFloat("_Cutoff", 0.4f);
+                material.SetFloat("_Cutoff", 0.45f);
             }
 
             if (material.HasProperty("_WindStrength"))
             {
-                material.SetFloat("_WindStrength", 0.035f);
+                material.SetFloat("_WindStrength", 0.03f);
             }
 
+            material.SetOverrideTag("RenderType", "TransparentCutout");
+            material.SetInt("_Cull", 0);
+            material.renderQueue = 2450;
             material.enableInstancing = true;
             EditorUtility.SetDirty(material);
             return material;
@@ -761,27 +777,23 @@ namespace DeforestTheForest.EditorTools
         private static Material CanopyBarkMaterial(string name, string texturePath, string normalPath)
         {
             string path = VerticalSliceBuilder.Root + "/Materials/" + name + ".mat";
-            Shader shader = Shader.Find("Nature/Tree Soft Occlusion Bark");
-            if (shader == null)
-            {
-                shader = Shader.Find("Standard");
-            }
-
+            Shader shader = Shader.Find("Standard");
             Material material = AssetDatabase.LoadAssetAtPath<Material>(path);
-            if (material == null || material.shader != shader)
+            if (material == null)
             {
-                if (material != null)
-                {
-                    AssetDatabase.DeleteAsset(path);
-                }
-
                 material = new Material(shader) { name = name };
                 AssetDatabase.CreateAsset(material, path);
+            }
+            else if (material.shader != shader)
+            {
+                material.shader = shader;
             }
 
             Texture2D albedo = AssetDatabase.LoadAssetAtPath<Texture2D>(texturePath);
             material.mainTexture = albedo;
-            material.color = new Color(0.78f, 0.7f, 0.58f, 1f);
+            material.color = Color.white;
+            material.SetFloat("_Glossiness", 0.12f);
+            material.SetFloat("_Metallic", 0f);
             Texture2D normal = AssetDatabase.LoadAssetAtPath<Texture2D>(normalPath);
             if (normal != null && material.HasProperty("_BumpMap"))
             {
@@ -789,6 +801,8 @@ namespace DeforestTheForest.EditorTools
                 material.EnableKeyword("_NORMALMAP");
             }
 
+            material.SetOverrideTag("RenderType", "Opaque");
+            material.renderQueue = -1;
             material.enableInstancing = true;
             EditorUtility.SetDirty(material);
             return material;
@@ -1027,6 +1041,13 @@ namespace DeforestTheForest.EditorTools
 
             Mesh baked = new Mesh { name = assetName };
             baked.CombineMeshes(combines.ToArray(), false, true);
+            Color[] white = new Color[baked.vertexCount];
+            for (int c = 0; c < white.Length; c++)
+            {
+                white[c] = Color.white;
+            }
+
+            baked.colors = white;
             baked = SaveMeshAsset(baked, assetName);
 
             if (PrefabUtility.IsPartOfPrefabInstance(visual))

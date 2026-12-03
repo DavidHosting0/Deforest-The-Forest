@@ -148,19 +148,19 @@ namespace DeforestTheForest.TreesAndLogs
 
             if (toolTier < treeDefinition.RequiredToolTier)
             {
-                return $"Requires Tier {treeDefinition.RequiredToolTier} Axe ({treeDefinition.DisplayName})";
+                return $"{treeDefinition.DisplayName} needs a stronger axe";
             }
 
             if (_state == TreeState.Standing)
             {
                 int hpPct = Mathf.CeilToInt(StandingHealthNormalized * 100f);
-                return $"[LMB] Chop {treeDefinition.DisplayName} ({hpPct}%)";
+                return $"Click to chop  ·  {treeDefinition.DisplayName}  ·  {hpPct}% left";
             }
 
             if (_state == TreeState.FallenForBucking)
             {
                 int buckPct = Mathf.FloorToInt(BuckProgressNormalized * 100f);
-                return $"[LMB] Buck {treeDefinition.DisplayName} ({buckPct}%)";
+                return $"Click to cut  ·  {treeDefinition.DisplayName}  ·  {buckPct}% through";
             }
 
             return string.Empty;

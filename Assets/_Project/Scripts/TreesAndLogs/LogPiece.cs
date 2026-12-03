@@ -55,13 +55,13 @@ namespace DeforestTheForest.TreesAndLogs
             }
         }
 
-        public string InteractionPrompt => $"[E] Pick up {DisplayName}";
+        public string InteractionPrompt => $"Pick up  ·  {DisplayName}";
         public bool CanBeDebarked => !_isDebarked && !_isHeld && !_isSold && treeDefinition != null;
         public float DebarkProgress => treeDefinition != null && treeDefinition.DebarkWorkRequired > 0f
             ? Mathf.Clamp01(_debarkWorkDone / treeDefinition.DebarkWorkRequired)
             : (_isDebarked ? 1f : 0f);
         public string DebarkPrompt => CanBeDebarked
-            ? $"[LMB] Debark {DisplayName} ({Mathf.FloorToInt(DebarkProgress * 100f)}%)"
+            ? $"Click to strip bark  ·  {Mathf.FloorToInt(DebarkProgress * 100f)}%"
             : string.Empty;
         public bool CanBeSold => !_isSold;
 

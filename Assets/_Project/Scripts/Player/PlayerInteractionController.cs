@@ -1,6 +1,7 @@
 using UnityEngine;
 using DeforestTheForest.Core;
 using DeforestTheForest.Machines;
+using DeforestTheForest.TreesAndLogs;
 
 namespace DeforestTheForest.Player
 {
@@ -27,6 +28,14 @@ namespace DeforestTheForest.Player
         public VehicleAgent CurrentVehicle { get; private set; }
         public bool HasAnyTarget => CurrentInteractable != null || CurrentChoppable != null || CurrentDebarkable != null;
 
+        private void Awake()
+        {
+            if (interactRange < 16f)
+            {
+                interactRange = 16f;
+            }
+        }
+
         private void Update()
         {
             if (playerController != null && playerController.IsInputLocked)
@@ -51,34 +60,42 @@ namespace DeforestTheForest.Player
             Vector3 aim = cameraTransform.forward;
             Vector3 origin = cameraTransform.position;
             Ray ray = new Ray(origin, aim);
-            if (!Physics.Raycast(ray, out RaycastHit hit, interactRange, interactionLayerMask, QueryTriggerInteraction.Ignore))
+            float range = Mathf.Max(interactRange, 16f);
+            bool hitSomething = Physics.Raycast(ray, out RaycastHit hit, range, interactionLayerMask, QueryTriggerInteraction.Collide);
+            if (hitSomething)
             {
-                // Ray miss: still expose the towed cart for E-release / F load-unload.
-                TryResolveTowedVehicleFallback(claimInteractable: true);
-                return;
+                IInteractable interactable = hit.collider.GetComponentInParent<IInteractable>();
+                if (interactable != null && interactable.CanInteract(gameObject))
+                {
+                    CurrentInteractable = interactable;
+                }
+
+                CurrentVehicle = hit.collider.GetComponentInParent<VehicleAgent>();
+
+                IChoppable choppable = hit.collider.GetComponentInParent<IChoppable>();
+                if (choppable != null && choppable.CanBeChopped)
+                {
+                    CurrentChoppable = choppable;
+                }
+
+                IDebarkable debarkable = hit.collider.GetComponentInParent<IDebarkable>();
+                if (debarkable != null && debarkable.CanBeDebarked)
+                {
+                    CurrentDebarkable = debarkable;
+                }
             }
 
-            IInteractable interactable = hit.collider.GetComponentInParent<IInteractable>();
-            if (interactable != null && interactable.CanInteract(gameObject))
+            // Madajo: chop focus lands anywhere on the trunk/crown, not one thin collider spot.
+            if (CurrentChoppable == null && TreeSwingAim.TryFind(ray, range, out ChopableTree tree, out float treeDistance))
             {
-                CurrentInteractable = interactable;
+                bool blocked = hitSomething && hit.distance + 0.15f < treeDistance;
+                if (!blocked)
+                {
+                    CurrentChoppable = tree;
+                }
             }
 
-            CurrentVehicle = hit.collider.GetComponentInParent<VehicleAgent>();
-
-            IChoppable choppable = hit.collider.GetComponentInParent<IChoppable>();
-            if (choppable != null && choppable.CanBeChopped)
-            {
-                CurrentChoppable = choppable;
-            }
-
-            IDebarkable debarkable = hit.collider.GetComponentInParent<IDebarkable>();
-            if (debarkable != null && debarkable.CanBeDebarked)
-            {
-                CurrentDebarkable = debarkable;
-            }
-
-            // Keep F-actions on the towed cart without stealing [E] from shops / trees under the crosshair.
+            // Carlo: keep F-actions on the towed cart without stealing [E] from shops / trees under the crosshair.
             if (CurrentVehicle == null)
             {
                 TryResolveTowedVehicleFallback(claimInteractable: CurrentInteractable == null);

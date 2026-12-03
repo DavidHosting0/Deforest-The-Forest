@@ -15,6 +15,7 @@ namespace DeforestTheForest.Player
         private Transform _upperArm;
         private Transform _foreArm;
         private Transform _hand;
+        private Transform _tool;
         private bool _armed;
 
         private void Start()
@@ -50,7 +51,9 @@ namespace DeforestTheForest.Player
                 return;
             }
 
-            Vector3 target = _player.TransformPoint(new Vector3(0.24f, 1.42f, 0.58f));
+            Vector3 target = _tool != null
+                ? _tool.TransformPoint(new Vector3(0f, -0.08f, -0.05f))
+                : _player.TransformPoint(new Vector3(0.24f, 1.45f, 0.48f));
             Vector3 pole = _player.TransformPoint(new Vector3(0.55f, 1.15f, -0.05f));
             for (int i = 0; i < 8; i++)
             {
@@ -89,44 +92,34 @@ namespace DeforestTheForest.Player
 
         private void PlaceToolInHand()
         {
-            if (_armed || _hand == null || _foreArm == null || _player == null)
+            if (_armed || _player == null)
             {
                 return;
             }
 
             FirstPersonToolRig rig = _player.GetComponentInChildren<FirstPersonToolRig>(true);
-            if (rig == null)
+            Transform shake = _player.Find("CameraPivot/CameraShakeTarget");
+            if (rig == null || shake == null)
             {
                 return;
             }
 
-            Vector3 grip = _hand.position - _foreArm.position;
-            if (grip.sqrMagnitude < 0.0001f)
-            {
-                return;
-            }
-
-            grip.Normalize();
             Transform rigTransform = rig.transform;
-            Vector3 lossy = _hand.lossyScale;
-            rigTransform.SetParent(_hand, false);
-            rigTransform.localScale = new Vector3(
-                1f / Mathf.Max(0.0001f, lossy.x),
-                1f / Mathf.Max(0.0001f, lossy.y),
-                1f / Mathf.Max(0.0001f, lossy.z));
-
-            Vector3 blade = Vector3.ProjectOnPlane(_player.forward, grip);
-            if (blade.sqrMagnitude < 0.0001f)
+            rigTransform.SetParent(shake, false);
+            rigTransform.localPosition = new Vector3(0.24f, -0.06f, 0.40f);
+            rigTransform.localRotation = Quaternion.Euler(-12f, 18f, -34f);
+            rigTransform.localScale = new Vector3(1.45f, 1.45f, 1.45f);
+            rig.SetRestPose(Vector3.zero, Quaternion.identity);
+            rigTransform.gameObject.layer = 0;
+            Renderer[] view = rigTransform.GetComponentsInChildren<Renderer>(true);
+            for (int i = 0; i < view.Length; i++)
             {
-                blade = Vector3.ProjectOnPlane(_player.right, grip);
+                view[i].enabled = true;
+                view[i].shadowCastingMode = ShadowCastingMode.Off;
+                view[i].gameObject.layer = 0;
             }
 
-            blade.Normalize();
-            Quaternion world = Quaternion.LookRotation(Vector3.Cross(blade, grip), grip);
-            Vector3 worldPos = _hand.position - grip * 0.16f;
-            rigTransform.localRotation = Quaternion.Inverse(_hand.rotation) * world;
-            rigTransform.localPosition = _hand.InverseTransformPoint(worldPos);
-            rig.SetRestPose(Vector3.zero, Quaternion.identity);
+            _tool = rigTransform;
             _armed = true;
         }
 

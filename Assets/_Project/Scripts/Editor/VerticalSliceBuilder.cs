@@ -149,6 +149,11 @@ namespace DeforestTheForest.EditorTools
                 EditorSceneManager.SaveScene(workScene, ScenePath);
                 _created++;
             }
+            else
+            {
+                JungleEnvironmentBuilder.TunePlacedTerrain();
+                EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene());
+            }
 
             AddSceneToBuildSettings();
             AssetDatabase.SaveAssets();
@@ -302,7 +307,7 @@ namespace DeforestTheForest.EditorTools
                 Set(so, "basePower", 15f);
                 Set(so, "baseSwingCooldown", 0.6f);
                 Set(so, "hitDelaySeconds", 0.14f);
-                Set(so, "hitRange", 3.2f);
+                Set(so, "hitRange", 16f);
                 Set(so, "hitSphereRadius", 0.15f);
                 Set(so, "staminaCost", 6f);
                 Set(so, "cameraImpulseStrength", 0.08f);
@@ -1011,7 +1016,7 @@ namespace DeforestTheForest.EditorTools
                 Set(so, "cameraTransform", cameraObject.transform);
                 Set(so, "playerController", fpc);
                 Set(so, "carryController", carryController);
-                Set(so, "interactRange", 3.5f);
+                Set(so, "interactRange", 16f);
                 Set(so, "interactionLayerMask", interactMask);
             });
             Apply(toolController, so =>
@@ -1092,44 +1097,42 @@ namespace DeforestTheForest.EditorTools
 
             Image progressCard = Box("ForestProgress", gameplay, card, rounded);
             progressCard.type = Image.Type.Sliced;
-            Place(progressCard.rectTransform, TopMid, TopMid, new Vector2(0f, -16f), new Vector2(560f, 52f));
-            TextMeshProUGUI progressCaption = Label("ProgressCaption", progressCard.transform, "RAINFOREST CLEARED", 13f, TextAlignmentOptions.Left, muted);
+            Place(progressCard.rectTransform, TopMid, TopMid, new Vector2(0f, -22f), new Vector2(520f, 58f));
+            TextMeshProUGUI progressCaption = Label("ProgressCaption", progressCard.transform, "Rainforest", 15f, TextAlignmentOptions.Left, muted);
             Place(progressCaption.rectTransform, TopLeft, TopLeft, new Vector2(16f, -6f), new Vector2(220f, 18f));
             TextMeshProUGUI progressText = Label("ProgressText", progressCard.transform, "0 / 100,000", 18f, TextAlignmentOptions.Right, gold);
             progressText.fontStyle = FontStyles.Bold;
             Place(progressText.rectTransform, TopRight, TopRight, new Vector2(-16f, -4f), new Vector2(260f, 22f));
             RectTransform progressBar = Bar("ProgressBar", progressCard.transform, new Color(0f, 0f, 0f, 0.45f), new Color(0.42f, 0.78f, 0.38f, 1f), out Image progressFill);
-            Place(progressBar, BottomLeft, BottomLeft, new Vector2(14f, 8f), new Vector2(532f, 12f));
+            Place(progressBar, BottomLeft, BottomLeft, new Vector2(16f, 10f), new Vector2(488f, 16f));
             progressFill.fillAmount = 0f;
 
             Image crosshairX = Box("Crosshair", gameplay, new Color(1f, 1f, 1f, 0.9f));
-            Place(crosshairX.rectTransform, Mid, Mid, Vector2.zero, new Vector2(18f, 2f));
-            Image crosshairY = Box("CrosshairY", gameplay, new Color(1f, 1f, 1f, 0.9f));
-            Place(crosshairY.rectTransform, Mid, Mid, Vector2.zero, new Vector2(2f, 18f));
+            Place(crosshairX.rectTransform, Mid, Mid, Vector2.zero, new Vector2(6f, 6f));
 
             Image cashCard = Box("CashCard", gameplay, card, rounded);
             cashCard.type = Image.Type.Sliced;
             Place(cashCard.rectTransform, TopLeft, TopLeft, new Vector2(28f, -24f), new Vector2(460f, 188f));
             Image cashAccent = Box("Accent", cashCard.transform, gold);
             Place(cashAccent.rectTransform, TopLeft, TopLeft, new Vector2(18f, -16f), new Vector2(72f, 3f));
-            TextMeshProUGUI cashLabel = Label("CashLabel", cashCard.transform, "CASH", 16f, TextAlignmentOptions.Left, muted);
+            TextMeshProUGUI cashLabel = Label("CashLabel", cashCard.transform, "Cash", 16f, TextAlignmentOptions.Left, muted);
             Place(cashLabel.rectTransform, TopLeft, TopLeft, new Vector2(22f, -24f), new Vector2(120f, 24f));
             TextMeshProUGUI money = Label("MoneyText", cashCard.transform, "$0", 46f, TextAlignmentOptions.Left, gold);
             money.fontStyle = FontStyles.Bold;
             Place(money.rectTransform, TopLeft, TopLeft, new Vector2(20f, -48f), new Vector2(400f, 58f));
 
-            TextMeshProUGUI level = Label("LevelText", cashCard.transform, "Lv 1", 22f, TextAlignmentOptions.Left, cream);
+            TextMeshProUGUI level = Label("LevelText", cashCard.transform, "Level 1", 22f, TextAlignmentOptions.Left, cream);
             level.fontStyle = FontStyles.Bold;
             Place(level.rectTransform, TopLeft, TopLeft, new Vector2(22f, -112f), new Vector2(90f, 30f));
             RectTransform xpBar = Bar("XpBar", cashCard.transform, new Color(0f, 0f, 0f, 0.45f), new Color(0.42f, 0.78f, 0.40f, 1f), out Image xpFill);
             Place(xpBar, TopLeft, TopLeft, new Vector2(112f, -116f), new Vector2(320f, 16f));
 
-            TextMeshProUGUI felledLabel = Label("FelledLabel", cashCard.transform, "FELLED", 14f, TextAlignmentOptions.Left, muted);
+            TextMeshProUGUI felledLabel = Label("FelledLabel", cashCard.transform, "Felled", 14f, TextAlignmentOptions.Left, muted);
             Place(felledLabel.rectTransform, TopLeft, TopLeft, new Vector2(22f, -148f), new Vector2(80f, 22f));
             TextMeshProUGUI felled = Label("FelledText", cashCard.transform, "0", 22f, TextAlignmentOptions.Left, cream);
             felled.fontStyle = FontStyles.Bold;
             Place(felled.rectTransform, TopLeft, TopLeft, new Vector2(100f, -148f), new Vector2(80f, 26f));
-            TextMeshProUGUI logsLabel = Label("LogsLabel", cashCard.transform, "LOGS", 14f, TextAlignmentOptions.Left, muted);
+            TextMeshProUGUI logsLabel = Label("LogsLabel", cashCard.transform, "Logs", 14f, TextAlignmentOptions.Left, muted);
             Place(logsLabel.rectTransform, TopLeft, TopLeft, new Vector2(190f, -148f), new Vector2(70f, 22f));
             TextMeshProUGUI logs = Label("LogsText", cashCard.transform, "0", 22f, TextAlignmentOptions.Left, cream);
             logs.fontStyle = FontStyles.Bold;
@@ -1147,15 +1150,15 @@ namespace DeforestTheForest.EditorTools
 
             Image staminaCard = Box("StaminaCard", gameplay, card, rounded);
             staminaCard.type = Image.Type.Sliced;
-            Place(staminaCard.rectTransform, BottomLeft, BottomLeft, new Vector2(28f, 28f), new Vector2(380f, 64f));
-            TextMeshProUGUI staminaLabel = Label("StaminaLabel", staminaCard.transform, "STAMINA", 14f, TextAlignmentOptions.Left, muted);
-            Place(staminaLabel.rectTransform, TopLeft, TopLeft, new Vector2(16f, -8f), new Vector2(140f, 20f));
-            RectTransform staminaBar = Bar("StaminaBar", staminaCard.transform, new Color(0f, 0f, 0f, 0.45f), new Color(0.36f, 0.74f, 0.48f, 1f), out Image staminaFill);
-            Place(staminaBar, BottomLeft, BottomLeft, new Vector2(16f, 12f), new Vector2(348f, 14f));
+            Place(staminaCard.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 32f), new Vector2(520f, 78f));
+            TextMeshProUGUI staminaLabel = Label("StaminaLabel", staminaCard.transform, "Stamina", 16f, TextAlignmentOptions.Left, muted);
+            Place(staminaLabel.rectTransform, TopLeft, TopLeft, new Vector2(20f, -12f), new Vector2(180f, 24f));
+            RectTransform staminaBar = Bar("StaminaBar", staminaCard.transform, new Color(1f, 1f, 1f, 0.14f), new Color(0.49f, 0.93f, 0.62f, 1f), out Image staminaFill);
+            Place(staminaBar, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 16f), new Vector2(476f, 22f));
 
             Image promptCard = Box("PromptContainer", gameplay, new Color(0.04f, 0.07f, 0.05f, 0.82f), rounded);
             promptCard.type = Image.Type.Sliced;
-            Place(promptCard.rectTransform, Mid, Mid, new Vector2(0f, 86f), new Vector2(640f, 92f));
+            Place(promptCard.rectTransform, Mid, Mid, new Vector2(0f, -62f), new Vector2(480f, 48f));
             TextMeshProUGUI interactPrompt = Label("InteractPromptText", promptCard.transform, string.Empty, 26f, TextAlignmentOptions.Center, cream);
             Place(interactPrompt.rectTransform, TopMid, TopMid, new Vector2(0f, -12f), new Vector2(600f, 34f));
             TextMeshProUGUI toolPrompt = Label("ToolActionPromptText", promptCard.transform, string.Empty, 22f, TextAlignmentOptions.Center, gold);
@@ -1189,7 +1192,8 @@ namespace DeforestTheForest.EditorTools
             Stretch(notice.rectTransform, 16f, 6f, 16f, 6f);
             noticeCard.gameObject.SetActive(false);
 
-            TextMeshProUGUI hint = Label("ControlsHint", gameplay, "WASD move    Shift sprint    LMB punch/chop    E interact/shop/carry/cart    F cart load/unload    RMB toss    Tab upgrades", 16f,
+            // Madajo cleaner control line + Carlo bare-hands / shop / cart verbs.
+            TextMeshProUGUI hint = Label("ControlsHint", gameplay, "WASD to walk    ·    Shift to sprint    ·    Click punches or chops    ·    E interact / shop / cart    ·    F cart load    ·    Tab upgrades", 15f,
                 TextAlignmentOptions.Center, new Color(0.93f, 0.95f, 0.90f, 0.45f));
             Place(hint.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 8f), new Vector2(1400f, 24f));
 
