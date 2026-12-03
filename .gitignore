@@ -49,3 +49,8 @@ crashlytics-build.properties
 
 .DS_Store
 Thumbs.db
+
+# Blender (keep .blend under Art/Blender; avoid committing autosave backups)
+*.blend1
+*.blend2
+
