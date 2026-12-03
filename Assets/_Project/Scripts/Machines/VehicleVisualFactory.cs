@@ -66,15 +66,16 @@ namespace DeforestTheForest.Machines
 
         public static Color BodyColorFor(string vehicleId)
         {
+            // Logging-camp toy palette (matches Blender Mat_LP_Veh* / style ref).
             switch (vehicleId)
             {
-                case "pickup_truck": return new Color(0.18f, 0.42f, 0.72f);
-                case "flatbed_hauler": return new Color(0.22f, 0.55f, 0.28f);
-                case "heavy_logging_truck": return new Color(0.28f, 0.22f, 0.18f);
-                case "chainsaw_skidder": return new Color(0.85f, 0.45f, 0.12f);
-                case "forest_harvester": return new Color(0.92f, 0.78f, 0.18f);
-                case "feller_buncher": return new Color(0.72f, 0.16f, 0.14f);
-                case "mega_saw_crawler": return new Color(0.25f, 0.32f, 0.18f);
+                case "pickup_truck": return new Color(0.16f, 0.42f, 0.86f);
+                case "flatbed_hauler": return new Color(0.18f, 0.58f, 0.32f);
+                case "heavy_logging_truck": return new Color(0.42f, 0.26f, 0.16f);
+                case "chainsaw_skidder": return new Color(0.92f, 0.48f, 0.10f);
+                case "forest_harvester": return new Color(0.95f, 0.78f, 0.12f);
+                case "feller_buncher": return new Color(0.82f, 0.16f, 0.14f);
+                case "mega_saw_crawler": return new Color(0.32f, 0.42f, 0.22f);
                 default: return new Color(0.45f, 0.45f, 0.48f);
             }
         }
@@ -230,26 +231,29 @@ namespace DeforestTheForest.Machines
 
         private static void ApplyVehicleLowPolyMaterials(GameObject visual)
         {
-            Material bodyBlue = Flat("Mat_LP_VehBodyBlue", new Color(0.18f, 0.42f, 0.72f));
-            Material bodyGreen = Flat("Mat_LP_VehBodyGreen", new Color(0.22f, 0.55f, 0.28f));
-            Material bodyBrown = Flat("Mat_LP_VehBodyBrown", new Color(0.28f, 0.22f, 0.18f));
-            Material bodyOrange = Flat("Mat_LP_VehBodyOrange", new Color(0.85f, 0.45f, 0.12f));
-            Material bodyYellow = Flat("Mat_LP_VehBodyYellow", new Color(0.92f, 0.78f, 0.18f));
-            Material bodyRed = Flat("Mat_LP_VehBodyRed", new Color(0.72f, 0.16f, 0.14f));
-            Material bodyOlive = Flat("Mat_LP_VehBodyOlive", new Color(0.25f, 0.32f, 0.18f));
-            Material cabDark = Flat("Mat_LP_VehCabDark", new Color(0.12f, 0.16f, 0.20f));
-            Material metal = Flat("Mat_LP_VehMetal", new Color(0.45f, 0.47f, 0.50f));
-            Material metalDark = Flat("Mat_LP_VehMetalDark", new Color(0.28f, 0.30f, 0.32f));
-            Material tire = Flat("Mat_LP_VehTire", new Color(0.08f, 0.08f, 0.09f));
-            Material hub = Flat("Mat_LP_VehHub", new Color(0.62f, 0.64f, 0.66f));
-            Material glass = Flat("Mat_LP_VehGlass", new Color(0.55f, 0.72f, 0.88f));
-            Material glassDark = Flat("Mat_LP_VehGlassDark", new Color(0.25f, 0.35f, 0.45f));
-            Material interior = Flat("Mat_LP_VehInterior", new Color(0.22f, 0.24f, 0.26f));
-            Material seat = Flat("Mat_LP_VehSeat", new Color(0.35f, 0.18f, 0.12f));
-            Material dash = Flat("Mat_LP_VehDash", new Color(0.18f, 0.18f, 0.20f));
-            Material accent = Flat("Mat_LP_VehAccent", new Color(0.95f, 0.78f, 0.15f));
-            Material saw = Flat("Mat_LP_VehSaw", new Color(0.70f, 0.72f, 0.75f));
-            Material light = Flat("Mat_LP_VehLight", new Color(0.95f, 0.88f, 0.45f));
+            Material bodyBlue = Flat("Mat_LP_VehBodyBlue", new Color(0.16f, 0.42f, 0.86f));
+            Material bodyGreen = Flat("Mat_LP_VehBodyGreen", new Color(0.18f, 0.58f, 0.32f));
+            Material bodyBrown = Flat("Mat_LP_VehBodyBrown", new Color(0.42f, 0.26f, 0.16f));
+            Material bodyOrange = Flat("Mat_LP_VehBodyOrange", new Color(0.92f, 0.48f, 0.10f));
+            Material bodyYellow = Flat("Mat_LP_VehBodyYellow", new Color(0.95f, 0.78f, 0.12f));
+            Material bodyRed = Flat("Mat_LP_VehBodyRed", new Color(0.82f, 0.16f, 0.14f));
+            Material bodyOlive = Flat("Mat_LP_VehBodyOlive", new Color(0.32f, 0.42f, 0.22f));
+            Material cabDark = Flat("Mat_LP_VehCabDark", new Color(0.14f, 0.16f, 0.18f));
+            Material metal = Flat("Mat_LP_VehMetal", new Color(0.58f, 0.60f, 0.63f));
+            Material metalDark = Flat("Mat_LP_VehMetalDark", new Color(0.30f, 0.32f, 0.34f));
+            Material tire = Flat("Mat_LP_VehTire", new Color(0.06f, 0.06f, 0.07f));
+            Material hub = Flat("Mat_LP_VehHub", new Color(0.70f, 0.72f, 0.74f));
+            Material glass = Flat("Mat_LP_VehGlass", new Color(0.45f, 0.68f, 0.88f));
+            Material glassDark = Flat("Mat_LP_VehGlassDark", new Color(0.22f, 0.30f, 0.38f));
+            Material interior = Flat("Mat_LP_VehInterior", new Color(0.28f, 0.24f, 0.18f));
+            Material seat = Flat("Mat_LP_VehSeat", new Color(0.48f, 0.22f, 0.14f));
+            Material dash = Flat("Mat_LP_VehDash", new Color(0.16f, 0.16f, 0.17f));
+            Material accent = Flat("Mat_LP_VehAccent", new Color(0.98f, 0.82f, 0.12f));
+            Material accentRed = Flat("Mat_LP_VehAccentRed", new Color(0.82f, 0.16f, 0.14f));
+            Material roofWhite = Flat("Mat_LP_VehRoofWhite", new Color(0.92f, 0.93f, 0.94f));
+            Material wood = Flat("Mat_LP_VehWood", new Color(0.58f, 0.40f, 0.24f));
+            Material saw = Flat("Mat_LP_VehSaw", new Color(0.78f, 0.80f, 0.82f));
+            Material light = Flat("Mat_LP_VehLight", new Color(1f, 0.90f, 0.35f));
 
             Renderer[] renderers = visual.GetComponentsInChildren<Renderer>(true);
             for (int i = 0; i < renderers.Length; i++)
@@ -266,6 +270,9 @@ namespace DeforestTheForest.Machines
                     else if (n.IndexOf("BodyRed", StringComparison.OrdinalIgnoreCase) >= 0) shared[m] = bodyRed;
                     else if (n.IndexOf("BodyOlive", StringComparison.OrdinalIgnoreCase) >= 0) shared[m] = bodyOlive;
                     else if (n.IndexOf("CabDark", StringComparison.OrdinalIgnoreCase) >= 0) shared[m] = cabDark;
+                    else if (n.IndexOf("AccentRed", StringComparison.OrdinalIgnoreCase) >= 0) shared[m] = accentRed;
+                    else if (n.IndexOf("RoofWhite", StringComparison.OrdinalIgnoreCase) >= 0) shared[m] = roofWhite;
+                    else if (n.IndexOf("VehWood", StringComparison.OrdinalIgnoreCase) >= 0 || n.IndexOf("Mat_LP_VehWood", StringComparison.OrdinalIgnoreCase) >= 0) shared[m] = wood;
                     else if (n.IndexOf("MetalDark", StringComparison.OrdinalIgnoreCase) >= 0) shared[m] = metalDark;
                     else if (n.IndexOf("Metal", StringComparison.OrdinalIgnoreCase) >= 0) shared[m] = metal;
                     else if (n.IndexOf("Tire", StringComparison.OrdinalIgnoreCase) >= 0) shared[m] = tire;
