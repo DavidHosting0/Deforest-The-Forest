@@ -1226,6 +1226,131 @@ namespace DeforestTheForest.EditorTools
             }
         }
 
+        public static void CaptureLowPolyGroundProof()
+        {
+            var report = new StringBuilder();
+            report.AppendLine($"lowpoly-ground-proof utc={DateTime.UtcNow:o}");
+            report.AppendLine($"stamp expect={JungleEnvironmentBuilder.SceneStamp}");
+
+            try
+            {
+                EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+                if (GameObject.Find(JungleEnvironmentBuilder.SceneStamp) == null)
+                {
+                    report.AppendLine($"FAIL: missing stamp {JungleEnvironmentBuilder.SceneStamp}");
+                    File.WriteAllText("Logs/lowpoly-ground-proof.txt", report.ToString());
+                    Exit(1);
+                    return;
+                }
+
+                GameObject ground = GameObject.Find("Ground_LowPoly_Clearing");
+                if (ground == null)
+                {
+                    report.AppendLine("FAIL: Ground_LowPoly_Clearing missing from scene");
+                    File.WriteAllText("Logs/lowpoly-ground-proof.txt", report.ToString());
+                    Exit(5);
+                    return;
+                }
+
+                Collider[] colliders = ground.GetComponentsInChildren<Collider>(true);
+                report.AppendLine($"groundPos={ground.transform.position} colliders={colliders.Length} (expect 0 visual-only)");
+                Renderer[] renderers = ground.GetComponentsInChildren<Renderer>(true);
+                report.AppendLine($"renderers={renderers.Length}");
+                for (int i = 0; i < Mathf.Min(renderers.Length, 8); i++)
+                {
+                    Material[] mats = renderers[i].sharedMaterials;
+                    string names = string.Join(",", Array.ConvertAll(mats, m => m != null ? m.name : "null"));
+                    report.AppendLine($"  {renderers[i].name} mats=[{names}]");
+                }
+
+                Terrain terrain = UnityEngine.Object.FindAnyObjectByType<Terrain>();
+                Vector3 look = ground.transform.position;
+                if (terrain != null)
+                {
+                    look.y = terrain.SampleHeight(look) + terrain.transform.position.y;
+                }
+
+                Bounds meshBounds = new Bounds(look, Vector3.one);
+                bool anyMesh = false;
+                for (int i = 0; i < renderers.Length; i++)
+                {
+                    if (!renderers[i].enabled) continue;
+                    if (!anyMesh)
+                    {
+                        meshBounds = renderers[i].bounds;
+                        anyMesh = true;
+                    }
+                    else
+                    {
+                        meshBounds.Encapsulate(renderers[i].bounds);
+                    }
+                }
+
+                report.AppendLine($"meshBounds center={meshBounds.center} size={meshBounds.size} any={anyMesh}");
+
+                // Disable other scene cameras; solid clear so batchmode -nographics still shows mats.
+                Camera[] sceneCams = UnityEngine.Object.FindObjectsByType<Camera>();
+                bool[] camWasEnabled = new bool[sceneCams.Length];
+                for (int i = 0; i < sceneCams.Length; i++)
+                {
+                    camWasEnabled[i] = sceneCams[i].enabled;
+                    sceneCams[i].enabled = false;
+                }
+
+                Camera cam = new GameObject("_LowPolyGroundProofCam").AddComponent<Camera>();
+                cam.clearFlags = CameraClearFlags.SolidColor;
+                cam.backgroundColor = new Color(0.55f, 0.72f, 0.88f, 1f);
+                cam.allowHDR = false;
+                cam.allowMSAA = false;
+                Vector3 center = anyMesh ? meshBounds.center : look;
+                float extent = anyMesh ? Mathf.Max(meshBounds.extents.x, meshBounds.extents.z, 20f) : 40f;
+                cam.transform.position = center + new Vector3(extent * 0.55f, extent * 0.75f, -extent * 0.65f);
+                cam.transform.LookAt(center);
+                cam.fieldOfView = 50f;
+                cam.nearClipPlane = 0.1f;
+                cam.farClipPlane = extent * 8f;
+
+                string outDir = @"C:\Users\carlo\AppData\Local\Cursor\AgentStores\cursor_agent_stores\bc-ac40aeae-6584-4e92-9ac3-8548fcc5d254\files\media\art-refs";
+                Directory.CreateDirectory(outDir);
+                string pngPath = Path.Combine(outDir, "unity-lowpoly-ground-clearing.png");
+
+                RenderTexture rt = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+                cam.targetTexture = rt;
+                cam.Render();
+                RenderTexture.active = rt;
+                Texture2D tex = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
+                tex.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
+                tex.Apply();
+                File.WriteAllBytes(pngPath, tex.EncodeToPNG());
+                report.AppendLine($"shot={pngPath} bytes={new FileInfo(pngPath).Length} camPos={cam.transform.position}");
+
+                bool ok = colliders.Length == 0 && renderers.Length > 0 && anyMesh && meshBounds.size.x > 1f;
+                report.AppendLine(ok ? "PASS: low-poly clearing overlay present, visual-only" : "FAIL: ground overlay incomplete");
+
+                UnityEngine.Object.DestroyImmediate(cam.gameObject);
+                UnityEngine.Object.DestroyImmediate(tex);
+                rt.Release();
+                for (int i = 0; i < sceneCams.Length; i++)
+                {
+                    if (sceneCams[i] != null)
+                    {
+                        sceneCams[i].enabled = camWasEnabled[i];
+                    }
+                }
+
+                File.WriteAllText("Logs/lowpoly-ground-proof.txt", report.ToString());
+                Debug.Log("[Deforest] " + report);
+                Exit(ok ? 0 : 5);
+            }
+            catch (Exception ex)
+            {
+                report.AppendLine("EXCEPTION: " + ex);
+                File.WriteAllText("Logs/lowpoly-ground-proof.txt", report.ToString());
+                Debug.LogException(ex);
+                Exit(1);
+            }
+        }
+
         private static void WriteReport(StringBuilder report)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(ReportPath) ?? "Logs");

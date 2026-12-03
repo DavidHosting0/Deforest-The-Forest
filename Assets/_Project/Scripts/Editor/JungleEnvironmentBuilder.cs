@@ -11,13 +11,14 @@ namespace DeforestTheForest.EditorTools
     internal static class JungleEnvironmentBuilder
     {
         public const string TerrainObjectName = "JungleTerrain";
-        public const string SceneStamp = "JungleBuild_v13_TrunkFootNoOutline";
+        public const string SceneStamp = "JungleBuild_v14_LowPolyGround";
         private const string MeshFolder = VerticalSliceBuilder.Root + "/Prefabs/Environment/Meshes";
 
         private const string ArtRoot = VerticalSliceBuilder.Root + "/Art";
         private const string ModelFolder = ArtRoot + "/Models/Kenney/";
         private const string QuaterniusFolder = ArtRoot + "/Models/Quaternius/";
         private const string LowPolyFolder = ArtRoot + "/Trees/LowPoly/";
+        private const string GroundLowPolyFolder = ArtRoot + "/Environment/Ground/";
         private const string QuaterniusTextureFolder = ArtRoot + "/Textures/Quaternius/";
         private const string GroundTextureFolder = ArtRoot + "/Textures/Ground/";
         private const string CookiePath = ArtRoot + "/Textures/Lighting/Cookie_ForestDapple.png";
@@ -86,6 +87,7 @@ namespace DeforestTheForest.EditorTools
             ConfigureTexture(CookiePath, TextureImporterType.Cookie);
             PaintTrunks();
             PrepareForestFloorTextures();
+            PrepareLowPolyGroundTextures();
             PrepareGroundCover();
             PrepareCanopyTextures();
         }
@@ -116,6 +118,7 @@ namespace DeforestTheForest.EditorTools
             VerticalSliceBuilder.SavePrefab("Environment/Stump_stump_round", () => BuildWrapper("Stump_stump_round", "Stump_LowPoly", null, ColliderKind.None));
             VerticalSliceBuilder.SavePrefab("Environment/Prop_Stump_LowPoly", () => BuildWrapper("Prop_Stump_LowPoly", "Stump_LowPoly", null, ColliderKind.Box));
             VerticalSliceBuilder.SavePrefab("Environment/Prop_Rock_LowPoly", () => BuildWrapper("Prop_Rock_LowPoly", "Rock_LowPoly", null, ColliderKind.Box));
+            VerticalSliceBuilder.SavePrefab("Environment/Ground_LowPoly_Clearing", BuildGroundLowPolyClearing);
 
             // Per-variant chop visuals (unit-height) used by VerticalSliceBuilder chop prefabs.
             TreeSpec[] chopSpecs = BuildTreeSpecs();
@@ -425,13 +428,14 @@ namespace DeforestTheForest.EditorTools
 
             data.SetHeights(0, 0, heights);
 
+            // Flat low-poly palette (matches Blender LP_Ground_* / logging-camp style ref).
             data.terrainLayers = new[]
             {
-                MakeLayer("TerrainLayer_ForestFloor", GroundTextureFolder + "Ground071_1K-JPG_Color.jpg", GroundTextureFolder + "Ground071_1K-JPG_NormalGL.jpg", 4.4f, 0.08f, 1.45f),
-                MakeLayer("TerrainLayer_Moss", GroundTextureFolder + "Moss002_1K-JPG_Color.jpg", GroundTextureFolder + "Moss002_1K-JPG_NormalGL.jpg", 3.8f, 0.06f, 1.55f),
-                MakeLayer("TerrainLayer_Mud", GroundTextureFolder + "Ground037_1K-JPG_Color.jpg", GroundTextureFolder + "Ground037_1K-JPG_NormalGL.jpg", 4.8f, 0.05f, 1.35f),
-                MakeLayer("TerrainLayer_RootsMulch", GroundTextureFolder + "ForestRoots_Color.png", GroundTextureFolder + "ForestRoots_Normal.png", 3.6f, 0.05f, 1.50f),
-                MakeLayer("TerrainLayer_Rock", GroundTextureFolder + "Rock030_1K-JPG_Color.jpg", GroundTextureFolder + "Rock030_1K-JPG_NormalGL.jpg", 6.2f, 0.14f, 1.65f)
+                MakeLayer("TerrainLayer_ForestFloor", GroundTextureFolder + "LP_Grass.png", null, 8f, 0f, 0f),
+                MakeLayer("TerrainLayer_Moss", GroundTextureFolder + "LP_GrassDark.png", null, 8f, 0f, 0f),
+                MakeLayer("TerrainLayer_Mud", GroundTextureFolder + "LP_Dirt.png", null, 10f, 0f, 0f),
+                MakeLayer("TerrainLayer_RootsMulch", GroundTextureFolder + "LP_Path.png", null, 10f, 0f, 0f),
+                MakeLayer("TerrainLayer_Rock", GroundTextureFolder + "LP_Rock.png", null, 12f, 0f, 0f)
             };
 
             data.alphamapResolution = AlphamapResolution;
@@ -1503,6 +1507,146 @@ namespace DeforestTheForest.EditorTools
             }
         }
 
+        private static void PrepareLowPolyGroundTextures()
+        {
+            if (!AssetDatabase.IsValidFolder(GroundTextureFolder.TrimEnd('/')))
+            {
+                // Ground folder already exists in project; keep going if Create fails.
+            }
+
+            WriteSolidColorTexture(GroundTextureFolder + "LP_Grass.png", new Color(0.35f, 0.62f, 0.28f));
+            WriteSolidColorTexture(GroundTextureFolder + "LP_GrassDark.png", new Color(0.22f, 0.48f, 0.20f));
+            WriteSolidColorTexture(GroundTextureFolder + "LP_Dirt.png", new Color(0.76f, 0.62f, 0.42f));
+            WriteSolidColorTexture(GroundTextureFolder + "LP_Path.png", new Color(0.82f, 0.70f, 0.48f));
+            WriteSolidColorTexture(GroundTextureFolder + "LP_Rock.png", new Color(0.52f, 0.54f, 0.55f));
+        }
+
+        private static void WriteSolidColorTexture(string assetPath, Color color)
+        {
+            string absolute = Path.Combine(Directory.GetParent(Application.dataPath).FullName, assetPath.Replace('/', Path.DirectorySeparatorChar));
+            Directory.CreateDirectory(Path.GetDirectoryName(absolute) ?? ".");
+            Texture2D tex = new Texture2D(8, 8, TextureFormat.RGBA32, false);
+            Color[] pixels = new Color[64];
+            for (int i = 0; i < pixels.Length; i++)
+            {
+                pixels[i] = color;
+            }
+
+            tex.SetPixels(pixels);
+            tex.Apply();
+            File.WriteAllBytes(absolute, tex.EncodeToPNG());
+            Object.DestroyImmediate(tex);
+            AssetDatabase.ImportAsset(assetPath, ImportAssetOptions.ForceUpdate);
+            TextureImporter importer = AssetImporter.GetAtPath(assetPath) as TextureImporter;
+            if (importer != null)
+            {
+                importer.textureType = TextureImporterType.Default;
+                importer.sRGBTexture = true;
+                importer.mipmapEnabled = false;
+                importer.wrapMode = TextureWrapMode.Repeat;
+                importer.filterMode = FilterMode.Point;
+                importer.SaveAndReimport();
+            }
+        }
+
+        private static GameObject BuildGroundLowPolyClearing()
+        {
+            string modelPath = GroundLowPolyFolder + "Ground_LowPoly_Clearing.fbx";
+            EnsureModelReadable(modelPath);
+            GameObject source = AssetDatabase.LoadAssetAtPath<GameObject>(modelPath);
+            GameObject root = new GameObject("Ground_LowPoly_Clearing");
+            if (source == null)
+            {
+                Debug.LogError($"[Deforest] Missing ground FBX {modelPath}");
+                return root;
+            }
+
+            GameObject visual = (GameObject)PrefabUtility.InstantiatePrefab(source, root.transform);
+            visual.name = "Visual";
+            visual.transform.localPosition = Vector3.zero;
+            visual.transform.localRotation = Quaternion.identity;
+            visual.transform.localScale = Vector3.one;
+            ApplyGroundLowPolyMaterials(visual);
+
+            // Visual only — Unity Terrain remains the walk/chop surface so trees stay grounded.
+            Collider[] colliders = root.GetComponentsInChildren<Collider>(true);
+            for (int i = 0; i < colliders.Length; i++)
+            {
+                Object.DestroyImmediate(colliders[i]);
+            }
+
+            return root;
+        }
+
+        private static void ApplyGroundLowPolyMaterials(GameObject visual)
+        {
+            Material grass = MakeFlatUrp("Mat_LP_GroundGrass", new Color(0.35f, 0.62f, 0.28f));
+            Material grassDark = MakeFlatUrp("Mat_LP_GroundGrassDark", new Color(0.22f, 0.48f, 0.20f));
+            Material dirt = MakeFlatUrp("Mat_LP_GroundDirt", new Color(0.76f, 0.62f, 0.42f));
+            Material path = MakeFlatUrp("Mat_LP_GroundPath", new Color(0.82f, 0.70f, 0.48f));
+            Material rock = MakeFlatUrp("Mat_LP_GroundRock", new Color(0.52f, 0.54f, 0.55f));
+            Material rockDark = MakeFlatUrp("Mat_LP_GroundRockDark", new Color(0.38f, 0.40f, 0.42f));
+
+            Renderer[] renderers = visual.GetComponentsInChildren<Renderer>(true);
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                Material[] shared = renderers[i].sharedMaterials;
+                for (int m = 0; m < shared.Length; m++)
+                {
+                    string n = shared[m] != null ? shared[m].name : string.Empty;
+                    if (n.IndexOf("GrassDark", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        shared[m] = grassDark;
+                    }
+                    else if (n.IndexOf("Grass", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        shared[m] = grass;
+                    }
+                    else if (n.IndexOf("Path", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        shared[m] = path;
+                    }
+                    else if (n.IndexOf("Dirt", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        shared[m] = dirt;
+                    }
+                    else if (n.IndexOf("RockDark", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        shared[m] = rockDark;
+                    }
+                    else if (n.IndexOf("Rock", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        shared[m] = rock;
+                    }
+                }
+
+                renderers[i].sharedMaterials = shared;
+                renderers[i].shadowCastingMode = ShadowCastingMode.Off;
+                renderers[i].receiveShadows = true;
+            }
+        }
+
+        /// <summary>
+        /// Places the Blender faceted clearing mesh at camp center (visual overlay; terrain keeps colliders/trees).
+        /// </summary>
+        public static void PlaceLowPolyGround()
+        {
+            GameObject prefab = LoadEnvironmentPrefab("Ground_LowPoly_Clearing");
+            if (prefab == null)
+            {
+                Debug.LogWarning("[Deforest] Ground_LowPoly_Clearing prefab missing — skip place.");
+                return;
+            }
+
+            float y = GroundY(ClearingCenter.x, ClearingCenter.y);
+            GameObject instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+            instance.name = "Ground_LowPoly_Clearing";
+            instance.transform.position = new Vector3(ClearingCenter.x, y - 0.04f, ClearingCenter.y);
+            instance.transform.rotation = Quaternion.identity;
+            instance.transform.localScale = Vector3.one;
+            Debug.Log($"[Deforest] Placed low-poly clearing ground at ({ClearingCenter.x:0.##}, {y:0.##}, {ClearingCenter.y:0.##}).");
+        }
+
         private static TerrainLayer MakeLayer(string assetName, string diffusePath, string normalPath, float tileSize, float smoothness, float normalScale)
         {
             string path = $"{VerticalSliceBuilder.Root}/Data/Terrain/{assetName}.terrainlayer";
@@ -1514,7 +1658,9 @@ namespace DeforestTheForest.EditorTools
             }
 
             layer.diffuseTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(diffusePath);
-            layer.normalMapTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(normalPath);
+            layer.normalMapTexture = string.IsNullOrEmpty(normalPath)
+                ? null
+                : AssetDatabase.LoadAssetAtPath<Texture2D>(normalPath);
             layer.tileSize = new Vector2(tileSize, tileSize);
             layer.smoothness = smoothness;
             layer.metallic = 0f;
