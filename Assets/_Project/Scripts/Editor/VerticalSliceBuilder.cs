@@ -903,6 +903,7 @@ namespace DeforestTheForest.EditorTools
 
             CampShop campShop = BuildCampShop(economy, tools, handCartPrefab);
             Garage garage = BuildGarage(economy, tools, sellZone, handCartPrefab);
+            UpgradeStation[] upgradeStations = BuildUpgradeStations(upgrades);
 
             ForestZoneStreamer forest = new GameObject("ForestZones").AddComponent<ForestZoneStreamer>();
             Apply(forest, so =>
@@ -914,7 +915,7 @@ namespace DeforestTheForest.EditorTools
                 Set(so, "player", player.transform);
             });
 
-            BuildHud(rowPrefab, shopRowPrefab, economy, upgrades, controller, interaction, carry, tools, gameManager, forest, viewCamera, cameraRest, campShop, garage);
+            BuildHud(rowPrefab, shopRowPrefab, economy, upgrades, controller, interaction, carry, tools, gameManager, forest, viewCamera, cameraRest, campShop, garage, upgradeStations);
 
             new GameObject("EventSystem", typeof(EventSystem), typeof(UiInputModuleBootstrap));
 
@@ -968,12 +969,122 @@ namespace DeforestTheForest.EditorTools
                 Set(so, "toolController", tools);
                 Set(so, "vehicleSpawnPoint", spawn.transform);
                 Set(so, "defaultVehiclePrefab", handCartPrefab);
-                Set(so, "interactionPrompt", "[E] Open Camp Shop");
+                Set(so, "interactionPrompt", "[E] Open Tool Shop");
+                Set(so, "shopTitle", "Tool Shop");
                 Set(so, "audioChannel", _channel);
             });
 
             SetLayer(shop, _layerInteractable);
             return campShop;
+        }
+
+        private static UpgradeStation[] BuildUpgradeStations(UpgradeManager upgrades)
+        {
+            UpgradeDefinition chop = FindUpgrade("chop_damage");
+            UpgradeDefinition debark = FindUpgrade("debark_speed");
+            UpgradeDefinition swing = FindUpgrade("swing_speed");
+            UpgradeDefinition logValue = FindUpgrade("log_value");
+
+            UpgradeStation axeBench = BuildUpgradeStation(
+                "UpgradeStation_AxeBench",
+                "Axe Upgrade Bench",
+                "[E] Upgrade Axe",
+                new Vector3(-2.5f, 0f, -6.5f),
+                upgrades,
+                FilterUpgrades(chop, swing),
+                new Color(0.55f, 0.42f, 0.28f, 1f));
+
+            UpgradeStation spudBench = BuildUpgradeStation(
+                "UpgradeStation_SpudBench",
+                "Spud Upgrade Bench",
+                "[E] Upgrade Spud",
+                new Vector3(1.5f, 0f, -6.5f),
+                upgrades,
+                FilterUpgrades(debark),
+                new Color(0.42f, 0.48f, 0.38f, 1f));
+
+            UpgradeStation timberBoard = BuildUpgradeStation(
+                "UpgradeStation_TimberBoard",
+                "Timber Market Board",
+                "[E] Upgrade Sales",
+                new Vector3(4.5f, 0f, -7.5f),
+                upgrades,
+                FilterUpgrades(logValue),
+                new Color(0.48f, 0.36f, 0.22f, 1f));
+
+            return new[] { axeBench, spudBench, timberBoard };
+        }
+
+        private static UpgradeDefinition FindUpgrade(string upgradeId)
+        {
+            for (int i = 0; i < Upgrades.Count; i++)
+            {
+                UpgradeDefinition def = Upgrades[i];
+                if (def != null && def.UpgradeId == upgradeId)
+                {
+                    return def;
+                }
+            }
+
+            return null;
+        }
+
+        private static UpgradeDefinition[] FilterUpgrades(params UpgradeDefinition[] defs)
+        {
+            List<UpgradeDefinition> list = new List<UpgradeDefinition>(defs.Length);
+            for (int i = 0; i < defs.Length; i++)
+            {
+                if (defs[i] != null)
+                {
+                    list.Add(defs[i]);
+                }
+            }
+
+            return list.ToArray();
+        }
+
+        private static UpgradeStation BuildUpgradeStation(
+            string objectName,
+            string title,
+            string prompt,
+            Vector3 xz,
+            UpgradeManager upgrades,
+            UpgradeDefinition[] stationUpgrades,
+            Color topColor)
+        {
+            float x = xz.x;
+            float z = xz.z;
+            float y = JungleEnvironmentBuilder.GroundY(x, z);
+
+            GameObject root = new GameObject(objectName);
+            root.transform.position = new Vector3(x, y, z);
+
+            BoxCollider hitbox = root.AddComponent<BoxCollider>();
+            hitbox.size = new Vector3(1.8f, 1.6f, 1.4f);
+            hitbox.center = new Vector3(0f, 0.8f, 0f);
+
+            Prim(PrimitiveType.Cube, "Table", root.transform, new Vector3(0f, 0.55f, 0f), new Vector3(1.5f, 0.12f, 1.0f), _mHandle, false);
+            Prim(PrimitiveType.Cube, "LegFL", root.transform, new Vector3(-0.55f, 0.25f, -0.35f), new Vector3(0.12f, 0.5f, 0.12f), _mHandle, false);
+            Prim(PrimitiveType.Cube, "LegFR", root.transform, new Vector3(0.55f, 0.25f, -0.35f), new Vector3(0.12f, 0.5f, 0.12f), _mHandle, false);
+            Prim(PrimitiveType.Cube, "LegBL", root.transform, new Vector3(-0.55f, 0.25f, 0.35f), new Vector3(0.12f, 0.5f, 0.12f), _mHandle, false);
+            Prim(PrimitiveType.Cube, "LegBR", root.transform, new Vector3(0.55f, 0.25f, 0.35f), new Vector3(0.12f, 0.5f, 0.12f), _mHandle, false);
+
+            Material accent = GetMaterial(objectName + "_Accent", topColor);
+            Prim(PrimitiveType.Cube, "ToolRest", root.transform, new Vector3(0f, 0.72f, 0f), new Vector3(0.9f, 0.08f, 0.35f), accent, false);
+            Prim(PrimitiveType.Cylinder, "Post", root.transform, new Vector3(0f, 1.15f, 0.45f), new Vector3(0.08f, 0.55f, 0.08f), _mMetal, false);
+            Prim(PrimitiveType.Cube, "Sign", root.transform, new Vector3(0f, 1.55f, 0.45f), new Vector3(1.1f, 0.35f, 0.06f), accent, false);
+
+            UpgradeStation station = root.AddComponent<UpgradeStation>();
+            Apply(station, so =>
+            {
+                Set(so, "stationTitle", title);
+                Set(so, "interactionPrompt", prompt);
+                SetArray(so, "stationUpgrades", stationUpgrades);
+                Set(so, "upgradeManager", upgrades);
+            });
+
+            SetLayer(root, _layerInteractable);
+            return station;
         }
 
         private static SellZone BuildSellZone(EconomyManager economy, UpgradeManager upgrades)
@@ -1173,7 +1284,7 @@ namespace DeforestTheForest.EditorTools
 
         private static void BuildHud(UpgradeRowUI rowPrefab, CampShopRowUI shopRowPrefab, EconomyManager economy, UpgradeManager upgrades, FirstPersonController controller,
             PlayerInteractionController interaction, PlayerCarryController carry, ToolController tools, GameManager gameManager, ForestZoneStreamer forest,
-            Camera viewCamera, Transform cameraRest, CampShop campShop, Garage garage)
+            Camera viewCamera, Transform cameraRest, CampShop campShop, Garage garage, UpgradeStation[] upgradeStations)
         {
             Sprite rounded = UiSkinBuilder.Rounded();
             Color cream = new Color(0.93f, 0.95f, 0.90f, 1f);
@@ -1326,8 +1437,8 @@ namespace DeforestTheForest.EditorTools
             Stretch(notice.rectTransform, 16f, 6f, 16f, 6f);
             noticeCard.gameObject.SetActive(false);
 
-            // Madajo cleaner control line + Carlo bare-hands / shop / cart verbs.
-            TextMeshProUGUI hint = Label("ControlsHint", gameplay, "WASD to walk    ·    Shift to sprint    ·    Click punches or chops    ·    E interact / shop / cart    ·    F cart load    ·    Tab upgrades", 15f,
+            // Madajo cleaner control line + Carlo bare-hands / tool shop / upgrade benches / cart verbs.
+            TextMeshProUGUI hint = Label("ControlsHint", gameplay, "WASD to walk    ·    Shift to sprint    ·    Click punches or chops    ·    E tool shop / upgrade benches / cart    ·    F cart load", 15f,
                 TextAlignmentOptions.Center, new Color(0.93f, 0.95f, 0.90f, 0.45f));
             Place(hint.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 8f), new Vector2(1400f, 24f));
 
@@ -1337,7 +1448,7 @@ namespace DeforestTheForest.EditorTools
             Place(panel.rectTransform, Mid, Mid, Vector2.zero, new Vector2(960f, 700f));
             Image panelAccent = Box("Accent", panel.transform, gold);
             Place(panelAccent.rectTransform, TopLeft, TopLeft, new Vector2(28f, -22f), new Vector2(84f, 4f));
-            TextMeshProUGUI panelTitle = Label("Title", panel.transform, "Camp Upgrades", 40f, TextAlignmentOptions.Left, cream);
+            TextMeshProUGUI panelTitle = Label("Title", panel.transform, "Upgrade Bench", 40f, TextAlignmentOptions.Left, cream);
             panelTitle.fontStyle = FontStyles.Bold;
             Place(panelTitle.rectTransform, TopLeft, TopLeft, new Vector2(28f, -32f), new Vector2(460f, 52f));
             TextMeshProUGUI balance = Label("BalanceText", panel.transform, "$0", 30f, TextAlignmentOptions.Right, gold);
@@ -1366,7 +1477,7 @@ namespace DeforestTheForest.EditorTools
             Place(shopPanel.rectTransform, Mid, Mid, Vector2.zero, new Vector2(960f, 700f));
             Image shopAccent = Box("Accent", shopPanel.transform, gold);
             Place(shopAccent.rectTransform, TopLeft, TopLeft, new Vector2(28f, -22f), new Vector2(84f, 4f));
-            TextMeshProUGUI shopTitle = Label("Title", shopPanel.transform, "Camp Shop", 40f, TextAlignmentOptions.Left, cream);
+            TextMeshProUGUI shopTitle = Label("Title", shopPanel.transform, "Tool Shop", 40f, TextAlignmentOptions.Left, cream);
             shopTitle.fontStyle = FontStyles.Bold;
             Place(shopTitle.rectTransform, TopLeft, TopLeft, new Vector2(28f, -32f), new Vector2(460f, 52f));
             TextMeshProUGUI shopBalance = Label("BalanceText", shopPanel.transform, "$0", 30f, TextAlignmentOptions.Right, gold);
@@ -1451,8 +1562,10 @@ namespace DeforestTheForest.EditorTools
                 Set(so, "rowsContainer", rows);
                 Set(so, "rowPrefab", rowPrefab);
                 Set(so, "balanceText", balance);
+                Set(so, "titleText", panelTitle);
                 Set(so, "closeButton", close);
                 Set(so, "rainforestIntro", intro);
+                Set(so, "allowHotkeyToggle", false);
             });
 
             CampShopUI shopUi = canvasObject.AddComponent<CampShopUI>();
@@ -1478,6 +1591,18 @@ namespace DeforestTheForest.EditorTools
             if (garage != null)
             {
                 Apply(garage, so => Set(so, "shopUiBehaviour", shopUi));
+            }
+
+            if (upgradeStations != null)
+            {
+                for (int i = 0; i < upgradeStations.Length; i++)
+                {
+                    UpgradeStation station = upgradeStations[i];
+                    if (station != null)
+                    {
+                        Apply(station, so => Set(so, "upgradeUiBehaviour", menuUi));
+                    }
+                }
             }
 
             panel.gameObject.SetActive(false);

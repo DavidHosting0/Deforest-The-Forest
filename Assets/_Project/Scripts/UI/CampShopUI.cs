@@ -9,8 +9,9 @@ using DeforestTheForest.Player;
 namespace DeforestTheForest.UI
 {
     /// <summary>
-    /// Shared offer-shop panel opened from world-space <see cref="CampShop"/> or <see cref="Garage"/> ([E]).
+    /// Shared offer-shop panel opened from world-space Tool Shop (<see cref="CampShop"/>) or <see cref="Garage"/> ([E]).
     /// Mirrors UpgradeMenuUI patterns: locks look/move, lists buy rows, formats costs with NumberFormatter.
+    /// Tool buys stay here; stat upgrades open from separate <see cref="UpgradeStation"/> benches.
     /// </summary>
     public class CampShopUI : MonoBehaviour, ICampShopUi
     {
