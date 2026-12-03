@@ -1,4 +1,4 @@
-# De-Forest the Forest — Blender ↔ Cursor workflow
+﻿# De-Forest the Forest — Blender ↔ Cursor workflow
 
 There is **no live Blender↔Cursor plugin sync**. This folder is the handoff point.
 
@@ -29,4 +29,11 @@ A worker can then pull the FBX from `Art\Blender\Export\` into Unity. Do not put
 
 - Unit system: Metric  
 - Unit Scale: 1.0  
-- Length: Meters  
+- Length: Meters
+
+## Hero asset (current)
+
+- Scene object: `Tree_LowPoly_Evergreen` in `deforest_design.blend`
+- Game FBX: `Export/Tree_LowPoly_Evergreen.fbx` (`-Z` forward, `Y` up, transforms baked)
+- Optional outline FBX: `Export/Tree_LowPoly_Evergreen_Outline.fbx`
+- Style ref: `Refs/lowpoly-logging-style.jpg`
