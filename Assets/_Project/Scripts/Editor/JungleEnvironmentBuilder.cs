@@ -11,7 +11,7 @@ namespace DeforestTheForest.EditorTools
     internal static class JungleEnvironmentBuilder
     {
         public const string TerrainObjectName = "JungleTerrain";
-        public const string SceneStamp = "JungleBuild_v14_LowPolyGround";
+        public const string SceneStamp = "JungleBuild_v15_NoClearingPlate";
         private const string MeshFolder = VerticalSliceBuilder.Root + "/Prefabs/Environment/Meshes";
 
         private const string ArtRoot = VerticalSliceBuilder.Root + "/Art";
@@ -1627,24 +1627,11 @@ namespace DeforestTheForest.EditorTools
         }
 
         /// <summary>
-        /// Places the Blender faceted clearing mesh at camp center (visual overlay; terrain keeps colliders/trees).
+        /// No-op: clearing overlay plate removed (z-fight / collision with Terrain). Prefab retained for art reuse.
         /// </summary>
         public static void PlaceLowPolyGround()
         {
-            GameObject prefab = LoadEnvironmentPrefab("Ground_LowPoly_Clearing");
-            if (prefab == null)
-            {
-                Debug.LogWarning("[Deforest] Ground_LowPoly_Clearing prefab missing — skip place.");
-                return;
-            }
-
-            float y = GroundY(ClearingCenter.x, ClearingCenter.y);
-            GameObject instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
-            instance.name = "Ground_LowPoly_Clearing";
-            instance.transform.position = new Vector3(ClearingCenter.x, y - 0.04f, ClearingCenter.y);
-            instance.transform.rotation = Quaternion.identity;
-            instance.transform.localScale = Vector3.one;
-            Debug.Log($"[Deforest] Placed low-poly clearing ground at ({ClearingCenter.x:0.##}, {y:0.##}, {ClearingCenter.y:0.##}).");
+            Debug.Log("[Deforest] Skipping Ground_LowPoly_Clearing — plate removed from VerticalSlice.");
         }
 
         private static TerrainLayer MakeLayer(string assetName, string diffusePath, string normalPath, float tileSize, float smoothness, float normalScale)

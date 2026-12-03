@@ -1256,7 +1256,7 @@ namespace DeforestTheForest.EditorTools
             player.transform.position = new Vector3(0f, JungleEnvironmentBuilder.GroundY(0f, -8f) + 0.2f, -8f);
 
             JungleEnvironmentBuilder.ScatterUndergrowth();
-            JungleEnvironmentBuilder.PlaceLowPolyGround();
+            // Clearing plate removed — it z-fought / collided with Terrain. Terrain + SampleHeight stay walkable.
         }
 
         private static CampShop BuildCampShop(EconomyManager economy, ToolController tools, GameObject handCartPrefab)
