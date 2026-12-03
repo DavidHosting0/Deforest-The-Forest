@@ -1351,6 +1351,137 @@ namespace DeforestTheForest.EditorTools
             }
         }
 
+        public static void CaptureLowPolyShopsProof()
+        {
+            var report = new StringBuilder();
+            report.AppendLine($"lowpoly-shops-proof utc={DateTime.UtcNow:o}");
+            report.AppendLine($"stamp expect={JungleEnvironmentBuilder.SceneStamp}");
+
+            try
+            {
+                EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+                if (GameObject.Find(JungleEnvironmentBuilder.SceneStamp) == null)
+                {
+                    report.AppendLine($"FAIL: missing stamp {JungleEnvironmentBuilder.SceneStamp}");
+                    File.WriteAllText("Logs/lowpoly-shops-proof.txt", report.ToString());
+                    Exit(1);
+                    return;
+                }
+
+                string[] required =
+                {
+                    "CampShop",
+                    "CampShopBuilding",
+                    "IndustryTerminal",
+                    "Garage",
+                    "SellZone"
+                };
+
+                bool allPresent = true;
+                Bounds frame = new Bounds(new Vector3(3f, 0f, -6f), Vector3.one * 4f);
+                bool any = false;
+                for (int i = 0; i < required.Length; i++)
+                {
+                    GameObject go = GameObject.Find(required[i]);
+                    if (go == null)
+                    {
+                        report.AppendLine("FAIL: missing " + required[i]);
+                        allPresent = false;
+                        continue;
+                    }
+
+                    report.AppendLine($"{required[i]} pos={go.transform.position}");
+                    Renderer[] rends = go.GetComponentsInChildren<Renderer>(true);
+                    report.AppendLine($"  renderers={rends.Length}");
+                    for (int r = 0; r < rends.Length; r++)
+                    {
+                        if (!rends[r].enabled) continue;
+                        if (!any)
+                        {
+                            frame = rends[r].bounds;
+                            any = true;
+                        }
+                        else
+                        {
+                            frame.Encapsulate(rends[r].bounds);
+                        }
+                    }
+                }
+
+                // Spacing sanity: Tool shop vs Garage should be well apart.
+                GameObject tool = GameObject.Find("CampShop");
+                GameObject garage = GameObject.Find("Garage");
+                float toolGarageDist = -1f;
+                if (tool != null && garage != null)
+                {
+                    Vector2 a = new Vector2(tool.transform.position.x, tool.transform.position.z);
+                    Vector2 b = new Vector2(garage.transform.position.x, garage.transform.position.z);
+                    toolGarageDist = Vector2.Distance(a, b);
+                    report.AppendLine($"toolGarageDistXZ={toolGarageDist:0.##} (expect >= 20)");
+                }
+
+                Camera[] sceneCams = UnityEngine.Object.FindObjectsByType<Camera>();
+                bool[] camWasEnabled = new bool[sceneCams.Length];
+                for (int i = 0; i < sceneCams.Length; i++)
+                {
+                    camWasEnabled[i] = sceneCams[i].enabled;
+                    sceneCams[i].enabled = false;
+                }
+
+                Camera cam = new GameObject("_LowPolyShopsProofCam").AddComponent<Camera>();
+                cam.clearFlags = CameraClearFlags.SolidColor;
+                cam.backgroundColor = new Color(0.55f, 0.72f, 0.88f, 1f);
+                cam.allowHDR = false;
+                cam.allowMSAA = false;
+                Vector3 center = any ? frame.center : new Vector3(3f, 2f, -6f);
+                float extent = any ? Mathf.Max(frame.extents.x, frame.extents.z, 18f) : 30f;
+                cam.transform.position = center + new Vector3(extent * 0.7f, extent * 0.85f, -extent * 0.75f);
+                cam.transform.LookAt(center);
+                cam.fieldOfView = 48f;
+                cam.nearClipPlane = 0.1f;
+                cam.farClipPlane = extent * 10f;
+
+                string outDir = @"C:\Users\carlo\AppData\Local\Cursor\AgentStores\cursor_agent_stores\bc-ac40aeae-6584-4e92-9ac3-8548fcc5d254\files\media\art-refs";
+                Directory.CreateDirectory(outDir);
+                string pngPath = Path.Combine(outDir, "unity-lowpoly-shops-clearing.png");
+
+                RenderTexture rt = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+                cam.targetTexture = rt;
+                cam.Render();
+                RenderTexture.active = rt;
+                Texture2D tex = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
+                tex.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
+                tex.Apply();
+                File.WriteAllBytes(pngPath, tex.EncodeToPNG());
+                report.AppendLine($"shot={pngPath} bytes={new FileInfo(pngPath).Length}");
+
+                bool ok = allPresent && any && toolGarageDist >= 20f;
+                report.AppendLine(ok ? "PASS: low-poly shops present with spacing" : "FAIL: shops layout incomplete");
+
+                UnityEngine.Object.DestroyImmediate(cam.gameObject);
+                UnityEngine.Object.DestroyImmediate(tex);
+                rt.Release();
+                for (int i = 0; i < sceneCams.Length; i++)
+                {
+                    if (sceneCams[i] != null)
+                    {
+                        sceneCams[i].enabled = camWasEnabled[i];
+                    }
+                }
+
+                File.WriteAllText("Logs/lowpoly-shops-proof.txt", report.ToString());
+                Debug.Log("[Deforest] " + report);
+                Exit(ok ? 0 : 5);
+            }
+            catch (Exception ex)
+            {
+                report.AppendLine("EXCEPTION: " + ex);
+                File.WriteAllText("Logs/lowpoly-shops-proof.txt", report.ToString());
+                Debug.LogException(ex);
+                Exit(1);
+            }
+        }
+
         private static void WriteReport(StringBuilder report)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(ReportPath) ?? "Logs");

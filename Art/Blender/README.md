@@ -6,19 +6,35 @@ There is **no live Blender↔Cursor plugin sync**. This folder is the handoff po
 
 | Path | Purpose |
 |------|---------|
-| `deforest_design.blend` | Main Blender project |
-| `Export/` | Unity-ready FBX (mesh + `_Outline` child) |
-| `Refs/` | Style ref + pack screenshots |
+| `deforest_design.blend` | Tree / prop Blender project |
+| `deforest_ground_lowpoly.blend` | Clearing ground mesh |
+| `deforest_shops_lowpoly.blend` | Camp shop sheds pack |
+| `Export/` | Unity-ready FBX |
+| `Refs/` | Style refs + pack screenshots |
 
-## Outline
+## Outline (trees)
 
-Each asset FBX includes a child `*_Outline` mesh (inverted-hull Solidify, flipped normals, black material, backface cull) for the logging-camp cel look. Freestyle is enabled in the .blend for Blender preview renders.
+Tree pack FBX historically included `*_Outline` children; Unity now strips broken outlines at import/prefab time. Shop meshes ship **without** outlines (flat URP mats).
 
 ## Pack assets
 
 Evergreen: `Tree_LowPoly_Evergreen(.fbx|_Tall|_Med|_Short|_Dark|_YellowTint)`
 Deciduous: `Tree_LowPoly_Deciduous_Orange|Yellow|Ochre`
 Props: `Stump_LowPoly`, `Rock_LowPoly`
+Ground: `Ground_LowPoly_Clearing`
+Shops: `Shop_Tool_LowPoly`, `Shop_Camp_LowPoly`, `Shop_Industry_LowPoly`, `Shop_Garage_LowPoly` (+ `Gar_Gate` child), `Shop_SellBooth_LowPoly`
+
+## Shop identity
+
+| FBX | Game wiring |
+|-----|-------------|
+| `Shop_Tool_LowPoly` | Root = `CampShop` + `CampShop` script (Tool Shop UI) |
+| `Shop_Camp_LowPoly` | Root = `CampShopBuilding` (camp identity landmark) |
+| `Shop_Industry_LowPoly` | Root = `IndustryTerminal` + `FactoryShopTerminal` |
+| `Shop_Garage_LowPoly` | Root = `Garage` + gate as `LockedVisual` |
+| `Shop_SellBooth_LowPoly` | Root = `SellZone` + deposit trigger/colliders |
+
+Wooden sheds, striped roofs, warm interior glow panels, crates/props. Old Prim cube shops / wagon mesh are **not** spawned — functions remapped onto these prefab roots.
 
 ## FBX Unity defaults
 

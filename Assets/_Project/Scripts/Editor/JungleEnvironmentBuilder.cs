@@ -11,7 +11,7 @@ namespace DeforestTheForest.EditorTools
     internal static class JungleEnvironmentBuilder
     {
         public const string TerrainObjectName = "JungleTerrain";
-        public const string SceneStamp = "JungleBuild_v14_LowPolyGround";
+        public const string SceneStamp = "JungleBuild_v16_ShopFunctionsOnBlender";
         private const string MeshFolder = VerticalSliceBuilder.Root + "/Prefabs/Environment/Meshes";
 
         private const string ArtRoot = VerticalSliceBuilder.Root + "/Art";
@@ -19,6 +19,7 @@ namespace DeforestTheForest.EditorTools
         private const string QuaterniusFolder = ArtRoot + "/Models/Quaternius/";
         private const string LowPolyFolder = ArtRoot + "/Trees/LowPoly/";
         private const string GroundLowPolyFolder = ArtRoot + "/Environment/Ground/";
+        private const string ShopsLowPolyFolder = ArtRoot + "/Environment/Shops/";
         private const string QuaterniusTextureFolder = ArtRoot + "/Textures/Quaternius/";
         private const string GroundTextureFolder = ArtRoot + "/Textures/Ground/";
         private const string CookiePath = ArtRoot + "/Textures/Lighting/Cookie_ForestDapple.png";
@@ -34,6 +35,17 @@ namespace DeforestTheForest.EditorTools
         private const float ClearingFlatRadius = 28f;
         private const float ClearingBlendRadius = 78f;
         private static readonly Vector2 ClearingCenter = new Vector2(3f, -6f);
+
+        // Generous start-area shop ring around spawn (~0, -8) / clearing center.
+        public static readonly Vector3 ShopToolXz = new Vector3(-16f, 0f, -4f);
+        public static readonly Vector3 ShopCampXz = new Vector3(-10f, 0f, 8f);
+        public static readonly Vector3 ShopIndustryXz = new Vector3(6f, 0f, 14f);
+        public static readonly Vector3 ShopGarageXz = new Vector3(18f, 0f, -6f);
+        public static readonly Vector3 ShopSellWagonXz = new Vector3(10f, 0f, 4f);
+        public static readonly Vector3 ShopSellBoothXz = new Vector3(14f, 0f, 7f);
+        public static readonly Vector3 UpgradeAxeXz = new Vector3(-14f, 0f, -14f);
+        public static readonly Vector3 UpgradeSpudXz = new Vector3(-11f, 0f, -14f);
+        public static readonly Vector3 UpgradeTimberXz = new Vector3(-8f, 0f, -14f);
 
         private const int UndergrowthTarget = 4500;
         private const float UndergrowthRadius = 185f;
@@ -119,6 +131,11 @@ namespace DeforestTheForest.EditorTools
             VerticalSliceBuilder.SavePrefab("Environment/Prop_Stump_LowPoly", () => BuildWrapper("Prop_Stump_LowPoly", "Stump_LowPoly", null, ColliderKind.Box));
             VerticalSliceBuilder.SavePrefab("Environment/Prop_Rock_LowPoly", () => BuildWrapper("Prop_Rock_LowPoly", "Rock_LowPoly", null, ColliderKind.Box));
             VerticalSliceBuilder.SavePrefab("Environment/Ground_LowPoly_Clearing", BuildGroundLowPolyClearing);
+            VerticalSliceBuilder.SavePrefab("Environment/Shop_Tool_LowPoly", () => BuildShopLowPoly("Shop_Tool_LowPoly"));
+            VerticalSliceBuilder.SavePrefab("Environment/Shop_Camp_LowPoly", () => BuildShopLowPoly("Shop_Camp_LowPoly"));
+            VerticalSliceBuilder.SavePrefab("Environment/Shop_Industry_LowPoly", () => BuildShopLowPoly("Shop_Industry_LowPoly"));
+            VerticalSliceBuilder.SavePrefab("Environment/Shop_Garage_LowPoly", () => BuildShopLowPoly("Shop_Garage_LowPoly"));
+            VerticalSliceBuilder.SavePrefab("Environment/Shop_SellBooth_LowPoly", () => BuildShopLowPoly("Shop_SellBooth_LowPoly"));
 
             // Per-variant chop visuals (unit-height) used by VerticalSliceBuilder chop prefabs.
             TreeSpec[] chopSpecs = BuildTreeSpecs();
@@ -285,9 +302,15 @@ namespace DeforestTheForest.EditorTools
                     continue;
                 }
 
-                // Keep a clean walkway around spawn (0, -8) and sell wagon (7, -5).
+                // Keep clean pads around spawn and spaced shop ring.
                 if (Vector2.Distance(new Vector2(x, z), new Vector2(0f, -8f)) < 8f ||
-                    Vector2.Distance(new Vector2(x, z), new Vector2(7f, -5f)) < 8f)
+                    Vector2.Distance(new Vector2(x, z), new Vector2(ShopToolXz.x, ShopToolXz.z)) < 6f ||
+                    Vector2.Distance(new Vector2(x, z), new Vector2(ShopCampXz.x, ShopCampXz.z)) < 6f ||
+                    Vector2.Distance(new Vector2(x, z), new Vector2(ShopIndustryXz.x, ShopIndustryXz.z)) < 7f ||
+                    Vector2.Distance(new Vector2(x, z), new Vector2(ShopGarageXz.x, ShopGarageXz.z)) < 7f ||
+                    Vector2.Distance(new Vector2(x, z), new Vector2(ShopSellWagonXz.x, ShopSellWagonXz.z)) < 7f ||
+                    Vector2.Distance(new Vector2(x, z), new Vector2(ShopSellBoothXz.x, ShopSellBoothXz.z)) < 5f ||
+                    Vector2.Distance(new Vector2(x, z), new Vector2(UpgradeAxeXz.x, UpgradeAxeXz.z)) < 5f)
                 {
                     continue;
                 }
@@ -1645,6 +1668,185 @@ namespace DeforestTheForest.EditorTools
             instance.transform.rotation = Quaternion.identity;
             instance.transform.localScale = Vector3.one;
             Debug.Log($"[Deforest] Placed low-poly clearing ground at ({ClearingCenter.x:0.##}, {y:0.##}, {ClearingCenter.y:0.##}).");
+        }
+
+        /// <summary>
+        /// Spawns a Blender shop prefab as the world root (no primitive placeholders).
+        /// Returns null if the prefab is missing.
+        /// </summary>
+        public static GameObject SpawnShopBuilding(string prefabName, string objectName, Vector3 xz, bool faceClearing = true)
+        {
+            GameObject prefab = LoadEnvironmentPrefab(prefabName);
+            if (prefab == null)
+            {
+                Debug.LogError($"[Deforest] Required shop prefab missing: {prefabName}");
+                return null;
+            }
+
+            float x = xz.x;
+            float z = xz.z;
+            float y = GroundY(x, z);
+            GameObject instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+            instance.name = objectName;
+            instance.transform.position = new Vector3(x, y, z);
+            instance.transform.localScale = Vector3.one;
+            if (faceClearing)
+            {
+                Vector3 look = new Vector3(ClearingCenter.x, y, ClearingCenter.y) - instance.transform.position;
+                look.y = 0f;
+                if (look.sqrMagnitude > 0.01f)
+                {
+                    instance.transform.rotation = Quaternion.LookRotation(look.normalized, Vector3.up);
+                }
+            }
+
+            return instance;
+        }
+
+        /// <summary>
+        /// Instantiates a Blender shop mesh under <paramref name="parent"/> (visual only — no colliders).
+        /// Returns the visual root, or null if the prefab is missing.
+        /// </summary>
+        public static GameObject AttachShopVisual(Transform parent, string prefabName, bool showGarageGate = true)
+        {
+            GameObject prefab = LoadEnvironmentPrefab(prefabName);
+            if (prefab == null)
+            {
+                Debug.LogError($"[Deforest] Shop prefab {prefabName} missing.");
+                return null;
+            }
+
+            GameObject visual = (GameObject)PrefabUtility.InstantiatePrefab(prefab, parent);
+            visual.name = "ShopVisual_" + prefabName;
+            visual.transform.localPosition = Vector3.zero;
+            visual.transform.localRotation = Quaternion.identity;
+            visual.transform.localScale = Vector3.one;
+
+            if (prefabName.IndexOf("Garage", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                SetGarageGateVisible(visual, showGarageGate);
+            }
+
+            return visual;
+        }
+
+        public static GameObject FindGarageGate(GameObject garageVisual)
+        {
+            if (garageVisual == null)
+            {
+                return null;
+            }
+
+            Transform[] transforms = garageVisual.GetComponentsInChildren<Transform>(true);
+            for (int i = 0; i < transforms.Length; i++)
+            {
+                if (transforms[i].name.IndexOf("Gar_Gate", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    return transforms[i].gameObject;
+                }
+            }
+
+            return null;
+        }
+
+        public static void SetGarageGateVisible(GameObject garageVisual, bool visible)
+        {
+            GameObject gate = FindGarageGate(garageVisual);
+            if (gate != null)
+            {
+                gate.SetActive(visible);
+            }
+        }
+
+        private static GameObject BuildShopLowPoly(string modelName)
+        {
+            string modelPath = ShopsLowPolyFolder + modelName + ".fbx";
+            EnsureModelReadable(modelPath);
+            GameObject source = AssetDatabase.LoadAssetAtPath<GameObject>(modelPath);
+            GameObject root = new GameObject(modelName);
+            if (source == null)
+            {
+                Debug.LogError($"[Deforest] Missing shop FBX {modelPath}");
+                return root;
+            }
+
+            GameObject visual = (GameObject)PrefabUtility.InstantiatePrefab(source, root.transform);
+            visual.name = "Visual";
+            visual.transform.localPosition = Vector3.zero;
+            visual.transform.localRotation = Quaternion.identity;
+            visual.transform.localScale = Vector3.one;
+            ApplyShopLowPolyMaterials(visual);
+
+            Collider[] colliders = root.GetComponentsInChildren<Collider>(true);
+            for (int i = 0; i < colliders.Length; i++)
+            {
+                Object.DestroyImmediate(colliders[i]);
+            }
+
+            return root;
+        }
+
+        private static void ApplyShopLowPolyMaterials(GameObject visual)
+        {
+            Material wood = MakeFlatUrp("Mat_LP_ShopWood", new Color(0.58f, 0.40f, 0.24f));
+            Material woodDark = MakeFlatUrp("Mat_LP_ShopWoodDark", new Color(0.30f, 0.18f, 0.11f));
+            Material woodLight = MakeFlatUrp("Mat_LP_ShopWoodLight", new Color(0.76f, 0.58f, 0.36f));
+            Material roofRed = MakeFlatUrp("Mat_LP_RoofRed", new Color(0.78f, 0.22f, 0.14f));
+            Material roofTeal = MakeFlatUrp("Mat_LP_RoofTeal", new Color(0.12f, 0.52f, 0.55f));
+            Material roofOrange = MakeFlatUrp("Mat_LP_RoofOrange", new Color(0.92f, 0.48f, 0.12f));
+            Material roofBlue = MakeFlatUrp("Mat_LP_RoofBlue", new Color(0.18f, 0.38f, 0.72f));
+            Material roofYellow = MakeFlatUrp("Mat_LP_RoofYellow", new Color(0.95f, 0.78f, 0.15f));
+            Material metal = MakeFlatUrp("Mat_LP_ShopMetal", new Color(0.32f, 0.33f, 0.36f));
+            Material teal = MakeFlatUrp("Mat_LP_ShopTeal", new Color(0.15f, 0.58f, 0.58f));
+            Material crate = MakeFlatUrp("Mat_LP_ShopCrate", new Color(0.65f, 0.46f, 0.26f));
+            Material dirt = MakeFlatUrp("Mat_LP_ShopDirt", new Color(0.52f, 0.40f, 0.26f));
+            Material glow = MakeEmissiveUrp("Mat_LP_ShopGlow", new Color(1f, 0.70f, 0.25f), new Color(1f, 0.55f, 0.15f), 2.2f);
+
+            Renderer[] renderers = visual.GetComponentsInChildren<Renderer>(true);
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                Material[] shared = renderers[i].sharedMaterials;
+                for (int m = 0; m < shared.Length; m++)
+                {
+                    string n = shared[m] != null ? shared[m].name : string.Empty;
+                    if (n.IndexOf("RoofRed", StringComparison.OrdinalIgnoreCase) >= 0) shared[m] = roofRed;
+                    else if (n.IndexOf("RoofTeal", StringComparison.OrdinalIgnoreCase) >= 0) shared[m] = roofTeal;
+                    else if (n.IndexOf("RoofOrange", StringComparison.OrdinalIgnoreCase) >= 0) shared[m] = roofOrange;
+                    else if (n.IndexOf("RoofBlue", StringComparison.OrdinalIgnoreCase) >= 0) shared[m] = roofBlue;
+                    else if (n.IndexOf("RoofYellow", StringComparison.OrdinalIgnoreCase) >= 0) shared[m] = roofYellow;
+                    else if (n.IndexOf("ShopGlow", StringComparison.OrdinalIgnoreCase) >= 0 || n.IndexOf("Glow", StringComparison.OrdinalIgnoreCase) >= 0) shared[m] = glow;
+                    else if (n.IndexOf("ShopTeal", StringComparison.OrdinalIgnoreCase) >= 0) shared[m] = teal;
+                    else if (n.IndexOf("ShopMetal", StringComparison.OrdinalIgnoreCase) >= 0 || n.IndexOf("Metal", StringComparison.OrdinalIgnoreCase) >= 0) shared[m] = metal;
+                    else if (n.IndexOf("ShopCrate", StringComparison.OrdinalIgnoreCase) >= 0 || n.IndexOf("Crate", StringComparison.OrdinalIgnoreCase) >= 0) shared[m] = crate;
+                    else if (n.IndexOf("ShopDirt", StringComparison.OrdinalIgnoreCase) >= 0 || n.IndexOf("Dirt", StringComparison.OrdinalIgnoreCase) >= 0) shared[m] = dirt;
+                    else if (n.IndexOf("WoodDark", StringComparison.OrdinalIgnoreCase) >= 0) shared[m] = woodDark;
+                    else if (n.IndexOf("WoodLight", StringComparison.OrdinalIgnoreCase) >= 0) shared[m] = woodLight;
+                    else if (n.IndexOf("Wood", StringComparison.OrdinalIgnoreCase) >= 0) shared[m] = wood;
+                }
+
+                renderers[i].sharedMaterials = shared;
+                renderers[i].shadowCastingMode = ShadowCastingMode.On;
+                renderers[i].receiveShadows = true;
+            }
+        }
+
+        private static Material MakeEmissiveUrp(string name, Color color, Color emission, float intensity)
+        {
+            Material mat = MakeFlatUrp(name, color);
+            if (mat == null)
+            {
+                return null;
+            }
+
+            if (mat.HasProperty("_EmissionColor"))
+            {
+                mat.EnableKeyword("_EMISSION");
+                mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+                mat.SetColor("_EmissionColor", emission * intensity);
+            }
+
+            EditorUtility.SetDirty(mat);
+            return mat;
         }
 
         private static TerrainLayer MakeLayer(string assetName, string diffusePath, string normalPath, float tileSize, float smoothness, float normalScale)

@@ -1257,32 +1257,44 @@ namespace DeforestTheForest.EditorTools
 
             JungleEnvironmentBuilder.ScatterUndergrowth();
             JungleEnvironmentBuilder.PlaceLowPolyGround();
+            // Camp shed identity (Blender) — visual landmark; tools live on ToolShop/CampShop.
+            JungleEnvironmentBuilder.SpawnShopBuilding(
+                "Shop_Camp_LowPoly",
+                "CampShopBuilding",
+                JungleEnvironmentBuilder.ShopCampXz);
         }
 
         private static CampShop BuildCampShop(EconomyManager economy, ToolController tools, GameObject handCartPrefab)
         {
-            // Near spawn / sell pad in the camp clearing.
-            float x = -5f;
-            float z = -5f;
-            float y = JungleEnvironmentBuilder.GroundY(x, z);
+            // Tool Shop functions remapped onto Blender Shop_Tool_LowPoly (object still named CampShop for script/UI wiring).
+            GameObject shop = JungleEnvironmentBuilder.SpawnShopBuilding(
+                "Shop_Tool_LowPoly",
+                "CampShop",
+                JungleEnvironmentBuilder.ShopToolXz);
+            if (shop == null)
+            {
+                shop = new GameObject("CampShop");
+                shop.transform.position = new Vector3(
+                    JungleEnvironmentBuilder.ShopToolXz.x,
+                    JungleEnvironmentBuilder.GroundY(JungleEnvironmentBuilder.ShopToolXz.x, JungleEnvironmentBuilder.ShopToolXz.z),
+                    JungleEnvironmentBuilder.ShopToolXz.z);
+            }
 
-            GameObject shop = new GameObject("CampShop");
-            shop.transform.position = new Vector3(x, y, z);
+            BoxCollider hitbox = shop.GetComponent<BoxCollider>();
+            if (hitbox == null)
+            {
+                hitbox = shop.AddComponent<BoxCollider>();
+            }
 
-            BoxCollider hitbox = shop.AddComponent<BoxCollider>();
-            hitbox.size = new Vector3(2.2f, 2.2f, 2.2f);
-            hitbox.center = new Vector3(0f, 1.1f, 0f);
-
-            Prim(PrimitiveType.Cube, "Counter", shop.transform, new Vector3(0f, 0.55f, 0f), new Vector3(2f, 1.1f, 1.1f), _mHandle, false);
-            Prim(PrimitiveType.Cube, "Awning", shop.transform, new Vector3(0f, 1.45f, 0.15f), new Vector3(2.2f, 0.08f, 1.4f), _mPad, false);
-            Prim(PrimitiveType.Cylinder, "PostL", shop.transform, new Vector3(-0.85f, 0.9f, -0.35f), new Vector3(0.12f, 0.9f, 0.12f), _mHandle, false);
-            Prim(PrimitiveType.Cylinder, "PostR", shop.transform, new Vector3(0.85f, 0.9f, -0.35f), new Vector3(0.12f, 0.9f, 0.12f), _mHandle, false);
+            hitbox.size = new Vector3(3.4f, 2.8f, 3.2f);
+            hitbox.center = new Vector3(0f, 1.3f, 0f);
+            hitbox.isTrigger = false;
 
             GameObject spawn = new GameObject("VehicleSpawnPoint");
             spawn.transform.SetParent(shop.transform, false);
-            spawn.transform.localPosition = new Vector3(0f, 0.05f, 2.4f);
+            spawn.transform.localPosition = new Vector3(0f, 0.05f, 3.2f);
 
-            CampShop campShop = shop.AddComponent<CampShop>();
+            CampShop campShop = shop.GetComponent<CampShop>() ?? shop.AddComponent<CampShop>();
             Apply(campShop, so =>
             {
                 SetArray(so, "offers", ShopOffers.ToArray());
@@ -1310,7 +1322,7 @@ namespace DeforestTheForest.EditorTools
                 "UpgradeStation_AxeBench",
                 "Axe Upgrade Bench",
                 "[E] Upgrade Axe",
-                new Vector3(-2.5f, 0f, -6.5f),
+                JungleEnvironmentBuilder.UpgradeAxeXz,
                 upgrades,
                 FilterUpgrades(chop, swing),
                 new Color(0.55f, 0.42f, 0.28f, 1f));
@@ -1319,7 +1331,7 @@ namespace DeforestTheForest.EditorTools
                 "UpgradeStation_SpudBench",
                 "Spud Upgrade Bench",
                 "[E] Upgrade Spud",
-                new Vector3(1.5f, 0f, -6.5f),
+                JungleEnvironmentBuilder.UpgradeSpudXz,
                 upgrades,
                 FilterUpgrades(debark),
                 new Color(0.42f, 0.48f, 0.38f, 1f));
@@ -1328,7 +1340,7 @@ namespace DeforestTheForest.EditorTools
                 "UpgradeStation_TimberBoard",
                 "Timber Market Board",
                 "[E] Upgrade Sales",
-                new Vector3(4.5f, 0f, -7.5f),
+                JungleEnvironmentBuilder.UpgradeTimberXz,
                 upgrades,
                 FilterUpgrades(logValue),
                 new Color(0.48f, 0.36f, 0.22f, 1f));
@@ -1410,171 +1422,46 @@ namespace DeforestTheForest.EditorTools
 
         private static SellZone BuildSellZone(EconomyManager economy, UpgradeManager upgrades)
         {
-            GameObject zone = new GameObject("SellZone");
-            zone.transform.position = new Vector3(7f, JungleEnvironmentBuilder.GroundY(7f, -5f), -5f);
-            zone.transform.rotation = Quaternion.Euler(0f, -24f, 0f);
+            // SellZone functions remapped onto Blender sell booth — old Prim wagon mesh removed.
+            GameObject zone = JungleEnvironmentBuilder.SpawnShopBuilding(
+                "Shop_SellBooth_LowPoly",
+                "SellZone",
+                JungleEnvironmentBuilder.ShopSellBoothXz);
+            if (zone == null)
+            {
+                zone = new GameObject("SellZone");
+                float x = JungleEnvironmentBuilder.ShopSellBoothXz.x;
+                float z = JungleEnvironmentBuilder.ShopSellBoothXz.z;
+                zone.transform.position = new Vector3(x, JungleEnvironmentBuilder.GroundY(x, z), z);
+            }
 
-            // Materials using existing CC0 wood & stone/metal textures
-            Material plankMat = GetMaterial("Mat_WagonPlanks", new Color(0.74f, 0.56f, 0.36f));
-            ApplySurfaceTexture(plankMat,
-                "Assets/_Project/Art/Textures/Bark/Bark012_1K-JPG_Color.jpg",
-                "Assets/_Project/Art/Textures/Bark/Bark012_1K-JPG_NormalGL.jpg",
-                new Vector2(1.6f, 1.0f), 0.16f);
+            // Deposit pad in front of the booth (toward clearing / +Z after FaceTowardClearing).
+            const float padLen = 3.4f;
+            const float padWid = 2.6f;
+            const float padY = 0.08f;
+            const float padZ = 2.1f;
 
-            Material timberMat = GetMaterial("Mat_WagonTimberDark", new Color(0.46f, 0.31f, 0.19f));
-            ApplySurfaceTexture(timberMat,
-                "Assets/_Project/Art/Textures/Bark/Bark012_1K-JPG_Color.jpg",
-                "Assets/_Project/Art/Textures/Bark/Bark012_1K-JPG_NormalGL.jpg",
-                new Vector2(1.2f, 1.2f), 0.14f);
+            BoxCollider trigger = zone.GetComponent<BoxCollider>();
+            if (trigger == null)
+            {
+                trigger = zone.AddComponent<BoxCollider>();
+            }
 
-            Material ironMat = GetMaterial("Mat_WagonIron", new Color(0.24f, 0.25f, 0.27f));
-            ApplySurfaceTexture(ironMat,
-                "Assets/_Project/Art/Textures/Ground/Rock030_1K-JPG_Color.jpg",
-                "Assets/_Project/Art/Textures/Ground/Rock030_1K-JPG_NormalGL.jpg",
-                new Vector2(2f, 2f), 0.44f);
-            ironMat.SetFloat("_Metallic", 0.72f);
-
-            Material brassMat = GetMaterial("Mat_WagonBrass", new Color(0.86f, 0.66f, 0.24f));
-            brassMat.SetFloat("_Metallic", 0.68f);
-            brassMat.SetFloat("_Glossiness", 0.55f);
-
-            // Open wagon bed SellZone trigger (keeps existing SellZone script untouched)
-            const float bedLen = 3.6f;
-            const float bedWid = 2.3f;
-            const float deckTopY = 0.76f;
-            const float wheelRadius = 0.52f;
-
-            BoxCollider trigger = zone.AddComponent<BoxCollider>();
             trigger.isTrigger = true;
-            trigger.size = new Vector3(bedWid + 0.12f, 1.45f, bedLen + 0.12f);
-            trigger.center = new Vector3(0f, deckTopY + 0.68f, 0f);
+            trigger.size = new Vector3(padWid + 0.2f, 1.5f, padLen + 0.2f);
+            trigger.center = new Vector3(0f, 0.85f, padZ);
 
-            Transform visuals = Child("WagonVisuals", zone.transform, Vector3.zero);
-
-            // --- UNDERCARRIAGE CHASSIS STRINGERS & CROSS-BOLSTERS ---
-            Prim(PrimitiveType.Cube, "StringerL", visuals, new Vector3(-0.74f, deckTopY - 0.14f, 0f), new Vector3(0.14f, 0.14f, bedLen - 0.12f), timberMat, false);
-            Prim(PrimitiveType.Cube, "StringerR", visuals, new Vector3(0.74f, deckTopY - 0.14f, 0f), new Vector3(0.14f, 0.14f, bedLen - 0.12f), timberMat, false);
-            float[] bolsterZs = { -1.15f, 0f, 1.15f };
-            for (int i = 0; i < bolsterZs.Length; i++)
-            {
-                Prim(PrimitiveType.Cube, $"Bolster_{i}", visuals, new Vector3(0f, deckTopY - 0.12f, bolsterZs[i]), new Vector3(bedWid - 0.08f, 0.12f, 0.14f), timberMat, false);
-            }
-
-            // --- INDIVIDUAL WOODEN FLOOR PLANKS ---
-            const int plankCount = 8;
-            float plankW = (bedWid - 0.14f) / plankCount;
-            for (int i = 0; i < plankCount; i++)
-            {
-                float px = -bedWid * 0.5f + 0.07f + plankW * (i + 0.5f);
-                Prim(PrimitiveType.Cube, $"DeckPlank_{i}", visuals, new Vector3(px, deckTopY - 0.035f, 0f), new Vector3(plankW - 0.018f, 0.07f, bedLen), plankMat, false);
-            }
-
-            // --- SIDE POSTS, SLAT RAILS & FORGED IRON CORNER BRACKETS ---
-            float halfW = bedWid * 0.5f;
-            float halfL = bedLen * 0.5f;
-            float[] postZs = { -halfL + 0.07f, 0f, halfL - 0.07f };
-            float sideRailH = 0.62f;
-
-            for (int side = -1; side <= 1; side += 2)
-            {
-                string tag = side < 0 ? "L" : "R";
-                float sx = side * (halfW - 0.055f);
-
-                for (int p = 0; p < postZs.Length; p++)
-                {
-                    Prim(PrimitiveType.Cube, $"Post_{tag}_{p}", visuals, new Vector3(sx, deckTopY + sideRailH * 0.5f - 0.04f, postZs[p]), new Vector3(0.11f, sideRailH + 0.14f, 0.11f), timberMat, false);
-                }
-
-                // Two horizontal timber slats along left & right sides
-                Prim(PrimitiveType.Cube, $"SideSlatLow_{tag}", visuals, new Vector3(side * (halfW - 0.02f), deckTopY + 0.20f, 0f), new Vector3(0.06f, 0.18f, bedLen), plankMat, false);
-                Prim(PrimitiveType.Cube, $"SideSlatHigh_{tag}", visuals, new Vector3(side * (halfW - 0.02f), deckTopY + 0.48f, 0f), new Vector3(0.06f, 0.18f, bedLen), plankMat, false);
-                // Top capping rail
-                Prim(PrimitiveType.Cube, $"SideCap_{tag}", visuals, new Vector3(side * (halfW - 0.045f), deckTopY + sideRailH + 0.02f, 0f), new Vector3(0.11f, 0.05f, bedLen + 0.04f), timberMat, false);
-
-                // Forged iron brackets on front & rear corners
-                for (int end = -1; end <= 1; end += 2)
-                {
-                    float ez = end * (halfL - 0.02f);
-                    Prim(PrimitiveType.Cube, $"CornerBracketLow_{tag}_{end}", visuals, new Vector3(side * halfW, deckTopY + 0.20f, ez), new Vector3(0.08f, 0.07f, 0.22f), ironMat, false);
-                    Prim(PrimitiveType.Cube, $"CornerBracketHigh_{tag}_{end}", visuals, new Vector3(side * halfW, deckTopY + 0.48f, ez), new Vector3(0.08f, 0.07f, 0.22f), ironMat, false);
-                }
-            }
-
-            // Front headboard (3 timber slats)
-            Prim(PrimitiveType.Cube, "FrontSlat_0", visuals, new Vector3(0f, deckTopY + 0.16f, halfL - 0.03f), new Vector3(bedWid - 0.10f, 0.16f, 0.06f), plankMat, false);
-            Prim(PrimitiveType.Cube, "FrontSlat_1", visuals, new Vector3(0f, deckTopY + 0.36f, halfL - 0.03f), new Vector3(bedWid - 0.10f, 0.16f, 0.06f), plankMat, false);
-            Prim(PrimitiveType.Cube, "FrontSlat_2", visuals, new Vector3(0f, deckTopY + 0.56f, halfL - 0.03f), new Vector3(bedWid - 0.10f, 0.16f, 0.06f), plankMat, false);
-            Prim(PrimitiveType.Cube, "FrontCap", visuals, new Vector3(0f, deckTopY + 0.67f, halfL - 0.045f), new Vector3(bedWid + 0.02f, 0.06f, 0.11f), timberMat, false);
-
-            // Low rear tailgate slat so logs easily toss in from the rear too
-            Prim(PrimitiveType.Cube, "RearTailgate", visuals, new Vector3(0f, deckTopY + 0.15f, -halfL + 0.03f), new Vector3(bedWid - 0.12f, 0.22f, 0.06f), plankMat, false);
-            Prim(PrimitiveType.Cube, "RearIronHingeL", visuals, new Vector3(-0.78f, deckTopY + 0.04f, -halfL - 0.01f), new Vector3(0.08f, 0.18f, 0.04f), ironMat, false);
-            Prim(PrimitiveType.Cube, "RearIronHingeR", visuals, new Vector3(0.78f, deckTopY + 0.04f, -halfL - 0.01f), new Vector3(0.08f, 0.18f, 0.04f), ironMat, false);
-
-            // Brass emblem placard on the left & right side rails so the sell wagon reads clearly
-            Prim(PrimitiveType.Cube, "SellPlaqueL", visuals, new Vector3(-halfW - 0.025f, deckTopY + 0.34f, 0f), new Vector3(0.03f, 0.24f, 1.08f), brassMat, false);
-            Prim(PrimitiveType.Cube, "SellPlaqueR", visuals, new Vector3(halfW + 0.025f, deckTopY + 0.34f, 0f), new Vector3(0.03f, 0.24f, 1.08f), brassMat, false);
-
-            // --- AXLES & 4 SPOKED WOODEN WHEELS WITH IRON RIMS ---
-            float[] axleZs = { -1.15f, 1.15f };
-            for (int a = 0; a < axleZs.Length; a++)
-            {
-                float az = axleZs[a];
-                GameObject axle = Prim(PrimitiveType.Cylinder, $"Axle_{a}", visuals, new Vector3(0f, wheelRadius, az), new Vector3(0.11f, halfW + 0.24f, 0.11f), timberMat, false);
-                axle.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
-
-                for (int side = -1; side <= 1; side += 2)
-                {
-                    BuildWagonWheel($"Wheel_{a}_{(side < 0 ? "L" : "R")}", visuals, new Vector3(side * (halfW + 0.12f), wheelRadius, az), wheelRadius, timberMat, plankMat, ironMat);
-                }
-            }
-
-            // --- FRONT WAGON TONGUE / HITCH SHAFT ---
-            Transform hitch = Child("WagonTongue", visuals, new Vector3(0f, wheelRadius + 0.04f, halfL - 0.18f));
-            hitch.localRotation = Quaternion.Euler(14f, 0f, 0f);
-            Prim(PrimitiveType.Cube, "TongueBeam", hitch, new Vector3(0f, 0f, 1.05f), new Vector3(0.10f, 0.09f, 2.15f), timberMat, false);
-            Prim(PrimitiveType.Cube, "DoubleTree", hitch, new Vector3(0f, 0.03f, 0.38f), new Vector3(1.18f, 0.07f, 0.10f), plankMat, false);
-            Prim(PrimitiveType.Cube, "HitchCollar", hitch, new Vector3(0f, 0f, 2.08f), new Vector3(0.14f, 0.12f, 0.16f), ironMat, false);
-            Prim(PrimitiveType.Cylinder, "HitchRing", hitch, new Vector3(0f, 0f, 2.20f), new Vector3(0.16f, 0.025f, 0.16f), ironMat, false);
-
-            // --- WORLD-SPACE SIGNBOARD ON FRONT HEADBOARD (readable from both sides) ---
-            Prim(PrimitiveType.Cube, "SignPostL", visuals, new Vector3(-0.78f, deckTopY + 0.80f, halfL - 0.045f), new Vector3(0.08f, 0.34f, 0.08f), timberMat, false);
-            Prim(PrimitiveType.Cube, "SignPostR", visuals, new Vector3(0.78f, deckTopY + 0.80f, halfL - 0.045f), new Vector3(0.08f, 0.34f, 0.08f), timberMat, false);
-            Prim(PrimitiveType.Cube, "SignBoardBacking", visuals, new Vector3(0f, deckTopY + 0.94f, halfL - 0.045f), new Vector3(1.98f, 0.44f, 0.06f), timberMat, false);
-
-            for (int face = 0; face < 2; face++)
-            {
-                bool facingRear = face == 0;
-                GameObject signRoot = new GameObject(facingRear ? "WagonSignFront" : "WagonSignBack", typeof(RectTransform), typeof(Canvas));
-                signRoot.transform.SetParent(visuals, false);
-                signRoot.transform.localPosition = new Vector3(0f, deckTopY + 0.94f, halfL - (facingRear ? 0.082f : 0.008f));
-                signRoot.transform.localRotation = Quaternion.Euler(0f, facingRear ? 0f : 180f, 0f);
-                Canvas signCanvas = signRoot.GetComponent<Canvas>();
-                signCanvas.renderMode = RenderMode.WorldSpace;
-                RectTransform signRect = (RectTransform)signRoot.transform;
-                signRect.sizeDelta = new Vector2(460f, 96f);
-                signRect.localScale = Vector3.one * 0.0042f;
-
-                TextMeshProUGUI signLabel = Label("SignLabel", signRoot.transform, "TIMBER SELL WAGON", 36f, TextAlignmentOptions.Center, UiTheme.AccentGold);
-                signLabel.fontStyle = FontStyles.Bold;
-                signLabel.characterSpacing = 1.6f;
-                Stretch(signLabel.rectTransform, 8f, 4f, 8f, 4f);
-            }
-
-            // --- PHYSICAL COLLIDERS (kept on Default layer so player & tossed logs interact solidly) ---
-            Transform cols = Child("WagonColliders", zone.transform, Vector3.zero);
-            AddBoxCollider("FloorCollider", cols, new Vector3(0f, deckTopY - 0.08f, 0f), new Vector3(bedWid, 0.16f, bedLen));
-            AddBoxCollider("LeftWallCollider", cols, new Vector3(-halfW + 0.04f, deckTopY + sideRailH * 0.5f, 0f), new Vector3(0.12f, sideRailH, bedLen));
-            AddBoxCollider("RightWallCollider", cols, new Vector3(halfW - 0.04f, deckTopY + sideRailH * 0.5f, 0f), new Vector3(0.12f, sideRailH, bedLen));
-            AddBoxCollider("FrontWallCollider", cols, new Vector3(0f, deckTopY + sideRailH * 0.5f, halfL - 0.04f), new Vector3(bedWid, sideRailH, 0.12f));
-            AddBoxCollider("RearTailgateCollider", cols, new Vector3(0f, deckTopY + 0.14f, -halfL + 0.04f), new Vector3(bedWid, 0.28f, 0.12f));
-            AddBoxCollider("UndercarriageCollider", cols, new Vector3(0f, wheelRadius * 0.72f, 0f), new Vector3(bedWid + 0.30f, wheelRadius * 1.1f, bedLen - 0.45f));
+            Transform cols = Child("SellDepositColliders", zone.transform, Vector3.zero);
+            AddBoxCollider("FloorCollider", cols, new Vector3(0f, padY, padZ), new Vector3(padWid, 0.16f, padLen));
+            AddBoxCollider("LeftRail", cols, new Vector3(-padWid * 0.5f + 0.06f, 0.45f, padZ), new Vector3(0.12f, 0.7f, padLen));
+            AddBoxCollider("RightRail", cols, new Vector3(padWid * 0.5f - 0.06f, 0.45f, padZ), new Vector3(0.12f, 0.7f, padLen));
+            AddBoxCollider("BackStop", cols, new Vector3(0f, 0.45f, padZ + padLen * 0.5f - 0.06f), new Vector3(padWid, 0.7f, 0.12f));
 
             GameObject feedback = new GameObject("FeedbackSpawnPoint");
             feedback.transform.SetParent(zone.transform, false);
-            feedback.transform.localPosition = new Vector3(0f, deckTopY + 1.15f, 0f);
+            feedback.transform.localPosition = new Vector3(0f, 1.6f, padZ);
 
-            SellZone sell = zone.AddComponent<SellZone>();
+            SellZone sell = zone.GetComponent<SellZone>() ?? zone.AddComponent<SellZone>();
             Apply(sell, so =>
             {
                 Set(so, "economyManager", economy);
@@ -1585,49 +1472,8 @@ namespace DeforestTheForest.EditorTools
             });
 
             SetLayer(zone, _layerSellZone);
-            // Keep physical wagon bed & rail colliders on Default (layer 0) so CharacterController & Rigidbody logs land cleanly
             SetLayer(cols.gameObject, 0);
             return sell;
-        }
-
-        private static void BuildWagonWheel(string name, Transform parent, Vector3 localPos, float radius, Material hubWood, Material spokeWood, Material ironRim)
-        {
-            Transform wheel = Child(name, parent, localPos);
-
-            // Wooden hub + iron axle cap
-            GameObject hub = Prim(PrimitiveType.Cylinder, "Hub", wheel, Vector3.zero, new Vector3(0.22f, 0.11f, 0.22f), hubWood, false);
-            hub.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
-            GameObject cap = Prim(PrimitiveType.Cylinder, "IronCap", wheel, Vector3.zero, new Vector3(0.12f, 0.135f, 0.12f), ironRim, false);
-            cap.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
-
-            // 8 radial wooden spokes
-            const int spokeCount = 8;
-            for (int i = 0; i < spokeCount; i++)
-            {
-                float angle = i * (360f / spokeCount);
-                GameObject spoke = Prim(PrimitiveType.Cube, $"Spoke_{i}", wheel, Vector3.zero, new Vector3(0.055f, radius * 1.78f, 0.055f), spokeWood, false);
-                spoke.transform.localRotation = Quaternion.Euler(angle, 0f, 0f);
-            }
-
-            // 12-segment wooden felloe ring + outer forged-iron tire rim
-            const int segs = 12;
-            float innerR = radius - 0.065f;
-            float outerR = radius - 0.014f;
-            float woodChord = 2f * innerR * Mathf.Sin(Mathf.PI / segs) + 0.025f;
-            float ironChord = 2f * outerR * Mathf.Sin(Mathf.PI / segs) + 0.015f;
-
-            for (int i = 0; i < segs; i++)
-            {
-                float deg = i * (360f / segs);
-                float rad = deg * Mathf.Deg2Rad;
-                Vector3 dir = new Vector3(0f, Mathf.Cos(rad), Mathf.Sin(rad));
-
-                GameObject felloe = Prim(PrimitiveType.Cube, $"Felloe_{i}", wheel, dir * innerR, new Vector3(0.095f, 0.075f, woodChord), hubWood, false);
-                felloe.transform.localRotation = Quaternion.Euler(deg, 0f, 0f);
-
-                GameObject tire = Prim(PrimitiveType.Cube, $"IronTire_{i}", wheel, dir * outerR, new Vector3(0.105f, 0.026f, ironChord), ironRim, false);
-                tire.transform.localRotation = Quaternion.Euler(deg, 0f, 0f);
-            }
         }
 
         private static void AddBoxCollider(string name, Transform parent, Vector3 localCenter, Vector3 size)
@@ -1641,38 +1487,47 @@ namespace DeforestTheForest.EditorTools
 
         private static Garage BuildGarage(EconomyManager economy, ToolController tools, SellZone sellZone, GameObject defaultVehiclePrefab)
         {
-            // East of the sell pad so deposits and the bay read as one camp cluster.
-            float x = 12f;
-            float z = -3f;
-            float y = JungleEnvironmentBuilder.GroundY(x, z);
+            // Garage script + colliders remapped onto one Blender bay; gate toggles locked/unlocked.
+            GameObject garageRoot = JungleEnvironmentBuilder.SpawnShopBuilding(
+                "Shop_Garage_LowPoly",
+                "Garage",
+                JungleEnvironmentBuilder.ShopGarageXz);
+            if (garageRoot == null)
+            {
+                garageRoot = new GameObject("Garage");
+                float x = JungleEnvironmentBuilder.ShopGarageXz.x;
+                float z = JungleEnvironmentBuilder.ShopGarageXz.z;
+                garageRoot.transform.position = new Vector3(x, JungleEnvironmentBuilder.GroundY(x, z), z);
+            }
 
-            GameObject garageRoot = new GameObject("Garage");
-            garageRoot.transform.position = new Vector3(x, y, z);
+            BoxCollider hitbox = garageRoot.GetComponent<BoxCollider>();
+            if (hitbox == null)
+            {
+                hitbox = garageRoot.AddComponent<BoxCollider>();
+            }
 
-            BoxCollider hitbox = garageRoot.AddComponent<BoxCollider>();
-            hitbox.size = new Vector3(4.2f, 3.2f, 3.6f);
-            hitbox.center = new Vector3(0f, 1.5f, 0f);
+            hitbox.size = new Vector3(5.2f, 3.6f, 4.6f);
+            hitbox.center = new Vector3(0f, 1.6f, 0f);
 
-            GameObject locked = new GameObject("LockedVisual");
-            locked.transform.SetParent(garageRoot.transform, false);
-            Prim(PrimitiveType.Cube, "BayFloor", locked.transform, new Vector3(0f, 0.05f, 0f), new Vector3(4f, 0.1f, 3.4f), _mPad, false);
-            Prim(PrimitiveType.Cube, "BackWall", locked.transform, new Vector3(0f, 1.4f, 1.5f), new Vector3(4f, 2.6f, 0.2f), _mHandle, false);
-            Prim(PrimitiveType.Cube, "Roof", locked.transform, new Vector3(0f, 2.75f, 0.2f), new Vector3(4.2f, 0.12f, 3.6f), _mMetal, false);
-            Prim(PrimitiveType.Cube, "GateBar", locked.transform, new Vector3(0f, 1.2f, -1.55f), new Vector3(3.6f, 0.18f, 0.18f), _mMetal, false);
-            Prim(PrimitiveType.Cube, "GatePostL", locked.transform, new Vector3(-1.7f, 1.2f, -1.55f), new Vector3(0.2f, 2.2f, 0.2f), _mHandle, false);
-            Prim(PrimitiveType.Cube, "GatePostR", locked.transform, new Vector3(1.7f, 1.2f, -1.55f), new Vector3(0.2f, 2.2f, 0.2f), _mHandle, false);
+            GameObject locked = JungleEnvironmentBuilder.FindGarageGate(garageRoot);
+            if (locked == null)
+            {
+                locked = new GameObject("LockedVisual");
+                locked.transform.SetParent(garageRoot.transform, false);
+            }
+            else
+            {
+                locked.name = "LockedVisual";
+                locked.SetActive(true);
+            }
 
             GameObject unlocked = new GameObject("UnlockedVisual");
             unlocked.transform.SetParent(garageRoot.transform, false);
             unlocked.SetActive(false);
-            Prim(PrimitiveType.Cube, "OpenBayFloor", unlocked.transform, new Vector3(0f, 0.05f, 0f), new Vector3(4f, 0.1f, 3.4f), _mPad, false);
-            Prim(PrimitiveType.Cube, "OpenBackWall", unlocked.transform, new Vector3(0f, 1.4f, 1.5f), new Vector3(4f, 2.6f, 0.2f), _mHandle, false);
-            Prim(PrimitiveType.Cube, "OpenRoof", unlocked.transform, new Vector3(0f, 2.75f, 0.2f), new Vector3(4.2f, 0.12f, 3.6f), _mMetal, false);
-            Prim(PrimitiveType.Cube, "SignBoard", unlocked.transform, new Vector3(0f, 2.2f, -1.6f), new Vector3(2.4f, 0.5f, 0.1f), _mPad, false);
 
             GameObject spawn = new GameObject("VehicleSpawnPoint");
             spawn.transform.SetParent(garageRoot.transform, false);
-            spawn.transform.localPosition = new Vector3(0f, 0.05f, -3.2f);
+            spawn.transform.localPosition = new Vector3(0f, 0.05f, -4.2f);
 
             GameObject progress = new GameObject("ProgressLabel", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));
             progress.transform.SetParent(garageRoot.transform, false);
@@ -1690,7 +1545,7 @@ namespace DeforestTheForest.EditorTools
             GarageProgressLabel progressLabel = progress.AddComponent<GarageProgressLabel>();
             Apply(progressLabel, so => Set(so, "label", progressText));
 
-            Garage garage = garageRoot.AddComponent<Garage>();
+            Garage garage = garageRoot.GetComponent<Garage>() ?? garageRoot.AddComponent<Garage>();
             Apply(garage, so =>
             {
                 Set(so, "unlockLogStemThreshold", Garage.DefaultUnlockLogStemThreshold);
@@ -1717,17 +1572,26 @@ namespace DeforestTheForest.EditorTools
         /// </summary>
         private static void BuildIndustryShopUi(FactoryManager factoryManager, FirstPersonController controller)
         {
-            float x = 5f;
-            float z = -5f;
-            float y = JungleEnvironmentBuilder.GroundY(x, z);
+            GameObject terminal = JungleEnvironmentBuilder.SpawnShopBuilding(
+                "Shop_Industry_LowPoly",
+                "IndustryTerminal",
+                JungleEnvironmentBuilder.ShopIndustryXz);
+            if (terminal == null)
+            {
+                terminal = new GameObject("IndustryTerminal");
+                float x = JungleEnvironmentBuilder.ShopIndustryXz.x;
+                float z = JungleEnvironmentBuilder.ShopIndustryXz.z;
+                terminal.transform.position = new Vector3(x, JungleEnvironmentBuilder.GroundY(x, z), z);
+            }
 
-            GameObject terminal = new GameObject("IndustryTerminal");
-            terminal.transform.position = new Vector3(x, y, z);
-            BoxCollider hitbox = terminal.AddComponent<BoxCollider>();
-            hitbox.size = new Vector3(2.2f, 2.4f, 2.2f);
-            hitbox.center = new Vector3(0f, 1.2f, 0f);
-            Prim(PrimitiveType.Cube, "Console", terminal.transform, new Vector3(0f, 1f, 0f), new Vector3(1.6f, 2f, 1.1f), _mHandle, false);
-            Prim(PrimitiveType.Cube, "Screen", terminal.transform, new Vector3(0f, 1.45f, -0.56f), new Vector3(1.2f, 0.7f, 0.08f), _mPad, false);
+            BoxCollider hitbox = terminal.GetComponent<BoxCollider>();
+            if (hitbox == null)
+            {
+                hitbox = terminal.AddComponent<BoxCollider>();
+            }
+
+            hitbox.size = new Vector3(4.4f, 3.4f, 3.8f);
+            hitbox.center = new Vector3(0f, 1.6f, 0f);
             SetLayer(terminal, _layerInteractable);
 
             GameObject canvasObject = GameObject.Find("HUDCanvas");
@@ -1858,7 +1722,7 @@ namespace DeforestTheForest.EditorTools
                 Set(so, "bottleneckText", bottlenecks);
             });
 
-            FactoryShopTerminal terminalComp = terminal.AddComponent<FactoryShopTerminal>();
+            FactoryShopTerminal terminalComp = terminal.GetComponent<FactoryShopTerminal>() ?? terminal.AddComponent<FactoryShopTerminal>();
             Apply(terminalComp, so =>
             {
                 Set(so, "factoryManager", factoryManager);
@@ -2828,6 +2692,17 @@ namespace DeforestTheForest.EditorTools
             go.transform.SetParent(parent, false);
             go.transform.localPosition = localPosition;
             return go.transform;
+        }
+
+        private static void FaceTowardClearing(Transform t)
+        {
+            Vector3 target = new Vector3(3f, t.position.y, -6f);
+            Vector3 look = target - t.position;
+            look.y = 0f;
+            if (look.sqrMagnitude > 0.01f)
+            {
+                t.rotation = Quaternion.LookRotation(look.normalized, Vector3.up);
+            }
         }
 
         private static GameObject Prim(PrimitiveType type, string name, Transform parent, Vector3 position, Vector3 scale, Material material, bool keepCollider)
