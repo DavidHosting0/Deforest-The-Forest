@@ -63,7 +63,7 @@ DeforestTheForest.Core         (InteractionInterfaces, ToolHitInfo, PlayerStatMo
 DeforestTheForest.Audio        (AudioCueDefinition, AudioEventChannel, AudioEventListener)
         ▲
         ├── DeforestTheForest.TreesAndLogs        (TreeDefinition, ChopableTree, LogPiece, BarkScrap)
-        ├── DeforestTheForest.EconomyAndUpgrades  (UpgradeDefinition, EconomyManager, UpgradeManager, SellZone)
+        ├── DeforestTheForest.EconomyAndUpgrades  (UpgradeDefinition, EconomyManager, UpgradeManager, UpgradeStation, SellZone)
         │        ▲
         │        ├── DeforestTheForest.Machines   (MachineDefinition, IMachine, MachineBase, AutoDebarkerMachine)
         │        ├── DeforestTheForest.Player     (FirstPersonController, PlayerInteractionController,
@@ -111,10 +111,10 @@ DeforestTheForest.Audio        (AudioCueDefinition, AudioEventChannel, AudioEven
 
 ### 6. `DeforestTheForest.UI` (Diegetic & HUD Plan)
 - **`GameplayHudController`**: Event-driven money readout, stamina fill, active tool badge, crosshair target highlight, dual-line prompts (`[E]` pickup/drop, `[LMB]` chop/buck/debark + tool-switch hints), live debark progress bar, and sale toast.
-- **`UpgradeMenuUI`** & **`UpgradeRowUI`**: Toggleable (`[Tab]` / `[B]`) upgrade shop that locks player look/movement and dynamically refreshes costs, levels, prerequisites, and button interactability.
-- **`CampShop`**, **`ShopOfferDefinition`**, **`CampShopUI`** & **`CampShopRowUI`**: World-space camp terminal (`[E]`) selling axes / debarker / hand-cart transport with `EconomyManager` double currency + `NumberFormatter` costs. Same UI also opens the unlocked **Garage**. Player starts on bare hands (`ToolCategory.Hands`). Purchase juice: balance punch, amber spend pop, row scale flash (Madajo dark-gold).
+- **`UpgradeStation`** & **`UpgradeMenuUI`** / **`UpgradeRowUI`**: World-space upgrade benches (`[E]`) near camp; Tab/B hotkey menu is disabled. Each station lists a tool/stat subset and purchases through `UpgradeManager`.
+- **`CampShop`** (Tool Shop), **`ShopOfferDefinition`**, **`CampShopUI`** & **`CampShopRowUI`**: World-space tool terminal (`[E]`) selling axes / debarker / hand-cart with `EconomyManager` double currency + `NumberFormatter` costs. Same UI also opens the unlocked **Garage**. Player starts on bare hands (`ToolCategory.Hands`). Purchase juice: balance punch, amber spend pop, row scale flash (Madajo dark-gold).
 - **`VehicleDefinition.Role`**: `Transport` vs `TreeFell` catalog tags used by garage rows. Driveable garage vehicles also carry `fellPower` / capacity scaled by price tier.
-- **`VehicleAgent`**: Hand Cart stays tow-hitch (`[E]` pull/release, `[F]` cargo). Garage fleet is boardable (`[E]` enter/exit, WASD drive), hauls logs like the cart with larger capacity, and Tree-Fell units auto-chop nearby stands while boarded. Distinct primitive silhouettes come from `VehicleVisualFactory` / VerticalSlice prefabs (`JungleBuild_v7`).
+- **`VehicleAgent`**: Hand Cart stays tow-hitch (`[E]` pull/release, `[F]` cargo). Garage fleet is boardable (`[E]` enter/exit, WASD drive), hauls logs like the cart with larger capacity, and Tree-Fell units auto-chop nearby stands while boarded. Distinct primitive silhouettes come from `VehicleVisualFactory` / VerticalSlice prefabs (`JungleBuild_v8`).
 - **`UiJuice`** + HUD/XP hooks on `GameManager` (`OnXpGained` / `OnLevelUp` + optional audio cues): punchy XP bar, level-up banner/sparks, currency pops.
 - **`WorldSpaceFeedbackText`** & **`SalePopupSpawner`**: Diegetic camera-facing floating `+$XX` popups spawned above the `SellZone` on every sale.
 

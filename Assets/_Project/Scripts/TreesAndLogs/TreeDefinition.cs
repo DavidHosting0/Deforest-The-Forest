@@ -30,12 +30,34 @@ namespace DeforestTheForest.TreesAndLogs
         [Tooltip("Chop work required per cut when bucking the fallen trunk into logs.")]
         [Min(1f)]
         [SerializeField] private float buckingHealthPerCut = 20f;
-        [Tooltip("Number of physical LogPiece objects spawned when the fallen trunk is bucked.")]
-        [Range(1, 12)]
+        [Tooltip("Number of physical LogPiece objects spawned when the fallen trunk is bucked (at Reference Height).")]
+        [Range(1, 16)]
         [SerializeField] private int logSegmentCount = 3;
         [Tooltip("Fallback spacing in meters along the trunk when explicit buckCutPoints are not assigned.")]
         [Min(0.5f)]
-        [SerializeField] private float logLength = 2.2f;
+        [SerializeField] private float logLength = 2.1f;
+
+        [Header("Size Scaling")]
+        [Tooltip("Tree world height (meters) where size factor equals 1.0 (uses base maxHealth and logSegmentCount).")]
+        [Min(1f)]
+        [SerializeField] private float referenceHeight = 10f;
+        [Tooltip("Exponent applied to (height / referenceHeight) when scaling standing hit points.")]
+        [Range(0.25f, 3f)]
+        [SerializeField] private float healthSizeExponent = 1.35f;
+        [Min(0.1f)]
+        [SerializeField] private float minHealthMultiplier = 0.40f;
+        [Min(1f)]
+        [SerializeField] private float maxHealthMultiplier = 4.50f;
+        [Tooltip("Exponent applied to (height / referenceHeight) when scaling bucked log count.")]
+        [Range(0.25f, 2.5f)]
+        [SerializeField] private float logCountSizeExponent = 1.05f;
+        [Range(1, 12)]
+        [SerializeField] private int minLogSegments = 1;
+        [Range(1, 16)]
+        [SerializeField] private int maxLogSegments = 9;
+        [Tooltip("Exponent applied to (height / referenceHeight) when scaling felled XP.")]
+        [Range(0.25f, 2.5f)]
+        [SerializeField] private float xpSizeExponent = 1.25f;
 
         [Header("Debarking & Economy")]
         [Tooltip("Total debark work needed to fully strip a log of this wood type.")]
@@ -94,6 +116,52 @@ namespace DeforestTheForest.TreesAndLogs
         public AudioCueDefinition BuckSplitCue => buckSplitCue;
         public AudioCueDefinition DebarkScrapeCue => debarkScrapeCue;
         public AudioCueDefinition DebarkCompleteCue => debarkCompleteCue;
+        public float ReferenceHeight => referenceHeight > 0.5f ? referenceHeight : 10f;
+
+        public float EvaluateSizeFactor(float worldHeight)
+        {
+            if (worldHeight <= 0.1f)
+            {
+                return 1f;
+            }
+
+            return Mathf.Clamp(worldHeight / ReferenceHeight, 0.35f, 3.0f);
+        }
+
+        public float EvaluateStandingHealth(float worldHeight)
+        {
+            float size = EvaluateSizeFactor(worldHeight);
+            float exp = healthSizeExponent > 0.05f ? healthSizeExponent : 1.35f;
+            float minMult = minHealthMultiplier > 0.05f ? minHealthMultiplier : 0.40f;
+            float maxMult = maxHealthMultiplier >= minMult ? maxHealthMultiplier : 4.50f;
+            float mult = Mathf.Clamp(Mathf.Pow(size, exp), minMult, maxMult);
+            return Mathf.Max(10f, Mathf.Round(maxHealth * mult));
+        }
+
+        public int EvaluateLogCount(float worldHeight)
+        {
+            float size = EvaluateSizeFactor(worldHeight);
+            float exp = logCountSizeExponent > 0.05f ? logCountSizeExponent : 1.05f;
+            int minSeg = Mathf.Max(1, minLogSegments);
+            int maxSeg = Mathf.Max(minSeg, maxLogSegments);
+            int scaled = Mathf.RoundToInt(logSegmentCount * Mathf.Pow(size, exp));
+            return Mathf.Clamp(scaled, minSeg, maxSeg);
+        }
+
+        public float EvaluateBuckingHealth(float worldHeight)
+        {
+            float size = EvaluateSizeFactor(worldHeight);
+            int cuts = Mathf.Max(1, EvaluateLogCount(worldHeight) - 1);
+            float sizeMult = Mathf.Lerp(0.75f, 1.45f, Mathf.InverseLerp(0.45f, 2.2f, size));
+            return Mathf.Max(10f, Mathf.Round(buckingHealthPerCut * cuts * sizeMult));
+        }
+
+        public float EvaluateXpMultiplier(float worldHeight)
+        {
+            float size = EvaluateSizeFactor(worldHeight);
+            float exp = xpSizeExponent > 0.05f ? xpSizeExponent : 1.25f;
+            return Mathf.Clamp(Mathf.Pow(size, exp), 0.45f, 4.0f);
+        }
 
         /// <summary>
         /// Applies catalog seed values (Oak/Pine/Redwood/Ironwood). Used by editor tooling.

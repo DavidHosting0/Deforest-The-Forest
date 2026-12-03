@@ -1,5 +1,6 @@
 using UnityEngine;
 using DeforestTheForest.Core;
+using DeforestTheForest.Tools;
 using DeforestTheForest.Machines;
 using DeforestTheForest.TreesAndLogs;
 
@@ -11,10 +12,11 @@ namespace DeforestTheForest.Player
         [SerializeField] private Transform cameraTransform;
         [SerializeField] private FirstPersonController playerController;
         [SerializeField] private PlayerCarryController carryController;
+        [SerializeField] private ToolController toolController;
 
         [Header("Raycast Settings")]
         [Min(0.5f)]
-        [SerializeField] private float interactRange = 3.5f;
+        [SerializeField] private float interactRange = 3.2f;
         [SerializeField] private LayerMask interactionLayerMask = ~0;
 
         [Header("Input")]
@@ -30,9 +32,9 @@ namespace DeforestTheForest.Player
 
         private void Awake()
         {
-            if (interactRange < 16f)
+            if (toolController == null)
             {
-                interactRange = 16f;
+                toolController = GetComponent<ToolController>();
             }
         }
 
@@ -69,33 +71,48 @@ namespace DeforestTheForest.Player
             Vector3 aim = cameraTransform.forward;
             Vector3 origin = cameraTransform.position;
             Ray ray = new Ray(origin, aim);
-            float range = Mathf.Max(interactRange, 16f);
-            bool hitSomething = Physics.Raycast(ray, out RaycastHit hit, range, interactionLayerMask, QueryTriggerInteraction.Collide);
+
+            float toolRange = toolController != null && toolController.ActiveTool != null
+                ? Mathf.Max(0.5f, toolController.ActiveTool.HitRange)
+                : 2.8f;
+            float maxRayRange = Mathf.Max(interactRange, toolRange);
+
+            if (ForestZoneStreamer.Instance != null)
+            {
+                ForestZoneStreamer.Instance.TryPromoteNearRay(ray, toolRange + 1.2f);
+            }
+
+            bool hitSomething = Physics.Raycast(ray, out RaycastHit hit, maxRayRange, interactionLayerMask, QueryTriggerInteraction.Collide);
             if (hitSomething)
             {
-                IInteractable interactable = hit.collider.GetComponentInParent<IInteractable>();
-                if (interactable != null && interactable.CanInteract(gameObject))
+                if (hit.distance <= interactRange)
                 {
-                    CurrentInteractable = interactable;
+                    IInteractable interactable = hit.collider.GetComponentInParent<IInteractable>();
+                    if (interactable != null && interactable.CanInteract(gameObject))
+                    {
+                        CurrentInteractable = interactable;
+                    }
                 }
 
                 CurrentVehicle = hit.collider.GetComponentInParent<VehicleAgent>();
 
-                IChoppable choppable = hit.collider.GetComponentInParent<IChoppable>();
-                if (choppable != null && choppable.CanBeChopped)
+                if (hit.distance <= toolRange)
                 {
-                    CurrentChoppable = choppable;
-                }
+                    IChoppable choppable = hit.collider.GetComponentInParent<IChoppable>();
+                    if (choppable != null && choppable.CanBeChopped)
+                    {
+                        CurrentChoppable = choppable;
+                    }
 
-                IDebarkable debarkable = hit.collider.GetComponentInParent<IDebarkable>();
-                if (debarkable != null && debarkable.CanBeDebarked)
-                {
-                    CurrentDebarkable = debarkable;
+                    IDebarkable debarkable = hit.collider.GetComponentInParent<IDebarkable>();
+                    if (debarkable != null && debarkable.CanBeDebarked)
+                    {
+                        CurrentDebarkable = debarkable;
+                    }
                 }
             }
 
-            // Madajo: chop focus lands anywhere on the trunk/crown, not one thin collider spot.
-            if (CurrentChoppable == null && TreeSwingAim.TryFind(ray, range, out ChopableTree tree, out float treeDistance))
+            if (CurrentChoppable == null && TreeSwingAim.TryFind(ray, toolRange, out ChopableTree tree, out float treeDistance))
             {
                 bool blocked = hitSomething && hit.distance + 0.15f < treeDistance;
                 if (!blocked)

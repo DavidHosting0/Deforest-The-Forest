@@ -9,8 +9,9 @@ using DeforestTheForest.Tools;
 namespace DeforestTheForest.EconomyAndUpgrades
 {
     /// <summary>
-    /// World-space camp shop terminal. Interact with [E] to open the linked shop UI.
-    /// Purchases spend <see cref="EconomyManager"/> currency and unlock tools / spawn vehicles.
+    /// World-space tool shop terminal. Interact with [E] to open the linked shop UI.
+    /// Purchases spend <see cref="EconomyManager"/> currency and unlock tools (plus starter cart).
+    /// Upgrades are sold at separate <see cref="UpgradeStation"/> benches — not here.
     /// </summary>
     public class CampShop : MonoBehaviour, IInteractable, IOfferShop
     {
@@ -28,8 +29,8 @@ namespace DeforestTheForest.EconomyAndUpgrades
         [SerializeField] private MonoBehaviour shopUiBehaviour;
 
         [Header("Prompt")]
-        [SerializeField] private string interactionPrompt = "[E] Open Camp Shop";
-        [SerializeField] private string shopTitle = "Camp Shop";
+        [SerializeField] private string interactionPrompt = "[E] Open Tool Shop";
+        [SerializeField] private string shopTitle = "Tool Shop";
 
         [Header("Audio")]
         [SerializeField] private AudioEventChannel audioChannel;

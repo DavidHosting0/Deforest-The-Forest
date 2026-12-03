@@ -131,6 +131,49 @@ namespace DeforestTheForest.EconomyAndUpgrades
             return true;
         }
 
+        public Dictionary<string, int> GetSerializedLevels()
+        {
+            Dictionary<string, int> result = new Dictionary<string, int>(StringComparer.Ordinal);
+            foreach (KeyValuePair<UpgradeDefinition, int> kvp in _levels)
+            {
+                if (kvp.Key != null && kvp.Value > 0)
+                {
+                    string id = !string.IsNullOrEmpty(kvp.Key.UpgradeId) ? kvp.Key.UpgradeId : kvp.Key.name;
+                    result[id] = kvp.Value;
+                }
+            }
+
+            return result;
+        }
+
+        public void ApplyLoadedLevels(IReadOnlyDictionary<string, int> levelsById)
+        {
+            for (int i = 0; i < availableUpgrades.Count; i++)
+            {
+                UpgradeDefinition def = availableUpgrades[i];
+                if (def == null) continue;
+                string id = !string.IsNullOrEmpty(def.UpgradeId) ? def.UpgradeId : def.name;
+                int loaded = 0;
+                if (levelsById != null && levelsById.TryGetValue(id, out int val))
+                {
+                    loaded = Math.Max(0, val);
+                    if (def.IsCapped)
+                    {
+                        loaded = Math.Min(loaded, def.MaxLevel);
+                    }
+                }
+
+                _levels[def] = loaded;
+            }
+
+            RecalculateStats();
+        }
+
+        public void ResetToNewGame()
+        {
+            ApplyLoadedLevels(null);
+        }
+
         private void RecalculateStats()
         {
             StatSnapshot snapshot = StatSnapshot.Default;

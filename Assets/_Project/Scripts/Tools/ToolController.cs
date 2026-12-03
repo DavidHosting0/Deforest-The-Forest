@@ -131,6 +131,32 @@ namespace DeforestTheForest.Tools
             return tool != null && unlockedTools.Contains(tool);
         }
 
+        public List<string> GetUnlockedToolIds()
+        {
+            List<string> ids = new List<string>(unlockedTools.Count);
+            for (int i = 0; i < unlockedTools.Count; i++)
+            {
+                if (unlockedTools[i] != null)
+                {
+                    ids.Add(!string.IsNullOrEmpty(unlockedTools[i].ToolId) ? unlockedTools[i].ToolId : unlockedTools[i].name);
+                }
+            }
+
+            return ids;
+        }
+
+        public void ApplyLoadedToolSelection(int activeIndex)
+        {
+            if (unlockedTools.Count == 0)
+            {
+                return;
+            }
+
+            int clamped = Mathf.Clamp(activeIndex, 0, unlockedTools.Count - 1);
+            _activeToolIndex = -1;
+            EquipTool(clamped);
+        }
+
         public bool TryUseActiveTool()
         {
             ToolDefinition tool = ActiveTool;
@@ -196,11 +222,15 @@ namespace DeforestTheForest.Tools
             Vector3 aim = cameraTransform.forward;
             Vector3 origin = cameraTransform.position;
             Ray ray = new Ray(origin, aim);
-            // Hands share Madajo's wide chop + TreeSwingAim path (bare-hands start, no axe viewmodel).
             bool chopping = tool.Category == ToolCategory.Axe ||
                             tool.Category == ToolCategory.Saw ||
                             tool.Category == ToolCategory.Hands;
-            float range = chopping ? Mathf.Max(tool.HitRange, 16f) : tool.HitRange;
+            float range = Mathf.Max(0.5f, tool.HitRange);
+            if (chopping && ForestZoneStreamer.Instance != null)
+            {
+                ForestZoneStreamer.Instance.TryPromoteNearRay(ray, range + 1.2f);
+            }
+
             bool hitSomething = Physics.Raycast(ray, out RaycastHit hit, range, toolHitMask, QueryTriggerInteraction.Collide);
 
             if (!hitSomething && tool.HitSphereRadius > 0f)
