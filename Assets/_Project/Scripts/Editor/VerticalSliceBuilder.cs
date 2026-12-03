@@ -584,14 +584,30 @@ namespace DeforestTheForest.EditorTools
             GameObject root = new GameObject(prefabName);
             VehicleVisualFactory.BuildInto(root, seed.VehicleId);
 
+            Bounds visualBounds = ComputeRendererBounds(root.transform);
+            Vector3 hitSize = visualBounds.size;
+            if (hitSize.sqrMagnitude < 0.01f)
+            {
+                hitSize = new Vector3(1.8f, 1.4f, 3.2f);
+            }
+
+            hitSize.x = Mathf.Max(1.4f, hitSize.x * 0.92f);
+            hitSize.y = Mathf.Max(1.0f, hitSize.y * 0.85f);
+            hitSize.z = Mathf.Max(2.4f, hitSize.z * 0.92f);
+            Vector3 hitCenter = visualBounds.center - root.transform.position;
+            if (visualBounds.size.sqrMagnitude < 0.01f)
+            {
+                hitCenter = new Vector3(0f, hitSize.y * 0.5f, 0f);
+            }
+
             BoxCollider hit = root.AddComponent<BoxCollider>();
-            hit.center = new Vector3(0f, 0.7f, 0f);
-            hit.size = new Vector3(1.8f, 1.4f, 3.2f);
+            hit.center = hitCenter;
+            hit.size = hitSize;
 
             BoxCollider dump = root.AddComponent<BoxCollider>();
             dump.isTrigger = true;
-            dump.center = new Vector3(0f, 0.5f, 0f);
-            dump.size = new Vector3(2.0f, 1.2f, 3.4f);
+            dump.center = hitCenter;
+            dump.size = hitSize + new Vector3(0.25f, 0.15f, 0.3f);
 
             Rigidbody body = root.AddComponent<Rigidbody>();
             body.isKinematic = true;
@@ -2758,6 +2774,26 @@ namespace DeforestTheForest.EditorTools
             {
                 property.GetArrayElementAtIndex(i).objectReferenceValue = items[i];
             }
+        }
+
+        private static Bounds ComputeRendererBounds(Transform root)
+        {
+            Renderer[] renderers = root.GetComponentsInChildren<Renderer>(true);
+            if (renderers == null || renderers.Length == 0)
+            {
+                return new Bounds(root.position, Vector3.zero);
+            }
+
+            Bounds bounds = renderers[0].bounds;
+            for (int i = 1; i < renderers.Length; i++)
+            {
+                if (renderers[i] != null)
+                {
+                    bounds.Encapsulate(renderers[i].bounds);
+                }
+            }
+
+            return bounds;
         }
 
         private static void SetLayer(GameObject go, int layer)

@@ -112,12 +112,9 @@ namespace DeforestTheForest.Machines
                 return false;
             }
 
-            GameObject visual = (GameObject)PrefabUtility.InstantiatePrefab(source, root);
-            if (visual == null)
-            {
-                visual = UnityEngine.Object.Instantiate(source, root);
-            }
-
+            // Instantiate (not PrefabUtility) so Seat promote + material assigns serialize as real
+            // children/refs. Nested FBX PrefabInstances were saving null material overrides → pink.
+            GameObject visual = UnityEngine.Object.Instantiate(source, root);
             visual.name = assetName;
             visual.transform.localPosition = Vector3.zero;
             visual.transform.localRotation = Quaternion.identity;
@@ -125,6 +122,7 @@ namespace DeforestTheForest.Machines
 
             StripImportColliders(visual);
             ApplyVehicleLowPolyMaterials(visual);
+            FitHumanScale(visual.transform, vehicleId);
             PromoteMarker(visual.transform, root, "Seat");
             PromoteMarker(visual.transform, root, "CargoAnchor");
             return true;
@@ -193,11 +191,67 @@ namespace DeforestTheForest.Machines
 
             // Keep world pose while making Seat / CargoAnchor a direct child for VehicleAgent.Find.
             Vector3 worldPos = marker.position;
-            Quaternion worldRot = marker.rotation;
             marker.SetParent(vehicleRoot, true);
             marker.position = worldPos;
-            marker.rotation = worldRot;
+            // Force vehicle-forward (+Z) so the boarded FPS camera faces the nose, not the bed.
+            marker.rotation = vehicleRoot.rotation;
             marker.name = markerName;
+        }
+
+        /// <summary>
+        /// Blender fleet is toy-compact (~2.8m pickup). Scale so longest horizontal axis matches
+        /// human-readable logging-camp sizes next to a 1.8m player.
+        /// </summary>
+        private static void FitHumanScale(Transform visual, string vehicleId)
+        {
+            if (visual == null)
+            {
+                return;
+            }
+
+            Renderer[] renderers = visual.GetComponentsInChildren<Renderer>(true);
+            if (renderers == null || renderers.Length == 0)
+            {
+                return;
+            }
+
+            Bounds bounds = renderers[0].bounds;
+            for (int i = 1; i < renderers.Length; i++)
+            {
+                if (renderers[i] != null)
+                {
+                    bounds.Encapsulate(renderers[i].bounds);
+                }
+            }
+
+            float longest = Mathf.Max(bounds.size.x, bounds.size.z);
+            float target = TargetLengthFor(vehicleId);
+            if (longest < 0.05f || target <= 0f)
+            {
+                return;
+            }
+
+            float scale = target / longest;
+            // Only grow undersized meshes; leave already-large imports alone.
+            if (scale > 1.05f && scale < 4f)
+            {
+                visual.localScale = Vector3.one * scale;
+            }
+        }
+
+        private static float TargetLengthFor(string vehicleId)
+        {
+            switch (vehicleId)
+            {
+                case "pickup_truck": return 4.6f;
+                case "flatbed_hauler": return 6.8f;
+                case "heavy_logging_truck": return 8.0f;
+                case "chainsaw_skidder": return 5.2f;
+                case "forest_harvester": return 5.8f;
+                case "feller_buncher": return 5.8f;
+                case "mega_saw_crawler": return 7.2f;
+                default: return 4.6f;
+            }
         }
 
         private static Transform FindNamed(Transform root, string exactName)
@@ -285,6 +339,11 @@ namespace DeforestTheForest.Machines
                     else if (n.IndexOf("Accent", StringComparison.OrdinalIgnoreCase) >= 0) shared[m] = accent;
                     else if (n.IndexOf("Saw", StringComparison.OrdinalIgnoreCase) >= 0) shared[m] = saw;
                     else if (n.IndexOf("Light", StringComparison.OrdinalIgnoreCase) >= 0) shared[m] = light;
+                    else
+                    {
+                        // FBX Default-Material / missing URP import → pink. Map by mesh name.
+                        shared[m] = RemapByRendererName(renderers[i].gameObject.name, bodyBlue, metal, tire, hub, glass, interior, seat, dash, accent, wood, saw, light, cabDark);
+                    }
                 }
 
                 renderers[i].sharedMaterials = shared;
@@ -293,12 +352,106 @@ namespace DeforestTheForest.Machines
             }
         }
 
+        private static Material RemapByRendererName(
+            string objectName,
+            Material body, Material metal, Material tire, Material hub, Material glass,
+            Material interior, Material seat, Material dash, Material accent, Material wood,
+            Material saw, Material light, Material cabDark)
+        {
+            string n = objectName ?? string.Empty;
+            if (n.IndexOf("Tire", StringComparison.OrdinalIgnoreCase) >= 0) return tire;
+            if (n.IndexOf("Hub", StringComparison.OrdinalIgnoreCase) >= 0 || n.IndexOf("Sprocket", StringComparison.OrdinalIgnoreCase) >= 0) return hub;
+            if (n.IndexOf("Glass", StringComparison.OrdinalIgnoreCase) >= 0) return glass;
+            if (n.IndexOf("Seat", StringComparison.OrdinalIgnoreCase) >= 0) return seat;
+            if (n.IndexOf("Dash", StringComparison.OrdinalIgnoreCase) >= 0) return dash;
+            if (n.IndexOf("Steer", StringComparison.OrdinalIgnoreCase) >= 0) return metal;
+            if (n.IndexOf("Cabin", StringComparison.OrdinalIgnoreCase) >= 0 || n.IndexOf("Interior", StringComparison.OrdinalIgnoreCase) >= 0) return interior;
+            if (n.IndexOf("Saw", StringComparison.OrdinalIgnoreCase) >= 0 || n.IndexOf("Cutter", StringComparison.OrdinalIgnoreCase) >= 0) return saw;
+            if (n.IndexOf("Light", StringComparison.OrdinalIgnoreCase) >= 0) return light;
+            if (n.IndexOf("Wood", StringComparison.OrdinalIgnoreCase) >= 0) return wood;
+            if (n.IndexOf("Accent", StringComparison.OrdinalIgnoreCase) >= 0) return accent;
+            if (n.IndexOf("Cab", StringComparison.OrdinalIgnoreCase) >= 0 || n.IndexOf("Roof", StringComparison.OrdinalIgnoreCase) >= 0) return cabDark;
+            if (n.IndexOf("Wheel", StringComparison.OrdinalIgnoreCase) >= 0) return tire;
+            if (n.IndexOf("Track", StringComparison.OrdinalIgnoreCase) >= 0 || n.IndexOf("Metal", StringComparison.OrdinalIgnoreCase) >= 0
+                || n.IndexOf("Grill", StringComparison.OrdinalIgnoreCase) >= 0 || n.IndexOf("Bed", StringComparison.OrdinalIgnoreCase) >= 0
+                || n.IndexOf("Boom", StringComparison.OrdinalIgnoreCase) >= 0 || n.IndexOf("Arm", StringComparison.OrdinalIgnoreCase) >= 0
+                || n.IndexOf("Jaw", StringComparison.OrdinalIgnoreCase) >= 0 || n.IndexOf("Claw", StringComparison.OrdinalIgnoreCase) >= 0
+                || n.IndexOf("Bunk", StringComparison.OrdinalIgnoreCase) >= 0 || n.IndexOf("Stake", StringComparison.OrdinalIgnoreCase) >= 0
+                || n.IndexOf("Rops", StringComparison.OrdinalIgnoreCase) >= 0 || n.IndexOf("Cage", StringComparison.OrdinalIgnoreCase) >= 0
+                || n.IndexOf("Chassis", StringComparison.OrdinalIgnoreCase) >= 0 || n.IndexOf("Flatbed", StringComparison.OrdinalIgnoreCase) >= 0
+                || n.IndexOf("Tailgate", StringComparison.OrdinalIgnoreCase) >= 0 || n.IndexOf("Bumper", StringComparison.OrdinalIgnoreCase) >= 0
+                || n.IndexOf("Pedal", StringComparison.OrdinalIgnoreCase) >= 0 || n.IndexOf("Column", StringComparison.OrdinalIgnoreCase) >= 0
+                || n.IndexOf("Mirror", StringComparison.OrdinalIgnoreCase) >= 0 || n.IndexOf("Head", StringComparison.OrdinalIgnoreCase) >= 0
+                || n.IndexOf("Mount", StringComparison.OrdinalIgnoreCase) >= 0 || n.IndexOf("Deck", StringComparison.OrdinalIgnoreCase) >= 0
+                || n.IndexOf("Hull", StringComparison.OrdinalIgnoreCase) >= 0 || n.IndexOf("Bridge", StringComparison.OrdinalIgnoreCase) >= 0
+                || n.IndexOf("Hood", StringComparison.OrdinalIgnoreCase) >= 0 || n.IndexOf("Engine", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                return metal;
+            }
+
+            return body;
+        }
+
         private static Material Flat(string name, Color color)
         {
-            // Runtime-safe flat lit instance (prefab bake also uses this; URP BaseColor).
+#if UNITY_EDITOR
+            // Persist URP Lit assets so prefab bake keeps real material refs (not pink null overrides).
+            string folder = "Assets/_Project/Materials";
+            if (!AssetDatabase.IsValidFolder(folder))
+            {
+                AssetDatabase.CreateFolder("Assets/_Project", "Materials");
+            }
+
+            string path = folder + "/" + name + ".mat";
+            Material existing = AssetDatabase.LoadAssetAtPath<Material>(path);
+            Shader shader = Shader.Find("Universal Render Pipeline/Lit")
+                            ?? Shader.Find("Universal Render Pipeline/Simple Lit")
+                            ?? Shader.Find("Standard");
+            if (existing != null)
+            {
+                if (shader != null && existing.shader != shader)
+                {
+                    existing.shader = shader;
+                }
+
+                ApplyFlatColor(existing, color);
+                EditorUtility.SetDirty(existing);
+                return existing;
+            }
+
+            Material mat = shader != null ? new Material(shader) : MakeMaterial(color);
+            mat.name = name;
+            ApplyFlatColor(mat, color);
+            AssetDatabase.CreateAsset(mat, path);
+            return mat;
+#else
             Material mat = MakeMaterial(color);
             mat.name = name;
             return mat;
+#endif
+        }
+
+        private static void ApplyFlatColor(Material mat, Color color)
+        {
+            if (mat == null)
+            {
+                return;
+            }
+
+            if (mat.HasProperty("_BaseColor"))
+            {
+                mat.SetColor("_BaseColor", color);
+            }
+
+            if (mat.HasProperty("_Color"))
+            {
+                mat.color = color;
+            }
+
+            if (mat.HasProperty("_Smoothness"))
+            {
+                mat.SetFloat("_Smoothness", 0.08f);
+            }
         }
 
         private static void BuildPickup(Transform root)
@@ -436,6 +589,7 @@ namespace DeforestTheForest.Machines
                 }
 
                 existing.name = "Seat";
+                existing.localRotation = Quaternion.identity;
                 return;
             }
 
@@ -447,15 +601,16 @@ namespace DeforestTheForest.Machines
 
         private static Vector3 SeatFallbackLocal(string vehicleId)
         {
+            // Eye-height attach points (cushion + ~0.55m) facing vehicle +Z.
             switch (vehicleId)
             {
-                case "flatbed_hauler": return new Vector3(0f, 1.25f, 1.35f);
-                case "heavy_logging_truck": return new Vector3(0f, 1.45f, 1.55f);
-                case "chainsaw_skidder": return new Vector3(0f, 1.35f, 0.2f);
-                case "forest_harvester": return new Vector3(0f, 1.35f, 0.15f);
-                case "feller_buncher": return new Vector3(0f, 1.55f, 0.05f);
-                case "mega_saw_crawler": return new Vector3(0f, 1.75f, 0.35f);
-                default: return new Vector3(0f, 1.15f, 0.35f);
+                case "flatbed_hauler": return new Vector3(0f, 1.80f, 1.35f);
+                case "heavy_logging_truck": return new Vector3(0f, 2.00f, 1.55f);
+                case "chainsaw_skidder": return new Vector3(0f, 1.90f, 0.2f);
+                case "forest_harvester": return new Vector3(0f, 1.90f, 0.15f);
+                case "feller_buncher": return new Vector3(0f, 2.10f, 0.05f);
+                case "mega_saw_crawler": return new Vector3(0f, 2.30f, 0.35f);
+                default: return new Vector3(0f, 1.70f, 0.35f);
             }
         }
 

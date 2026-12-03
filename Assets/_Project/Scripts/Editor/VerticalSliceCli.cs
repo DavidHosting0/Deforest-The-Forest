@@ -537,6 +537,66 @@ namespace DeforestTheForest.EditorTools
                 return false;
             }
 
+            // Scale / materials sanity before boarding.
+            Renderer[] vehicleRenderers = bought.GetComponentsInChildren<Renderer>(true);
+            Bounds vehicleBounds = default;
+            bool hasBounds = false;
+            int pinkOrMissing = 0;
+            for (int i = 0; i < vehicleRenderers.Length; i++)
+            {
+                Renderer r = vehicleRenderers[i];
+                if (r == null)
+                {
+                    continue;
+                }
+
+                if (!hasBounds)
+                {
+                    vehicleBounds = r.bounds;
+                    hasBounds = true;
+                }
+                else
+                {
+                    vehicleBounds.Encapsulate(r.bounds);
+                }
+
+                Material[] mats = r.sharedMaterials;
+                for (int m = 0; m < mats.Length; m++)
+                {
+                    Material mat = mats[m];
+                    if (mat == null || mat.shader == null || mat.shader.name.IndexOf("Error", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        pinkOrMissing++;
+                        continue;
+                    }
+
+                    if (mat.HasProperty("_BaseColor"))
+                    {
+                        Color c = mat.GetColor("_BaseColor");
+                        if (c.r > 0.9f && c.g < 0.2f && c.b > 0.9f)
+                        {
+                            pinkOrMissing++;
+                        }
+                    }
+                }
+            }
+
+            float longest = hasBounds ? Mathf.Max(vehicleBounds.size.x, vehicleBounds.size.z) : 0f;
+            report.AppendLine($"visual renderers={vehicleRenderers.Length} longestXZ={longest:0.##} pinkOrMissingMats={pinkOrMissing}");
+            if (pinkOrMissing > 0)
+            {
+                report.AppendLine("FAIL: vehicle has missing/pink materials");
+                RestoreThreshold(garageSo, threshold, originalThreshold);
+                return false;
+            }
+
+            if (longest < 3.8f)
+            {
+                report.AppendLine("FAIL: vehicle silhouette too small vs human scale");
+                RestoreThreshold(garageSo, threshold, originalThreshold);
+                return false;
+            }
+
             bought.Interact(player);
             if (!bought.IsBoarded)
             {
@@ -550,6 +610,32 @@ namespace DeforestTheForest.EditorTools
             if (boardedPrompt == null || boardedPrompt.IndexOf("WASD", StringComparison.OrdinalIgnoreCase) < 0)
             {
                 report.AppendLine("FAIL: boarded prompt missing WASD drive hint");
+                RestoreThreshold(garageSo, threshold, originalThreshold);
+                return false;
+            }
+
+            Transform seat = bought.transform.Find("Seat");
+            Transform camPivot = player.transform.Find("CameraPivot");
+            if (seat == null || camPivot == null)
+            {
+                report.AppendLine("FAIL: Seat or CameraPivot missing after board");
+                RestoreThreshold(garageSo, threshold, originalThreshold);
+                return false;
+            }
+
+            float eyeDelta = Vector3.Distance(camPivot.position, seat.position);
+            float forwardDot = Vector3.Dot(player.transform.forward.normalized, bought.transform.forward.normalized);
+            report.AppendLine($"seatEyeDelta={eyeDelta:0.###} forwardDot={forwardDot:0.###} playerParent={player.transform.parent?.name}");
+            if (eyeDelta > 0.35f)
+            {
+                report.AppendLine("FAIL: camera not aligned to seat eye (sitting on top?)");
+                RestoreThreshold(garageSo, threshold, originalThreshold);
+                return false;
+            }
+
+            if (forwardDot < 0.85f)
+            {
+                report.AppendLine("FAIL: player faces wrong way in vehicle");
                 RestoreThreshold(garageSo, threshold, originalThreshold);
                 return false;
             }
@@ -1507,6 +1593,114 @@ namespace DeforestTheForest.EditorTools
             {
                 report.AppendLine("EXCEPTION: " + ex);
                 File.WriteAllText("Logs/lowpoly-shops-proof.txt", report.ToString());
+                Debug.LogException(ex);
+                Exit(1);
+            }
+        }
+
+        /// <summary>
+        /// Edit-mode proof: garage pickup at human scale with URP mats + seated eye camera.
+        /// -executeMethod DeforestTheForest.EditorTools.VerticalSliceCli.CaptureGarageVehicleFixProof
+        /// </summary>
+        public static void CaptureGarageVehicleFixProof()
+        {
+            var report = new StringBuilder();
+            report.AppendLine($"garage-vehicle-fix-proof utc={DateTime.UtcNow:o}");
+            try
+            {
+                EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
+                GameObject root = new GameObject("VehicleAgent_Pickup_Truck_Proof");
+                VehicleVisualFactory.BuildInto(root, "pickup_truck");
+                root.transform.position = Vector3.zero;
+
+                Renderer[] renderers = root.GetComponentsInChildren<Renderer>(true);
+                Bounds frame = default;
+                bool any = false;
+                int pink = 0;
+                for (int i = 0; i < renderers.Length; i++)
+                {
+                    if (renderers[i] == null) continue;
+                    if (!any) { frame = renderers[i].bounds; any = true; }
+                    else frame.Encapsulate(renderers[i].bounds);
+                    Material[] mats = renderers[i].sharedMaterials;
+                    for (int m = 0; m < mats.Length; m++)
+                    {
+                        if (mats[m] == null || mats[m].shader == null) pink++;
+                    }
+                }
+
+                float longest = any ? Mathf.Max(frame.size.x, frame.size.z) : 0f;
+                Transform seat = root.transform.Find("Seat");
+                report.AppendLine($"renderers={renderers.Length} longestXZ={longest:0.##} pink={pink} seat={(seat != null)}");
+
+                Camera[] sceneCams = UnityEngine.Object.FindObjectsByType<Camera>(FindObjectsSortMode.None);
+                bool[] camWasEnabled = new bool[sceneCams.Length];
+                for (int i = 0; i < sceneCams.Length; i++)
+                {
+                    camWasEnabled[i] = sceneCams[i].enabled;
+                    sceneCams[i].enabled = false;
+                }
+
+                string outDir = @"C:\Users\carlo\AppData\Local\Cursor\AgentStores\cursor_agent_stores\bc-ac40aeae-6584-4e92-9ac3-8548fcc5d254\files\media\art-refs";
+                Directory.CreateDirectory(outDir);
+
+                Camera cam = new GameObject("_GarageVehicleFixCam").AddComponent<Camera>();
+                cam.clearFlags = CameraClearFlags.SolidColor;
+                cam.backgroundColor = new Color(0.52f, 0.68f, 0.42f, 1f);
+                cam.allowHDR = false;
+                Vector3 center = any ? frame.center : Vector3.up;
+                float extent = any ? Mathf.Max(frame.extents.x, frame.extents.z, 2.5f) : 4f;
+                cam.transform.position = center + new Vector3(extent * 1.1f, extent * 0.75f, -extent * 1.2f);
+                cam.transform.LookAt(center);
+                cam.fieldOfView = 42f;
+                cam.nearClipPlane = 0.05f;
+                cam.farClipPlane = extent * 20f;
+
+                RenderTexture rt = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+                cam.targetTexture = rt;
+                cam.Render();
+                RenderTexture.active = rt;
+                Texture2D tex = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
+                tex.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
+                tex.Apply();
+                string exterior = Path.Combine(outDir, "unity-garage-vehicle-human-scale.png");
+                File.WriteAllBytes(exterior, tex.EncodeToPNG());
+                report.AppendLine($"exterior={exterior}");
+
+                if (seat != null)
+                {
+                    cam.transform.position = seat.position;
+                    cam.transform.rotation = seat.rotation;
+                    cam.fieldOfView = 70f;
+                    cam.Render();
+                    RenderTexture.active = rt;
+                    tex.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
+                    tex.Apply();
+                    string cockpit = Path.Combine(outDir, "unity-garage-vehicle-seat-eye.png");
+                    File.WriteAllBytes(cockpit, tex.EncodeToPNG());
+                    report.AppendLine($"cockpit={cockpit}");
+                }
+
+                bool ok = any && pink == 0 && longest >= 3.8f && seat != null;
+                report.AppendLine(ok ? "PASS: human-scale URP pickup + seat eye" : "FAIL: vehicle fix proof incomplete");
+
+                UnityEngine.Object.DestroyImmediate(root);
+                UnityEngine.Object.DestroyImmediate(cam.gameObject);
+                UnityEngine.Object.DestroyImmediate(tex);
+                rt.Release();
+                for (int i = 0; i < sceneCams.Length; i++)
+                {
+                    if (sceneCams[i] != null) sceneCams[i].enabled = camWasEnabled[i];
+                }
+
+                File.WriteAllText("Logs/garage-vehicle-fix-proof.txt", report.ToString());
+                Debug.Log("[Deforest] " + report);
+                Exit(ok ? 0 : 5);
+            }
+            catch (Exception ex)
+            {
+                report.AppendLine("EXCEPTION: " + ex);
+                File.WriteAllText("Logs/garage-vehicle-fix-proof.txt", report.ToString());
                 Debug.LogException(ex);
                 Exit(1);
             }

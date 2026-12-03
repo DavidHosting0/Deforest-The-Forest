@@ -428,9 +428,14 @@ namespace DeforestTheForest.Machines
             }
 
             controller?.SetMotorSuppressed(true);
-            root.SetParent(seatPoint != null ? seatPoint : transform, false);
-            root.localPosition = Vector3.zero;
+            Transform seat = seatPoint != null ? seatPoint : transform;
+            // Seat marker is seated eye height facing vehicle forward. Drop the player root so
+            // CameraPivot (~1.65) lands on the seat — otherwise the body sits ON TOP of the cab.
+            float cameraLocalY = ResolveCameraPivotLocalY(root);
+            root.SetParent(seat, false);
+            root.localPosition = new Vector3(0f, -cameraLocalY, 0f);
             root.localRotation = Quaternion.identity;
+            controller?.SetLookPitch(0f);
 
             SetState(VehicleWorkState.PlayerDriven, force: true);
             PlayCue(attachCue);
@@ -850,14 +855,33 @@ namespace DeforestTheForest.Machines
                 }
 
                 existing.name = "Seat";
+                // Keep facing vehicle forward even if FBX empty imported crooked.
+                existing.localRotation = Quaternion.identity;
                 seatPoint = existing;
                 return;
             }
 
             GameObject seat = new GameObject("Seat");
             seat.transform.SetParent(transform, false);
-            seat.transform.localPosition = new Vector3(0f, 1.35f, 0.35f);
+            seat.transform.localPosition = new Vector3(0f, 1.70f, 0.35f);
+            seat.transform.localRotation = Quaternion.identity;
             seatPoint = seat.transform;
+        }
+
+        private static float ResolveCameraPivotLocalY(Transform playerRoot)
+        {
+            if (playerRoot == null)
+            {
+                return 1.65f;
+            }
+
+            Transform pivot = playerRoot.Find("CameraPivot");
+            if (pivot != null)
+            {
+                return Mathf.Max(0.5f, pivot.localPosition.y);
+            }
+
+            return 1.65f;
         }
 
         private static Transform FindChildNamed(Transform root, string exactName)

@@ -7,9 +7,9 @@ import math
 import os
 from mathutils import Vector, Euler, Matrix
 
-BLEND_PATH = r"C:\Users\carlo\Deforest-The-Forest-vehicles\Art\Blender\deforest_vehicles_lowpoly.blend"
-EXPORT_DIR = r"C:\Users\carlo\Deforest-The-Forest-vehicles\Art\Blender\Export"
-UNITY_DIR = r"C:\Users\carlo\Deforest-The-Forest-vehicles\Assets\_Project\Art\Vehicles"
+BLEND_PATH = r"C:\Users\carlo\Deforest-The-Forest\Art\Blender\deforest_vehicles_lowpoly.blend"
+EXPORT_DIR = r"C:\Users\carlo\Deforest-The-Forest\Art\Blender\Export"
+UNITY_DIR = r"C:\Users\carlo\Deforest-The-Forest\Assets\_Project\Art\Vehicles"
 
 MATS = {
     # Logging-camp toy palette (style ref: saturated blue cab / red stakes / yellow crane).
@@ -185,7 +185,9 @@ def cockpit(parent, seat_loc, body_mat, enclosed=True, cab_size=(1.2, 1.1, 1.0),
         box("MirrorL", parent, (cx - sx * 0.55, cy + sy * 0.35, cz + 0.1), (0.08, 0.12, 0.08), "Mat_LP_VehMetal")
         box("MirrorR", parent, (cx + sx * 0.55, cy + sy * 0.35, cz + 0.1), (0.08, 0.12, 0.08), "Mat_LP_VehMetal")
 
-    return empty("Seat", parent, seat_loc)
+    # Seat empty = seated eye attach (cushion + 0.55m up). Unity boards FPS camera here.
+    eye = (seat_loc[0], seat_loc[1], seat_loc[2] + 0.55)
+    return empty("Seat", parent, eye)
 
 
 def make_root(name, x_offset):
@@ -379,25 +381,34 @@ def export_fbx(root_name, export_name):
 
     select_hierarchy(root)
     bpy.context.view_layer.objects.active = root
+    selected = [o for o in bpy.context.view_layer.objects if o.select_get()]
 
     for out_dir in (EXPORT_DIR, UNITY_DIR):
         path = os.path.join(out_dir, export_name + ".fbx")
-        bpy.ops.export_scene.fbx(
-            filepath=path,
-            use_selection=True,
-            apply_scale_options="FBX_SCALE_ALL",
-            axis_forward="-Z",
-            axis_up="Y",
-            apply_unit_scale=True,
-            bake_space_transform=True,
-            object_types={"EMPTY", "MESH"},
-            mesh_smooth_type="FACE",
-            use_mesh_modifiers=True,
-            add_leaf_bones=False,
-            path_mode="AUTO",
-            embed_textures=False,
-            batch_mode="OFF",
-        )
+        # Blender MCP / background contexts lack selected_objects; override explicitly.
+        with bpy.context.temp_override(
+            selected_objects=selected,
+            active_object=root,
+            object=root,
+            view_layer=bpy.context.view_layer,
+            scene=bpy.context.scene,
+        ):
+            bpy.ops.export_scene.fbx(
+                filepath=path,
+                use_selection=True,
+                apply_scale_options="FBX_SCALE_ALL",
+                axis_forward="-Z",
+                axis_up="Y",
+                apply_unit_scale=True,
+                bake_space_transform=True,
+                object_types={"EMPTY", "MESH"},
+                mesh_smooth_type="FACE",
+                use_mesh_modifiers=True,
+                add_leaf_bones=False,
+                path_mode="AUTO",
+                embed_textures=False,
+                batch_mode="OFF",
+            )
         print("exported", path)
 
 
