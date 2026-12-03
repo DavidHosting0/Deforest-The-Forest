@@ -631,6 +631,12 @@ namespace DeforestTheForest.TreesAndLogs
                 root.transform.SetPositionAndRotation(new Vector3(x, y, z), worldRot);
                 root.SetActive(true);
                 ApplyInstanceScale(root, inst.widthScale, inst.heightScale);
+                Transform pivotVisual = root.transform.Find("TrunkPivot");
+                if (pivotVisual != null && pivotVisual.childCount > 0)
+                {
+                    SnapVisualFootToGround(pivotVisual.GetChild(0).gameObject);
+                }
+
                 chop = root.GetComponent<ChopableTree>();
                 if (chop != null)
                 {
@@ -715,11 +721,95 @@ namespace DeforestTheForest.TreesAndLogs
             visual.transform.localScale = new Vector3(inst.widthScale, inst.heightScale, inst.widthScale);
             SetLayer(visual, root.layer);
             ApplyWind(visual);
+            SnapVisualFootToGround(visual);
 
             chop = root.AddComponent<ChopableTree>();
             chop.Bind(template, pivot.transform, body, stump, inst.heightScale);
             chop.SetPhysicsEnabled(false);
             return root;
+        }
+
+        /// <summary>
+        /// Shifts the visual so non-outline mesh bounds sit on local y=0 (fixes float from outline hull).
+        /// </summary>
+        public static void SnapVisualFootToGround(GameObject visual)
+        {
+            if (visual == null)
+            {
+                return;
+            }
+
+            bool any = false;
+            Bounds total = new Bounds();
+            MeshFilter[] filters = visual.GetComponentsInChildren<MeshFilter>();
+            for (int i = 0; i < filters.Length; i++)
+            {
+                Transform t = filters[i].transform;
+                bool outline = false;
+                Transform walk = t;
+                while (walk != null)
+                {
+                    if (walk.name.IndexOf("Outline", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        outline = true;
+                        break;
+                    }
+
+                    walk = walk.parent;
+                }
+
+                if (outline)
+                {
+                    continue;
+                }
+
+                Mesh mesh = filters[i].sharedMesh;
+                if (mesh == null)
+                {
+                    continue;
+                }
+
+                Bounds mb = mesh.bounds;
+                Vector3[] corners =
+                {
+                    new Vector3(mb.min.x, mb.min.y, mb.min.z),
+                    new Vector3(mb.min.x, mb.min.y, mb.max.z),
+                    new Vector3(mb.min.x, mb.max.y, mb.min.z),
+                    new Vector3(mb.min.x, mb.max.y, mb.max.z),
+                    new Vector3(mb.max.x, mb.min.y, mb.min.z),
+                    new Vector3(mb.max.x, mb.min.y, mb.max.z),
+                    new Vector3(mb.max.x, mb.max.y, mb.min.z),
+                    new Vector3(mb.max.x, mb.max.y, mb.max.z)
+                };
+                for (int c = 0; c < corners.Length; c++)
+                {
+                    Vector3 world = t.TransformPoint(corners[c]);
+                    if (!any)
+                    {
+                        total = new Bounds(world, Vector3.zero);
+                        any = true;
+                    }
+                    else
+                    {
+                        total.Encapsulate(world);
+                    }
+                }
+            }
+
+            if (!any)
+            {
+                return;
+            }
+
+            // Move so foot sits slightly into the terrain (2cm) relative to the visual's parent (pivot).
+            Transform parent = visual.transform.parent;
+            float footWorldY = total.min.y;
+            float pivotWorldY = parent != null ? parent.position.y : visual.transform.position.y;
+            float delta = pivotWorldY - footWorldY - 0.02f;
+            if (Mathf.Abs(delta) > 0.001f)
+            {
+                visual.transform.position += new Vector3(0f, delta, 0f);
+            }
         }
 
         private ChopableTree ResolveTemplate(GameObject visualPrefab, int prototypeIndex = -1)

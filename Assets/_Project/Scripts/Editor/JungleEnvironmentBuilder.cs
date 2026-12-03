@@ -11,7 +11,7 @@ namespace DeforestTheForest.EditorTools
     internal static class JungleEnvironmentBuilder
     {
         public const string TerrainObjectName = "JungleTerrain";
-        public const string SceneStamp = "JungleBuild_v10_LowPoly";
+        public const string SceneStamp = "JungleBuild_v11_GroundedLowPoly";
         private const string MeshFolder = VerticalSliceBuilder.Root + "/Prefabs/Environment/Meshes";
 
         private const string ArtRoot = VerticalSliceBuilder.Root + "/Art";
@@ -1754,19 +1754,19 @@ namespace DeforestTheForest.EditorTools
                 Debug.Log($"[Deforest] Upright {debugLabel}: lean {beforeDeg:0.0} deg -> {Vector3.Angle(afterDir, Vector3.up):0.0} deg");
             }
 
-            // Step 2: normalize height to 1.0 meter.
-            Bounds bounds = MeasureMeshBounds(visual);
+            // Step 2: normalize height to 1.0 meter (trunk/foliage only — not outline shell).
+            Bounds bounds = MeasureMeshBounds(visual, excludeOutline: true);
             float factor = 1f / Mathf.Max(0.0001f, bounds.size.y);
             visual.transform.localScale = Vector3.Scale(visual.transform.localScale, new Vector3(factor, factor, factor));
 
-            // Step 3: anchor the TRUNK BASE (not the asymmetric canopy center) on (0, -0.025, 0)
-            // so trunks sit squarely on the pivot and roots never float on hillsides.
-            bounds = MeasureMeshBounds(visual);
+            // Step 3: anchor the TRUNK BASE (exclude inverted-hull Outline meshes — they inflate
+            // bounds downward and would lift the real foot into the air).
+            bounds = MeasureMeshBounds(visual, excludeOutline: true);
             Vector3 anchorXZ = TryComputeTrunkAxis(visual, out Vector3 trunkBase, out _)
                 ? trunkBase
                 : bounds.center;
-            visual.transform.position += new Vector3(-anchorXZ.x, -bounds.min.y - 0.025f, -anchorXZ.z);
-            return MeasureMeshBounds(visual);
+            visual.transform.position += new Vector3(-anchorXZ.x, -bounds.min.y - 0.02f, -anchorXZ.z);
+            return MeasureMeshBounds(visual, excludeOutline: true);
         }
 
         private static bool TryComputeTrunkAxis(GameObject visual, out Vector3 baseCenter, out Vector3 trunkDir)
@@ -1774,7 +1774,7 @@ namespace DeforestTheForest.EditorTools
             baseCenter = Vector3.zero;
             trunkDir = Vector3.up;
 
-            Bounds total = MeasureMeshBounds(visual);
+            Bounds total = MeasureMeshBounds(visual, excludeOutline: true);
             float height = total.size.y;
             if (height < 0.001f)
             {
@@ -1881,13 +1881,33 @@ namespace DeforestTheForest.EditorTools
             return bounds;
         }
 
-        private static Bounds MeasureMeshBounds(GameObject root)
+        private static bool IsOutlineObject(Transform t)
+        {
+            while (t != null)
+            {
+                if (t.name.IndexOf("Outline", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    return true;
+                }
+
+                t = t.parent;
+            }
+
+            return false;
+        }
+
+        private static Bounds MeasureMeshBounds(GameObject root, bool excludeOutline = false)
         {
             bool any = false;
             Bounds total = new Bounds(Vector3.zero, Vector3.one);
             MeshFilter[] filters = root.GetComponentsInChildren<MeshFilter>();
             for (int i = 0; i < filters.Length; i++)
             {
+                if (excludeOutline && IsOutlineObject(filters[i].transform))
+                {
+                    continue;
+                }
+
                 Mesh mesh = filters[i].sharedMesh;
                 if (mesh == null)
                 {

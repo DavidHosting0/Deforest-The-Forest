@@ -943,6 +943,8 @@ namespace DeforestTheForest.EditorTools
                 visual.transform.localPosition = Vector3.zero;
                 visual.transform.localRotation = Quaternion.identity;
                 visual.transform.localScale = Vector3.one * height;
+                // Outline hull must not define the foot — snap trunk/foliage bounds to pivot.
+                ForestZoneStreamer.SnapVisualFootToGround(visual);
             }
             else
             {

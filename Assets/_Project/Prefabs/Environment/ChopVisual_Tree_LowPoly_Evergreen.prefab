@@ -42,43 +42,43 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: -8679921383154817045, guid: 5f9382d70e0bbd647a478084fbbe1f71, type: 3}
       propertyPath: m_LocalScale.x
-      value: 0.13043469
+      value: 0.14224958
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 5f9382d70e0bbd647a478084fbbe1f71, type: 3}
       propertyPath: m_LocalScale.y
-      value: 0.13043469
+      value: 0.14224958
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 5f9382d70e0bbd647a478084fbbe1f71, type: 3}
       propertyPath: m_LocalScale.z
-      value: 0.13043469
+      value: 0.14224958
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 5f9382d70e0bbd647a478084fbbe1f71, type: 3}
       propertyPath: m_LocalPosition.x
-      value: -0.0023097694
+      value: 0.001696229
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 5f9382d70e0bbd647a478084fbbe1f71, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 0.29638505
+      value: 0.25719234
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 5f9382d70e0bbd647a478084fbbe1f71, type: 3}
       propertyPath: m_LocalPosition.z
-      value: -0.17353606
+      value: -0.24346368
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 5f9382d70e0bbd647a478084fbbe1f71, type: 3}
       propertyPath: m_LocalRotation.w
-      value: 0.9988234
+      value: 0.9123918
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 5f9382d70e0bbd647a478084fbbe1f71, type: 3}
       propertyPath: m_LocalRotation.x
-      value: -0.0015570676
+      value: 0.40530878
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 5f9382d70e0bbd647a478084fbbe1f71, type: 3}
       propertyPath: m_LocalRotation.y
-      value: -0.0019098463
+      value: -0.020534039
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 5f9382d70e0bbd647a478084fbbe1f71, type: 3}
       propertyPath: m_LocalRotation.z
-      value: -0.048432846
+      value: 0.0533329
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 5f9382d70e0bbd647a478084fbbe1f71, type: 3}
       propertyPath: m_LocalEulerAnglesHint.x
