@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.IO;
 using TMPro;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -59,9 +60,9 @@ namespace DeforestTheForest.EditorTools
                 return;
             }
 
-            if (TMP_Settings.defaultFontAsset == null)
+            if (!EnsureTmpEssentials())
             {
-                Debug.LogError("[Deforest] TextMeshPro Essential Resources are missing. Import them (Window > TextMeshPro > Import TMP Essential Resources) and run Build Vertical Slice again.");
+                Debug.LogError("[Deforest] TextMeshPro Essential Resources are missing and could not be auto-imported. Run Window > TextMeshPro > Import TMP Essential Resources, then Build Vertical Slice again.");
                 return;
             }
 
@@ -2505,9 +2506,135 @@ namespace DeforestTheForest.EditorTools
             rect.offsetMax = new Vector2(-right, -top);
         }
 
+        /// <summary>
+        /// Ensures LiberationSans SDF + TMP Settings exist under Assets/TextMesh Pro.
+        /// Auto-imports the ugui package's TMP Essential Resources.unitypackage when missing.
+        /// Also reassigns any null TMP fonts in VerticalSlice.unity when that scene is present.
+        /// </summary>
+        internal static bool EnsureTmpEssentials()
+        {
+            const string settingsPath = "Assets/TextMesh Pro/Resources/TMP Settings.asset";
+            const string fontPath = "Assets/TextMesh Pro/Resources/Fonts & Materials/LiberationSans SDF.asset";
+            if (AssetDatabase.LoadAssetAtPath<TMP_Settings>(settingsPath) == null
+                || AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(fontPath) == null
+                || TMP_Settings.defaultFontAsset == null)
+            {
+                string packageRoot = null;
+                foreach (var package in UnityEditor.PackageManager.PackageInfo.GetAllRegisteredPackages())
+                {
+                    if (package.name == "com.unity.ugui" || package.name == "com.unity.textmeshpro")
+                    {
+                        string candidate = Path.Combine(package.resolvedPath, "Package Resources", "TMP Essential Resources.unitypackage");
+                        if (File.Exists(candidate))
+                        {
+                            packageRoot = candidate;
+                            break;
+                        }
+                    }
+                }
+
+                if (string.IsNullOrEmpty(packageRoot))
+                {
+                    // Essentials may already be committed under Assets/TextMesh Pro without needing re-import.
+                    if (AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(fontPath) == null)
+                    {
+                        Debug.LogError("[Deforest] Could not locate TMP Essential Resources.unitypackage in PackageCache.");
+                        return false;
+                    }
+                }
+                else
+                {
+                    Debug.Log($"[Deforest] Importing TMP Essential Resources from {packageRoot}");
+                    AssetDatabase.ImportPackage(packageRoot, false);
+                    AssetDatabase.Refresh();
+                }
+
+                TMP_FontAsset font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(fontPath);
+                if (font != null && TMP_Settings.instance != null && TMP_Settings.defaultFontAsset == null)
+                {
+                    SerializedObject so = new SerializedObject(TMP_Settings.instance);
+                    SerializedProperty prop = so.FindProperty("m_defaultFontAsset");
+                    if (prop != null)
+                    {
+                        prop.objectReferenceValue = font;
+                        so.ApplyModifiedPropertiesWithoutUndo();
+                        EditorUtility.SetDirty(TMP_Settings.instance);
+                        AssetDatabase.SaveAssets();
+                    }
+                }
+            }
+
+            bool ok = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(fontPath) != null
+                      && TMP_Settings.defaultFontAsset != null;
+            if (ok)
+            {
+                RepairNullTmpFontsInVerticalSlice();
+            }
+
+            return ok;
+        }
+
+        /// <summary>
+        /// Reassigns null m_fontAsset on TMP labels in VerticalSlice to LiberationSans SDF.
+        /// Playtest fields that were null: Industry card "Machine"×2, "Buy", "Owned 0", blank desc, "$0".
+        /// GUID-referenced HUD captions (BALANCE, MoneyText, STAMINA, etc.) resolve once essentials exist.
+        /// </summary>
+        internal static int RepairNullTmpFontsInVerticalSlice()
+        {
+            if (!File.Exists(ScenePath))
+            {
+                return 0;
+            }
+
+            TMP_FontAsset font = TMP_Settings.defaultFontAsset
+                ?? AssetDatabase.LoadAssetAtPath<TMP_FontAsset>("Assets/TextMesh Pro/Resources/Fonts & Materials/LiberationSans SDF.asset");
+            if (font == null)
+            {
+                return 0;
+            }
+
+            Scene scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Additive);
+            int fixedCount = 0;
+            TMP_Text[] labels = UnityEngine.Object.FindObjectsByType<TMP_Text>(FindObjectsInactive.Include);
+            for (int i = 0; i < labels.Length; i++)
+            {
+                if (labels[i] == null || labels[i].font != null)
+                {
+                    continue;
+                }
+
+                if (labels[i].gameObject.scene.path != ScenePath)
+                {
+                    continue;
+                }
+
+                labels[i].font = font;
+                EditorUtility.SetDirty(labels[i]);
+                fixedCount++;
+            }
+
+            if (fixedCount > 0)
+            {
+                EditorSceneManager.SaveScene(scene);
+                Debug.Log($"[Deforest] Reassigned LiberationSans SDF on {fixedCount} null TMP font(s) in VerticalSlice.");
+            }
+
+            if (scene.isLoaded && SceneManager.sceneCount > 1)
+            {
+                EditorSceneManager.CloseScene(scene, true);
+            }
+
+            return fixedCount;
+        }
+
         private static TextMeshProUGUI Label(string name, Transform parent, string text, float size, TextAlignmentOptions alignment, Color? color = null)
         {
             TextMeshProUGUI label = MakeRect(name, parent).gameObject.AddComponent<TextMeshProUGUI>();
+            if (TMP_Settings.defaultFontAsset != null)
+            {
+                label.font = TMP_Settings.defaultFontAsset;
+            }
+
             label.text = text;
             label.fontSize = size;
             label.alignment = alignment;
