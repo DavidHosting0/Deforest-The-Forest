@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.IO;
 using TMPro;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -66,9 +67,9 @@ namespace DeforestTheForest.EditorTools
                 return;
             }
 
-            if (TMP_Settings.defaultFontAsset == null)
+            if (!EnsureTmpEssentials())
             {
-                Debug.LogError("[Deforest] TextMeshPro Essential Resources are missing. Import them (Window > TextMeshPro > Import TMP Essential Resources) and run Build Vertical Slice again.");
+                Debug.LogError("[Deforest] TextMeshPro Essential Resources are missing and could not be auto-imported. Run Window > TextMeshPro > Import TMP Essential Resources, then Build Vertical Slice again.");
                 return;
             }
 
@@ -2877,9 +2878,76 @@ namespace DeforestTheForest.EditorTools
             rect.offsetMax = new Vector2(-right, -top);
         }
 
+        /// <summary>
+        /// Ensures LiberationSans SDF + TMP Settings exist under Assets/TextMesh Pro.
+        /// Auto-imports the ugui package's TMP Essential Resources.unitypackage when missing.
+        /// </summary>
+        internal static bool EnsureTmpEssentials()
+        {
+            const string settingsPath = "Assets/TextMesh Pro/Resources/TMP Settings.asset";
+            const string fontPath = "Assets/TextMesh Pro/Resources/Fonts & Materials/LiberationSans SDF.asset";
+            if (AssetDatabase.LoadAssetAtPath<TMP_Settings>(settingsPath) != null
+                && AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(fontPath) != null
+                && TMP_Settings.defaultFontAsset != null)
+            {
+                return true;
+            }
+
+            string packageRoot = null;
+            foreach (var package in UnityEditor.PackageManager.PackageInfo.GetAllRegisteredPackages())
+            {
+                if (package.name == "com.unity.ugui" || package.name == "com.unity.textmeshpro")
+                {
+                    string candidate = Path.Combine(package.resolvedPath, "Package Resources", "TMP Essential Resources.unitypackage");
+                    if (File.Exists(candidate))
+                    {
+                        packageRoot = candidate;
+                        break;
+                    }
+                }
+            }
+
+            if (string.IsNullOrEmpty(packageRoot))
+            {
+                Debug.LogError("[Deforest] Could not locate TMP Essential Resources.unitypackage in PackageCache.");
+                return false;
+            }
+
+            Debug.Log($"[Deforest] Importing TMP Essential Resources from {packageRoot}");
+            AssetDatabase.ImportPackage(packageRoot, false);
+            AssetDatabase.Refresh();
+
+            TMP_FontAsset font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(fontPath);
+            if (font != null && TMP_Settings.instance != null && TMP_Settings.defaultFontAsset == null)
+            {
+                // Older imports sometimes leave default unset until Settings is opened.
+                SerializedObject so = new SerializedObject(TMP_Settings.instance);
+                SerializedProperty prop = so.FindProperty("m_defaultFontAsset");
+                if (prop != null)
+                {
+                    prop.objectReferenceValue = font;
+                    so.ApplyModifiedPropertiesWithoutUndo();
+                    EditorUtility.SetDirty(TMP_Settings.instance);
+                    AssetDatabase.SaveAssets();
+                }
+            }
+
+            bool ok = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(fontPath) != null
+                      && TMP_Settings.defaultFontAsset != null;
+            Debug.Log(ok
+                ? "[Deforest] TMP Essential Resources ready (LiberationSans SDF)."
+                : "[Deforest] TMP Essential Resources import finished but default font is still null.");
+            return ok;
+        }
+
         private static TextMeshProUGUI Label(string name, Transform parent, string text, float size, TextAlignmentOptions alignment, Color? color = null)
         {
             TextMeshProUGUI label = MakeRect(name, parent).gameObject.AddComponent<TextMeshProUGUI>();
+            if (TMP_Settings.defaultFontAsset != null)
+            {
+                label.font = TMP_Settings.defaultFontAsset;
+            }
+
             label.text = text;
             label.fontSize = size;
             label.alignment = alignment;

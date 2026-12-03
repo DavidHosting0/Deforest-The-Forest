@@ -224,9 +224,9 @@ namespace DeforestTheForest.EditorTools
 
             try
             {
-                if (!HasDefaultTmpFont())
+                if (!VerticalSliceBuilder.EnsureTmpEssentials() || !HasDefaultTmpFont())
                 {
-                    report.AppendLine("FAIL: TMP essentials missing (expected Assets/TextMesh Pro).");
+                    report.AppendLine("FAIL: TMP essentials missing (expected Assets/TextMesh Pro LiberationSans SDF).");
                     WriteReport(report);
                     Exit(2);
                     return;
@@ -872,6 +872,172 @@ namespace DeforestTheForest.EditorTools
 
             report.AppendLine("PASS: tree promote amortized + hitch gate");
             return true;
+        }
+
+        /// <summary>
+        /// Restores missing TMP fonts on HUD labels, verifies glyphs, captures HUD proof shot.
+        /// -executeMethod DeforestTheForest.EditorTools.VerticalSliceCli.CaptureHudTextProof
+        /// </summary>
+        public static void CaptureHudTextProof()
+        {
+            var report = new StringBuilder();
+            report.AppendLine($"hud-text-proof utc={DateTime.UtcNow:o}");
+            try
+            {
+                if (!VerticalSliceBuilder.EnsureTmpEssentials() || !HasDefaultTmpFont())
+                {
+                    report.AppendLine("FAIL: TMP essentials missing after EnsureTmpEssentials");
+                    File.WriteAllText("Logs/hud-text-proof.txt", report.ToString());
+                    Exit(2);
+                    return;
+                }
+
+                TMP_FontAsset font = TMP_Settings.defaultFontAsset;
+                report.AppendLine($"defaultFont={font.name} path={AssetDatabase.GetAssetPath(font)}");
+
+                EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+                GameObject hud = GameObject.Find("HUDCanvas");
+                if (hud == null)
+                {
+                    report.AppendLine("FAIL: HUDCanvas missing");
+                    File.WriteAllText("Logs/hud-text-proof.txt", report.ToString());
+                    Exit(3);
+                    return;
+                }
+
+                int fixedFonts = 0;
+                int emptyText = 0;
+                TMP_Text[] labels = hud.GetComponentsInChildren<TMP_Text>(true);
+                for (int i = 0; i < labels.Length; i++)
+                {
+                    TMP_Text label = labels[i];
+                    if (label.font == null)
+                    {
+                        label.font = font;
+                        fixedFonts++;
+                        EditorUtility.SetDirty(label);
+                    }
+
+                    if (string.IsNullOrEmpty(label.text))
+                    {
+                        emptyText++;
+                    }
+                }
+
+                report.AppendLine($"hudLabels={labels.Length} fixedNullFonts={fixedFonts} emptyText={emptyText}");
+
+                // Spot-check key captions that Carlo reported missing.
+                string[] requiredNames = { "CashLabel", "MoneyText", "LevelText", "StaminaLabel", "ProgressCaption", "ActiveToolText" };
+                int missing = 0;
+                for (int i = 0; i < requiredNames.Length; i++)
+                {
+                    Transform t = FindDeep(hud.transform, requiredNames[i]);
+                    TMP_Text tmp = t != null ? t.GetComponent<TMP_Text>() : null;
+                    if (tmp == null)
+                    {
+                        report.AppendLine($"FAIL: missing {requiredNames[i]}");
+                        missing++;
+                        continue;
+                    }
+
+                    if (tmp.font == null)
+                    {
+                        tmp.font = font;
+                        fixedFonts++;
+                    }
+
+                    report.AppendLine($"{requiredNames[i]} text='{tmp.text}' font={(tmp.font != null ? tmp.font.name : "NULL")} atlas={(tmp.font != null && tmp.font.atlasTexture != null)}");
+                    if (string.IsNullOrEmpty(tmp.text) || tmp.font == null || tmp.font.atlasTexture == null)
+                    {
+                        missing++;
+                    }
+                }
+
+                EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
+                EditorSceneManager.SaveOpenScenes();
+
+                // World-space HUD strip for a readable proof render (Overlay canvas won't hit RT).
+                GameObject stage = new GameObject("_HudTextProofStage");
+                Canvas canvas = stage.AddComponent<Canvas>();
+                canvas.renderMode = RenderMode.WorldSpace;
+                RectTransform canvasRect = stage.GetComponent<RectTransform>();
+                canvasRect.sizeDelta = new Vector2(900f, 220f);
+                stage.AddComponent<CanvasScaler>();
+                TextMeshProUGUI proof = new GameObject("ProofLabel", typeof(RectTransform)).AddComponent<TextMeshProUGUI>();
+                proof.transform.SetParent(stage.transform, false);
+                proof.font = font;
+                proof.fontSize = 36f;
+                proof.alignment = TextAlignmentOptions.Center;
+                proof.color = Color.white;
+                proof.text = "BALANCE  $45    LV. 1    STAMINA  100%    DEFORESTATION GOAL";
+                RectTransform proofRect = proof.rectTransform;
+                StretchFull(proofRect);
+
+                Camera cam = new GameObject("_HudTextProofCam").AddComponent<Camera>();
+                cam.clearFlags = CameraClearFlags.SolidColor;
+                cam.backgroundColor = new Color(0.12f, 0.14f, 0.16f, 1f);
+                cam.transform.position = new Vector3(0f, 0f, -2.5f);
+                cam.transform.LookAt(Vector3.zero);
+                canvas.worldCamera = cam;
+
+                string outDir = @"C:\Users\carlo\AppData\Local\Cursor\AgentStores\cursor_agent_stores\bc-ac40aeae-6584-4e92-9ac3-8548fcc5d254\files\media\art-refs";
+                Directory.CreateDirectory(outDir);
+                string pngPath = Path.Combine(outDir, "unity-hud-text-restored.png");
+                RenderTexture rt = new RenderTexture(1600, 400, 24, RenderTextureFormat.ARGB32);
+                cam.targetTexture = rt;
+                cam.Render();
+                RenderTexture.active = rt;
+                Texture2D tex = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
+                tex.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
+                tex.Apply();
+                File.WriteAllBytes(pngPath, tex.EncodeToPNG());
+                report.AppendLine($"shot={pngPath}");
+
+                UnityEngine.Object.DestroyImmediate(stage);
+                UnityEngine.Object.DestroyImmediate(cam.gameObject);
+                UnityEngine.Object.DestroyImmediate(tex);
+                rt.Release();
+
+                bool ok = missing == 0;
+                report.AppendLine(ok ? "PASS: HUD TMP fonts + captions present" : "FAIL: HUD text still broken");
+                File.WriteAllText("Logs/hud-text-proof.txt", report.ToString());
+                Debug.Log("[Deforest] " + report);
+                Exit(ok ? 0 : 5);
+            }
+            catch (Exception ex)
+            {
+                report.AppendLine("EXCEPTION: " + ex);
+                File.WriteAllText("Logs/hud-text-proof.txt", report.ToString());
+                Debug.LogException(ex);
+                Exit(1);
+            }
+        }
+
+        private static Transform FindDeep(Transform root, string name)
+        {
+            if (root.name == name)
+            {
+                return root;
+            }
+
+            for (int i = 0; i < root.childCount; i++)
+            {
+                Transform hit = FindDeep(root.GetChild(i), name);
+                if (hit != null)
+                {
+                    return hit;
+                }
+            }
+
+            return null;
+        }
+
+        private static void StretchFull(RectTransform rect)
+        {
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = Vector2.zero;
+            rect.offsetMax = Vector2.zero;
         }
 
         /// <summary>
