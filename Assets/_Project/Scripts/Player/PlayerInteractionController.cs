@@ -52,6 +52,15 @@ namespace DeforestTheForest.Player
         {
             ClearTargets();
 
+            // While boarded, keep the driven vehicle as the primary interactable (exit / cargo).
+            VehicleAgent driver = VehicleAgent.ActiveDriver;
+            if (driver != null && driver.IsBoarded)
+            {
+                CurrentVehicle = driver;
+                CurrentInteractable = driver;
+                return;
+            }
+
             if (cameraTransform == null)
             {
                 return;

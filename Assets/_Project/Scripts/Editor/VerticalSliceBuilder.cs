@@ -100,12 +100,13 @@ namespace DeforestTheForest.EditorTools
             GameObject ironAxeModel = GetPrefab("Tools/VM_IronAxe", BuildIronAxeModel);
             GameObject spudModel = GetPrefab("Tools/VM_DebarkingSpud", BuildSpudModel);
             GameObject handCartPrefab = GetPrefab("Machines/VehicleAgent_HandCart", BuildHandCartPrefab);
+            BuildAndAssignGarageVehiclePrefabs();
             SetRefIfNull(_axe, "viewModelPrefab", axeModel);
             SetRefIfNull(_ironAxe, "viewModelPrefab", ironAxeModel);
             SetRefIfNull(_spud, "viewModelPrefab", spudModel);
             if (_handCart != null)
             {
-                SetRefIfNull(_handCart, "vehiclePrefab", handCartPrefab);
+                Apply(_handCart, so => Set(so, "vehiclePrefab", handCartPrefab));
             }
 
             GameObject logPrefab = GetPrefab("TreesAndLogs/Log", BuildLog);
@@ -428,8 +429,8 @@ namespace DeforestTheForest.EditorTools
 
                 string file = "ShopOffer_" + seed.DisplayName.Replace(' ', '_');
                 string blurb = seed.Role == VehicleRole.TreeFell
-                    ? "Tree-fell vehicle. Spawns near the garage bay."
-                    : "Transport vehicle. Spawns near the garage bay.";
+                    ? "Tree-fell: board, drive, auto-chop nearby stands. Spawns at the garage bay."
+                    : "Transport: board, drive, haul logs. Spawns at the garage bay.";
                 GarageOffers.Add(MakeShopOffer(
                     file,
                     seed.VehicleId,
@@ -441,6 +442,74 @@ namespace DeforestTheForest.EditorTools
                     null,
                     vehicle));
             }
+        }
+
+        private static void BuildAndAssignGarageVehiclePrefabs()
+        {
+            for (int i = 0; i < GameDataCatalog.Vehicles.Length; i++)
+            {
+                GameDataCatalog.VehicleSeed seed = GameDataCatalog.Vehicles[i];
+                if (!CatalogVehicles.TryGetValue(seed.VehicleId, out VehicleDefinition vehicle) || vehicle == null)
+                {
+                    continue;
+                }
+
+                if (seed.VehicleId == "hand_cart")
+                {
+                    continue;
+                }
+
+                string prefabName = "VehicleAgent_" + seed.DisplayName.Replace(' ', '_').Replace('-', '_');
+                // Always refresh silhouette so builder re-runs pick up design/ops changes.
+                GameObject prefab = SavePrefab("Machines/" + prefabName, () => BuildCatalogVehiclePrefab(seed));
+                Apply(vehicle, so => Set(so, "vehiclePrefab", prefab));
+            }
+        }
+
+        private static GameObject BuildCatalogVehiclePrefab(GameDataCatalog.VehicleSeed seed)
+        {
+            string prefabName = "VehicleAgent_" + seed.DisplayName.Replace(' ', '_').Replace('-', '_');
+            GameObject root = new GameObject(prefabName);
+            VehicleVisualFactory.BuildInto(root, seed.VehicleId);
+
+            BoxCollider hit = root.AddComponent<BoxCollider>();
+            hit.center = new Vector3(0f, 0.7f, 0f);
+            hit.size = new Vector3(1.8f, 1.4f, 3.2f);
+
+            BoxCollider dump = root.AddComponent<BoxCollider>();
+            dump.isTrigger = true;
+            dump.center = new Vector3(0f, 0.5f, 0f);
+            dump.size = new Vector3(2.0f, 1.2f, 3.4f);
+
+            Rigidbody body = root.AddComponent<Rigidbody>();
+            body.isKinematic = true;
+            body.useGravity = false;
+
+            Transform cargo = root.transform.Find("CargoAnchor");
+            Transform seat = root.transform.Find("Seat");
+
+            VehicleAgent agent = root.AddComponent<VehicleAgent>();
+            if (CatalogVehicles.TryGetValue(seed.VehicleId, out VehicleDefinition def) && def != null)
+            {
+                Apply(agent, so =>
+                {
+                    Set(so, "definition", def);
+                    if (cargo != null)
+                    {
+                        Set(so, "cargoAnchor", cargo);
+                    }
+
+                    if (seat != null)
+                    {
+                        Set(so, "seatPoint", seat);
+                    }
+
+                    Set(so, "audioChannel", _channel);
+                });
+            }
+
+            SetLayer(root, _layerInteractable);
+            return root;
         }
 
         private static ShopOfferDefinition MakeShopOffer(
@@ -503,6 +572,8 @@ namespace DeforestTheForest.EditorTools
             {
                 GameDataCatalog.VehicleSeed seed = GameDataCatalog.Vehicles[i];
                 string file = "VehicleDef_" + seed.DisplayName.Replace(' ', '_');
+                bool driveable = seed.Driveable && seed.VehicleId != "hand_cart";
+                bool playerDriven = seed.VehicleId == "hand_cart" || driveable;
                 VehicleDefinition vehicle = GetAsset<VehicleDefinition>("Data/Vehicles/" + file, so =>
                 {
                     Set(so, "vehicleId", seed.VehicleId);
@@ -515,16 +586,30 @@ namespace DeforestTheForest.EditorTools
                     Set(so, "unloadDurationSeconds", seed.UnloadDurationSeconds);
                     Set(so, "cargoCapacity", seed.CargoCapacity);
                     Set(so, "moveSpeed", seed.MoveSpeed);
-                    Set(so, "playerDriven", seed.VehicleId == "hand_cart");
+                    Set(so, "playerDriven", playerDriven);
+                    Set(so, "driveable", driveable);
+                    Set(so, "fellPower", seed.FellPower);
+                    Set(so, "fellRadius", seed.FellRadius);
+                    Set(so, "fellIntervalSeconds", seed.FellIntervalSeconds);
+                    Set(so, "fellTargetsPerPulse", seed.FellTargetsPerPulse);
+                    Set(so, "fellToolTier", seed.FellToolTier);
                 });
 
-                // Keep role / pricing fresh when the builder re-runs.
+                // Keep role / pricing / ops fields fresh when the builder re-runs.
                 Apply(vehicle, so =>
                 {
                     Set(so, "role", (int)seed.Role);
                     Set(so, "basePurchaseCost", seed.BasePurchaseCost);
                     Set(so, "description", seed.Description);
-                    Set(so, "playerDriven", seed.VehicleId == "hand_cart");
+                    Set(so, "cargoCapacity", seed.CargoCapacity);
+                    Set(so, "moveSpeed", seed.MoveSpeed);
+                    Set(so, "playerDriven", playerDriven);
+                    Set(so, "driveable", driveable);
+                    Set(so, "fellPower", seed.FellPower);
+                    Set(so, "fellRadius", seed.FellRadius);
+                    Set(so, "fellIntervalSeconds", seed.FellIntervalSeconds);
+                    Set(so, "fellTargetsPerPulse", seed.FellTargetsPerPulse);
+                    Set(so, "fellToolTier", seed.FellToolTier);
                 });
                 CatalogVehicles[seed.VehicleId] = vehicle;
             }

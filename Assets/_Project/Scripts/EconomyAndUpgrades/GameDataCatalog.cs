@@ -62,6 +62,12 @@ namespace DeforestTheForest.EconomyAndUpgrades
             public readonly float MoveSpeed;
             public readonly VehicleRole Role;
             public readonly bool SoldInGarage;
+            public readonly bool Driveable;
+            public readonly float FellPower;
+            public readonly float FellRadius;
+            public readonly float FellIntervalSeconds;
+            public readonly int FellTargetsPerPulse;
+            public readonly int FellToolTier;
 
             public VehicleSeed(
                 string vehicleId,
@@ -73,7 +79,13 @@ namespace DeforestTheForest.EconomyAndUpgrades
                 int cargoCapacity,
                 float moveSpeed,
                 VehicleRole role = VehicleRole.Transport,
-                bool soldInGarage = true)
+                bool soldInGarage = true,
+                bool driveable = false,
+                float fellPower = 0f,
+                float fellRadius = 5f,
+                float fellIntervalSeconds = 0.55f,
+                int fellTargetsPerPulse = 1,
+                int fellToolTier = 1)
             {
                 VehicleId = vehicleId;
                 DisplayName = displayName;
@@ -85,6 +97,12 @@ namespace DeforestTheForest.EconomyAndUpgrades
                 MoveSpeed = moveSpeed;
                 Role = role;
                 SoldInGarage = soldInGarage;
+                Driveable = driveable;
+                FellPower = fellPower;
+                FellRadius = fellRadius;
+                FellIntervalSeconds = fellIntervalSeconds;
+                FellTargetsPerPulse = fellTargetsPerPulse;
+                FellToolTier = fellToolTier;
             }
         }
 
@@ -167,19 +185,19 @@ namespace DeforestTheForest.EconomyAndUpgrades
         /// </summary>
         public static readonly VehicleSeed[] Vehicles =
         {
-            // Camp shop starter transport (not sold in garage).
-            new VehicleSeed("hand_cart", "Hand Cart", "Push cart for hauling a couple of logs from the clearing.", 50d, 4f, 1f, 2, 3.5f, VehicleRole.Transport, soldInGarage: false),
+            // Camp shop starter transport (not sold in garage) — tow hitch, not seated drive.
+            new VehicleSeed("hand_cart", "Hand Cart", "Push cart for hauling a couple of logs from the clearing.", 50d, 4f, 1f, 2, 3.5f, VehicleRole.Transport, soldInGarage: false, driveable: false),
 
-            // Garage — transport
-            new VehicleSeed("pickup_truck", "Pickup Truck", "Light hauler for early depot runs.", 100d, 6f, 1.5f, 4, 7f, VehicleRole.Transport),
-            new VehicleSeed("flatbed_hauler", "Flatbed Hauler", "Open bed for stacking longer stems.", 450d, 7f, 2f, 8, 6.5f, VehicleRole.Transport),
-            new VehicleSeed("heavy_logging_truck", "Heavy Logging Truck", "High-capacity trunk hauler.", 2000d, 10f, 2.5f, 16, 5.5f, VehicleRole.Transport),
+            // Garage — transport (board + drive + haul)
+            new VehicleSeed("pickup_truck", "Pickup Truck", "Light hauler for early depot runs.", 100d, 6f, 1.5f, 4, 7f, VehicleRole.Transport, driveable: true),
+            new VehicleSeed("flatbed_hauler", "Flatbed Hauler", "Open bed for stacking longer stems.", 450d, 7f, 2f, 8, 6.5f, VehicleRole.Transport, driveable: true),
+            new VehicleSeed("heavy_logging_truck", "Heavy Logging Truck", "High-capacity trunk hauler.", 2000d, 10f, 2.5f, 16, 5.5f, VehicleRole.Transport, driveable: true),
 
-            // Garage — tree-fell
-            new VehicleSeed("chainsaw_skidder", "Chainsaw Skidder", "Fells nearby stands then skids logs home.", 350d, 7f, 1.8f, 4, 6.5f, VehicleRole.TreeFell),
-            new VehicleSeed("forest_harvester", "Forest Harvester", "Chops and loads mid-tier stands.", 500d, 8f, 2f, 8, 6f, VehicleRole.TreeFell),
-            new VehicleSeed("feller_buncher", "Feller Buncher", "Multi-tree fell and bunch for bigger clears.", 3500d, 9f, 2.2f, 12, 5.5f, VehicleRole.TreeFell),
-            new VehicleSeed("mega_saw_crawler", "Mega Saw-Crawler", "End-game crawler with onboard saws.", 10000d, 12f, 3f, 32, 4.5f, VehicleRole.TreeFell)
+            // Garage — tree-fell (board + drive + auto chop; power scales with price tier)
+            new VehicleSeed("chainsaw_skidder", "Chainsaw Skidder", "Fells nearby stands then skids logs home.", 350d, 7f, 1.8f, 4, 6.5f, VehicleRole.TreeFell, driveable: true, fellPower: 28f, fellRadius: 5f, fellIntervalSeconds: 0.55f, fellTargetsPerPulse: 1, fellToolTier: 1),
+            new VehicleSeed("forest_harvester", "Forest Harvester", "Chops and loads mid-tier stands.", 500d, 8f, 2f, 8, 6f, VehicleRole.TreeFell, driveable: true, fellPower: 42f, fellRadius: 6f, fellIntervalSeconds: 0.48f, fellTargetsPerPulse: 1, fellToolTier: 2),
+            new VehicleSeed("feller_buncher", "Feller Buncher", "Multi-tree fell and bunch for bigger clears.", 3500d, 9f, 2.2f, 12, 5.5f, VehicleRole.TreeFell, driveable: true, fellPower: 85f, fellRadius: 7.5f, fellIntervalSeconds: 0.4f, fellTargetsPerPulse: 3, fellToolTier: 3),
+            new VehicleSeed("mega_saw_crawler", "Mega Saw-Crawler", "End-game crawler with onboard saws.", 10000d, 12f, 3f, 32, 4.5f, VehicleRole.TreeFell, driveable: true, fellPower: 160f, fellRadius: 10f, fellIntervalSeconds: 0.32f, fellTargetsPerPulse: 5, fellToolTier: 4)
         };
 
         /// <summary>

@@ -53,8 +53,10 @@ namespace DeforestTheForest.Player
         private float _shakeTimer;
         private float _shakeIntensity;
         private float _externalSpeedMultiplier = 1f;
+        private bool _motorSuppressed;
 
         public bool IsInputLocked => _isInputLocked;
+        public bool IsMotorSuppressed => _motorSuppressed;
         public bool IsMoving => _isMoving;
         public bool IsSprinting => _isSprinting;
         public float CurrentStamina => _currentStamina;
@@ -68,6 +70,32 @@ namespace DeforestTheForest.Player
         public void SetExternalSpeedMultiplier(float multiplier)
         {
             _externalSpeedMultiplier = Mathf.Clamp(multiplier, 0.35f, 1.5f);
+        }
+
+        /// <summary>
+        /// Suppresses walk/sprint/jump while keeping mouse look (boarded vehicles).
+        /// Also toggles the CharacterController so parenting onto a seat is safe.
+        /// </summary>
+        public void SetMotorSuppressed(bool suppressed)
+        {
+            _motorSuppressed = suppressed;
+            if (_controller == null)
+            {
+                _controller = GetComponent<CharacterController>();
+            }
+
+            if (_controller != null)
+            {
+                _controller.enabled = !suppressed;
+            }
+
+            if (suppressed)
+            {
+                _isMoving = false;
+                _isSprinting = false;
+                _planarVelocity = Vector3.zero;
+                _verticalVelocity = 0f;
+            }
         }
 
         private void Awake()
@@ -100,7 +128,17 @@ namespace DeforestTheForest.Player
             }
 
             HandleMouseLook();
-            HandleMovement();
+            if (!_motorSuppressed)
+            {
+                HandleMovement();
+            }
+            else
+            {
+                _isMoving = false;
+                _isSprinting = false;
+                _planarVelocity = Vector3.zero;
+            }
+
             UpdateStaminaRegen();
         }
 

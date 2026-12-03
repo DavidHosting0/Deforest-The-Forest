@@ -66,7 +66,7 @@ namespace DeforestTheForest.Tools
                 _cooldownTimer -= Time.deltaTime;
             }
 
-            if (playerController != null && playerController.IsInputLocked)
+            if (playerController != null && (playerController.IsInputLocked || playerController.IsMotorSuppressed))
             {
                 return;
             }
