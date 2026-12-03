@@ -1,5 +1,6 @@
 using UnityEngine;
 using DeforestTheForest.Core;
+using DeforestTheForest.TreesAndLogs;
 
 namespace DeforestTheForest.Player
 {
@@ -23,6 +24,14 @@ namespace DeforestTheForest.Player
         public IChoppable CurrentChoppable { get; private set; }
         public IDebarkable CurrentDebarkable { get; private set; }
         public bool HasAnyTarget => CurrentInteractable != null || CurrentChoppable != null || CurrentDebarkable != null;
+
+        private void Awake()
+        {
+            if (interactRange < 16f)
+            {
+                interactRange = 16f;
+            }
+        }
 
         private void Update()
         {
@@ -48,27 +57,36 @@ namespace DeforestTheForest.Player
             Vector3 aim = cameraTransform.forward;
             Vector3 origin = cameraTransform.position;
             Ray ray = new Ray(origin, aim);
-            if (!Physics.Raycast(ray, out RaycastHit hit, interactRange, interactionLayerMask, QueryTriggerInteraction.Ignore))
+            float range = Mathf.Max(interactRange, 16f);
+            bool hitSomething = Physics.Raycast(ray, out RaycastHit hit, range, interactionLayerMask, QueryTriggerInteraction.Collide);
+            if (hitSomething)
             {
-                return;
+                IInteractable interactable = hit.collider.GetComponentInParent<IInteractable>();
+                if (interactable != null && interactable.CanInteract(gameObject))
+                {
+                    CurrentInteractable = interactable;
+                }
+
+                IChoppable choppable = hit.collider.GetComponentInParent<IChoppable>();
+                if (choppable != null && choppable.CanBeChopped)
+                {
+                    CurrentChoppable = choppable;
+                }
+
+                IDebarkable debarkable = hit.collider.GetComponentInParent<IDebarkable>();
+                if (debarkable != null && debarkable.CanBeDebarked)
+                {
+                    CurrentDebarkable = debarkable;
+                }
             }
 
-            IInteractable interactable = hit.collider.GetComponentInParent<IInteractable>();
-            if (interactable != null && interactable.CanInteract(gameObject))
+            if (CurrentChoppable == null && TreeSwingAim.TryFind(ray, range, out ChopableTree tree, out float treeDistance))
             {
-                CurrentInteractable = interactable;
-            }
-
-            IChoppable choppable = hit.collider.GetComponentInParent<IChoppable>();
-            if (choppable != null && choppable.CanBeChopped)
-            {
-                CurrentChoppable = choppable;
-            }
-
-            IDebarkable debarkable = hit.collider.GetComponentInParent<IDebarkable>();
-            if (debarkable != null && debarkable.CanBeDebarked)
-            {
-                CurrentDebarkable = debarkable;
+                bool blocked = hitSomething && hit.distance + 0.15f < treeDistance;
+                if (!blocked)
+                {
+                    CurrentChoppable = tree;
+                }
             }
         }
 

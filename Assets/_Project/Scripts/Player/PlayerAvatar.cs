@@ -52,8 +52,8 @@ namespace DeforestTheForest.Player
             }
 
             Vector3 target = _tool != null
-                ? _tool.position
-                : _player.TransformPoint(new Vector3(0.34f, 1.28f, 0.62f));
+                ? _tool.TransformPoint(new Vector3(0f, -0.08f, -0.05f))
+                : _player.TransformPoint(new Vector3(0.24f, 1.45f, 0.48f));
             Vector3 pole = _player.TransformPoint(new Vector3(0.55f, 1.15f, -0.05f));
             for (int i = 0; i < 8; i++)
             {
@@ -92,35 +92,33 @@ namespace DeforestTheForest.Player
 
         private void PlaceToolInHand()
         {
-            if (_armed || _hand == null || _foreArm == null || _player == null)
+            if (_armed || _player == null)
             {
                 return;
             }
 
             FirstPersonToolRig rig = _player.GetComponentInChildren<FirstPersonToolRig>(true);
-            if (rig == null)
-            {
-                return;
-            }
-
-            Vector3 grip = _hand.position - _foreArm.position;
-            if (grip.sqrMagnitude < 0.0001f)
-            {
-                return;
-            }
-
             Transform shake = _player.Find("CameraPivot/CameraShakeTarget");
-            if (shake == null)
+            if (rig == null || shake == null)
             {
                 return;
             }
 
             Transform rigTransform = rig.transform;
             rigTransform.SetParent(shake, false);
-            rigTransform.localScale = Vector3.one;
-            rigTransform.localPosition = new Vector3(0.36f, -0.34f, 0.62f);
-            rigTransform.localRotation = Quaternion.Euler(18f, -6f, 22f);
+            rigTransform.localPosition = new Vector3(0.24f, -0.06f, 0.40f);
+            rigTransform.localRotation = Quaternion.Euler(-12f, 18f, -34f);
+            rigTransform.localScale = new Vector3(1.45f, 1.45f, 1.45f);
             rig.SetRestPose(Vector3.zero, Quaternion.identity);
+            rigTransform.gameObject.layer = 0;
+            Renderer[] view = rigTransform.GetComponentsInChildren<Renderer>(true);
+            for (int i = 0; i < view.Length; i++)
+            {
+                view[i].enabled = true;
+                view[i].shadowCastingMode = ShadowCastingMode.Off;
+                view[i].gameObject.layer = 0;
+            }
+
             _tool = rigTransform;
             _armed = true;
         }
