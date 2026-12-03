@@ -76,18 +76,18 @@ namespace DeforestTheForest.Player
 
             if (isCarrying)
             {
-                if (Input.GetKeyDown(interactKey))
+                if (GameInput.GetKeyDown(interactKey))
                 {
                     carryController.DropHeldItem(false);
                 }
-                else if (Input.GetMouseButtonDown(throwMouseButton))
+                else if (GameInput.GetMouseButtonDown(throwMouseButton))
                 {
                     carryController.DropHeldItem(true);
                 }
                 return;
             }
 
-            if (Input.GetKeyDown(interactKey) && CurrentInteractable != null)
+            if (GameInput.GetKeyDown(interactKey) && CurrentInteractable != null)
             {
                 CurrentInteractable.Interact(gameObject);
             }

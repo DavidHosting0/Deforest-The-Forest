@@ -72,8 +72,8 @@ namespace DeforestTheForest.Tools
             }
 
             bool wantsUse = allowHoldToSwing
-                ? Input.GetMouseButton(useMouseButton)
-                : Input.GetMouseButtonDown(useMouseButton);
+                ? GameInput.GetMouseButton(useMouseButton)
+                : GameInput.GetMouseButtonDown(useMouseButton);
 
             if (wantsUse)
             {
@@ -255,14 +255,14 @@ namespace DeforestTheForest.Tools
 
             for (int i = 0; i < unlockedTools.Count && i < 9; i++)
             {
-                if (Input.GetKeyDown(KeyCode.Alpha1 + i))
+                if (GameInput.GetKeyDown(KeyCode.Alpha1 + i))
                 {
                     EquipTool(i);
                     return;
                 }
             }
 
-            float scroll = Input.GetAxis("Mouse ScrollWheel");
+            float scroll = GameInput.ScrollAxis;
             if (scroll > 0.05f)
             {
                 int next = (_activeToolIndex + 1) % unlockedTools.Count;

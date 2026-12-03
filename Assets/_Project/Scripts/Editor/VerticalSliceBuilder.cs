@@ -23,7 +23,7 @@ namespace DeforestTheForest.EditorTools
     /// </summary>
     public static class VerticalSliceBuilder
     {
-        private const string Root = "Assets/_Project";
+        internal const string Root = "Assets/_Project";
         private const string ScenePath = Root + "/Scenes/VerticalSlice.unity";
         private const string TagManagerPath = "ProjectSettings/TagManager.asset";
         private const int FirstUserLayer = 8;
@@ -39,7 +39,7 @@ namespace DeforestTheForest.EditorTools
         private static int _created;
         private static Shader _shader;
         private static int _layerPlayer, _layerTree, _layerLog, _layerInteractable, _layerSellZone;
-        private static Material _mBarkCedar, _mWoodCedar, _mBarkMahogany, _mWoodMahogany, _mFoliage, _mGround, _mPad, _mMetal, _mHandle;
+        private static Material _mBarkCedar, _mWoodCedar, _mBarkMahogany, _mWoodMahogany, _mPad, _mMetal, _mHandle;
         private static AudioEventChannel _channel;
         private static TreeDefinition _cedar, _mahogany;
         private static ToolDefinition _axe, _spud;
@@ -60,8 +60,9 @@ namespace DeforestTheForest.EditorTools
                 return;
             }
 
-#if !ENABLE_LEGACY_INPUT_MANAGER
-            Debug.LogWarning("[Deforest] Active Input Handling does not include the legacy Input Manager. Set Project Settings > Player > Other Settings > Active Input Handling to 'Both', restart the Editor, otherwise Play Mode will throw InvalidOperationException.");
+#if !ENABLE_LEGACY_INPUT_MANAGER && !ENABLE_INPUT_SYSTEM
+            Debug.LogError("[Deforest] Neither the Input System package nor the legacy Input Manager is active. Enable one under Project Settings > Player > Other Settings > Active Input Handling, restart the Editor and run Build Vertical Slice again.");
+            return;
 #endif
 
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
@@ -84,6 +85,9 @@ namespace DeforestTheForest.EditorTools
 
             CreateMaterials();
             CreateDataAssets();
+            JungleEnvironmentBuilder.Prepare();
+            JungleEnvironmentBuilder.RebuildEnvironmentPrefabs();
+            JungleEnvironmentBuilder.RefreshTerrainAsset();
 
             GameObject axeModel = GetPrefab("Tools/VM_StarterAxe", BuildAxeModel);
             GameObject spudModel = GetPrefab("Tools/VM_DebarkingSpud", BuildSpudModel);
@@ -98,28 +102,41 @@ namespace DeforestTheForest.EditorTools
                 SetRefIfNull(def, "barkScrapPrefab", scrapPrefab);
             }
 
-            GameObject cedarTree = GetPrefab("TreesAndLogs/Tree_JungleCedar", () => BuildTree("Tree_JungleCedar", _cedar, _mBarkCedar, 6.6f));
-            GameObject mahoganyTree = GetPrefab("TreesAndLogs/Tree_Mahogany", () => BuildTree("Tree_Mahogany", _mahogany, _mBarkMahogany, 8.8f));
+            AssetDatabase.DeleteAsset(Root + "/Prefabs/TreesAndLogs/Tree_JungleCedar.prefab");
+            AssetDatabase.DeleteAsset(Root + "/Prefabs/TreesAndLogs/Tree_Mahogany.prefab");
+            GameObject cedarVisual = JungleEnvironmentBuilder.LoadEnvironmentPrefab("ChopVisual_tree_default");
+            GameObject mahoganyVisual = JungleEnvironmentBuilder.LoadEnvironmentPrefab("ChopVisual_tree_oak");
+            GameObject cedarTree = SavePrefab("TreesAndLogs/ChopTree_JungleCedar", () => BuildTree("ChopTree_JungleCedar", _cedar, cedarVisual, 6.6f));
+            GameObject mahoganyTree = SavePrefab("TreesAndLogs/ChopTree_Mahogany", () => BuildTree("ChopTree_Mahogany", _mahogany, mahoganyVisual, 8.8f));
             GameObject rowPrefab = GetPrefab("UI/UpgradeRowUI", BuildUpgradeRow);
             GameObject popupPrefab = GetPrefab("UI/WorldSpaceFeedbackText", BuildFeedbackText);
 
-            if (AssetDatabase.LoadAssetAtPath<SceneAsset>(ScenePath) == null)
+            bool needsScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(ScenePath) == null;
+            if (!needsScene)
+            {
+                EditorSceneManager.OpenScene(ScenePath);
+                if (GameObject.Find(JungleEnvironmentBuilder.SceneStamp) == null)
+                {
+                    Debug.Log("[Deforest] Rebuilding VerticalSlice so the terrain, grounded trees and undergrowth match the current builder.");
+                    workScene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+                    AssetDatabase.DeleteAsset(ScenePath);
+                    needsScene = true;
+                }
+            }
+
+            if (needsScene)
             {
                 BuildScene(cedarTree, mahoganyTree, rowPrefab.GetComponent<UpgradeRowUI>(), popupPrefab.GetComponent<WorldSpaceFeedbackText>());
                 EditorSceneManager.SaveScene(workScene, ScenePath);
                 _created++;
-            }
-            else
-            {
-                EditorSceneManager.OpenScene(ScenePath);
             }
 
             AddSceneToBuildSettings();
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
 
-            Debug.Log($"[Deforest] Vertical slice ready: {_created} new item(s) created (0 means everything already existed). Open {ScenePath} and press Play. " +
-                      "To revert, delete Assets/_Project/{Data,Materials,Prefabs,Scenes} and the five layers; asset creation is not covered by Ctrl+Z.");
+            Debug.Log($"[Deforest] Vertical slice ready: {_created} new item(s) created. Environment prefabs, chop-tree prefabs and JungleTerrainData were refreshed. Open {ScenePath} and press Play. " +
+                      "To revert, delete Assets/_Project/{Data,Materials,Prefabs,Scenes} (the Art folder holds the imported third-party models and textures) and the five layers; asset creation is not covered by Ctrl+Z.");
         }
 
         private static void EnsureFolders()
@@ -128,7 +145,7 @@ namespace DeforestTheForest.EditorTools
             {
                 Root + "/Data", Root + "/Data/Audio", Root + "/Data/Tools", Root + "/Data/Trees", Root + "/Data/Upgrades",
                 Root + "/Data/Machines", Root + "/Data/Vehicles", Root + "/Data/Recipes",
-                Root + "/Materials", Root + "/Prefabs", Root + "/Prefabs/Tools", Root + "/Prefabs/TreesAndLogs", Root + "/Prefabs/UI",
+                Root + "/Data/Terrain", Root + "/Materials", Root + "/Prefabs", Root + "/Prefabs/Tools", Root + "/Prefabs/TreesAndLogs", Root + "/Prefabs/UI", Root + "/Prefabs/Environment", Root + "/Prefabs/Environment/Meshes",
                 Root + "/Scenes"
             };
 
@@ -194,8 +211,6 @@ namespace DeforestTheForest.EditorTools
             _mWoodCedar = GetMaterial("Mat_WoodCedar", new Color(0.82f, 0.62f, 0.38f));
             _mBarkMahogany = GetMaterial("Mat_BarkMahogany", new Color(0.28f, 0.12f, 0.08f));
             _mWoodMahogany = GetMaterial("Mat_WoodMahogany", new Color(0.65f, 0.30f, 0.20f));
-            _mFoliage = GetMaterial("Mat_Foliage", new Color(0.10f, 0.45f, 0.15f));
-            _mGround = GetMaterial("Mat_JungleFloor", new Color(0.16f, 0.32f, 0.12f));
             _mPad = GetMaterial("Mat_SellPad", new Color(0.90f, 0.75f, 0.20f));
             _mMetal = GetMaterial("Mat_ToolMetal", new Color(0.60f, 0.62f, 0.65f));
             _mHandle = GetMaterial("Mat_ToolHandle", new Color(0.40f, 0.28f, 0.15f));
@@ -414,20 +429,52 @@ namespace DeforestTheForest.EditorTools
             return root;
         }
 
-        private static GameObject BuildTree(string name, TreeDefinition def, Material bark, float height)
+        private static GameObject BuildTree(string name, TreeDefinition def, GameObject visualPrefab, float height)
         {
             GameObject root = new GameObject(name);
-            GameObject stump = Prim(PrimitiveType.Cylinder, "Stump", root.transform, new Vector3(0f, 0.36f, 0f), new Vector3(0.7f, 0.36f, 0.7f), bark, true);
+            GameObject stumpPrefab = JungleEnvironmentBuilder.LoadEnvironmentPrefab("Stump_stump_round");
+            GameObject stump;
+            if (stumpPrefab != null)
+            {
+                stump = (GameObject)PrefabUtility.InstantiatePrefab(stumpPrefab, root.transform);
+                stump.name = "Stump";
+                stump.transform.localPosition = Vector3.zero;
+                stump.transform.localRotation = Quaternion.identity;
+                stump.transform.localScale = Vector3.one * 0.45f;
+            }
+            else
+            {
+                stump = Prim(PrimitiveType.Cylinder, "Stump", root.transform, new Vector3(0f, 0.225f, 0f), new Vector3(0.28f, 0.225f, 0.28f), JungleEnvironmentBuilder.TrunkBark, true);
+            }
+
+            stump.SetActive(false);
 
             GameObject pivot = new GameObject("TrunkPivot");
             pivot.transform.SetParent(root.transform, false);
-            pivot.transform.localPosition = new Vector3(0f, 0.72f, 0f);
+            pivot.transform.localPosition = new Vector3(0f, -0.05f, 0f);
             Rigidbody body = pivot.AddComponent<Rigidbody>();
             body.mass = 80f;
             body.isKinematic = true;
 
-            Prim(PrimitiveType.Cylinder, "TrunkMesh", pivot.transform, new Vector3(0f, height * 0.5f, 0f), new Vector3(0.55f, height * 0.5f, 0.55f), bark, true);
-            Prim(PrimitiveType.Sphere, "Canopy", pivot.transform, new Vector3(0f, height + 0.6f, 0f), new Vector3(3.4f, 2.4f, 3.4f), _mFoliage, false);
+            if (visualPrefab != null)
+            {
+                GameObject visual = (GameObject)PrefabUtility.InstantiatePrefab(visualPrefab, pivot.transform);
+                visual.transform.localPosition = Vector3.zero;
+                visual.transform.localRotation = Quaternion.identity;
+                visual.transform.localScale = Vector3.one * height;
+            }
+            else
+            {
+                Debug.LogError($"[Deforest] {name} has no tree visual prefab.");
+            }
+
+            GameObject trunkCollider = new GameObject("TrunkCollider");
+            trunkCollider.transform.SetParent(pivot.transform, false);
+            CapsuleCollider capsule = trunkCollider.AddComponent<CapsuleCollider>();
+            capsule.direction = 1;
+            capsule.radius = 0.32f;
+            capsule.height = height;
+            capsule.center = new Vector3(0f, height * 0.5f, 0f);
 
             ChopableTree tree = root.AddComponent<ChopableTree>();
             Apply(tree, so =>
@@ -491,13 +538,13 @@ namespace DeforestTheForest.EditorTools
 
         private static void BuildScene(GameObject cedarTree, GameObject mahoganyTree, UpgradeRowUI rowPrefab, WorldSpaceFeedbackText popupPrefab)
         {
-            Prim(PrimitiveType.Cube, "Ground", null, new Vector3(0f, -0.5f, 0f), new Vector3(120f, 1f, 120f), _mGround, true);
+            new GameObject(JungleEnvironmentBuilder.SceneStamp);
+            JungleEnvironmentBuilder.BuildTerrain();
 
             GameObject sun = new GameObject("Directional Light");
             Light light = sun.AddComponent<Light>();
             light.type = LightType.Directional;
-            light.intensity = 1.1f;
-            sun.transform.rotation = Quaternion.Euler(50f, -30f, 0f);
+            JungleEnvironmentBuilder.ApplyAtmosphere(light);
 
             GameObject managers = new GameObject("GameManagers");
             EconomyManager economy = managers.AddComponent<EconomyManager>();
@@ -533,10 +580,7 @@ namespace DeforestTheForest.EditorTools
 
             BuildHud(rowPrefab, economy, upgrades, controller, interaction, carry, tools);
 
-            GameObject eventSystem = new GameObject("EventSystem", typeof(EventSystem));
-#if ENABLE_LEGACY_INPUT_MANAGER
-            eventSystem.AddComponent<StandaloneInputModule>();
-#endif
+            new GameObject("EventSystem", typeof(EventSystem), typeof(UiInputModuleBootstrap));
 
             Vector3[] treeSpots =
             {
@@ -548,17 +592,19 @@ namespace DeforestTheForest.EditorTools
             {
                 GameObject prefab = i % 2 == 0 ? cedarTree : mahoganyTree;
                 GameObject tree = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
-                tree.transform.position = treeSpots[i];
+                tree.transform.position = new Vector3(treeSpots[i].x, JungleEnvironmentBuilder.GroundY(treeSpots[i].x, treeSpots[i].z), treeSpots[i].z);
                 tree.transform.rotation = Quaternion.Euler(0f, i * 47f, 0f);
             }
 
-            player.transform.position = new Vector3(0f, 0.1f, -8f);
+            player.transform.position = new Vector3(0f, JungleEnvironmentBuilder.GroundY(0f, -8f) + 0.2f, -8f);
+
+            JungleEnvironmentBuilder.ScatterUndergrowth();
         }
 
         private static void BuildSellZone(EconomyManager economy, UpgradeManager upgrades)
         {
             GameObject zone = new GameObject("SellZone");
-            zone.transform.position = new Vector3(7f, 0f, -5f);
+            zone.transform.position = new Vector3(7f, JungleEnvironmentBuilder.GroundY(7f, -5f), -5f);
 
             BoxCollider trigger = zone.AddComponent<BoxCollider>();
             trigger.isTrigger = true;
@@ -592,6 +638,8 @@ namespace DeforestTheForest.EditorTools
             character.height = 1.8f;
             character.radius = 0.4f;
             character.center = new Vector3(0f, 0.9f, 0f);
+            character.stepOffset = 0.4f;
+            character.slopeLimit = 50f;
 
             Transform pivot = Child("CameraPivot", player.transform, new Vector3(0f, 1.65f, 0f));
             Transform shake = Child("CameraShakeTarget", pivot, Vector3.zero);
@@ -601,6 +649,7 @@ namespace DeforestTheForest.EditorTools
             cameraObject.transform.SetParent(shake, false);
             Camera camera = cameraObject.AddComponent<Camera>();
             camera.nearClipPlane = 0.05f;
+            camera.farClipPlane = 600f;
             cameraObject.AddComponent<AudioListener>();
 
             Transform holdAnchor = Child("HoldAnchor", shake, new Vector3(0.3f, -0.5f, 1.7f));
@@ -612,6 +661,7 @@ namespace DeforestTheForest.EditorTools
             interaction = player.AddComponent<PlayerInteractionController>();
             carry = player.AddComponent<PlayerCarryController>();
             tools = player.AddComponent<ToolController>();
+            player.AddComponent<PlayerSpawnGuard>();
             FirstPersonToolRig rig = rigTransform.gameObject.AddComponent<FirstPersonToolRig>();
 
             FirstPersonController fpc = controller;
@@ -777,7 +827,7 @@ namespace DeforestTheForest.EditorTools
             EditorBuildSettings.scenes = scenes.ToArray();
         }
 
-        private static Shader LitShader()
+        internal static Shader LitShader()
         {
             if (_shader == null)
             {
@@ -789,7 +839,7 @@ namespace DeforestTheForest.EditorTools
             return _shader;
         }
 
-        private static Material GetMaterial(string name, Color color)
+        internal static Material GetMaterial(string name, Color color)
         {
             string path = $"{Root}/Materials/{name}.mat";
             Material material = AssetDatabase.LoadAssetAtPath<Material>(path);
@@ -824,7 +874,7 @@ namespace DeforestTheForest.EditorTools
             return asset;
         }
 
-        private static GameObject GetPrefab(string relativePath, System.Func<GameObject> build)
+        internal static GameObject GetPrefab(string relativePath, System.Func<GameObject> build)
         {
             string path = $"{Root}/Prefabs/{relativePath}.prefab";
             GameObject existing = AssetDatabase.LoadAssetAtPath<GameObject>(path);
@@ -833,10 +883,21 @@ namespace DeforestTheForest.EditorTools
                 return existing;
             }
 
+            return SavePrefab(relativePath, build);
+        }
+
+        internal static GameObject SavePrefab(string relativePath, System.Func<GameObject> build)
+        {
+            string path = $"{Root}/Prefabs/{relativePath}.prefab";
+            bool existed = AssetDatabase.LoadAssetAtPath<GameObject>(path) != null;
             GameObject instance = build();
             GameObject saved = PrefabUtility.SaveAsPrefabAsset(instance, path);
             Object.DestroyImmediate(instance);
-            _created++;
+            if (!existed)
+            {
+                _created++;
+            }
+
             return saved;
         }
 

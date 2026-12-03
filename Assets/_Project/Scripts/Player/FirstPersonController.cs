@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using DeforestTheForest.Core;
 using DeforestTheForest.EconomyAndUpgrades;
 
 namespace DeforestTheForest.Player
@@ -140,8 +141,9 @@ namespace DeforestTheForest.Player
 
         private void HandleMouseLook()
         {
-            float mouseX = Input.GetAxis("Mouse X") * mouseSensitivity;
-            float mouseY = Input.GetAxis("Mouse Y") * mouseSensitivity;
+            Vector2 look = GameInput.LookDelta * mouseSensitivity;
+            float mouseX = look.x;
+            float mouseY = look.y;
 
             transform.Rotate(Vector3.up * mouseX);
 
@@ -154,8 +156,9 @@ namespace DeforestTheForest.Player
 
         private void HandleMovement()
         {
-            float inputX = Input.GetAxisRaw("Horizontal");
-            float inputZ = Input.GetAxisRaw("Vertical");
+            Vector2 moveInput = GameInput.MoveAxis;
+            float inputX = moveInput.x;
+            float inputZ = moveInput.y;
 
             Vector3 moveDir = (transform.right * inputX + transform.forward * inputZ);
             if (moveDir.sqrMagnitude > 1f)
@@ -165,7 +168,7 @@ namespace DeforestTheForest.Player
 
             _isMoving = moveDir.sqrMagnitude > 0.01f;
 
-            bool wantsSprint = Input.GetKey(KeyCode.LeftShift) && _isMoving && inputZ > 0f;
+            bool wantsSprint = GameInput.GetKey(KeyCode.LeftShift) && _isMoving && inputZ > 0f;
             if (wantsSprint && (_isSprinting ? _currentStamina > 0.5f : _currentStamina >= minStaminaToStartSprint))
             {
                 _isSprinting = true;
@@ -188,7 +191,7 @@ namespace DeforestTheForest.Player
                     _verticalVelocity = -2f;
                 }
 
-                if (Input.GetButtonDown("Jump"))
+                if (GameInput.GetKeyDown(KeyCode.Space))
                 {
                     _verticalVelocity = Mathf.Sqrt(jumpHeight * -2f * gravity);
                 }

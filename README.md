@@ -4,7 +4,7 @@ A 3D first-person incremental/tycoon jungle logging game built in Unity (continu
 
 ## Quick Start
 
-1. Open the repository folder as a project in **Unity 6.6 (`6000.6.11f1`)** via Unity Hub (`Add -> Add project from disk`). Import TMP Essential Resources and set Active Input Handling to **Both**.
+1. Open the repository folder as a project in **Unity 6.6 (`6000.6.11f1`)** via Unity Hub (`Add -> Add project from disk`). Import TMP Essential Resources (input needs no setup). Third-party art is listed in `Docs/ThirdPartyAssets.md`.
 2. Run **`Tools -> Deforest -> Build Vertical Slice`** to generate the layers, data assets, prefabs and a fully wired `VerticalSlice` scene.
 3. Press Play.
 

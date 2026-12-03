@@ -98,6 +98,11 @@ namespace DeforestTheForest.TreesAndLogs
             {
                 buckReadyIndicator.SetActive(false);
             }
+
+            if (stumpObject != null)
+            {
+                stumpObject.SetActive(false);
+            }
         }
 
         public string GetChopPrompt(int toolTier)

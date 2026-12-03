@@ -24,7 +24,7 @@ namespace DeforestTheForest.EconomyAndUpgrades
         [SerializeField] private int startingLevel = 1;
 
         [Tooltip("Starting XP toward the next level.")]
-        [Min(0d)]
+        [Min(0f)]
         [SerializeField] private double startingXp;
 
         [Header("Starting Resources")]

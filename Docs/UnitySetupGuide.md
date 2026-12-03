@@ -4,9 +4,9 @@ The fastest path to a playable vertical slice is one menu item. The manual refer
 
 ## Step 1: Run the builder
 
-1. Open the repository folder in **Unity 6.6 (`6000.6.11f1`)**: Unity Hub -> `Add -> Add project from disk` (the repo root contains `ProjectSettings/` and `Packages/`). Unity 6.6 is the target version; the first import takes a while and generates `.meta` files, `ProjectSettings/ProjectSettings.asset` and `Packages/packages-lock.json`. Commit those afterwards.
+1. Open the repository folder in **Unity 6.6 (`6000.6.11f1`)**: Unity Hub -> `Add -> Add project from disk` (the repo root contains `ProjectSettings/` and `Packages/`). Unity 6.6 is the target version; the first import takes a while and generates `.meta` files, `ProjectSettings/ProjectSettings.asset` and `Packages/packages-lock.json`. Commit those afterwards. `Packages/manifest.json` enables the built-in Terrain and Terrain Physics modules (`com.unity.modules.terrain`, `com.unity.modules.terrainphysics`) plus audio, UI, particles, animation and physics. Let the package import finish before entering Play Mode, otherwise Unity deletes the Terrain and TerrainCollider.
 2. If you have not used TextMeshPro in this project yet, run `Window -> TextMeshPro -> Import TMP Essential Resources` (the builder aborts with a clear error otherwise).
-3. Open `Edit -> Project Settings -> Player -> Other Settings -> Active Input Handling` and choose **Both** (or **Input Manager (Old)**), then let Unity restart. The runtime scripts use the legacy `UnityEngine.Input` API; the builder warns if it is not enabled.
+3. Input: nothing to configure. `Packages/manifest.json` references `com.unity.inputsystem`, and all gameplay input goes through `Scripts/Core/GameInput.cs`, which works with Active Input Handling set to **Input System Package (New)**, **Both** or **Input Manager (Old)**. If Unity asks to enable the new input backend and restart after the package import, accept. The builder only aborts if neither backend is active.
 4. Run **`Tools -> Deforest -> Build Vertical Slice`**.
 5. Open `Assets/_Project/Scenes/VerticalSlice.unity` (the builder leaves it open) and press **Play**.
 
@@ -18,24 +18,26 @@ Play loop: fell a tree with the axe, buck the trunk into logs, switch to the spu
 | --- | --- |
 | Layers `Player`, `Tree`, `Log`, `Interactable`, `SellZone` (first free user layers, by name) | `ProjectSettings/TagManager.asset` |
 | Audio event channel, 2 tree definitions (Jungle Cedar, Mahogany), Starter Axe, Debarking Spud, 4 upgrades | `Assets/_Project/Data/` |
-| Placeholder materials (created with the render pipeline's default lit shader) | `Assets/_Project/Materials/` |
-| `Log`, `BarkScrap`, `Tree_JungleCedar`, `Tree_Mahogany`, tool view-models, `UpgradeRowUI`, `WorldSpaceFeedbackText` | `Assets/_Project/Prefabs/` |
-| `VerticalSlice` scene: ground, light, `GameManagers`, `SellZone`, `Player` (camera, tool rig, all controllers), `HUDCanvas` with TMP text and upgrade menu, `EventSystem`, 8 trees | `Assets/_Project/Scenes/` |
+| Placeholder and jungle materials (created with the render pipeline's default lit shader, GPU instancing on) and the procedural rainforest skybox | `Assets/_Project/Materials/` |
+| `Log`, `BarkScrap`, `ChopTree_JungleCedar`, `ChopTree_Mahogany`, tool view-models, `UpgradeRowUI`, `WorldSpaceFeedbackText` | `Assets/_Project/Prefabs/` |
+| Normalized (1 m tall, pivot at the base) wrapper prefabs of the Kenney models: `ChopVisual_*` (interactive trees), `BgTree_*` (terrain tree prototypes, trunk capsule collider), `Prop_*` (undergrowth) | `Assets/_Project/Prefabs/Environment/` |
+| `JungleTerrainData` (noise hills, 4 splat layers, about 1,500 background tree instances) and the four `TerrainLayer` assets | `Assets/_Project/Data/Terrain/` |
+| `VerticalSlice` scene: `JungleTerrain`, dappled sun, fog/ambient/skybox settings, `GameManagers`, `SellZone`, `Player` (camera, tool rig, all controllers, `PlayerSpawnGuard`), `HUDCanvas` with TMP text and upgrade menu, `EventSystem`, 8 chopable trees, about 3,200 static `Undergrowth` objects | `Assets/_Project/Scenes/` |
 
 All serialized references are assigned automatically, and the scene is added to Build Settings.
 
 ### Re-running and resetting
 
-- The builder is idempotent: every layer, asset, prefab and the scene is skipped if it already exists, so re-running never duplicates anything. The console reports how many items were newly created.
-- Existing assets are never overwritten, so your tweaks to the data assets and prefabs survive a re-run. To regenerate something, delete that asset (for the scene, delete `VerticalSlice.unity`) and run the menu item again. Deleting a prefab or data asset the scene already references requires deleting the scene too.
+- The builder does not duplicate layers, data assets or prefabs. It always refreshes the environment prefabs (`ChopVisual_*`, `BgTree_*`, `Prop_*`, `Stump_stump_round`), the `ChopTree_*` prefabs and `JungleTerrainData`, so a second run picks up tree, stump and terrain fixes. The console reports how many items were newly created.
+- A `VerticalSlice` scene without a `JungleBuild_v2` object is deleted and rebuilt automatically. Run `Tools -> Deforest -> Build Vertical Slice` once after pulling; do not delete assets by hand first. Later runs leave that scene in place.
+- Tools, logs, upgrades and other data assets are left as they are if they already exist. To regenerate one of those, delete that asset and run the menu item again. Deleting a prefab or data asset the scene already references requires deleting the scene too.
 - Asset and scene creation is not covered by `Ctrl+Z`. To revert, delete `Assets/_Project/{Data,Materials,Prefabs,Scenes}` and remove the five layers.
 
 ## What the builder cannot do (manual steps)
 
-- **Active Input Handling** (above): Unity only applies this after an Editor restart, so it stays manual.
 - **TMP Essential Resources** import (above).
 - **Layer slots:** if all user layers 8-31 are already taken, the builder warns and falls back to `Default` for that layer. Free a slot in `Project Settings -> Tags and Layers` and delete the generated prefabs and scene to rebuild.
-- **Art and audio:** meshes are primitives, audio cues are empty (all audio slots are null-safe). Create `AudioCueDefinition` assets (`Create -> Deforest The Forest -> Audio -> Audio Cue`) and assign them to the data assets when clips exist.
+- **Art and audio:** environment art is the CC0 Kenney Nature Kit plus ambientCG ground textures (see `Docs/ThirdPartyAssets.md`); tools, logs and the sell pad are still primitives. Audio cues are empty (all audio slots are null-safe). Create `AudioCueDefinition` assets (`Create -> Deforest The Forest -> Audio -> Audio Cue`) and assign them to the data assets when clips exist.
 - **Tags:** only the built-in `Player` and `MainCamera` tags are used; nothing to add.
 
 ---
@@ -174,13 +176,13 @@ Wire component fields:
 
 ## Scene Wiring (`Scenes/VerticalSlice.unity`)
 
-1. Create Terrain/Ground (`Default` layer) and Directional Light.
+1. Create a Terrain (`Default` layer) and a Directional Light. The builder does this in `JungleEnvironmentBuilder` (`Scripts/Editor/`): noise heightmap, flat clearing around the spawn and sell zone at roughly (3, -6), `Fog` exponential squared, trilight ambient, procedural skybox and a dapple light cookie (`Art/Textures/Lighting/Cookie_ForestDapple.png`).
 2. Create empty GameObject **`GameManagers`** with:
    - `EconomyManager` (`startingMoney = 0`, `audioChannel = AudioEventChannel`)
    - `UpgradeManager` (`economyManager`, `availableUpgrades` list with the 4 starter upgrades, `audioChannel`)
    - `AudioEventListener` (`audioChannel`, `initialPoolSize = 12`)
    - `SalePopupSpawner` (`economyManager`, `feedbackPrefab = WorldSpaceFeedbackText.prefab`)
-3. Place `Player`, `SellZone`, `HUDCanvas`, an `EventSystem`, and several `Tree_JungleCedar` instances in the scene.
+3. Place `Player`, `SellZone`, `HUDCanvas`, an `EventSystem` with the `UiInputModuleBootstrap` component (adds the matching UI input module at runtime), and several `ChopTree_JungleCedar` instances in the scene. `Player` needs `PlayerSpawnGuard`, which drops the player onto the terrain at start and respawns it if it falls out of the world.
 4. Connect scene manager references:
    - Assign `UpgradeManager` on `Player`'s `FirstPersonController`, `PlayerCarryController`, and `ToolController`.
    - Assign `EconomyManager` and `UpgradeManager` on `SellZone`.
@@ -196,3 +198,12 @@ Wire component fields:
 | `E` | Pick up log / Drop carried log / Toggle machine |
 | `Right Click` | Toss carried log forward |
 | `Tab` or `B` (`Esc` to close) | Toggle Upgrade Menu |
+
+
+## Troubleshooting: player cannot walk
+
+All gameplay input is read through `DeforestTheForest.Core.GameInput`. If the player still does not move, open the Console: `[Deforest]` warnings or an `InvalidOperationException` point at the input backend (`Project Settings -> Player -> Other Settings -> Active Input Handling`). Confirm `Packages/manifest.json` imported `com.unity.inputsystem` without errors.
+
+## Art licensing
+
+Every committed third-party asset and its license is listed in `Docs/ThirdPartyAssets.md`.

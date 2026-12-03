@@ -82,11 +82,11 @@ namespace DeforestTheForest.UI
 
         private void Update()
         {
-            if (Input.GetKeyDown(toggleKey) || Input.GetKeyDown(alternateToggleKey))
+            if (GameInput.GetKeyDown(toggleKey) || GameInput.GetKeyDown(alternateToggleKey))
             {
                 SetMenuOpen(!_isOpen);
             }
-            else if (_isOpen && closeOnEscape && Input.GetKeyDown(KeyCode.Escape))
+            else if (_isOpen && closeOnEscape && GameInput.GetKeyDown(KeyCode.Escape))
             {
                 CloseMenu();
             }
