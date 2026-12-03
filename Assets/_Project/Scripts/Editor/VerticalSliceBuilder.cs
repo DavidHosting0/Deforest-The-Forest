@@ -149,7 +149,8 @@ namespace DeforestTheForest.EditorTools
                     rowPrefab.GetComponent<UpgradeRowUI>(),
                     shopRowPrefab.GetComponent<CampShopRowUI>(),
                     popupPrefab.GetComponent<WorldSpaceFeedbackText>(),
-                    handCartPrefab);
+                    handCartPrefab,
+                    logPrefab);
                 EditorSceneManager.SaveScene(workScene, ScenePath);
                 _created++;
             }
@@ -855,7 +856,8 @@ namespace DeforestTheForest.EditorTools
             UpgradeRowUI rowPrefab,
             CampShopRowUI shopRowPrefab,
             WorldSpaceFeedbackText popupPrefab,
-            GameObject handCartPrefab)
+            GameObject handCartPrefab,
+            GameObject logPrefab)
         {
             new GameObject(JungleEnvironmentBuilder.SceneStamp);
             JungleEnvironmentBuilder.BuildTerrain();
