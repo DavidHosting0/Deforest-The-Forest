@@ -3,6 +3,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using DeforestTheForest.Core;
 using DeforestTheForest.EconomyAndUpgrades;
+using DeforestTheForest.Machines;
 using DeforestTheForest.Player;
 using DeforestTheForest.Tools;
 using DeforestTheForest.TreesAndLogs;
@@ -64,6 +65,9 @@ namespace DeforestTheForest.UI
         [SerializeField] private CanvasGroup saveIndicatorGroup;
         [SerializeField] private TMP_Text saveIndicatorText;
 
+        [Header("Juice")]
+        [SerializeField] private RectTransform juiceParent;
+
         private float _saleToastTimer;
         private float _moneyPunch;
         private float _levelPunch;
@@ -105,7 +109,9 @@ namespace DeforestTheForest.UI
             if (gameManager != null)
             {
                 gameManager.OnXpChanged += HandleXpChanged;
+                gameManager.OnXpGained += HandleXpGained;
                 gameManager.OnLevelChanged += HandleLevelChanged;
+                gameManager.OnLevelUp += HandleLevelUp;
             }
 
             if (forestZones != null)
@@ -135,7 +141,9 @@ namespace DeforestTheForest.UI
             if (gameManager != null)
             {
                 gameManager.OnXpChanged -= HandleXpChanged;
+                gameManager.OnXpGained -= HandleXpGained;
                 gameManager.OnLevelChanged -= HandleLevelChanged;
+                gameManager.OnLevelUp -= HandleLevelUp;
             }
 
             if (forestZones != null)
@@ -158,7 +166,7 @@ namespace DeforestTheForest.UI
                 }
             }
 
-            if (toolController != null && toolController.ActiveTool != null)
+            if (toolController != null)
             {
                 HandleToolEquipped(toolController.ActiveTool, toolController.ActiveToolIndex);
             }
@@ -248,16 +256,28 @@ namespace DeforestTheForest.UI
         private void HandleMoneyChanged(double newBalance, double delta)
         {
             _targetMoney = newBalance;
-            if (delta > 0d)
-            {
-                _moneyPunch = 1f;
-            }
-            else if (Mathf.Approximately((float)delta, 0f))
+            if (Mathf.Approximately((float)delta, 0f))
             {
                 _displayedMoney = newBalance;
                 if (moneyText != null)
                 {
                     moneyText.text = CurrencyFormatter.Format(_displayedMoney);
+                }
+
+                return;
+            }
+
+            _moneyPunch = Mathf.Max(_moneyPunch, delta > 0d ? 1f : 0.7f);
+
+            RectTransform parent = ResolveJuiceParent();
+            if (parent != null && moneyText != null)
+            {
+                Vector2 popPos = moneyText.rectTransform.anchoredPosition + new Vector2(120f, 18f);
+                Color color = delta > 0d ? UiJuice.GainGreen : UiJuice.SpendAmber;
+                UiJuice.SpawnFloatingLabel(parent, popPos, UiJuice.FormatDeltaCurrency(delta), color, 26f);
+                if (delta > 0d)
+                {
+                    UiJuice.SpawnSparkBurst(parent, popPos, UiJuice.Gold, 6);
                 }
             }
         }
@@ -269,17 +289,40 @@ namespace DeforestTheForest.UI
             RefreshProgressLabels();
         }
 
+        private void HandleXpGained(double xp, double required, double gained)
+        {
+            _xp = xp;
+            _xpRequired = required > 0d ? required : 1d;
+            RefreshProgressLabels();
+
+            RectTransform parent = ResolveJuiceParent();
+            if (parent != null && xpFillImage != null && gained > 0d)
+            {
+                Vector2 popPos = xpFillImage.rectTransform.anchoredPosition + new Vector2(40f, 22f);
+                UiJuice.SpawnFloatingLabel(parent, popPos, $"+{NumberFormatter.Format(gained)} XP", UiJuice.GainGreen, 22f);
+            }
+        }
+
         private void HandleLevelChanged(int level)
         {
-            bool leveledUp = _initializedLevel && level > _level;
             _level = level;
             _initializedLevel = true;
             RefreshProgressLabels();
+        }
 
-            if (leveledUp)
+        private void HandleLevelUp(int level)
+        {
+            _level = level;
+            _levelPunch = 1f;
+            RefreshProgressLabels();
+            ShowNotice($"LEVEL UP — Lv {level}");
+
+            RectTransform parent = ResolveJuiceParent();
+            if (parent != null && levelText != null)
             {
-                _levelPunch = 1f;
-                ShowNotice($"Level Up!  Now Level {_level}");
+                Vector2 popPos = levelText.rectTransform.anchoredPosition + new Vector2(80f, 36f);
+                UiJuice.SpawnFloatingLabel(parent, popPos, $"LEVEL {level}!", UiJuice.Gold, 34f);
+                UiJuice.SpawnSparkBurst(parent, popPos, UiJuice.Gold, 12);
             }
         }
 
@@ -297,7 +340,18 @@ namespace DeforestTheForest.UI
         {
             if (activeToolNameText != null)
             {
-                activeToolNameText.text = tool != null ? tool.DisplayName : string.Empty;
+                if (tool == null)
+                {
+                    activeToolNameText.text = "Bare Hands";
+                }
+                else if (slotIndex >= 0)
+                {
+                    activeToolNameText.text = $"[{slotIndex + 1}] {tool.DisplayName}";
+                }
+                else
+                {
+                    activeToolNameText.text = tool.DisplayName;
+                }
             }
 
             if (activeToolIcon != null && tool != null && tool.Icon != null)
@@ -436,7 +490,10 @@ namespace DeforestTheForest.UI
             }
 
             bool isCarrying = carryController != null && carryController.IsCarrying;
-            bool hasTarget = !isCarrying && interactionController.HasAnyTarget;
+            VehicleAgent vehicle = interactionController.CurrentVehicle;
+            bool hasTarget = (!isCarrying && interactionController.HasAnyTarget) ||
+                             (isCarrying && vehicle != null && vehicle.CanAcceptLogFrom(carryController)) ||
+                             (vehicle != null && vehicle.IsTowing);
 
             if (crosshairImage != null)
             {
@@ -449,7 +506,15 @@ namespace DeforestTheForest.UI
 
             if (isCarrying)
             {
-                SetPromptsVisible(true, "E / Click to drop log", "Right Click to throw into wagon");
+                if (vehicle != null && vehicle.CanAcceptLogFrom(carryController))
+                {
+                    SetPromptsVisible(true, $"[E] Load onto cart ({vehicle.CargoCount}/{vehicle.CargoCapacity})", "[RMB] Toss instead");
+                }
+                else
+                {
+                    SetPromptsVisible(true, "E / Click to drop log", "Right Click to throw");
+                }
+
                 SetDebarkBarVisible(false, 0f);
                 return;
             }
@@ -484,7 +549,9 @@ namespace DeforestTheForest.UI
                 return string.Empty;
             }
 
-            bool isChopTool = activeTool.Category == ToolCategory.Axe || activeTool.Category == ToolCategory.Saw;
+            bool isChopTool = activeTool.Category == ToolCategory.Axe ||
+                              activeTool.Category == ToolCategory.Saw ||
+                              activeTool.Category == ToolCategory.Hands;
 
             if (isChopTool && choppable != null && choppable.CanBeChopped)
             {
@@ -498,12 +565,14 @@ namespace DeforestTheForest.UI
 
             if (debarkable != null && debarkable.CanBeDebarked)
             {
-                return "Press 2 to switch to Debarking Spud";
+                return "Buy / equip a Debarker to strip bark";
             }
 
             if (choppable != null && choppable.CanBeChopped)
             {
-                return "Press 1 to switch to Axe";
+                return activeTool.Category == ToolCategory.Hands
+                    ? choppable.GetChopPrompt(activeTool.ToolTier)
+                    : "Equip an Axe to chop";
             }
 
             return string.Empty;
@@ -653,6 +722,21 @@ namespace DeforestTheForest.UI
             }
         }
 
+        private RectTransform ResolveJuiceParent()
+        {
+            if (juiceParent != null)
+            {
+                return juiceParent;
+            }
+
+            if (moneyText != null)
+            {
+                return moneyText.rectTransform.parent as RectTransform;
+            }
+
+            return transform as RectTransform;
+        }
+
         private void RefreshHolding()
         {
             if (holdingText == null)
@@ -661,13 +745,25 @@ namespace DeforestTheForest.UI
             }
 
             bool holding = carryController != null && carryController.IsCarrying;
+            VehicleAgent tow = VehicleAgent.ActiveTow;
             Transform target = holdingText.transform.parent != null && holdingText.transform.parent.name == "HoldingPill"
                 ? holdingText.transform.parent
                 : holdingText.transform;
-            target.gameObject.SetActive(holding);
             if (holding)
             {
+                target.gameObject.SetActive(true);
                 holdingText.text = "CARRYING LOG";
+            }
+            else if (tow != null && tow.IsTowing)
+            {
+                target.gameObject.SetActive(true);
+                holdingText.text = tow.HasCargo
+                    ? $"PULLING CART ({tow.CargoCount}/{tow.CargoCapacity})"
+                    : "PULLING CART";
+            }
+            else
+            {
+                target.gameObject.SetActive(false);
             }
         }
 

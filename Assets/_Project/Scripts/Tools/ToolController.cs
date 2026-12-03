@@ -51,6 +51,12 @@ namespace DeforestTheForest.Tools
             {
                 EquipTool(0);
             }
+            else
+            {
+                // Unequipped / bare-hands start: clear any leftover view model and notify HUD.
+                ClearEquippedView();
+                OnToolEquipped?.Invoke(null, -1);
+            }
         }
 
         private void Update()
@@ -97,9 +103,10 @@ namespace DeforestTheForest.Tools
             _activeToolIndex = index;
             ToolDefinition tool = ActiveTool;
 
-            if (toolRig != null && tool != null)
+            if (toolRig != null)
             {
-                toolRig.EquipViewModel(tool.ViewModelPrefab);
+                // Hands (and any tool without a view model) clear the socket so the player looks unequipped.
+                toolRig.EquipViewModel(tool != null ? tool.ViewModelPrefab : null);
             }
 
             OnToolEquipped?.Invoke(tool, _activeToolIndex);
@@ -117,6 +124,11 @@ namespace DeforestTheForest.Tools
             {
                 EquipTool(unlockedTools.Count - 1);
             }
+        }
+
+        public bool OwnsTool(ToolDefinition tool)
+        {
+            return tool != null && unlockedTools.Contains(tool);
         }
 
         public List<string> GetUnlockedToolIds()
@@ -166,6 +178,15 @@ namespace DeforestTheForest.Tools
             return true;
         }
 
+        private void ClearEquippedView()
+        {
+            _activeToolIndex = -1;
+            if (toolRig != null)
+            {
+                toolRig.EquipViewModel(null);
+            }
+        }
+
         private IEnumerator PerformSwingRoutine(ToolDefinition tool, StatSnapshot stats, float speedMult)
         {
             _isSwinging = true;
@@ -201,7 +222,9 @@ namespace DeforestTheForest.Tools
             Vector3 aim = cameraTransform.forward;
             Vector3 origin = cameraTransform.position;
             Ray ray = new Ray(origin, aim);
-            bool chopping = tool.Category == ToolCategory.Axe || tool.Category == ToolCategory.Saw;
+            bool chopping = tool.Category == ToolCategory.Axe ||
+                            tool.Category == ToolCategory.Saw ||
+                            tool.Category == ToolCategory.Hands;
             float range = Mathf.Max(0.5f, tool.HitRange);
             if (chopping && ForestZoneStreamer.Instance != null)
             {

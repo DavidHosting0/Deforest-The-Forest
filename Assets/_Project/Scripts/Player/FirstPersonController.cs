@@ -52,6 +52,7 @@ namespace DeforestTheForest.Player
         private Vector3 _impulseRotOffset;
         private float _shakeTimer;
         private float _shakeIntensity;
+        private float _externalSpeedMultiplier = 1f;
 
         public bool IsInputLocked => _isInputLocked;
         public bool IsMoving => _isMoving;
@@ -59,6 +60,7 @@ namespace DeforestTheForest.Player
         public float CurrentStamina => _currentStamina;
         public float MaxStamina => baseMaxStamina + (upgradeManager != null ? upgradeManager.CurrentStats.MaxStaminaBonus : 0f);
         public float StaminaNormalized => MaxStamina > 0f ? Mathf.Clamp01(_currentStamina / MaxStamina) : 1f;
+        public float ExternalSpeedMultiplier => _externalSpeedMultiplier;
         public float Pitch => _pitch;
 
         public void TeleportTo(Vector3 worldPosition, float yawDegrees, float pitchDegrees)
@@ -103,6 +105,12 @@ namespace DeforestTheForest.Player
         }
 
         public event Action<float> OnStaminaChanged;
+
+        /// <summary>Used by towed carts / temporary status effects. Clamped to a sane gameplay range.</summary>
+        public void SetExternalSpeedMultiplier(float multiplier)
+        {
+            _externalSpeedMultiplier = Mathf.Clamp(multiplier, 0.35f, 1.5f);
+        }
 
         private void Awake()
         {
@@ -227,7 +235,7 @@ namespace DeforestTheForest.Player
             }
 
             float moveSpeedMult = upgradeManager != null ? upgradeManager.CurrentStats.MoveSpeedMultiplier : 1f;
-            float targetSpeed = (_isSprinting ? sprintSpeed : walkSpeed) * moveSpeedMult;
+            float targetSpeed = (_isSprinting ? sprintSpeed : walkSpeed) * moveSpeedMult * _externalSpeedMultiplier;
             Vector3 targetPlanar = moveDir * targetSpeed;
             _planarVelocity = targetPlanar;
 

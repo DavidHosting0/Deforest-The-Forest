@@ -1,6 +1,7 @@
 using UnityEngine;
 using DeforestTheForest.Core;
 using DeforestTheForest.Tools;
+using DeforestTheForest.Machines;
 using DeforestTheForest.TreesAndLogs;
 
 namespace DeforestTheForest.Player
@@ -20,11 +21,13 @@ namespace DeforestTheForest.Player
 
         [Header("Input")]
         [SerializeField] private KeyCode interactKey = KeyCode.E;
+        [SerializeField] private KeyCode secondaryInteractKey = KeyCode.F;
         [SerializeField] private int throwMouseButton = 1;
 
         public IInteractable CurrentInteractable { get; private set; }
         public IChoppable CurrentChoppable { get; private set; }
         public IDebarkable CurrentDebarkable { get; private set; }
+        public VehicleAgent CurrentVehicle { get; private set; }
         public bool HasAnyTarget => CurrentInteractable != null || CurrentChoppable != null || CurrentDebarkable != null;
 
         private void Awake()
@@ -82,6 +85,8 @@ namespace DeforestTheForest.Player
                     }
                 }
 
+                CurrentVehicle = hit.collider.GetComponentInParent<VehicleAgent>();
+
                 if (hit.distance <= toolRange)
                 {
                     IChoppable choppable = hit.collider.GetComponentInParent<IChoppable>();
@@ -106,17 +111,68 @@ namespace DeforestTheForest.Player
                     CurrentChoppable = tree;
                 }
             }
+
+            // Carlo: keep F-actions on the towed cart without stealing [E] from shops / trees under the crosshair.
+            if (CurrentVehicle == null)
+            {
+                TryResolveTowedVehicleFallback(claimInteractable: CurrentInteractable == null);
+            }
+        }
+
+        private void TryResolveTowedVehicleFallback(bool claimInteractable)
+        {
+            VehicleAgent agent = VehicleAgent.ActiveTow;
+            if (agent == null || !agent.IsTowing || !agent.IsPlayerDriven)
+            {
+                return;
+            }
+
+            CurrentVehicle = agent;
+            if (claimInteractable && CurrentInteractable == null)
+            {
+                CurrentInteractable = agent;
+            }
         }
 
         private void HandleInteractionInput()
         {
             bool isCarrying = carryController != null && carryController.IsCarrying;
+            VehicleAgent vehicle = CurrentVehicle;
+
+            if (GameInput.GetKeyDown(secondaryInteractKey))
+            {
+                if (vehicle != null && carryController != null)
+                {
+                    if (isCarrying && vehicle.CanAcceptLogFrom(carryController))
+                    {
+                        vehicle.TryLoadFromCarrier(carryController);
+                        return;
+                    }
+
+                    if (!isCarrying && vehicle.HasCargo)
+                    {
+                        vehicle.TryUnloadToCarrier(carryController);
+                        return;
+                    }
+                }
+            }
 
             if (isCarrying)
             {
                 if (GameInput.GetKeyDown(interactKey))
                 {
-                    carryController.DropHeldItem(false);
+                    if (vehicle != null && vehicle.CanAcceptLogFrom(carryController))
+                    {
+                        vehicle.TryLoadFromCarrier(carryController);
+                    }
+                    else if (CurrentInteractable is VehicleAgent cart && cart.CanAcceptLogFrom(carryController))
+                    {
+                        cart.TryLoadFromCarrier(carryController);
+                    }
+                    else
+                    {
+                        carryController.DropHeldItem(false);
+                    }
                 }
                 else if (GameInput.GetMouseButtonDown(throwMouseButton))
                 {
@@ -136,6 +192,7 @@ namespace DeforestTheForest.Player
             CurrentInteractable = null;
             CurrentChoppable = null;
             CurrentDebarkable = null;
+            CurrentVehicle = null;
         }
     }
 }

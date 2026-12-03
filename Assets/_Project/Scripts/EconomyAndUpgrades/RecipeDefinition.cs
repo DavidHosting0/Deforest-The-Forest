@@ -45,6 +45,25 @@ namespace DeforestTheForest.EconomyAndUpgrades
         public double OutputValue => outputValue;
         public bool IsBaseResource => craftTimeSeconds <= 0f && inputAmount <= 0;
 
+        /// <summary>Applies a catalog recipe seed (Firewood / Planks / Paper / Furniture / Bio-Fuel).</summary>
+        public void ApplySeed(
+            string id,
+            string name,
+            string seedDescription,
+            float craftSeconds,
+            RecipeInputKind kind,
+            int amount,
+            double value)
+        {
+            recipeId = id;
+            displayName = name;
+            description = seedDescription;
+            craftTimeSeconds = craftSeconds;
+            inputKind = kind;
+            inputAmount = amount;
+            outputValue = value;
+        }
+
         private void OnValidate()
         {
             if (outputValue < 0d) outputValue = 0d;

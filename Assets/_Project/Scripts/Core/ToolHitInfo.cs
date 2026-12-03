@@ -6,7 +6,9 @@ namespace DeforestTheForest.Core
     {
         Axe = 0,
         Debarker = 1,
-        Saw = 2
+        Saw = 2,
+        /// <summary>Bare-hands punch chop. Weak early-game fallback before buying an axe.</summary>
+        Hands = 3
     }
 
     public struct ToolHitInfo

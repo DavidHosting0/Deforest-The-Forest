@@ -17,5 +17,11 @@ namespace DeforestTheForest.Core
         {
             return CurrencyFormatter.Format(amount, currencySymbol);
         }
+
+        /// <summary>Formats XP progress as <c>current / required</c> with compact suffixes.</summary>
+        public static string FormatXpProgress(double currentXp, double requiredXp)
+        {
+            return $"{Format(currentXp)} / {Format(requiredXp)}";
+        }
     }
 }
