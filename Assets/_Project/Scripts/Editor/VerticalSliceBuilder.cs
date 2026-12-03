@@ -1257,11 +1257,7 @@ namespace DeforestTheForest.EditorTools
 
             JungleEnvironmentBuilder.ScatterUndergrowth();
             JungleEnvironmentBuilder.PlaceLowPolyGround();
-            // Camp shed identity (Blender) — visual landmark; tools live on ToolShop/CampShop.
-            JungleEnvironmentBuilder.SpawnShopBuilding(
-                "Shop_Camp_LowPoly",
-                "CampShopBuilding",
-                JungleEnvironmentBuilder.ShopCampXz);
+            // Upgrade Shop is spawned in BuildUpgradeStations (Shop_Camp_LowPoly) — no unused Camp landmark.
         }
 
         private static CampShop BuildCampShop(EconomyManager economy, ToolController tools, GameObject handCartPrefab)
@@ -1311,113 +1307,48 @@ namespace DeforestTheForest.EditorTools
             return campShop;
         }
 
+        /// <summary>
+        /// Single Blender Camp shed as Upgrade Shop — all catalog upgrades live here.
+        /// Old Prim Axe/Spud/Timber benches are no longer spawned.
+        /// </summary>
         private static UpgradeStation[] BuildUpgradeStations(UpgradeManager upgrades)
         {
-            UpgradeDefinition chop = FindUpgrade("chop_damage");
-            UpgradeDefinition debark = FindUpgrade("debark_speed");
-            UpgradeDefinition swing = FindUpgrade("swing_speed");
-            UpgradeDefinition logValue = FindUpgrade("log_value");
-
-            UpgradeStation axeBench = BuildUpgradeStation(
-                "UpgradeStation_AxeBench",
-                "Axe Upgrade Bench",
-                "[E] Upgrade Axe",
-                JungleEnvironmentBuilder.UpgradeAxeXz,
-                upgrades,
-                FilterUpgrades(chop, swing),
-                new Color(0.55f, 0.42f, 0.28f, 1f));
-
-            UpgradeStation spudBench = BuildUpgradeStation(
-                "UpgradeStation_SpudBench",
-                "Spud Upgrade Bench",
-                "[E] Upgrade Spud",
-                JungleEnvironmentBuilder.UpgradeSpudXz,
-                upgrades,
-                FilterUpgrades(debark),
-                new Color(0.42f, 0.48f, 0.38f, 1f));
-
-            UpgradeStation timberBoard = BuildUpgradeStation(
-                "UpgradeStation_TimberBoard",
-                "Timber Market Board",
-                "[E] Upgrade Sales",
-                JungleEnvironmentBuilder.UpgradeTimberXz,
-                upgrades,
-                FilterUpgrades(logValue),
-                new Color(0.48f, 0.36f, 0.22f, 1f));
-
-            return new[] { axeBench, spudBench, timberBoard };
-        }
-
-        private static UpgradeDefinition FindUpgrade(string upgradeId)
-        {
-            for (int i = 0; i < Upgrades.Count; i++)
+            GameObject root = JungleEnvironmentBuilder.SpawnShopBuilding(
+                "Shop_Camp_LowPoly",
+                "UpgradeShop",
+                JungleEnvironmentBuilder.ShopCampXz);
+            if (root == null)
             {
-                UpgradeDefinition def = Upgrades[i];
-                if (def != null && def.UpgradeId == upgradeId)
-                {
-                    return def;
-                }
+                root = new GameObject("UpgradeShop");
+                float x = JungleEnvironmentBuilder.ShopCampXz.x;
+                float z = JungleEnvironmentBuilder.ShopCampXz.z;
+                root.transform.position = new Vector3(x, JungleEnvironmentBuilder.GroundY(x, z), z);
             }
 
-            return null;
-        }
-
-        private static UpgradeDefinition[] FilterUpgrades(params UpgradeDefinition[] defs)
-        {
-            List<UpgradeDefinition> list = new List<UpgradeDefinition>(defs.Length);
-            for (int i = 0; i < defs.Length; i++)
+            BoxCollider hitbox = root.GetComponent<BoxCollider>();
+            if (hitbox == null)
             {
-                if (defs[i] != null)
-                {
-                    list.Add(defs[i]);
-                }
+                hitbox = root.AddComponent<BoxCollider>();
             }
 
-            return list.ToArray();
-        }
+            hitbox.size = new Vector3(3.8f, 3.0f, 3.2f);
+            hitbox.center = new Vector3(0f, 1.4f, 0f);
+            hitbox.isTrigger = false;
 
-        private static UpgradeStation BuildUpgradeStation(
-            string objectName,
-            string title,
-            string prompt,
-            Vector3 xz,
-            UpgradeManager upgrades,
-            UpgradeDefinition[] stationUpgrades,
-            Color topColor)
-        {
-            float x = xz.x;
-            float z = xz.z;
-            float y = JungleEnvironmentBuilder.GroundY(x, z);
+            // All existing upgrade defs (chop / debark / swing / log value).
+            UpgradeDefinition[] allUpgrades = Upgrades.ToArray();
 
-            GameObject root = new GameObject(objectName);
-            root.transform.position = new Vector3(x, y, z);
-
-            BoxCollider hitbox = root.AddComponent<BoxCollider>();
-            hitbox.size = new Vector3(1.8f, 1.6f, 1.4f);
-            hitbox.center = new Vector3(0f, 0.8f, 0f);
-
-            Prim(PrimitiveType.Cube, "Table", root.transform, new Vector3(0f, 0.55f, 0f), new Vector3(1.5f, 0.12f, 1.0f), _mHandle, false);
-            Prim(PrimitiveType.Cube, "LegFL", root.transform, new Vector3(-0.55f, 0.25f, -0.35f), new Vector3(0.12f, 0.5f, 0.12f), _mHandle, false);
-            Prim(PrimitiveType.Cube, "LegFR", root.transform, new Vector3(0.55f, 0.25f, -0.35f), new Vector3(0.12f, 0.5f, 0.12f), _mHandle, false);
-            Prim(PrimitiveType.Cube, "LegBL", root.transform, new Vector3(-0.55f, 0.25f, 0.35f), new Vector3(0.12f, 0.5f, 0.12f), _mHandle, false);
-            Prim(PrimitiveType.Cube, "LegBR", root.transform, new Vector3(0.55f, 0.25f, 0.35f), new Vector3(0.12f, 0.5f, 0.12f), _mHandle, false);
-
-            Material accent = GetMaterial(objectName + "_Accent", topColor);
-            Prim(PrimitiveType.Cube, "ToolRest", root.transform, new Vector3(0f, 0.72f, 0f), new Vector3(0.9f, 0.08f, 0.35f), accent, false);
-            Prim(PrimitiveType.Cylinder, "Post", root.transform, new Vector3(0f, 1.15f, 0.45f), new Vector3(0.08f, 0.55f, 0.08f), _mMetal, false);
-            Prim(PrimitiveType.Cube, "Sign", root.transform, new Vector3(0f, 1.55f, 0.45f), new Vector3(1.1f, 0.35f, 0.06f), accent, false);
-
-            UpgradeStation station = root.AddComponent<UpgradeStation>();
+            UpgradeStation station = root.GetComponent<UpgradeStation>() ?? root.AddComponent<UpgradeStation>();
             Apply(station, so =>
             {
-                Set(so, "stationTitle", title);
-                Set(so, "interactionPrompt", prompt);
-                SetArray(so, "stationUpgrades", stationUpgrades);
+                Set(so, "stationTitle", "Upgrade Shop");
+                Set(so, "interactionPrompt", "[E] Open Upgrade Shop");
+                SetArray(so, "stationUpgrades", allUpgrades);
                 Set(so, "upgradeManager", upgrades);
             });
 
             SetLayer(root, _layerInteractable);
-            return station;
+            return new[] { station };
         }
 
         private static SellZone BuildSellZone(EconomyManager economy, UpgradeManager upgrades)
@@ -2176,7 +2107,7 @@ namespace DeforestTheForest.EditorTools
             noticeCard.gameObject.SetActive(false);
 
             // Subtle bottom controls legend
-            TextMeshProUGUI hint = Label("ControlsHint", gameplay, "WASD Move   ·   Shift Sprint   ·   Click Punch / Chop   ·   E Shop / Upgrade Bench / Pick Up   ·   F Cart Load   ·   Right Click Throw", 13f,
+            TextMeshProUGUI hint = Label("ControlsHint", gameplay, "WASD Move   ·   Shift Sprint   ·   Click Punch / Chop   ·   E Shop / Upgrade Shop / Pick Up   ·   F Cart Load   ·   Right Click Throw", 13f,
                 TextAlignmentOptions.Center, new Color(0.92f, 0.96f, 0.92f, 0.44f));
             Place(hint.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 8f), new Vector2(1400f, 22f));
 
@@ -2197,7 +2128,7 @@ namespace DeforestTheForest.EditorTools
             Image panelAccent = Box("Accent", panel.transform, UiTheme.AccentGold, pill);
             Place(panelAccent.rectTransform, TopLeft, TopLeft, new Vector2(32f, -22f), new Vector2(72f, 4f));
 
-            TextMeshProUGUI panelTitle = Label("Title", panel.transform, "Upgrade Bench", 36f, TextAlignmentOptions.Left, UiTheme.TextPrimary);
+            TextMeshProUGUI panelTitle = Label("Title", panel.transform, "Upgrade Shop", 36f, TextAlignmentOptions.Left, UiTheme.TextPrimary);
             panelTitle.fontStyle = FontStyles.Bold;
             Place(panelTitle.rectTransform, TopLeft, TopLeft, new Vector2(32f, -34f), new Vector2(440f, 46f));
 

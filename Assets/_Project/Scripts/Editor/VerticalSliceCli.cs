@@ -1371,7 +1371,7 @@ namespace DeforestTheForest.EditorTools
                 string[] required =
                 {
                     "CampShop",
-                    "CampShopBuilding",
+                    "UpgradeShop",
                     "IndustryTerminal",
                     "Garage",
                     "SellZone"
