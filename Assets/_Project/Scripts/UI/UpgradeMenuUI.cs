@@ -8,7 +8,11 @@ using DeforestTheForest.Player;
 
 namespace DeforestTheForest.UI
 {
-    public class UpgradeMenuUI : MonoBehaviour
+    /// <summary>
+    /// Upgrade panel opened from world-space <see cref="UpgradeStation"/> benches ([E]).
+    /// Hotkey toggle (Tab/B) is disabled by default so upgrades require walking to a station.
+    /// </summary>
+    public class UpgradeMenuUI : MonoBehaviour, IUpgradeStationUi
     {
         [Header("Gameplay References")]
         [SerializeField] private UpgradeManager upgradeManager;
@@ -20,16 +24,20 @@ namespace DeforestTheForest.UI
         [SerializeField] private Transform rowsContainer;
         [SerializeField] private UpgradeRowUI rowPrefab;
         [SerializeField] private TMP_Text balanceText;
+        [SerializeField] private TMP_Text titleText;
         [SerializeField] private Button closeButton;
         [SerializeField] private RainforestIntro rainforestIntro;
 
         [Header("Input")]
+        [Tooltip("When false (default), Tab/B do not open upgrades — walk to a world station instead.")]
+        [SerializeField] private bool allowHotkeyToggle = false;
         [SerializeField] private KeyCode toggleKey = KeyCode.Tab;
         [SerializeField] private KeyCode alternateToggleKey = KeyCode.B;
         [SerializeField] private bool closeOnEscape = true;
 
         private readonly List<UpgradeRowUI> _spawnedRows = new List<UpgradeRowUI>();
         private bool _isOpen;
+        private IUpgradeStation _activeStation;
         private float _balancePunch;
         private float _balanceFlash;
         private Color _balanceBaseColor = UiJuice.Gold;
@@ -85,7 +93,6 @@ namespace DeforestTheForest.UI
 
         private void Start()
         {
-            BuildRows();
             SetMenuOpen(false);
         }
 
@@ -104,9 +111,16 @@ namespace DeforestTheForest.UI
                 return;
             }
 
-            if (GameInput.GetKeyDown(toggleKey) || GameInput.GetKeyDown(alternateToggleKey))
+            if (allowHotkeyToggle && (GameInput.GetKeyDown(toggleKey) || GameInput.GetKeyDown(alternateToggleKey)))
             {
-                SetMenuOpen(!_isOpen);
+                if (_isOpen)
+                {
+                    CloseMenu();
+                }
+                else
+                {
+                    OpenAllUpgradesFallback();
+                }
             }
             else if (_isOpen && closeOnEscape && GameInput.GetKeyDown(KeyCode.Escape))
             {
@@ -114,9 +128,32 @@ namespace DeforestTheForest.UI
             }
         }
 
+        public void OpenFromStation(IUpgradeStation station)
+        {
+            if (station == null || !GameplayLive)
+            {
+                return;
+            }
+
+            _activeStation = station;
+            if (station.UpgradeManager != null)
+            {
+                upgradeManager = station.UpgradeManager;
+            }
+
+            BuildRows(station.StationUpgrades);
+            SetMenuOpen(true);
+        }
+
         public void OpenMenu()
         {
-            SetMenuOpen(true);
+            if (_activeStation != null)
+            {
+                OpenFromStation(_activeStation);
+                return;
+            }
+
+            OpenAllUpgradesFallback();
         }
 
         public void CloseMenu()
@@ -131,6 +168,7 @@ namespace DeforestTheForest.UI
                 return;
             }
 
+            bool wasOpen = _isOpen;
             _isOpen = open;
 
             if (menuRoot != null)
@@ -145,17 +183,33 @@ namespace DeforestTheForest.UI
 
             if (_isOpen)
             {
+                if (titleText != null)
+                {
+                    titleText.text = _activeStation != null ? _activeStation.StationTitle : "Upgrades";
+                }
+
                 RefreshAll();
+            }
+            else if (wasOpen)
+            {
+                _activeStation?.NotifyClosed();
             }
         }
 
-        private void BuildRows()
+        private void OpenAllUpgradesFallback()
         {
-            if (upgradeManager == null || rowPrefab == null || rowsContainer == null)
+            if (upgradeManager == null || !GameplayLive)
             {
                 return;
             }
 
+            _activeStation = null;
+            BuildRows(upgradeManager.AvailableUpgrades);
+            SetMenuOpen(true);
+        }
+
+        private void BuildRows(IReadOnlyList<UpgradeDefinition> upgrades)
+        {
             for (int i = 0; i < _spawnedRows.Count; i++)
             {
                 if (_spawnedRows[i] != null)
@@ -165,7 +219,11 @@ namespace DeforestTheForest.UI
             }
             _spawnedRows.Clear();
 
-            IReadOnlyList<UpgradeDefinition> upgrades = upgradeManager.AvailableUpgrades;
+            if (upgrades == null || rowPrefab == null || rowsContainer == null || upgradeManager == null)
+            {
+                return;
+            }
+
             for (int i = 0; i < upgrades.Count; i++)
             {
                 UpgradeDefinition def = upgrades[i];
