@@ -8,6 +8,7 @@ There is **no live Blender↔Cursor plugin sync**. This folder is the handoff po
 |------|---------|
 | `deforest_design.blend` | Main Blender project (keep `.blend` here) |
 | `Export/` | Drop folder for Unity-ready FBX |
+| `Refs/` | Style refs + pack screenshots |
 
 ## Workflow
 
@@ -15,25 +16,32 @@ There is **no live Blender↔Cursor plugin sync**. This folder is the handoff po
 2. **Export** via **File → Export → FBX (.fbx)** into `Export\` (e.g. `Export\tree_stump.fbx`).
 3. In the Cursor chat for this project, tell the agent: **import X.fbx** (use the real filename).
 
-A worker can then pull the FBX from `Art\Blender\Export\` into Unity. Do not put huge caches or bake folders under `Art\` without checking `.gitignore`.
+## Hero / pack assets (current)
+
+Evergreen:
+- `Export/Tree_LowPoly_Evergreen.fbx` (hero)
+- `Export/Tree_LowPoly_Evergreen_Tall.fbx`
+- `Export/Tree_LowPoly_Evergreen_Med.fbx`
+- `Export/Tree_LowPoly_Evergreen_Short.fbx`
+- `Export/Tree_LowPoly_Evergreen_Dark.fbx`
+- `Export/Tree_LowPoly_Evergreen_YellowTint.fbx`
+
+Deciduous autumn:
+- `Export/Tree_LowPoly_Deciduous_Orange.fbx`
+- `Export/Tree_LowPoly_Deciduous_Yellow.fbx`
+- `Export/Tree_LowPoly_Deciduous_Ochre.fbx`
+
+Props:
+- `Export/Stump_LowPoly.fbx`
+- `Export/Rock_LowPoly.fbx`
+
+Optional outline (hero only): `Export/Tree_LowPoly_Evergreen_Outline.fbx`
+
+Style ref: `Refs/lowpoly-logging-style.jpg`
 
 ## Recommended FBX settings (Unity)
 
 - Forward: **-Z**
 - Up: **Y**
-- Apply Scalings: **FBX All** (or Blender default if that matches your pipeline)
-- Apply Transform: optional (enable if rotation/scale looks wrong in Unity)
-- Scale: scene units **Metric**, **Unit Scale = 1** (meters)
-
-## Scene defaults in `deforest_design.blend`
-
-- Unit system: Metric  
-- Unit Scale: 1.0  
-- Length: Meters
-
-## Hero asset (current)
-
-- Scene object: `Tree_LowPoly_Evergreen` in `deforest_design.blend`
-- Game FBX: `Export/Tree_LowPoly_Evergreen.fbx` (`-Z` forward, `Y` up, transforms baked)
-- Optional outline FBX: `Export/Tree_LowPoly_Evergreen_Outline.fbx`
-- Style ref: `Refs/lowpoly-logging-style.jpg`
+- Apply Scalings: **FBX All**
+- Scale: Metric, Unit Scale = 1
