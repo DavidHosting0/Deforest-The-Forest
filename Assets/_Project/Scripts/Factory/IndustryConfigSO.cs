@@ -51,7 +51,7 @@ namespace DeForest.Factory
         public const int DefaultUnlockRequiredLogs = 50;
 
         [Header("Unlock")]
-        [Tooltip("Raw logs bucked (ForestZoneStreamer) required before the Industry Shop unlocks.")]
+        [Tooltip("Raw logs sold/deposited at the SellZone (sell wagon) required before the Industry Shop unlocks.")]
         [Min(1)]
         [SerializeField] private int unlockRequiredLogs = DefaultUnlockRequiredLogs;
 

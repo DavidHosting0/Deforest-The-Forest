@@ -1154,6 +1154,7 @@ namespace DeforestTheForest.EditorTools
             {
                 Set(so, "config", industryConfig);
                 Set(so, "gameManager", gameManager);
+                Set(so, "sellZone", sellZone);
                 Set(so, "forestZones", forest);
                 Set(so, "saveSystem", saveSystem);
             });
