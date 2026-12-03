@@ -130,7 +130,7 @@ MonoBehaviour:
   exitOffset: {x: 1.6, y: 0, z: 0}
   cargoAnchor: {fileID: 0}
   cargoSlotSpacing: {x: 0, y: 0.28, z: 0.55}
-  audioChannel: {fileID: 11400000, guid: 4c956200412535a4cb72b8d3db315d57, type: 2}
+  audioChannel: {fileID: 11400000, guid: 0e746ea3d2eff834eb3cc003b646d0e6, type: 2}
   attachCue: {fileID: 0}
   loadCue: {fileID: 0}
   unloadCue: {fileID: 0}
