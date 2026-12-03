@@ -60,6 +60,8 @@ namespace DeforestTheForest.EconomyAndUpgrades
             public readonly float UnloadDurationSeconds;
             public readonly int CargoCapacity;
             public readonly float MoveSpeed;
+            public readonly VehicleRole Role;
+            public readonly bool SoldInGarage;
 
             public VehicleSeed(
                 string vehicleId,
@@ -69,7 +71,9 @@ namespace DeforestTheForest.EconomyAndUpgrades
                 float workDurationSeconds,
                 float unloadDurationSeconds,
                 int cargoCapacity,
-                float moveSpeed)
+                float moveSpeed,
+                VehicleRole role = VehicleRole.Transport,
+                bool soldInGarage = true)
             {
                 VehicleId = vehicleId;
                 DisplayName = displayName;
@@ -79,6 +83,8 @@ namespace DeforestTheForest.EconomyAndUpgrades
                 UnloadDurationSeconds = unloadDurationSeconds;
                 CargoCapacity = cargoCapacity;
                 MoveSpeed = moveSpeed;
+                Role = role;
+                SoldInGarage = soldInGarage;
             }
         }
 
@@ -155,14 +161,25 @@ namespace DeforestTheForest.EconomyAndUpgrades
             new TreeSeed("ironwood", "Ironwood", TreeSpeciesTier.Ironwood, 4, 220f, 50f, 6, 60f, 250d, 2.1f, 30d)
         };
 
-        /// <summary>Hand Cart → Pickup Truck → Forest Harvester → Heavy Logging Truck → Mega Saw-Crawler.</summary>
+        /// <summary>
+        /// Transport + tree-fell fleet. Hand Cart stays in the camp shop; the rest unlock in the garage
+        /// after depositing enough log stems into the sell pad.
+        /// </summary>
         public static readonly VehicleSeed[] Vehicles =
         {
-            new VehicleSeed("hand_cart", "Hand Cart", "Push cart for hauling a couple of logs from the clearing.", 50d, 4f, 1f, 2, 3.5f),
-            new VehicleSeed("pickup_truck", "Pickup Truck", "Light hauler for early depot runs.", 100d, 6f, 1.5f, 4, 7f),
-            new VehicleSeed("forest_harvester", "Forest Harvester", "Chops and loads mid-tier stands.", 500d, 8f, 2f, 8, 6f),
-            new VehicleSeed("heavy_logging_truck", "Heavy Logging Truck", "High-capacity trunk hauler.", 2000d, 10f, 2.5f, 16, 5.5f),
-            new VehicleSeed("mega_saw_crawler", "Mega Saw-Crawler", "End-game crawler with onboard saws.", 10000d, 12f, 3f, 32, 4.5f)
+            // Camp shop starter transport (not sold in garage).
+            new VehicleSeed("hand_cart", "Hand Cart", "Push cart for hauling a couple of logs from the clearing.", 50d, 4f, 1f, 2, 3.5f, VehicleRole.Transport, soldInGarage: false),
+
+            // Garage — transport
+            new VehicleSeed("pickup_truck", "Pickup Truck", "Light hauler for early depot runs.", 100d, 6f, 1.5f, 4, 7f, VehicleRole.Transport),
+            new VehicleSeed("flatbed_hauler", "Flatbed Hauler", "Open bed for stacking longer stems.", 450d, 7f, 2f, 8, 6.5f, VehicleRole.Transport),
+            new VehicleSeed("heavy_logging_truck", "Heavy Logging Truck", "High-capacity trunk hauler.", 2000d, 10f, 2.5f, 16, 5.5f, VehicleRole.Transport),
+
+            // Garage — tree-fell
+            new VehicleSeed("chainsaw_skidder", "Chainsaw Skidder", "Fells nearby stands then skids logs home.", 350d, 7f, 1.8f, 4, 6.5f, VehicleRole.TreeFell),
+            new VehicleSeed("forest_harvester", "Forest Harvester", "Chops and loads mid-tier stands.", 500d, 8f, 2f, 8, 6f, VehicleRole.TreeFell),
+            new VehicleSeed("feller_buncher", "Feller Buncher", "Multi-tree fell and bunch for bigger clears.", 3500d, 9f, 2.2f, 12, 5.5f, VehicleRole.TreeFell),
+            new VehicleSeed("mega_saw_crawler", "Mega Saw-Crawler", "End-game crawler with onboard saws.", 10000d, 12f, 3f, 32, 4.5f, VehicleRole.TreeFell)
         };
 
         /// <summary>

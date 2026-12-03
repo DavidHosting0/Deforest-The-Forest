@@ -12,7 +12,7 @@ namespace DeforestTheForest.EconomyAndUpgrades
     /// World-space camp shop terminal. Interact with [E] to open the linked shop UI.
     /// Purchases spend <see cref="EconomyManager"/> currency and unlock tools / spawn vehicles.
     /// </summary>
-    public class CampShop : MonoBehaviour, IInteractable
+    public class CampShop : MonoBehaviour, IInteractable, IOfferShop
     {
         [Header("Offers")]
         [SerializeField] private List<ShopOfferDefinition> offers = new List<ShopOfferDefinition>();
@@ -29,6 +29,7 @@ namespace DeforestTheForest.EconomyAndUpgrades
 
         [Header("Prompt")]
         [SerializeField] private string interactionPrompt = "[E] Open Camp Shop";
+        [SerializeField] private string shopTitle = "Camp Shop";
 
         [Header("Audio")]
         [SerializeField] private AudioEventChannel audioChannel;
@@ -38,6 +39,7 @@ namespace DeforestTheForest.EconomyAndUpgrades
         private readonly Dictionary<ShopOfferDefinition, int> _ownedCounts = new Dictionary<ShopOfferDefinition, int>();
         private ICampShopUi _shopUi;
 
+        public string ShopTitle => shopTitle;
         public IReadOnlyList<ShopOfferDefinition> Offers => offers;
         public string InteractionPrompt => interactionPrompt;
 
@@ -265,9 +267,9 @@ namespace DeforestTheForest.EconomyAndUpgrades
         }
     }
 
-    /// <summary>UI bridge so CampShop can open without a hard UI assembly cycle beyond MonoBehaviour refs.</summary>
+    /// <summary>UI bridge so camp shop / garage can open without a hard UI assembly cycle beyond MonoBehaviour refs.</summary>
     public interface ICampShopUi
     {
-        void OpenFromShop(CampShop shop);
+        void OpenFromShop(IOfferShop shop);
     }
 }

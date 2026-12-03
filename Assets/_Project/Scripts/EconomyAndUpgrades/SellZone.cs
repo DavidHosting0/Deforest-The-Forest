@@ -3,6 +3,7 @@ using UnityEngine;
 using UnityEngine.Events;
 using DeforestTheForest.Audio;
 using DeforestTheForest.Core;
+using DeforestTheForest.TreesAndLogs;
 
 namespace DeforestTheForest.EconomyAndUpgrades
 {
@@ -27,7 +28,14 @@ namespace DeforestTheForest.EconomyAndUpgrades
         [Header("Events")]
         [SerializeField] private UnityEvent<double> onItemSoldValue;
 
+        private int _logStemsDeposited;
+
+        /// <summary>Number of <see cref="LogPiece"/> stems sold through this drop-off pad.</summary>
+        public int LogStemsDeposited => _logStemsDeposited;
+
         public event Action<string, double, Vector3> OnItemSold;
+        /// <summary>Fires after each log stem deposit with the running total.</summary>
+        public event Action<int> OnLogStemDeposited;
 
         private void Reset()
         {
@@ -80,11 +88,18 @@ namespace DeforestTheForest.EconomyAndUpgrades
                 ? feedbackSpawnPoint.position
                 : other.bounds.center + Vector3.up * 0.5f;
 
+            LogPiece logStem = other.GetComponentInParent<LogPiece>();
             sellable.OnSold();
 
             if (earned > 0d)
             {
                 economyManager.AddMoney(earned, itemName, feedbackPos);
+            }
+
+            if (logStem != null)
+            {
+                _logStemsDeposited++;
+                OnLogStemDeposited?.Invoke(_logStemsDeposited);
             }
 
             if (sellVfxPrefab != null)

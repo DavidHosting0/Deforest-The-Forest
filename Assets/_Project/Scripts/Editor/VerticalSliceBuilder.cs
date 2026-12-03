@@ -46,6 +46,8 @@ namespace DeforestTheForest.EditorTools
         private static VehicleDefinition _handCart;
         private static readonly List<UpgradeDefinition> Upgrades = new List<UpgradeDefinition>();
         private static readonly List<ShopOfferDefinition> ShopOffers = new List<ShopOfferDefinition>();
+        private static readonly List<ShopOfferDefinition> GarageOffers = new List<ShopOfferDefinition>();
+        private static readonly Dictionary<string, VehicleDefinition> CatalogVehicles = new Dictionary<string, VehicleDefinition>();
 
         [MenuItem("Tools/Deforest/Build Vertical Slice")]
         public static void Build()
@@ -76,6 +78,8 @@ namespace DeforestTheForest.EditorTools
             _shader = null;
             Upgrades.Clear();
             ShopOffers.Clear();
+            GarageOffers.Clear();
+            CatalogVehicles.Clear();
 
             EnsureFolders();
             _layerPlayer = EnsureLayer("Player");
@@ -350,12 +354,17 @@ namespace DeforestTheForest.EditorTools
 
             CreateStep1CatalogAssets();
             CreateCampShopOffers();
+            CreateGarageOffers();
         }
 
         private static void CreateCampShopOffers()
         {
             // Prefer catalog hand cart when present (seeded in CreateStep1CatalogAssets).
-            _handCart = AssetDatabase.LoadAssetAtPath<VehicleDefinition>(Root + "/Data/Vehicles/VehicleDef_Hand_Cart.asset");
+            if (!CatalogVehicles.TryGetValue("hand_cart", out _handCart) || _handCart == null)
+            {
+                _handCart = AssetDatabase.LoadAssetAtPath<VehicleDefinition>(Root + "/Data/Vehicles/VehicleDef_Hand_Cart.asset");
+            }
+
             if (_handCart == null)
             {
                 _handCart = GetAsset<VehicleDefinition>("Data/Vehicles/VehicleDef_Hand_Cart", so =>
@@ -365,6 +374,7 @@ namespace DeforestTheForest.EditorTools
                     Set(so, "description", "Push cart for hauling a couple of logs from the clearing.");
                     Set(so, "basePurchaseCost", 50d);
                     Set(so, "playerDriven", true);
+                    Set(so, "role", (int)VehicleRole.Transport);
                     Set(so, "costGrowthFactor", ProgressionFormulas.VehicleMachineBayGrowthFactor);
                     Set(so, "workDurationSeconds", 4f);
                     Set(so, "unloadDurationSeconds", 1f);
@@ -374,8 +384,14 @@ namespace DeforestTheForest.EditorTools
             }
             else
             {
-                Apply(_handCart, so => Set(so, "playerDriven", true));
+                Apply(_handCart, so =>
+                {
+                    Set(so, "playerDriven", true);
+                    Set(so, "role", (int)VehicleRole.Transport);
+                });
             }
+
+            CatalogVehicles["hand_cart"] = _handCart;
 
             ShopOffers.Add(MakeShopOffer(
                 "ShopOffer_StarterAxe", "starter_axe", "Starter Axe",
@@ -393,6 +409,38 @@ namespace DeforestTheForest.EditorTools
                 "ShopOffer_HandCart", "hand_cart", "Hand Cart",
                 "Basic log transport. Spawns a push cart near the shop.",
                 ShopOfferKind.Vehicle, 50d, 1, null, _handCart));
+        }
+
+        private static void CreateGarageOffers()
+        {
+            for (int i = 0; i < GameDataCatalog.Vehicles.Length; i++)
+            {
+                GameDataCatalog.VehicleSeed seed = GameDataCatalog.Vehicles[i];
+                if (!seed.SoldInGarage)
+                {
+                    continue;
+                }
+
+                if (!CatalogVehicles.TryGetValue(seed.VehicleId, out VehicleDefinition vehicle) || vehicle == null)
+                {
+                    continue;
+                }
+
+                string file = "ShopOffer_" + seed.DisplayName.Replace(' ', '_');
+                string blurb = seed.Role == VehicleRole.TreeFell
+                    ? "Tree-fell vehicle. Spawns near the garage bay."
+                    : "Transport vehicle. Spawns near the garage bay.";
+                GarageOffers.Add(MakeShopOffer(
+                    file,
+                    seed.VehicleId,
+                    seed.DisplayName,
+                    seed.Description + " " + blurb,
+                    ShopOfferKind.Vehicle,
+                    seed.BasePurchaseCost,
+                    0,
+                    null,
+                    vehicle));
+            }
         }
 
         private static ShopOfferDefinition MakeShopOffer(
@@ -455,11 +503,12 @@ namespace DeforestTheForest.EditorTools
             {
                 GameDataCatalog.VehicleSeed seed = GameDataCatalog.Vehicles[i];
                 string file = "VehicleDef_" + seed.DisplayName.Replace(' ', '_');
-                GetAsset<VehicleDefinition>("Data/Vehicles/" + file, so =>
+                VehicleDefinition vehicle = GetAsset<VehicleDefinition>("Data/Vehicles/" + file, so =>
                 {
                     Set(so, "vehicleId", seed.VehicleId);
                     Set(so, "displayName", seed.DisplayName);
                     Set(so, "description", seed.Description);
+                    Set(so, "role", (int)seed.Role);
                     Set(so, "basePurchaseCost", seed.BasePurchaseCost);
                     Set(so, "costGrowthFactor", ProgressionFormulas.VehicleMachineBayGrowthFactor);
                     Set(so, "workDurationSeconds", seed.WorkDurationSeconds);
@@ -468,6 +517,16 @@ namespace DeforestTheForest.EditorTools
                     Set(so, "moveSpeed", seed.MoveSpeed);
                     Set(so, "playerDriven", seed.VehicleId == "hand_cart");
                 });
+
+                // Keep role / pricing fresh when the builder re-runs.
+                Apply(vehicle, so =>
+                {
+                    Set(so, "role", (int)seed.Role);
+                    Set(so, "basePurchaseCost", seed.BasePurchaseCost);
+                    Set(so, "description", seed.Description);
+                    Set(so, "playerDriven", seed.VehicleId == "hand_cart");
+                });
+                CatalogVehicles[seed.VehicleId] = vehicle;
             }
 
             for (int i = 0; i < GameDataCatalog.Recipes.Length; i++)
@@ -834,7 +893,7 @@ namespace DeforestTheForest.EditorTools
                 Set(so, "feedbackPrefab", popupPrefab);
             });
 
-            BuildSellZone(economy, upgrades);
+            SellZone sellZone = BuildSellZone(economy, upgrades);
 
             GameObject player = BuildPlayer(upgrades, out FirstPersonController controller, out PlayerInteractionController interaction,
                 out PlayerCarryController carry, out ToolController tools, out Camera viewCamera, out Transform cameraRest);
@@ -843,6 +902,7 @@ namespace DeforestTheForest.EditorTools
             Apply(mist, so => Set(so, "follow", player.transform));
 
             CampShop campShop = BuildCampShop(economy, tools, handCartPrefab);
+            Garage garage = BuildGarage(economy, tools, sellZone, handCartPrefab);
 
             ForestZoneStreamer forest = new GameObject("ForestZones").AddComponent<ForestZoneStreamer>();
             Apply(forest, so =>
@@ -854,7 +914,7 @@ namespace DeforestTheForest.EditorTools
                 Set(so, "player", player.transform);
             });
 
-            BuildHud(rowPrefab, shopRowPrefab, economy, upgrades, controller, interaction, carry, tools, gameManager, forest, viewCamera, cameraRest, campShop);
+            BuildHud(rowPrefab, shopRowPrefab, economy, upgrades, controller, interaction, carry, tools, gameManager, forest, viewCamera, cameraRest, campShop, garage);
 
             new GameObject("EventSystem", typeof(EventSystem), typeof(UiInputModuleBootstrap));
 
@@ -916,7 +976,7 @@ namespace DeforestTheForest.EditorTools
             return campShop;
         }
 
-        private static void BuildSellZone(EconomyManager economy, UpgradeManager upgrades)
+        private static SellZone BuildSellZone(EconomyManager economy, UpgradeManager upgrades)
         {
             GameObject zone = new GameObject("SellZone");
             zone.transform.position = new Vector3(7f, JungleEnvironmentBuilder.GroundY(7f, -5f), -5f);
@@ -942,6 +1002,80 @@ namespace DeforestTheForest.EditorTools
             });
 
             SetLayer(zone, _layerSellZone);
+            return sell;
+        }
+
+        private static Garage BuildGarage(EconomyManager economy, ToolController tools, SellZone sellZone, GameObject defaultVehiclePrefab)
+        {
+            // East of the sell pad so deposits and the bay read as one camp cluster.
+            float x = 12f;
+            float z = -3f;
+            float y = JungleEnvironmentBuilder.GroundY(x, z);
+
+            GameObject garageRoot = new GameObject("Garage");
+            garageRoot.transform.position = new Vector3(x, y, z);
+
+            BoxCollider hitbox = garageRoot.AddComponent<BoxCollider>();
+            hitbox.size = new Vector3(4.2f, 3.2f, 3.6f);
+            hitbox.center = new Vector3(0f, 1.5f, 0f);
+
+            GameObject locked = new GameObject("LockedVisual");
+            locked.transform.SetParent(garageRoot.transform, false);
+            Prim(PrimitiveType.Cube, "BayFloor", locked.transform, new Vector3(0f, 0.05f, 0f), new Vector3(4f, 0.1f, 3.4f), _mPad, false);
+            Prim(PrimitiveType.Cube, "BackWall", locked.transform, new Vector3(0f, 1.4f, 1.5f), new Vector3(4f, 2.6f, 0.2f), _mHandle, false);
+            Prim(PrimitiveType.Cube, "Roof", locked.transform, new Vector3(0f, 2.75f, 0.2f), new Vector3(4.2f, 0.12f, 3.6f), _mMetal, false);
+            Prim(PrimitiveType.Cube, "GateBar", locked.transform, new Vector3(0f, 1.2f, -1.55f), new Vector3(3.6f, 0.18f, 0.18f), _mMetal, false);
+            Prim(PrimitiveType.Cube, "GatePostL", locked.transform, new Vector3(-1.7f, 1.2f, -1.55f), new Vector3(0.2f, 2.2f, 0.2f), _mHandle, false);
+            Prim(PrimitiveType.Cube, "GatePostR", locked.transform, new Vector3(1.7f, 1.2f, -1.55f), new Vector3(0.2f, 2.2f, 0.2f), _mHandle, false);
+
+            GameObject unlocked = new GameObject("UnlockedVisual");
+            unlocked.transform.SetParent(garageRoot.transform, false);
+            unlocked.SetActive(false);
+            Prim(PrimitiveType.Cube, "OpenBayFloor", unlocked.transform, new Vector3(0f, 0.05f, 0f), new Vector3(4f, 0.1f, 3.4f), _mPad, false);
+            Prim(PrimitiveType.Cube, "OpenBackWall", unlocked.transform, new Vector3(0f, 1.4f, 1.5f), new Vector3(4f, 2.6f, 0.2f), _mHandle, false);
+            Prim(PrimitiveType.Cube, "OpenRoof", unlocked.transform, new Vector3(0f, 2.75f, 0.2f), new Vector3(4.2f, 0.12f, 3.6f), _mMetal, false);
+            Prim(PrimitiveType.Cube, "SignBoard", unlocked.transform, new Vector3(0f, 2.2f, -1.6f), new Vector3(2.4f, 0.5f, 0.1f), _mPad, false);
+
+            GameObject spawn = new GameObject("VehicleSpawnPoint");
+            spawn.transform.SetParent(garageRoot.transform, false);
+            spawn.transform.localPosition = new Vector3(0f, 0.05f, -3.2f);
+
+            GameObject progress = new GameObject("ProgressLabel", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));
+            progress.transform.SetParent(garageRoot.transform, false);
+            progress.transform.localPosition = new Vector3(0f, 2.35f, -1.7f);
+            progress.transform.localRotation = Quaternion.identity;
+            progress.transform.localScale = Vector3.one * 0.01f;
+            Canvas progressCanvas = progress.GetComponent<Canvas>();
+            progressCanvas.renderMode = RenderMode.WorldSpace;
+            RectTransform progressRect = (RectTransform)progress.transform;
+            progressRect.sizeDelta = new Vector2(320f, 64f);
+
+            TextMeshProUGUI progressText = Label("Label", progress.transform, "LOGS 0/" + Garage.DefaultUnlockLogStemThreshold, 28f, TextAlignmentOptions.Center);
+            progressText.fontStyle = FontStyles.Bold;
+            Stretch(progressText.rectTransform, 0f, 0f, 0f, 0f);
+            GarageProgressLabel progressLabel = progress.AddComponent<GarageProgressLabel>();
+            Apply(progressLabel, so => Set(so, "label", progressText));
+
+            Garage garage = garageRoot.AddComponent<Garage>();
+            Apply(garage, so =>
+            {
+                Set(so, "unlockLogStemThreshold", Garage.DefaultUnlockLogStemThreshold);
+                Set(so, "sellZone", sellZone);
+                SetArray(so, "offers", GarageOffers.ToArray());
+                Set(so, "economyManager", economy);
+                Set(so, "toolController", tools);
+                Set(so, "vehicleSpawnPoint", spawn.transform);
+                Set(so, "defaultVehiclePrefab", defaultVehiclePrefab);
+                Set(so, "lockedVisual", locked);
+                Set(so, "unlockedVisual", unlocked);
+                Set(so, "progressLabelBehaviour", progressLabel);
+                Set(so, "unlockedPrompt", "[E] Open Garage");
+                Set(so, "shopTitle", "Garage");
+                Set(so, "audioChannel", _channel);
+            });
+
+            SetLayer(garageRoot, _layerInteractable);
+            return garage;
         }
 
         private static GameObject BuildPlayer(UpgradeManager upgrades, out FirstPersonController controller, out PlayerInteractionController interaction,
@@ -1039,7 +1173,7 @@ namespace DeforestTheForest.EditorTools
 
         private static void BuildHud(UpgradeRowUI rowPrefab, CampShopRowUI shopRowPrefab, EconomyManager economy, UpgradeManager upgrades, FirstPersonController controller,
             PlayerInteractionController interaction, PlayerCarryController carry, ToolController tools, GameManager gameManager, ForestZoneStreamer forest,
-            Camera viewCamera, Transform cameraRest, CampShop campShop)
+            Camera viewCamera, Transform cameraRest, CampShop campShop, Garage garage)
         {
             Sprite rounded = UiSkinBuilder.Rounded();
             Color cream = new Color(0.93f, 0.95f, 0.90f, 1f);
@@ -1339,6 +1473,11 @@ namespace DeforestTheForest.EditorTools
             if (campShop != null)
             {
                 Apply(campShop, so => Set(so, "shopUiBehaviour", shopUi));
+            }
+
+            if (garage != null)
+            {
+                Apply(garage, so => Set(so, "shopUiBehaviour", shopUi));
             }
 
             panel.gameObject.SetActive(false);

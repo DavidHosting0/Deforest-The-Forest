@@ -22,7 +22,7 @@ Play loop: fell a tree with the axe, buck the trunk into logs, switch to the spu
 | `Log`, `BarkScrap`, `ChopTree_JungleCedar`, `ChopTree_Mahogany`, tool view-models, `UpgradeRowUI`, `WorldSpaceFeedbackText` | `Assets/_Project/Prefabs/` |
 | Normalized (1 m tall, pivot at the base) wrapper prefabs of the Kenney models: `ChopVisual_*` (interactive trees), `BgTree_*` (terrain tree prototypes, trunk capsule collider), `Prop_*` (undergrowth) | `Assets/_Project/Prefabs/Environment/` |
 | `JungleTerrainData` (1.4 km noise hills, 4 splat layers, several thousand background tree instances) and the four `TerrainLayer` assets | `Assets/_Project/Data/Terrain/` |
-| `VerticalSlice` scene: `JungleTerrain`, dappled sun, fog/ambient/skybox settings, `GameManagers`, `SellZone`, `Player` (camera, tool rig, all controllers, `PlayerSpawnGuard`), `HUDCanvas` (main menu, HUD, upgrade shop), `ForestZones` (progress-unlocked choppable stands), `EventSystem`, 8 camp trees, about 3,600 static `Undergrowth` objects near camp | `Assets/_Project/Scenes/` |
+| `VerticalSlice` scene: `JungleTerrain`, dappled sun, fog/ambient/skybox settings, `GameManagers`, `SellZone`, `CampShop`, `Garage` (unlocks after 12 log stems on the sell pad), `Player` (camera, tool rig, all controllers, `PlayerSpawnGuard`), `HUDCanvas` (main menu, HUD, upgrade shop, shared camp/garage shop panel), `ForestZones` (progress-unlocked choppable stands), `EventSystem`, 8 camp trees, about 3,600 static `Undergrowth` objects near camp | `Assets/_Project/Scenes/` |
 
 All serialized references are assigned automatically, and the scene is added to Build Settings.
 
