@@ -220,10 +220,6 @@ PrefabInstance:
       propertyPath: m_Layer
       value: 9
       objectReference: {fileID: 0}
-    - target: {fileID: 3726927366000915282, guid: 1fa61003b1f8b9842b6e101959bdb1c5, type: 3}
-      propertyPath: m_Layer
-      value: 9
-      objectReference: {fileID: 0}
     - target: {fileID: 4800896455524083875, guid: 1fa61003b1f8b9842b6e101959bdb1c5, type: 3}
       propertyPath: m_Name
       value: Stump
@@ -315,10 +311,6 @@ PrefabInstance:
       propertyPath: m_Layer
       value: 9
       objectReference: {fileID: 0}
-    - target: {fileID: 3083716955254353423, guid: daf588825186745459eb647b676bf770, type: 3}
-      propertyPath: m_Layer
-      value: 9
-      objectReference: {fileID: 0}
     - target: {fileID: 4201487870306154482, guid: daf588825186745459eb647b676bf770, type: 3}
       propertyPath: m_LocalScale.x
       value: 12
@@ -337,7 +329,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 4201487870306154482, guid: daf588825186745459eb647b676bf770, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 0.22000045
+      value: 0.22
       objectReference: {fileID: 0}
     - target: {fileID: 4201487870306154482, guid: daf588825186745459eb647b676bf770, type: 3}
       propertyPath: m_LocalPosition.z

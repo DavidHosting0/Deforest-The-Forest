@@ -634,7 +634,9 @@ namespace DeforestTheForest.TreesAndLogs
                 Transform pivotVisual = root.transform.Find("TrunkPivot");
                 if (pivotVisual != null && pivotVisual.childCount > 0)
                 {
-                    SnapVisualFootToGround(pivotVisual.GetChild(0).gameObject);
+                    GameObject pooledVisual = pivotVisual.GetChild(0).gameObject;
+                    DisableOutlineRenderers(pooledVisual);
+                    SnapVisualFootToGround(pooledVisual);
                 }
 
                 chop = root.GetComponent<ChopableTree>();
@@ -721,6 +723,7 @@ namespace DeforestTheForest.TreesAndLogs
             visual.transform.localScale = new Vector3(inst.widthScale, inst.heightScale, inst.widthScale);
             SetLayer(visual, root.layer);
             ApplyWind(visual);
+            DisableOutlineRenderers(visual);
             SnapVisualFootToGround(visual);
 
             chop = root.AddComponent<ChopableTree>();
@@ -730,23 +733,20 @@ namespace DeforestTheForest.TreesAndLogs
         }
 
         /// <summary>
-        /// Shifts the visual so non-outline mesh bounds sit on local y=0 (fixes float from outline hull).
+        /// Hides Blender inverted-hull Outline children (broken URP silhouette → black shards).
         /// </summary>
-        public static void SnapVisualFootToGround(GameObject visual)
+        public static void DisableOutlineRenderers(GameObject visual)
         {
             if (visual == null)
             {
                 return;
             }
 
-            bool any = false;
-            Bounds total = new Bounds();
-            MeshFilter[] filters = visual.GetComponentsInChildren<MeshFilter>();
-            for (int i = 0; i < filters.Length; i++)
+            Renderer[] renderers = visual.GetComponentsInChildren<Renderer>(true);
+            for (int i = 0; i < renderers.Length; i++)
             {
-                Transform t = filters[i].transform;
+                Transform walk = renderers[i].transform;
                 bool outline = false;
-                Transform walk = t;
                 while (walk != null)
                 {
                     if (walk.name.IndexOf("Outline", StringComparison.OrdinalIgnoreCase) >= 0)
@@ -759,6 +759,66 @@ namespace DeforestTheForest.TreesAndLogs
                 }
 
                 if (outline)
+                {
+                    renderers[i].enabled = false;
+                    renderers[i].gameObject.SetActive(false);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Shifts the visual so the trunk/bark foot sits on the pivot.
+        /// Ignores Outline and prefers Trunk/Bark meshes so low foliage tips cannot lift the pivot.
+        /// </summary>
+        public static void SnapVisualFootToGround(GameObject visual)
+        {
+            if (visual == null)
+            {
+                return;
+            }
+
+            if (!TryMeasureFootY(visual, trunkPreferred: true, out float footWorldY)
+                && !TryMeasureFootY(visual, trunkPreferred: false, out footWorldY))
+            {
+                return;
+            }
+
+            // Move so foot sits slightly into the terrain (2cm) relative to the visual's parent (pivot).
+            Transform parent = visual.transform.parent;
+            float pivotWorldY = parent != null ? parent.position.y : visual.transform.position.y;
+            float delta = pivotWorldY - footWorldY - 0.02f;
+            if (Mathf.Abs(delta) > 0.001f)
+            {
+                visual.transform.position += new Vector3(0f, delta, 0f);
+            }
+        }
+
+        private static bool TryMeasureFootY(GameObject visual, bool trunkPreferred, out float footWorldY)
+        {
+            footWorldY = 0f;
+            bool any = false;
+            float minY = 0f;
+            MeshFilter[] filters = visual.GetComponentsInChildren<MeshFilter>(true);
+            for (int i = 0; i < filters.Length; i++)
+            {
+                Transform t = filters[i].transform;
+                if (!t.gameObject.activeInHierarchy)
+                {
+                    continue;
+                }
+
+                if (IsOutlineTransform(t))
+                {
+                    continue;
+                }
+
+                MeshRenderer mr = filters[i].GetComponent<MeshRenderer>();
+                if (mr != null && !mr.enabled)
+                {
+                    continue;
+                }
+
+                if (trunkPreferred && !LooksLikeTrunk(t, mr))
                 {
                     continue;
                 }
@@ -774,42 +834,83 @@ namespace DeforestTheForest.TreesAndLogs
                 {
                     new Vector3(mb.min.x, mb.min.y, mb.min.z),
                     new Vector3(mb.min.x, mb.min.y, mb.max.z),
-                    new Vector3(mb.min.x, mb.max.y, mb.min.z),
-                    new Vector3(mb.min.x, mb.max.y, mb.max.z),
                     new Vector3(mb.max.x, mb.min.y, mb.min.z),
-                    new Vector3(mb.max.x, mb.min.y, mb.max.z),
-                    new Vector3(mb.max.x, mb.max.y, mb.min.z),
-                    new Vector3(mb.max.x, mb.max.y, mb.max.z)
+                    new Vector3(mb.max.x, mb.min.y, mb.max.z)
                 };
                 for (int c = 0; c < corners.Length; c++)
                 {
-                    Vector3 world = t.TransformPoint(corners[c]);
-                    if (!any)
+                    float y = t.TransformPoint(corners[c]).y;
+                    if (!any || y < minY)
                     {
-                        total = new Bounds(world, Vector3.zero);
+                        minY = y;
                         any = true;
-                    }
-                    else
-                    {
-                        total.Encapsulate(world);
                     }
                 }
             }
 
             if (!any)
             {
-                return;
+                return false;
             }
 
-            // Move so foot sits slightly into the terrain (2cm) relative to the visual's parent (pivot).
-            Transform parent = visual.transform.parent;
-            float footWorldY = total.min.y;
-            float pivotWorldY = parent != null ? parent.position.y : visual.transform.position.y;
-            float delta = pivotWorldY - footWorldY - 0.02f;
-            if (Mathf.Abs(delta) > 0.001f)
+            footWorldY = minY;
+            return true;
+        }
+
+        private static bool IsOutlineTransform(Transform t)
+        {
+            while (t != null)
             {
-                visual.transform.position += new Vector3(0f, delta, 0f);
+                if (t.name.IndexOf("Outline", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    return true;
+                }
+
+                t = t.parent;
             }
+
+            return false;
+        }
+
+        private static bool LooksLikeTrunk(Transform t, MeshRenderer mr)
+        {
+            Transform walk = t;
+            while (walk != null)
+            {
+                string n = walk.name;
+                if (n.IndexOf("Trunk", StringComparison.OrdinalIgnoreCase) >= 0
+                    || n.IndexOf("Bark", StringComparison.OrdinalIgnoreCase) >= 0
+                    || n.IndexOf("Stem", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    return true;
+                }
+
+                walk = walk.parent;
+            }
+
+            if (mr == null)
+            {
+                return false;
+            }
+
+            Material[] mats = mr.sharedMaterials;
+            for (int i = 0; i < mats.Length; i++)
+            {
+                if (mats[i] == null)
+                {
+                    continue;
+                }
+
+                string mn = mats[i].name;
+                if (mn.IndexOf("Bark", StringComparison.OrdinalIgnoreCase) >= 0
+                    || mn.IndexOf("Trunk", StringComparison.OrdinalIgnoreCase) >= 0
+                    || mn.IndexOf("Wood", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private ChopableTree ResolveTemplate(GameObject visualPrefab, int prototypeIndex = -1)

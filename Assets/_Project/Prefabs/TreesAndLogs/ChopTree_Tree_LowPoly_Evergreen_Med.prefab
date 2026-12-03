@@ -220,10 +220,6 @@ PrefabInstance:
       propertyPath: m_Layer
       value: 9
       objectReference: {fileID: 0}
-    - target: {fileID: 3726927366000915282, guid: 1fa61003b1f8b9842b6e101959bdb1c5, type: 3}
-      propertyPath: m_Layer
-      value: 9
-      objectReference: {fileID: 0}
     - target: {fileID: 4800896455524083875, guid: 1fa61003b1f8b9842b6e101959bdb1c5, type: 3}
       propertyPath: m_Name
       value: Stump
@@ -329,7 +325,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 2421251201952222420, guid: e6ecfb4f61a3a3f4f951be2a1469b127, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 0.22000045
+      value: 0.22000009
       objectReference: {fileID: 0}
     - target: {fileID: 2421251201952222420, guid: e6ecfb4f61a3a3f4f951be2a1469b127, type: 3}
       propertyPath: m_LocalPosition.z
@@ -372,10 +368,6 @@ PrefabInstance:
       value: ChopVisual_Tree_LowPoly_Evergreen_Med
       objectReference: {fileID: 0}
     - target: {fileID: 5669821081527235377, guid: e6ecfb4f61a3a3f4f951be2a1469b127, type: 3}
-      propertyPath: m_Layer
-      value: 9
-      objectReference: {fileID: 0}
-    - target: {fileID: 7479257743294890132, guid: e6ecfb4f61a3a3f4f951be2a1469b127, type: 3}
       propertyPath: m_Layer
       value: 9
       objectReference: {fileID: 0}

@@ -11,7 +11,7 @@ namespace DeforestTheForest.EditorTools
     internal static class JungleEnvironmentBuilder
     {
         public const string TerrainObjectName = "JungleTerrain";
-        public const string SceneStamp = "JungleBuild_v11_GroundedLowPoly";
+        public const string SceneStamp = "JungleBuild_v13_TrunkFootNoOutline";
         private const string MeshFolder = VerticalSliceBuilder.Root + "/Prefabs/Environment/Meshes";
 
         private const string ArtRoot = VerticalSliceBuilder.Root + "/Art";
@@ -1553,6 +1553,13 @@ namespace DeforestTheForest.EditorTools
             }
 
             GameObject visual = (GameObject)PrefabUtility.InstantiatePrefab(source, root.transform);
+            if (lowPoly)
+            {
+                // Blender inverted-hull Outline children break URP (solid black shards) and inflate
+                // foot bounds when baked into BgTree meshes — strip them for a clean trunk sit.
+                StripBrokenOutlineMeshes(visual);
+            }
+
             Bounds grounded;
             if (lowPoly || textured)
             {
@@ -1595,12 +1602,53 @@ namespace DeforestTheForest.EditorTools
             return root;
         }
 
+        /// <summary>
+        /// Removes Blender inverted-hull Outline meshes. URP Lit/Standard cannot silhouette them
+        /// (they render as opaque black shards) and their expanded bounds float trunk pivots.
+        /// </summary>
+        public static int StripBrokenOutlineMeshes(GameObject root)
+        {
+            if (root == null)
+            {
+                return 0;
+            }
+
+            List<GameObject> doomed = new List<GameObject>();
+            Transform[] all = root.GetComponentsInChildren<Transform>(true);
+            for (int i = 0; i < all.Length; i++)
+            {
+                Transform t = all[i];
+                if (t == null || t == root.transform)
+                {
+                    continue;
+                }
+
+                if (t.name.IndexOf("Outline", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    doomed.Add(t.gameObject);
+                }
+            }
+
+            for (int i = 0; i < doomed.Count; i++)
+            {
+                Object.DestroyImmediate(doomed[i]);
+            }
+
+            return doomed.Count;
+        }
+
         private static void ApplyLowPolyMaterials(GameObject visual)
         {
             EnsureLowPolyMaterials();
             Renderer[] renderers = visual.GetComponentsInChildren<Renderer>(true);
             for (int i = 0; i < renderers.Length; i++)
             {
+                if (IsOutlineObject(renderers[i].transform))
+                {
+                    renderers[i].enabled = false;
+                    continue;
+                }
+
                 Material[] shared = renderers[i].sharedMaterials;
                 for (int m = 0; m < shared.Length; m++)
                 {
@@ -1608,7 +1656,8 @@ namespace DeforestTheForest.EditorTools
                     string n = source != null ? source.name : string.Empty;
                     if (n.IndexOf("Outline", StringComparison.OrdinalIgnoreCase) >= 0)
                     {
-                        shared[m] = _lpOutline;
+                        // Leftover outline slot — drop to bark so a missed mesh never draws black.
+                        shared[m] = _lpBark != null ? _lpBark : source;
                     }
                     else if (n.IndexOf("Bark", StringComparison.OrdinalIgnoreCase) >= 0)
                     {
@@ -1759,14 +1808,19 @@ namespace DeforestTheForest.EditorTools
             float factor = 1f / Mathf.Max(0.0001f, bounds.size.y);
             visual.transform.localScale = Vector3.Scale(visual.transform.localScale, new Vector3(factor, factor, factor));
 
-            // Step 3: anchor the TRUNK BASE (exclude inverted-hull Outline meshes — they inflate
-            // bounds downward and would lift the real foot into the air).
-            bounds = MeasureMeshBounds(visual, excludeOutline: true);
+            // Step 3: anchor the TRUNK BASE (bark/trunk meshes only — Outline + hanging foliage
+            // inflate bounds downward and lift the visible trunk into the air).
+            bounds = MeasureMeshBounds(visual, excludeOutline: true, trunkPreferred: true);
+            if (bounds.size.sqrMagnitude < 0.000001f)
+            {
+                bounds = MeasureMeshBounds(visual, excludeOutline: true, trunkPreferred: false);
+            }
+
             Vector3 anchorXZ = TryComputeTrunkAxis(visual, out Vector3 trunkBase, out _)
                 ? trunkBase
                 : bounds.center;
             visual.transform.position += new Vector3(-anchorXZ.x, -bounds.min.y - 0.02f, -anchorXZ.z);
-            return MeasureMeshBounds(visual, excludeOutline: true);
+            return MeasureMeshBounds(visual, excludeOutline: true, trunkPreferred: true);
         }
 
         private static bool TryComputeTrunkAxis(GameObject visual, out Vector3 baseCenter, out Vector3 trunkDir)
@@ -1794,6 +1848,11 @@ namespace DeforestTheForest.EditorTools
             MeshFilter[] filters = visual.GetComponentsInChildren<MeshFilter>();
             for (int i = 0; i < filters.Length; i++)
             {
+                if (IsOutlineObject(filters[i].transform))
+                {
+                    continue;
+                }
+
                 Mesh mesh = filters[i].sharedMesh;
                 if (mesh == null || !mesh.isReadable)
                 {
@@ -1896,7 +1955,49 @@ namespace DeforestTheForest.EditorTools
             return false;
         }
 
-        private static Bounds MeasureMeshBounds(GameObject root, bool excludeOutline = false)
+        private static bool LooksLikeTrunk(Transform t)
+        {
+            Transform walk = t;
+            while (walk != null)
+            {
+                string n = walk.name;
+                if (n.IndexOf("Trunk", StringComparison.OrdinalIgnoreCase) >= 0
+                    || n.IndexOf("Bark", StringComparison.OrdinalIgnoreCase) >= 0
+                    || n.IndexOf("Stem", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    return true;
+                }
+
+                walk = walk.parent;
+            }
+
+            MeshRenderer mr = t.GetComponent<MeshRenderer>();
+            if (mr == null)
+            {
+                return false;
+            }
+
+            Material[] mats = mr.sharedMaterials;
+            for (int i = 0; i < mats.Length; i++)
+            {
+                if (mats[i] == null)
+                {
+                    continue;
+                }
+
+                string mn = mats[i].name;
+                if (mn.IndexOf("Bark", StringComparison.OrdinalIgnoreCase) >= 0
+                    || mn.IndexOf("Trunk", StringComparison.OrdinalIgnoreCase) >= 0
+                    || mn.IndexOf("Wood", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static Bounds MeasureMeshBounds(GameObject root, bool excludeOutline = true, bool trunkPreferred = false)
         {
             bool any = false;
             Bounds total = new Bounds(Vector3.zero, Vector3.one);
@@ -1904,6 +2005,11 @@ namespace DeforestTheForest.EditorTools
             for (int i = 0; i < filters.Length; i++)
             {
                 if (excludeOutline && IsOutlineObject(filters[i].transform))
+                {
+                    continue;
+                }
+
+                if (trunkPreferred && !LooksLikeTrunk(filters[i].transform))
                 {
                     continue;
                 }
@@ -1960,6 +2066,11 @@ namespace DeforestTheForest.EditorTools
             List<Material> materials = new List<Material>();
             for (int i = 0; i < filters.Length; i++)
             {
+                if (IsOutlineObject(filters[i].transform))
+                {
+                    continue;
+                }
+
                 Mesh mesh = filters[i].sharedMesh;
                 if (mesh == null)
                 {
@@ -1972,13 +2083,19 @@ namespace DeforestTheForest.EditorTools
                 int subCount = Mathf.Max(1, mesh.subMeshCount);
                 for (int s = 0; s < subCount; s++)
                 {
+                    Material mat = s < shared.Length && shared[s] != null ? shared[s] : _bark;
+                    if (mat != null && mat.name.IndexOf("Outline", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        continue;
+                    }
+
                     combines.Add(new CombineInstance
                     {
                         mesh = mesh,
                         subMeshIndex = Mathf.Min(s, mesh.subMeshCount - 1),
                         transform = matrix
                     });
-                    materials.Add(s < shared.Length && shared[s] != null ? shared[s] : _bark);
+                    materials.Add(mat);
                 }
             }
 
