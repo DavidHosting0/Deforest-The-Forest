@@ -956,29 +956,46 @@ namespace DeforestTheForest.EditorTools
                 EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
                 EditorSceneManager.SaveOpenScenes();
 
-                // World-space HUD strip for a readable proof render (Overlay canvas won't hit RT).
+                // Isolated world-space strip (Overlay canvas won't hit an RT). Hide scene cameras.
+                Camera[] sceneCams = UnityEngine.Object.FindObjectsByType<Camera>();
+                bool[] camWasEnabled = new bool[sceneCams.Length];
+                for (int i = 0; i < sceneCams.Length; i++)
+                {
+                    camWasEnabled[i] = sceneCams[i].enabled;
+                    sceneCams[i].enabled = false;
+                }
+
                 GameObject stage = new GameObject("_HudTextProofStage");
                 Canvas canvas = stage.AddComponent<Canvas>();
                 canvas.renderMode = RenderMode.WorldSpace;
                 RectTransform canvasRect = stage.GetComponent<RectTransform>();
-                canvasRect.sizeDelta = new Vector2(900f, 220f);
+                canvasRect.sizeDelta = new Vector2(920f, 160f);
+                canvasRect.localScale = Vector3.one * 0.01f;
+                canvasRect.position = Vector3.zero;
                 stage.AddComponent<CanvasScaler>();
                 TextMeshProUGUI proof = new GameObject("ProofLabel", typeof(RectTransform)).AddComponent<TextMeshProUGUI>();
                 proof.transform.SetParent(stage.transform, false);
                 proof.font = font;
-                proof.fontSize = 36f;
+                proof.fontSize = 48f;
                 proof.alignment = TextAlignmentOptions.Center;
                 proof.color = Color.white;
-                proof.text = "BALANCE  $45    LV. 1    STAMINA  100%    DEFORESTATION GOAL";
+                proof.enableAutoSizing = false;
+                proof.text = "BALANCE  $45    LV. 1    STAMINA  100%\nDEFORESTATION GOAL";
                 RectTransform proofRect = proof.rectTransform;
                 StretchFull(proofRect);
+                proof.ForceMeshUpdate();
 
                 Camera cam = new GameObject("_HudTextProofCam").AddComponent<Camera>();
                 cam.clearFlags = CameraClearFlags.SolidColor;
-                cam.backgroundColor = new Color(0.12f, 0.14f, 0.16f, 1f);
-                cam.transform.position = new Vector3(0f, 0f, -2.5f);
-                cam.transform.LookAt(Vector3.zero);
+                cam.backgroundColor = new Color(0.10f, 0.11f, 0.13f, 1f);
+                cam.orthographic = true;
+                cam.orthographicSize = 1.05f;
+                cam.nearClipPlane = 0.01f;
+                cam.farClipPlane = 20f;
+                cam.transform.position = new Vector3(0f, 0f, -5f);
+                cam.transform.rotation = Quaternion.identity;
                 canvas.worldCamera = cam;
+                canvas.planeDistance = 1f;
 
                 string outDir = @"C:\Users\carlo\AppData\Local\Cursor\AgentStores\cursor_agent_stores\bc-ac40aeae-6584-4e92-9ac3-8548fcc5d254\files\media\art-refs";
                 Directory.CreateDirectory(outDir);
@@ -997,6 +1014,13 @@ namespace DeforestTheForest.EditorTools
                 UnityEngine.Object.DestroyImmediate(cam.gameObject);
                 UnityEngine.Object.DestroyImmediate(tex);
                 rt.Release();
+                for (int i = 0; i < sceneCams.Length; i++)
+                {
+                    if (sceneCams[i] != null)
+                    {
+                        sceneCams[i].enabled = camWasEnabled[i];
+                    }
+                }
 
                 bool ok = missing == 0;
                 report.AppendLine(ok ? "PASS: HUD TMP fonts + captions present" : "FAIL: HUD text still broken");
