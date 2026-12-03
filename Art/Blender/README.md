@@ -23,3 +23,9 @@ Props: `Stump_LowPoly`, `Rock_LowPoly`
 ## FBX Unity defaults
 
 Forward **-Z**, Up **Y**, Apply Scalings **FBX All**, Metric unit scale 1.
+
+## Wind sway (idle breeze)
+
+Runtime (preferred): add `DeforestTheForest.TreesAndLogs.TreeWindSway` on the tree root prefab in Unity (~1.3° slow loop). Outline children follow the parent — do not unparent them.
+
+Blender preview: tree `*_Root` empties have subtle rotation drivers. Press **Space** (play) in the Timeline (frames 1–240) to see idle sway. Not baked into FBX; Unity component is the game source of truth.
