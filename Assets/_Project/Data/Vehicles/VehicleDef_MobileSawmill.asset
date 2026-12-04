@@ -1,0 +1,126 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 75841ccde019464abe86aea21a69ecf0, type: 3}
+  m_Name: VehicleDef_MobileSawmill
+  m_EditorClassIdentifier: Assembly-CSharp::DeforestTheForest.Vehicles.VehicleDefinitionSO
+  vehicleId: MobileSawmill
+  legacyIdAlias: mega_saw_crawler
+  displayNameDe: "Mobile Säge-Einheit"
+  displayNameEn: "Mobile Sawmill"
+  description: "Truck-mounted circular sawmill: one log into two planks."
+  tier: 3
+  functionType: 6
+  icon: {fileID: 0}
+  vehiclePrefab: {fileID: 0}
+  requiredGarageTier: 3
+  requiredPlayerLevel: 8
+  requiredStemsFelled: 450
+  basePurchaseCost: 11000
+  costGrowthFactor: 1.45
+  maxSpeedKmh: 18
+  accelerationMps2: 1.8
+  brakeDecelMps2: 6
+  coastDecelMps2: 1.8
+  turnSpeedDegPerSec: 50
+  seatCount: 2
+  baseOffroadTraction: 0.35
+  trailWearWeight: 1.4
+  wheelRadiusMeters: 0.6
+  isAircraft: 0
+  fuelMode: 1
+  baseFuelConsumption: 30
+  idleFuelLitersPerHour: 3
+  workFuelLitersPerHour: 30
+  driveTankCapacityLiters: 150
+  baseCargoCapacity: 16
+  secondaryCapacity: 6
+  secondaryCapacityPerCargoAdd: 0
+  workCycleSeconds: 20
+  workRangeMeters: 4
+  toolTier: 0
+  acceptedItems:
+  - 1
+  - 2
+  - 4
+  upgradeSlots:
+  - slotId: saege
+    displayNameDe: "Säge-Leistung"
+    displayNameEn: "Saw Power"
+    primaryStat: 13
+    valuePerLevel: 0.11
+    secondaryStat: -1
+    secondaryPerLevel: 0
+    maxLevel: 5
+    baseCost: 2400
+  - slotId: einsaugen
+    displayNameDe: "Einsaug-Geschwindigkeit"
+    displayNameEn: "Intake Speed"
+    primaryStat: 14
+    valuePerLevel: 0.2
+    secondaryStat: 11
+    secondaryPerLevel: 0.175
+    maxLevel: 5
+    baseCost: 1800
+  - slotId: ausgabe
+    displayNameDe: "Ausgabegeschwindigkeit"
+    displayNameEn: "Output Speed"
+    primaryStat: 15
+    valuePerLevel: 0.25
+    secondaryStat: 3
+    secondaryPerLevel: 4
+    maxLevel: 5
+    baseCost: 1650
+  - slotId: energie
+    displayNameDe: "Energieeffizienz"
+    displayNameEn: "Energy Efficiency"
+    primaryStat: 2
+    valuePerLevel: -0.09
+    secondaryStat: 1
+    secondaryPerLevel: 0.15
+    maxLevel: 5
+    baseCost: 1550
+  liveries:
+  - liveryId: Default
+    displayNameDe: "Werks-Lackierung"
+    displayNameEn: "Factory Default"
+    swatchPrimary: {r: 0.9, g: 0.7, b: 0.12, a: 1}
+    swatchAccent: {r: 0.2, g: 0.2, b: 0.2, a: 1}
+    baseColorTexture: {fileID: 0}
+    unlockCost: 0
+  - liveryId: ForestryGreen
+    displayNameDe: "Forstgrün"
+    displayNameEn: "Forestry Green"
+    swatchPrimary: {r: 0.14902, g: 0.305882, b: 0.211765, a: 1}
+    swatchAccent: {r: 0.788235, g: 0.886275, b: 0.235294, a: 1}
+    baseColorTexture: {fileID: 0}
+    unlockCost: 900
+  - liveryId: HazardYellow
+    displayNameDe: "Warn-Gelb"
+    displayNameEn: "Industrial Yellow"
+    swatchPrimary: {r: 0.898039, g: 0.662745, b: 0.101961, a: 1}
+    swatchAccent: {r: 0.14902, g: 0.160784, b: 0.180392, a: 1}
+    baseColorTexture: {fileID: 0}
+    unlockCost: 1000
+  - liveryId: TimberRed
+    displayNameDe: "Feuerwehr-Rot"
+    displayNameEn: "Timber Crimson"
+    swatchPrimary: {r: 0.721569, g: 0.160784, b: 0.141176, a: 1}
+    swatchAccent: {r: 0.92549, g: 0.917647, b: 0.886275, a: 1}
+    baseColorTexture: {fileID: 0}
+    unlockCost: 1100
+  - liveryId: SteelSlate
+    displayNameDe: "Industriegrau"
+    displayNameEn: "Heavy Slate"
+    swatchPrimary: {r: 0.239216, g: 0.270588, b: 0.309804, a: 1}
+    swatchAccent: {r: 0.94902, g: 0.419608, b: 0.113725, a: 1}
+    baseColorTexture: {fileID: 0}
+    unlockCost: 1400
