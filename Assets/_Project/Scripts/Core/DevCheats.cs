@@ -1,11 +1,12 @@
 using UnityEngine;
 using DeforestTheForest.EconomyAndUpgrades;
 using DeforestTheForest.TreesAndLogs;
+using DeforestTheForest.Vehicles;
 
 namespace DeforestTheForest.Core
 {
     /// <summary>
-    /// Play Mode DEV cheats for cash + logs. Logic compiles only for Editor / Development builds;
+    /// Play Mode DEV cheats for cash, logs and vehicles. Logic compiles only for Editor / Development builds;
     /// shipping players destroy this component on Awake.
     /// </summary>
     public class DevCheats : MonoBehaviour
@@ -15,7 +16,7 @@ namespace DeforestTheForest.Core
         public const double DefaultRawLogGrant = 25d;
         public const string RawLogResourceId = "raw_log";
         public const string HintText =
-            "DEV CHEATS  F5 +$10k  F6 +stems/raw_log  F7 spawn log  ` #money/#logs/#spawnlog/#help";
+            "DEV CHEATS  F5 +$10k  F6 +stems/raw_log  F7 spawn log  F8 free vehicles  F9 spawn vehicle  F10 next vehicle  ` #money/#logs/#spawnlog/#vehicles/#spawnveh/#help";
 
         [Header("References")]
         [SerializeField] private GameManager gameManager;
@@ -30,11 +31,32 @@ namespace DeforestTheForest.Core
         [SerializeField] private double rawLogGrant = DefaultRawLogGrant;
         [SerializeField] private int spawnLogCount = 3;
 
+        [Header("Vehicles")]
+        [SerializeField] private float vehicleSpawnDistance = 7f;
+
         [Header("UX")]
         [SerializeField] private bool showOnScreenHint = true;
 
+        /// <summary>
+        /// True while the F8 / <c>#vehicles</c> toggle is on: the Garage ignores cash, garage tier, player level and stem
+        /// requirements when buying vehicles. Always false in shipping players and when the toggle is off.
+        /// </summary>
+        public static bool VehicleCheatActive
+        {
+            get
+            {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                return _instance != null && _instance._vehicleCheat;
+#else
+                return false;
+#endif
+            }
+        }
+
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         private static DevCheats _instance;
+        private bool _vehicleCheat;
+        private int _vehicleIndex;
         private bool _consoleOpen;
         private bool _focusConsole;
         private string _consoleBuffer = "#";
@@ -82,6 +104,18 @@ namespace DeforestTheForest.Core
             {
                 SpawnLogs();
             }
+            else if (GameInput.GetKeyDown(KeyCode.F8))
+            {
+                SetVehicleCheat(!_vehicleCheat);
+            }
+            else if (GameInput.GetKeyDown(KeyCode.F9))
+            {
+                SpawnVehicle();
+            }
+            else if (GameInput.GetKeyDown(KeyCode.F10))
+            {
+                CycleVehicle();
+            }
         }
 
         private void OnGUI()
@@ -93,14 +127,14 @@ namespace DeforestTheForest.Core
                 GUI.color = new Color(0f, 0f, 0f, 0.55f);
                 GUI.DrawTexture(hintRect, Texture2D.whiteTexture);
                 GUI.color = Color.white;
-                GUI.Label(hintRect, "  " + HintText);
+                GUI.Label(hintRect, "  " + HintText + VehicleStatusSuffix());
             }
 
             if (_consoleOpen)
             {
                 float width = Mathf.Min(720f, Screen.width - 40f);
                 Rect box = new Rect(20f, Screen.height * 0.35f, width, 70f);
-                GUI.Box(box, "Dev console  (#money / #logs / #spawnlog / #help, Enter run, Esc cancel)");
+                GUI.Box(box, "Dev console  (#money / #logs / #spawnlog / #vehicles / #spawnveh / #help, Enter run, Esc cancel)");
                 GUI.SetNextControlName("DevCheatConsole");
                 _consoleBuffer = GUI.TextField(new Rect(box.x + 10f, box.y + 28f, box.width - 20f, 24f), _consoleBuffer);
                 if (_focusConsole)
@@ -231,6 +265,153 @@ namespace DeforestTheForest.Core
             SetResult($"[DevCheats] Spawned {n} log(s) near player.");
         }
 
+        private string VehicleStatusSuffix()
+        {
+            VehicleDefinitionSO selected = GetSelectedVehicleDefinition();
+            string name = selected != null ? selected.vehicleId : "-";
+            return $"   [vehicle cheat {(_vehicleCheat ? "ON" : "off")}, F9 -> {name}]";
+        }
+
+        private static VehicleFleetManager ResolveFleet()
+        {
+            return VehicleFleetManager.Instance != null
+                ? VehicleFleetManager.Instance
+                : FindFirstObjectByType<VehicleFleetManager>();
+        }
+
+        private VehicleDefinitionSO GetSelectedVehicleDefinition()
+        {
+            VehicleFleetManager fleet = ResolveFleet();
+            if (fleet == null || fleet.Catalog == null || fleet.Catalog.Count == 0)
+            {
+                return null;
+            }
+
+            _vehicleIndex = Mathf.Clamp(_vehicleIndex, 0, fleet.Catalog.Count - 1);
+            return fleet.Catalog[_vehicleIndex];
+        }
+
+        /// <summary>F8 / <c>#vehicles [on|off]</c> — free Garage purchases (no cash, tier, level or stem requirement).</summary>
+        public void SetVehicleCheat(bool enabled)
+        {
+            _vehicleCheat = enabled;
+            VehicleFleetManager fleet = ResolveFleet();
+            if (fleet != null)
+            {
+                fleet.NotifyDevCheatChanged();
+            }
+
+            SetResult(enabled
+                ? "[DevCheats] Vehicle cheat ON: Garage buys any vehicle for free. F9 spawns, F10 selects."
+                : "[DevCheats] Vehicle cheat OFF: normal Garage rules.");
+        }
+
+        /// <summary>F10 — selects the next catalog vehicle for F9.</summary>
+        public void CycleVehicle()
+        {
+            VehicleFleetManager fleet = ResolveFleet();
+            if (fleet == null || fleet.Catalog == null || fleet.Catalog.Count == 0)
+            {
+                SetResult("[DevCheats] VehicleFleetManager / catalog missing.");
+                return;
+            }
+
+            _vehicleIndex = (_vehicleIndex + 1) % fleet.Catalog.Count;
+            VehicleDefinitionSO def = fleet.Catalog[_vehicleIndex];
+            SetResult($"[DevCheats] Selected vehicle {_vehicleIndex + 1}/{fleet.Catalog.Count}: {(def != null ? def.vehicleId : "null")}");
+        }
+
+        /// <summary>F9 / <c>#spawnveh [id|index]</c> — spawns a vehicle (no gating, no cost) in front of the player and adds it to the fleet.</summary>
+        public void SpawnVehicle(string idOrIndex = null)
+        {
+            VehicleFleetManager fleet = ResolveFleet();
+            if (fleet == null || fleet.Catalog == null || fleet.Catalog.Count == 0)
+            {
+                SetResult("[DevCheats] VehicleFleetManager / catalog missing.");
+                return;
+            }
+
+            VehicleDefinitionSO def = null;
+            if (!string.IsNullOrWhiteSpace(idOrIndex))
+            {
+                def = fleet.FindDefinition(idOrIndex.Trim());
+                if (def == null && int.TryParse(idOrIndex, out int oneBased) && oneBased >= 1 && oneBased <= fleet.Catalog.Count)
+                {
+                    def = fleet.Catalog[oneBased - 1];
+                    _vehicleIndex = oneBased - 1;
+                }
+
+                if (def == null)
+                {
+                    SetResult($"[DevCheats] Unknown vehicle '{idOrIndex}'. Try #vehicleids");
+                    return;
+                }
+            }
+            else
+            {
+                def = GetSelectedVehicleDefinition();
+            }
+
+            if (def == null)
+            {
+                SetResult("[DevCheats] No vehicle selected.");
+                return;
+            }
+
+            Transform anchor = player;
+            if (anchor == null)
+            {
+                Camera cam = Camera.main;
+                anchor = cam != null ? cam.transform : transform;
+            }
+
+            Vector3 flatForward = Vector3.ProjectOnPlane(anchor.forward, Vector3.up);
+            if (flatForward.sqrMagnitude < 0.0001f)
+            {
+                flatForward = Vector3.forward;
+            }
+
+            flatForward.Normalize();
+            Vector3 position = anchor.position + flatForward * vehicleSpawnDistance;
+            if (Physics.Raycast(position + Vector3.up * 20f, Vector3.down, out RaycastHit hit, 60f, ~0, QueryTriggerInteraction.Ignore))
+            {
+                position = hit.point;
+            }
+
+            position += Vector3.up * 0.75f;
+            FleetVehicle spawned = fleet.SpawnVehicle(def, position, Quaternion.LookRotation(flatForward, Vector3.up), null);
+            SetResult(spawned != null
+                ? $"[DevCheats] Spawned vehicle '{def.vehicleId}' ahead of player."
+                : $"[DevCheats] Spawn failed for '{def.vehicleId}' (vehiclePrefab missing?).");
+        }
+
+        private void ListVehicleIds()
+        {
+            VehicleFleetManager fleet = ResolveFleet();
+            if (fleet == null || fleet.Catalog == null || fleet.Catalog.Count == 0)
+            {
+                SetResult("[DevCheats] VehicleFleetManager / catalog missing.");
+                return;
+            }
+
+            System.Text.StringBuilder sb = new System.Text.StringBuilder("[DevCheats] Vehicle ids: ");
+            for (int i = 0; i < fleet.Catalog.Count; i++)
+            {
+                if (fleet.Catalog[i] == null)
+                {
+                    continue;
+                }
+
+                sb.Append(i + 1).Append('=').Append(fleet.Catalog[i].vehicleId);
+                if (i < fleet.Catalog.Count - 1)
+                {
+                    sb.Append(", ");
+                }
+            }
+
+            SetResult(sb.ToString());
+        }
+
         public void RunConsoleCommand(string raw)
         {
             if (string.IsNullOrWhiteSpace(raw))
@@ -257,7 +438,7 @@ namespace DeforestTheForest.Core
             {
                 case "help":
                 case "?":
-                    SetResult("[DevCheats] #money [amt] | #logs [stems] | #spawnlog [n] | F5/F6/F7");
+                    SetResult("[DevCheats] #money [amt] | #logs [stems] | #spawnlog [n] | #vehicles [on|off] | #spawnveh [id|n] | #vehicleids | F5-F10");
                     break;
                 case "money":
                 case "cash":
@@ -295,6 +476,33 @@ namespace DeforestTheForest.Core
                     SpawnLogs(n);
                     break;
                 }
+                case "vehicles":
+                case "freevehicles":
+                {
+                    bool enable = !_vehicleCheat;
+                    if (parts.Length > 1)
+                    {
+                        string arg = parts[1].ToLowerInvariant();
+                        if (arg == "on" || arg == "1" || arg == "true")
+                        {
+                            enable = true;
+                        }
+                        else if (arg == "off" || arg == "0" || arg == "false")
+                        {
+                            enable = false;
+                        }
+                    }
+
+                    SetVehicleCheat(enable);
+                    break;
+                }
+                case "spawnveh":
+                case "spawnvehicle":
+                    SpawnVehicle(parts.Length > 1 ? parts[1] : null);
+                    break;
+                case "vehicleids":
+                    ListVehicleIds();
+                    break;
                 default:
                     SetResult($"[DevCheats] Unknown command '{cmd}'. Try #help");
                     break;
