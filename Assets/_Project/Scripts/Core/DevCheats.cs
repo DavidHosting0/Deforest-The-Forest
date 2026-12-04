@@ -1,5 +1,6 @@
 using UnityEngine;
 using DeforestTheForest.EconomyAndUpgrades;
+using DeforestTheForest.Player;
 using DeforestTheForest.TreesAndLogs;
 using DeforestTheForest.Vehicles;
 
@@ -16,7 +17,7 @@ namespace DeforestTheForest.Core
         public const double DefaultRawLogGrant = 25d;
         public const string RawLogResourceId = "raw_log";
         public const string HintText =
-            "DEV CHEATS  F5 +$10k  F6 +stems/raw_log  F7 spawn log  F8 free vehicles  F9 spawn vehicle  F10 next vehicle  ` #money/#logs/#spawnlog/#vehicles/#spawnveh/#help";
+            "DEV CHEATS  F5 +$10k  F6 +stems/raw_log  F7 spawn log  F8 free vehicles  F9 spawn vehicle  F10 next vehicle  F11 fly  ` #money/#logs/#spawnlog/#vehicles/#spawnveh/#fly/#help";
 
         [Header("References")]
         [SerializeField] private GameManager gameManager;
@@ -33,6 +34,10 @@ namespace DeforestTheForest.Core
 
         [Header("Vehicles")]
         [SerializeField] private float vehicleSpawnDistance = 7f;
+
+        [Header("Fly Mode")]
+        [SerializeField] private float flySpeed = 18f;
+        [SerializeField] private float flyBoostMultiplier = 2.5f;
 
         [Header("UX")]
         [SerializeField] private bool showOnScreenHint = true;
@@ -56,6 +61,7 @@ namespace DeforestTheForest.Core
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         private static DevCheats _instance;
         private bool _vehicleCheat;
+        private bool _flyCheat;
         private int _vehicleIndex;
         private bool _consoleOpen;
         private bool _focusConsole;
@@ -84,6 +90,11 @@ namespace DeforestTheForest.Core
             if (_consoleOpen)
             {
                 return;
+            }
+
+            if (_flyCheat)
+            {
+                TickFlyMode();
             }
 
             if (GameInput.GetKeyDown(KeyCode.BackQuote))
@@ -116,6 +127,10 @@ namespace DeforestTheForest.Core
             {
                 CycleVehicle();
             }
+            else if (GameInput.GetKeyDown(KeyCode.F11))
+            {
+                SetFlyCheat(!_flyCheat);
+            }
         }
 
         private void OnGUI()
@@ -134,7 +149,7 @@ namespace DeforestTheForest.Core
             {
                 float width = Mathf.Min(720f, Screen.width - 40f);
                 Rect box = new Rect(20f, Screen.height * 0.35f, width, 70f);
-                GUI.Box(box, "Dev console  (#money / #logs / #spawnlog / #vehicles / #spawnveh / #help, Enter run, Esc cancel)");
+                GUI.Box(box, "Dev console  (#money / #logs / #spawnlog / #vehicles / #spawnveh / #fly / #help, Enter run, Esc cancel)");
                 GUI.SetNextControlName("DevCheatConsole");
                 _consoleBuffer = GUI.TextField(new Rect(box.x + 10f, box.y + 28f, box.width - 20f, 24f), _consoleBuffer);
                 if (_focusConsole)
@@ -269,7 +284,7 @@ namespace DeforestTheForest.Core
         {
             VehicleDefinitionSO selected = GetSelectedVehicleDefinition();
             string name = selected != null ? selected.vehicleId : "-";
-            return $"   [vehicle cheat {(_vehicleCheat ? "ON" : "off")}, F9 -> {name}]";
+            return $"   [vehicle cheat {(_vehicleCheat ? "ON" : "off")}, F9 -> {name}, fly {(_flyCheat ? "ON" : "off")}]";
         }
 
         private static VehicleFleetManager ResolveFleet()
@@ -385,6 +400,110 @@ namespace DeforestTheForest.Core
                 : $"[DevCheats] Spawn failed for '{def.vehicleId}' (vehiclePrefab missing?).");
         }
 
+        /// <summary>F11 / <c>#fly [on|off]</c> — toggles a fast spectator fly mode for scene traversal.</summary>
+        public void SetFlyCheat(bool enabled)
+        {
+            if (_flyCheat == enabled)
+            {
+                SetResult(enabled
+                    ? "[DevCheats] Fly mode already ON."
+                    : "[DevCheats] Fly mode already OFF.");
+                return;
+            }
+
+            _flyCheat = enabled;
+            FirstPersonController controller = ResolvePlayerController();
+            if (controller != null)
+            {
+                controller.SetMotorSuppressed(enabled);
+            }
+
+            SetResult(enabled
+                ? "[DevCheats] Fly mode ON: WASD move, Space up, Ctrl down, Shift boost, F11 off."
+                : "[DevCheats] Fly mode OFF: normal player movement restored.");
+        }
+
+        private void TickFlyMode()
+        {
+            Transform anchor = ResolvePlayerTransform();
+            if (anchor == null)
+            {
+                return;
+            }
+
+            Vector2 move = GameInput.MoveAxis;
+            Transform look = Camera.main != null ? Camera.main.transform : anchor;
+            Vector3 forward = Vector3.ProjectOnPlane(look.forward, Vector3.up);
+            if (forward.sqrMagnitude < 0.0001f)
+            {
+                forward = Vector3.ProjectOnPlane(anchor.forward, Vector3.up);
+            }
+
+            if (forward.sqrMagnitude < 0.0001f)
+            {
+                forward = Vector3.forward;
+            }
+
+            forward.Normalize();
+            Vector3 right = Vector3.Cross(Vector3.up, forward).normalized;
+            float up = 0f;
+            if (GameInput.GetKey(KeyCode.Space))
+            {
+                up += 1f;
+            }
+
+            if (GameInput.GetKey(KeyCode.LeftControl) || GameInput.GetKey(KeyCode.RightControl))
+            {
+                up -= 1f;
+            }
+
+            Vector3 delta = forward * move.y + right * move.x + Vector3.up * up;
+            if (delta.sqrMagnitude > 1f)
+            {
+                delta.Normalize();
+            }
+
+            float speed = flySpeed;
+            if (GameInput.GetKey(KeyCode.LeftShift) || GameInput.GetKey(KeyCode.RightShift))
+            {
+                speed *= Mathf.Max(1f, flyBoostMultiplier);
+            }
+
+            anchor.position += delta * speed * Time.deltaTime;
+        }
+
+        private Transform ResolvePlayerTransform()
+        {
+            if (player != null)
+            {
+                return player;
+            }
+
+            FirstPersonController controller = ResolvePlayerController();
+            if (controller != null)
+            {
+                player = controller.transform;
+                return player;
+            }
+
+            return transform;
+        }
+
+        private FirstPersonController ResolvePlayerController()
+        {
+            Transform anchor = player;
+            if (anchor != null)
+            {
+                FirstPersonController fromPlayer = anchor.GetComponent<FirstPersonController>();
+                if (fromPlayer != null)
+                {
+                    return fromPlayer;
+                }
+            }
+
+            return FindFirstObjectByType<FirstPersonController>();
+        }
+
         private void ListVehicleIds()
         {
             VehicleFleetManager fleet = ResolveFleet();
@@ -438,7 +557,7 @@ namespace DeforestTheForest.Core
             {
                 case "help":
                 case "?":
-                    SetResult("[DevCheats] #money [amt] | #logs [stems] | #spawnlog [n] | #vehicles [on|off] | #spawnveh [id|n] | #vehicleids | F5-F10");
+                    SetResult("[DevCheats] #money [amt] | #logs [stems] | #spawnlog [n] | #vehicles [on|off] | #spawnveh [id|n] | #fly [on|off] | #vehicleids | F5-F11");
                     break;
                 case "money":
                 case "cash":
@@ -500,6 +619,25 @@ namespace DeforestTheForest.Core
                 case "spawnvehicle":
                     SpawnVehicle(parts.Length > 1 ? parts[1] : null);
                     break;
+                case "fly":
+                {
+                    bool enable = !_flyCheat;
+                    if (parts.Length > 1)
+                    {
+                        string arg = parts[1].ToLowerInvariant();
+                        if (arg == "on" || arg == "1" || arg == "true")
+                        {
+                            enable = true;
+                        }
+                        else if (arg == "off" || arg == "0" || arg == "false")
+                        {
+                            enable = false;
+                        }
+                    }
+
+                    SetFlyCheat(enable);
+                    break;
+                }
                 case "vehicleids":
                     ListVehicleIds();
                     break;
