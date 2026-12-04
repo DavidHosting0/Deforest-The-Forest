@@ -16,6 +16,9 @@ using DeforestTheForest.Player;
 using DeforestTheForest.Tools;
 using DeforestTheForest.TreesAndLogs;
 using DeforestTheForest.UI;
+using DeforestTheForest.UI.Vehicle;
+using DeforestTheForest.Vehicles;
+using DeforestTheForest.World;
 using DeForest.Factory;
 
 namespace DeforestTheForest.EditorTools
@@ -133,7 +136,7 @@ namespace DeforestTheForest.EditorTools
             GameObject mahoganyVisual = JungleEnvironmentBuilder.LoadEnvironmentPrefab("ChopVisual_tree_oak");
             GameObject cedarTree = SavePrefab("TreesAndLogs/ChopTree_JungleCedar", () => BuildTree("ChopTree_JungleCedar", _cedar, cedarVisual, 12f));
             GameObject mahoganyTree = SavePrefab("TreesAndLogs/ChopTree_Mahogany", () => BuildTree("ChopTree_Mahogany", _mahogany, mahoganyVisual, 14f));
-            GameObject[] lowPolyChopTrees = BuildLowPolyChopTreePrefabs(_cedar, _mahogany);
+            GameObject[] lowPolyChopTrees = BuildTripoChopTreePrefabs(_cedar, _mahogany);
             UiSkinBuilder.Ensure();
             GameObject rowPrefab = SavePrefab("UI/UpgradeRowUI", BuildUpgradeRow);
             GameObject shopRowPrefab = SavePrefab("UI/CampShopRowUI", BuildCampShopRow);
@@ -147,11 +150,17 @@ namespace DeforestTheForest.EditorTools
                 bool missingJungle = GameObject.Find(JungleEnvironmentBuilder.SceneStamp) == null;
                 bool missingTitleMenu = GameObject.Find(TitleMenuStamp) == null;
                 bool missingTitleRefs = TitleMenuRefsMissing();
-                if (missingJungle || missingTitleMenu || missingTitleRefs)
+                bool missingRenderOpt = RenderOptimizerOrCellsMissing();
+                bool missingVehicleSystems = VehicleSystemsMissing();
+                if (missingJungle || missingTitleMenu || missingTitleRefs || missingRenderOpt || missingVehicleSystems)
                 {
                     string reason = missingJungle
                         ? "the terrain, grounded trees and undergrowth"
-                        : "RainforestIntro Continue / New Game / Load button refs";
+                        : missingRenderOpt
+                            ? "ForestRenderOptimizer and spatial undergrowth LOD cells"
+                            : missingVehicleSystems
+                                ? "VehicleFleetManager, FuelStationPad, GarageVehiclePanelUI and VehicleHudOverlay"
+                                : "RainforestIntro Continue / New Game / Load button refs";
                     Debug.Log($"[Deforest] Rebuilding VerticalSlice so {reason} match the current builder.");
                     workScene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
                     AssetDatabase.DeleteAsset(ScenePath);
@@ -191,6 +200,69 @@ namespace DeforestTheForest.EditorTools
         /// True when the open VerticalSlice has no RainforestIntro, or Continue / New Game / Load
         /// button refs are unset (legacy PlayButton-era scenes after the multi-slot menu landed).
         /// </summary>
+        private static bool VehicleSystemsMissing()
+        {
+            VehicleFleetManager fleet = Object.FindAnyObjectByType<VehicleFleetManager>();
+            if (fleet == null || fleet.Catalog == null || fleet.Catalog.Count < VehicleAssetBuilder.VehicleIds.Length)
+            {
+                return true;
+            }
+
+            if (Object.FindAnyObjectByType<FuelStationPad>() == null)
+            {
+                return true;
+            }
+
+            if (Object.FindAnyObjectByType<GarageVehiclePanelUI>(FindObjectsInactive.Include) == null)
+            {
+                return true;
+            }
+
+            if (Object.FindAnyObjectByType<VehicleHudOverlay>(FindObjectsInactive.Include) == null)
+            {
+                return true;
+            }
+
+            return false;
+        }
+
+        private static bool RenderOptimizerOrCellsMissing()
+        {
+            ForestRenderOptimizer opt = Object.FindFirstObjectByType<ForestRenderOptimizer>();
+            if (opt == null)
+            {
+                return true;
+            }
+
+            SerializedObject so = new SerializedObject(opt);
+            SerializedProperty settingsProp = so.FindProperty("settings");
+            if (settingsProp == null || settingsProp.objectReferenceValue == null)
+            {
+                return true;
+            }
+
+            if (Object.FindFirstObjectByType<TerrainWearSystem>() == null
+                || Object.FindFirstObjectByType<WorldFogOfWarSystem>() == null)
+            {
+                return true;
+            }
+
+            ResourceNodeStreamer nodeStreamer = Object.FindFirstObjectByType<ResourceNodeStreamer>();
+            if (nodeStreamer == null)
+            {
+                return true;
+            }
+
+            SerializedObject nodeSo = new SerializedObject(nodeStreamer);
+            SerializedProperty catalogProp = nodeSo.FindProperty("catalog");
+            if (catalogProp == null || catalogProp.objectReferenceValue == null)
+            {
+                return true;
+            }
+
+            return GameObject.Find("WorldWaterAndCrossings") == null;
+        }
+
         private static bool TitleMenuRefsMissing()
         {
             RainforestIntro intro = Object.FindFirstObjectByType<RainforestIntro>();
@@ -214,7 +286,7 @@ namespace DeforestTheForest.EditorTools
             {
                 Root + "/Data", Root + "/Data/Audio", Root + "/Data/Tools", Root + "/Data/Trees", Root + "/Data/Upgrades",
                 Root + "/Data/Shop", Root + "/Data/Machines", Root + "/Data/Vehicles", Root + "/Data/Recipes",
-                Root + "/Data/Terrain", Root + "/Materials", Root + "/Prefabs", Root + "/Prefabs/Tools", Root + "/Prefabs/TreesAndLogs", Root + "/Prefabs/UI", Root + "/Prefabs/Machines", Root + "/Prefabs/Environment", Root + "/Prefabs/Environment/Meshes",
+                Root + "/Data/Terrain", Root + "/Data/Environment", Root + "/Materials", Root + "/Prefabs", Root + "/Prefabs/Tools", Root + "/Prefabs/TreesAndLogs", Root + "/Prefabs/UI", Root + "/Prefabs/Machines", Root + "/Prefabs/Environment", Root + "/Prefabs/Environment/Meshes",
                 Root + "/Scenes", Root + "/Art/UI"
             };
 
@@ -332,6 +404,7 @@ namespace DeforestTheForest.EditorTools
         private static void CreateDataAssets()
         {
             _channel = GetAsset<AudioEventChannel>("Data/Audio/AudioEventChannel", null);
+            GetAsset<ForestRenderSettings>("Data/Environment/ForestRenderSettings", null);
 
             _cedar = GetAsset<TreeDefinition>("Data/Trees/TreeDef_JungleCedar", so =>
             {
@@ -1003,6 +1076,98 @@ namespace DeforestTheForest.EditorTools
             return root;
         }
 
+        /// <summary>
+        /// One chop template per Tripo tree type (stump + trunk pivot + ChopableTree). The array has one entry per
+        /// terrain prototype (tree x palette) so ForestZoneStreamer.chopTreePrefabs lines up with the prototype list.
+        /// </summary>
+        private static GameObject[] BuildTripoChopTreePrefabs(TreeDefinition cedar, TreeDefinition mahogany)
+        {
+            TreeVariantBuilder.EnsureAll(false);
+            int treeCount = TreeVariantCatalog.TreeIds.Length;
+            int paletteCount = TreeVariantCatalog.Palettes.Length;
+            GameObject[] result = new GameObject[TreeVariantCatalog.TotalPrototypeCount];
+            GameObject[] perTypeTemplate = new GameObject[treeCount];
+            for (int t = 0; t < treeCount; t++)
+            {
+                string id = TreeVariantCatalog.TreeIds[t];
+                GameObject visual = TreeVariantBuilder.LoadVariantPrefab(id, TreeVariantCatalog.Palettes[0]);
+                TreeDefinition def = TreeVariantCatalog.UsesCedarDefinition[t] ? cedar : mahogany;
+                string capturedId = id;
+                GameObject capturedVisual = visual;
+                TreeDefinition capturedDef = def;
+                GameObject template = SavePrefab(TreeVariantCatalog.ChopTemplateRelative(id), () => BuildTripoChopTree(capturedId, capturedDef, capturedVisual));
+                perTypeTemplate[t] = template;
+                for (int p = 0; p < paletteCount; p++)
+                {
+                    result[TreeVariantCatalog.PrototypeIndex(t, p)] = template;
+                }
+            }
+
+            for (int c = 0; c < TreeVariantCatalog.CharredTreeIndices.Length; c++)
+            {
+                int treeIndex = TreeVariantCatalog.CharredTreeIndices[c];
+                result[TreeVariantCatalog.RegularPrototypeCount + c] = perTypeTemplate[treeIndex];
+            }
+
+            return result;
+        }
+
+        private static GameObject BuildTripoChopTree(string id, TreeDefinition def, GameObject visualPrefab)
+        {
+            GameObject root = new GameObject("ChopTree_" + id);
+            TreeVariantInfo info = visualPrefab.GetComponent<TreeVariantInfo>();
+
+            // "Stump" stays at unit scale so ForestZoneStreamer can scale it per instance; the mesh child carries the size.
+            GameObject stump = new GameObject("Stump");
+            stump.transform.SetParent(root.transform, false);
+            GameObject stumpPrefab = JungleEnvironmentBuilder.LoadEnvironmentPrefab("Stump_stump_round");
+            if (stumpPrefab != null)
+            {
+                GameObject stumpMesh = (GameObject)PrefabUtility.InstantiatePrefab(stumpPrefab, stump.transform);
+                stumpMesh.name = "StumpMesh";
+                stumpMesh.transform.localPosition = Vector3.zero;
+                stumpMesh.transform.localRotation = Quaternion.identity;
+                stumpMesh.transform.localScale = Vector3.one;
+                Bounds natural = ComputeRendererBounds(stumpMesh.transform);
+                float naturalRadius = Mathf.Max(natural.extents.x, natural.extents.z);
+                float k = naturalRadius > 0.01f ? info.TrunkRadiusMeters * 0.95f / naturalRadius : 1f;
+                stumpMesh.transform.localScale = Vector3.one * k;
+            }
+            else
+            {
+                float radius = info.TrunkRadiusMeters * 0.95f;
+                Prim(PrimitiveType.Cylinder, "StumpMesh", stump.transform, new Vector3(0f, 0.3f, 0f), new Vector3(radius * 2f, 0.3f, radius * 2f), JungleEnvironmentBuilder.TrunkBark, true);
+            }
+
+            stump.SetActive(false);
+
+            GameObject pivot = new GameObject("TrunkPivot");
+            pivot.transform.SetParent(root.transform, false);
+            pivot.transform.localPosition = new Vector3(0f, -0.05f, 0f);
+            Rigidbody body = pivot.AddComponent<Rigidbody>();
+            body.mass = 80f;
+            body.isKinematic = true;
+
+            GameObject visual = (GameObject)PrefabUtility.InstantiatePrefab(visualPrefab, pivot.transform);
+            visual.transform.localPosition = Vector3.zero;
+            visual.transform.localRotation = Quaternion.identity;
+            visual.transform.localScale = Vector3.one;
+            ForestZoneStreamer.SnapVisualFootToGround(visual);
+
+            ChopableTree tree = root.AddComponent<ChopableTree>();
+            Apply(tree, so =>
+            {
+                Set(so, "treeDefinition", def);
+                Set(so, "trunkPivot", pivot.transform);
+                Set(so, "trunkRigidbody", body);
+                Set(so, "stumpObject", stump);
+                Set(so, "audioChannel", _channel);
+            });
+
+            SetLayer(root, _layerTree);
+            return root;
+        }
+
         private static GameObject[] BuildLowPolyChopTreePrefabs(TreeDefinition cedar, TreeDefinition mahogany)
         {
             string[] names = JungleEnvironmentBuilder.LowPolyChopPrefabNames();
@@ -1207,6 +1372,59 @@ namespace DeforestTheForest.EditorTools
             Garage garage = BuildGarage(economy, tools, sellZone, handCartPrefab);
             UpgradeStation[] upgradeStations = BuildUpgradeStations(upgrades);
 
+            TreeDefinition[] biomeTreeDefs = WorldNodeScatterBuilder.EnsureTreeDefinitions();
+            for (int i = 0; i < biomeTreeDefs.Length; i++)
+            {
+                if (biomeTreeDefs[i] != null)
+                {
+                    SetRefIfNull(biomeTreeDefs[i], "logPiecePrefab", logPrefab);
+                }
+            }
+
+            GameObject waterPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(WorldWaterMeshBuilder.PrefabPath);
+            Material fogVeilMat = AssetDatabase.LoadAssetAtPath<Material>(WorldWaterMeshBuilder.MaterialFolder + "/Mat_FogOfWarVeil.mat");
+            if (waterPrefab == null || fogVeilMat == null)
+            {
+                WorldWaterMeshBuilder.BuildAll();
+                waterPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(WorldWaterMeshBuilder.PrefabPath);
+                fogVeilMat = AssetDatabase.LoadAssetAtPath<Material>(WorldWaterMeshBuilder.MaterialFolder + "/Mat_FogOfWarVeil.mat");
+            }
+
+            if (waterPrefab != null)
+            {
+                GameObject waterInstance = (GameObject)PrefabUtility.InstantiatePrefab(waterPrefab);
+                waterInstance.name = "WorldWaterAndCrossings";
+            }
+
+            WorldNodeCatalog worldNodeCatalog = AssetDatabase.LoadAssetAtPath<WorldNodeCatalog>(WorldNodeScatterBuilder.CatalogPath);
+            if (worldNodeCatalog == null)
+            {
+                Terrain activeTerrain = JungleEnvironmentBuilder.ActiveTerrain;
+                worldNodeCatalog = WorldNodeScatterBuilder.BakeCatalog(activeTerrain != null ? activeTerrain.terrainData : null);
+            }
+
+            GameObject worldSystemsGo = new GameObject("WorldSystems");
+            TerrainWearSystem terrainWear = worldSystemsGo.AddComponent<TerrainWearSystem>();
+            Apply(terrainWear, so =>
+            {
+                Set(so, "terrain", JungleEnvironmentBuilder.ActiveTerrain);
+                Set(so, "autoTrackActors", true);
+            });
+
+            WorldFogOfWarSystem fogOfWar = worldSystemsGo.AddComponent<WorldFogOfWarSystem>();
+            Apply(fogOfWar, so =>
+            {
+                Set(so, "veilMaterial", fogVeilMat);
+            });
+
+            ResourceNodeStreamer resourceNodes = worldSystemsGo.AddComponent<ResourceNodeStreamer>();
+            Apply(resourceNodes, so =>
+            {
+                Set(so, "catalog", worldNodeCatalog);
+                Set(so, "player", player.transform);
+                Set(so, "gameManager", gameManager);
+            });
+
             ForestZoneStreamer forest = new GameObject("ForestZones").AddComponent<ForestZoneStreamer>();
             Apply(forest, so =>
             {
@@ -1217,8 +1435,24 @@ namespace DeforestTheForest.EditorTools
                     SetArray(so, "chopTreePrefabs", lowPolyChopTrees);
                 }
 
+                if (biomeTreeDefs != null && biomeTreeDefs.Length > 0)
+                {
+                    SetArray(so, "biomeTreeDefinitions", System.Array.ConvertAll(biomeTreeDefs, d => (Object)d));
+                }
+
+                Set(so, "resourceNodeStreamer", resourceNodes);
                 Set(so, "terrain", JungleEnvironmentBuilder.ActiveTerrain);
                 Set(so, "gameManager", gameManager);
+                Set(so, "player", player.transform);
+            });
+
+            ForestRenderSettings renderSettings = GetAsset<ForestRenderSettings>("Data/Environment/ForestRenderSettings", null);
+            ForestRenderOptimizer renderOptimizer = forest.gameObject.AddComponent<ForestRenderOptimizer>();
+            Apply(renderOptimizer, so =>
+            {
+                Set(so, "settings", renderSettings);
+                Set(so, "terrain", JungleEnvironmentBuilder.ActiveTerrain);
+                Set(so, "undergrowthRoot", null);
                 Set(so, "player", player.transform);
             });
 
@@ -1237,6 +1471,7 @@ namespace DeforestTheForest.EditorTools
             });
             BuildIndustryShopUi(factoryManager, controller);
             BuildFactoryInventoryUi(factoryManager, controller);
+            BuildVehicleSystems(managers, economy, gameManager, forest, saveSystem, controller, garage);
 
             Apply(saveSystem, so =>
             {
@@ -1265,7 +1500,16 @@ namespace DeforestTheForest.EditorTools
                 }
 
                 GameObject prefab;
-                if (lowPolyChopTrees != null && lowPolyChopTrees.Length > 0)
+                int starterTreeIndex = -1;
+                int starterPalette = 0;
+                if (lowPolyChopTrees != null && lowPolyChopTrees.Length == TreeVariantCatalog.TotalPrototypeCount)
+                {
+                    int[] starterMix = { 0, 0, 1, 0, 4, 0, 6, 3, 8, 0, 2, 2, 3, 1, 6, 1 };
+                    starterTreeIndex = starterMix[i * 2];
+                    starterPalette = starterMix[i * 2 + 1];
+                    prefab = lowPolyChopTrees[TreeVariantCatalog.PrototypeIndex(starterTreeIndex, starterPalette)];
+                }
+                else if (lowPolyChopTrees != null && lowPolyChopTrees.Length > 0)
                 {
                     prefab = lowPolyChopTrees[i % lowPolyChopTrees.Length];
                 }
@@ -1279,6 +1523,10 @@ namespace DeforestTheForest.EditorTools
                 tree.transform.rotation = Quaternion.Euler(0f, i * 47f, 0f);
                 float jitter = 0.92f + (i % 5) * 0.03f;
                 tree.transform.localScale = Vector3.one * jitter;
+                if (starterTreeIndex >= 0)
+                {
+                    TreeVariantBuilder.ApplyPalette(tree, starterTreeIndex, starterPalette);
+                }
             }
 
             if (_houseRoot != null)
@@ -1291,7 +1539,7 @@ namespace DeforestTheForest.EditorTools
                 player.transform.position = new Vector3(0f, JungleEnvironmentBuilder.GroundY(0f, -8f) + 0.2f, -8f);
             }
 
-            JungleEnvironmentBuilder.ScatterUndergrowth();
+            // ResourceNodeStreamer replaces legacy JungleEnvironmentBuilder.ScatterUndergrowth().
             // Clearing plate removed — it z-fought / collided with Terrain. Terrain + SampleHeight stay walkable.
             // Upgrade Shop is spawned in BuildUpgradeStations (Shop_Camp_LowPoly) — no unused Camp landmark.
         }
@@ -2762,6 +3010,119 @@ namespace DeforestTheForest.EditorTools
             return hud;
         }
 
+        private static void BuildVehicleSystems(
+            GameObject managers,
+            EconomyManager economy,
+            GameManager gameManager,
+            ForestZoneStreamer forest,
+            SaveSystem saveSystem,
+            FirstPersonController controller,
+            Garage garage)
+        {
+            VehicleDefinitionSO[] catalog = VehicleAssetBuilder.LoadAllDefinitions();
+            VehicleFuelConfigSO fuelConfig = VehicleAssetBuilder.LoadFuelConfig();
+            if (catalog == null || catalog.Length < VehicleAssetBuilder.VehicleIds.Length || fuelConfig == null)
+            {
+                VehicleAssetBuilder.BuildAll();
+                VehicleAssetBuilder.BindAllPrefabsAndLiveries();
+                catalog = VehicleAssetBuilder.LoadAllDefinitions();
+                fuelConfig = VehicleAssetBuilder.LoadFuelConfig();
+            }
+
+            VehicleFleetManager fleetManager = managers.GetComponent<VehicleFleetManager>() ?? managers.AddComponent<VehicleFleetManager>();
+            Apply(fleetManager, so =>
+            {
+                SetArray(so, "catalog", System.Array.ConvertAll(catalog, d => (Object)d));
+                Set(so, "fuelConfig", fuelConfig);
+                Set(so, "saveSystem", saveSystem);
+                Set(so, "economy", economy);
+                Set(so, "gameManager", gameManager);
+                Set(so, "forestZones", forest);
+            });
+
+            GameObject padsRoot = new GameObject("GarageVehiclePads");
+            GameObject spawnPad = new GameObject("VehicleSpawnPad");
+            spawnPad.transform.SetParent(padsRoot.transform, false);
+            spawnPad.transform.position = new Vector3(26f, JungleEnvironmentBuilder.GroundY(26f, -4f) + 0.05f, -4f);
+
+            GameObject servicePad = new GameObject("ServicePad");
+            servicePad.transform.SetParent(padsRoot.transform, false);
+            servicePad.transform.position = new Vector3(22f, JungleEnvironmentBuilder.GroundY(22f, -6f) + 0.05f, -6f);
+
+            GameObject fuelStationGo = new GameObject("FuelStationPad");
+            fuelStationGo.transform.position = new Vector3(24f, JungleEnvironmentBuilder.GroundY(24f, -10f), -10f);
+            BoxCollider fuelBox = fuelStationGo.AddComponent<BoxCollider>();
+            fuelBox.isTrigger = true;
+            fuelBox.center = new Vector3(0f, 1.25f, 0f);
+            fuelBox.size = new Vector3(5f, 2.5f, 6f);
+            FuelStationPad fuelPad = fuelStationGo.AddComponent<FuelStationPad>();
+            Apply(fuelPad, so =>
+            {
+                Set(so, "config", fuelConfig);
+                Set(so, "economy", economy);
+                Set(so, "gameManager", gameManager);
+            });
+
+            GameObject padSlab = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            padSlab.name = "FuelPadSlab";
+            padSlab.transform.SetParent(fuelStationGo.transform, false);
+            padSlab.transform.localPosition = new Vector3(0f, 0.03f, 0f);
+            padSlab.transform.localScale = new Vector3(5f, 0.06f, 6f);
+            Object.DestroyImmediate(padSlab.GetComponent<Collider>());
+            Renderer slabRenderer = padSlab.GetComponent<Renderer>();
+            if (slabRenderer != null)
+            {
+                string padMatPath = VehiclePrefabSetup.MaterialsRoot + "/Mat_FuelStationPad.mat";
+                Material padMat = AssetDatabase.LoadAssetAtPath<Material>(padMatPath);
+                if (padMat == null)
+                {
+                    if (!AssetDatabase.IsValidFolder(VehiclePrefabSetup.MaterialsRoot))
+                    {
+                        if (!AssetDatabase.IsValidFolder("Assets/_Project/Materials"))
+                        {
+                            AssetDatabase.CreateFolder("Assets/_Project", "Materials");
+                        }
+
+                        AssetDatabase.CreateFolder("Assets/_Project/Materials", "Vehicles");
+                    }
+
+                    Shader lit = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+                    padMat = new Material(lit) { name = "Mat_FuelStationPad" };
+                    if (padMat.HasProperty("_BaseColor")) padMat.SetColor("_BaseColor", new Color(0.20f, 0.22f, 0.24f, 1f));
+                    if (padMat.HasProperty("_Color")) padMat.SetColor("_Color", new Color(0.20f, 0.22f, 0.24f, 1f));
+                    AssetDatabase.CreateAsset(padMat, padMatPath);
+                }
+
+                slabRenderer.sharedMaterial = padMat;
+            }
+
+            GameObject canvasObject = GameObject.Find("HUDCanvas");
+            if (canvasObject != null)
+            {
+                RainforestIntro intro = canvasObject.GetComponent<RainforestIntro>() ?? Object.FindAnyObjectByType<RainforestIntro>();
+                GarageVehiclePanelUI garagePanel = canvasObject.GetComponent<GarageVehiclePanelUI>() ?? canvasObject.AddComponent<GarageVehiclePanelUI>();
+                Apply(garagePanel, so =>
+                {
+                    Set(so, "fleetManager", fleetManager);
+                    Set(so, "economyManager", economy);
+                    Set(so, "playerController", controller);
+                    Set(so, "vehicleSpawnPad", spawnPad.transform);
+                    Set(so, "servicePadPoint", servicePad.transform);
+                    Set(so, "rainforestIntro", intro);
+                });
+
+                if (garage != null)
+                {
+                    Apply(garage, so => Set(so, "shopUiBehaviour", garagePanel));
+                }
+
+                if (canvasObject.GetComponent<VehicleHudOverlay>() == null)
+                {
+                    canvasObject.AddComponent<VehicleHudOverlay>();
+                }
+            }
+        }
+
         /// <summary>
         /// Automated verification of multi-slot save/load, 100k tree index persistence, and .bak recovery.
         /// Invocable via Unity -batchmode -executeMethod DeforestTheForest.EditorTools.VerticalSliceBuilder.VerifySaveLoadRoundTrip
@@ -2797,7 +3158,7 @@ namespace DeforestTheForest.EditorTools
                 }
 
                 upg.ApplyLoadedLevels(seededLevels);
-                int[] felledIds = { 7, 42, 1337, 50000, 99999 };
+                int[] felledIds = { 7, 42, 1337, 50000, 60999 };
                 forest.ApplyLoadedState(felledIds, 5, 19);
                 player.TeleportTo(new Vector3(14.5f, 3.0f, -9.25f), 125f, -8f);
                 save.SetCampShopJson("{\"tier\":2}");
@@ -2831,7 +3192,7 @@ namespace DeforestTheForest.EditorTools
                 }
 
                 int[] restoredIds = forest.GetFelledTerrainIndices();
-                if (restoredIds.Length != 5 || restoredIds[4] != 99999)
+                if (restoredIds.Length != 5 || restoredIds[4] != 60999)
                 {
                     throw new System.InvalidOperationException($"[SaveRoundTrip] Felled indices mismatch: len={restoredIds.Length}");
                 }

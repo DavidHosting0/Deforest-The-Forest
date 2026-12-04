@@ -1,0 +1,42 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c5e9c1dfe8b742538468cdfefdf6fe7d, type: 3}
+  m_Name: VehicleFuelConfig
+  m_EditorClassIdentifier: Assembly-CSharp::DeforestTheForest.Vehicles.VehicleFuelConfigSO
+  fuelDistanceScale: 40
+  fuelTimeScale: 10
+  loadFactorPerFill: 0.25
+  terrainDragWorst: 1.35
+  terrainDragBest: 1
+  minConsumptionMultiplier: 0.45
+  unoccupiedShutoffSeconds: 5
+  lowFuelFraction: 0.2
+  criticalFuelFraction: 0.08
+  limpSpeedFraction: 0.15
+  autoRotationDescentMps: -4.5
+  lowFuelMessage: "Diesel niedrig - Tanken!"
+  emptyFuelMessage: "Kein Diesel! Tankwagen rufen oder Garage-Abschlepp ($50)"
+  stationPadSize: {x: 5, y: 2.5, z: 6}
+  stationRefuelLitersPerSecond: 60
+  stationTankerFillLitersPerSecond: 250
+  stationPricePerLiter: 0.4
+  bioFuelResourceId: bio_fuel
+  litersPerBioFuel: 40
+  emergencyTowCost: 50
+  jerrycanCost: 25
+  jerrycanLiters: 25
+  tankerBaseCargoLiters: 5000
+  tankerBasePumpLitersPerSecond: 40
+  tankerBasePumpRadiusMeters: 8
+  tankerManualHoseMaxMeters: 12
+  tankerDriveTransferLiters: 50
+  tankerRefinerySiphonRadius: 6

@@ -343,7 +343,13 @@ namespace DeForest.Factory
                 new FactoryItemSaleEntry { itemType = FactoryItemType.Paper, saleValue = 30d },
                 new FactoryItemSaleEntry { itemType = FactoryItemType.Furniture, saleValue = 95d },
                 new FactoryItemSaleEntry { itemType = FactoryItemType.BioFuel, saleValue = 40d },
-                new FactoryItemSaleEntry { itemType = FactoryItemType.WoodChips, saleValue = 1.5d }
+                new FactoryItemSaleEntry { itemType = FactoryItemType.WoodChips, saleValue = 1.5d },
+                new FactoryItemSaleEntry { itemType = FactoryItemType.Stone, saleValue = 6d },
+                new FactoryItemSaleEntry { itemType = FactoryItemType.ResinSap, saleValue = 14d },
+                new FactoryItemSaleEntry { itemType = FactoryItemType.PeatBiomass, saleValue = 12d },
+                new FactoryItemSaleEntry { itemType = FactoryItemType.BranchesBark, saleValue = 3d },
+                new FactoryItemSaleEntry { itemType = FactoryItemType.CharcoalWood, saleValue = 18d },
+                new FactoryItemSaleEntry { itemType = FactoryItemType.MushroomsMoss, saleValue = 10d }
             };
         }
 

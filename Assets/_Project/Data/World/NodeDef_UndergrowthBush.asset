@@ -1,0 +1,53 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a16fb8306bde47378d8883407139c718, type: 3}
+  m_Name: NodeDef_UndergrowthBush
+  m_EditorClassIdentifier: Assembly-CSharp::DeforestTheForest.World.ResourceNodeDefinition
+  nodeType: 2
+  nodeId: undergrowth_bush
+  displayName: Undergrowth Bush
+  harvestMode: 0
+  requiredToolTier: 1
+  maxHealth: 18
+  allowHands: 1
+  tierPowerBonus: 0.5
+  healthScaleExponent: 1.1
+  xpReward: 2
+  yields:
+  - itemId: branches_bark
+    minAmount: 2
+    maxAmount: 3
+    dropMode: 0
+  variantBonuses: []
+  logPiecePrefab: {fileID: 0}
+  logTreeDefinition: {fileID: 0}
+  logPieceScale: 0.9
+  propAssetName: UndergrowthBush
+  variants:
+  - variantKey: SummerGreen
+    prefab: {fileID: 2177769865319166120, guid: b6897fb6dd1749740997c621525bd29d, type: 3}
+    fallbackColor: {r: 0.2, g: 0.45, b: 0.15, a: 1}
+  - variantKey: AutumnDry
+    prefab: {fileID: 4870113901962624586, guid: 78bb90ad0e09e2a42ae67559a1116719, type: 3}
+    fallbackColor: {r: 0.6, g: 0.42, b: 0.14, a: 1}
+  - variantKey: SwampDark
+    prefab: {fileID: 2587247611867025750, guid: 850db80fc5c2d924cad6326ecdaaf8a8, type: 3}
+    fallbackColor: {r: 0.14, g: 0.26, b: 0.16, a: 1}
+  visualHeight: 1.4
+  visualRadius: 0.9
+  fallbackShape: 1
+  cullRadiusMultiplier: 1.3
+  shakeAngle: 4
+  shakeDuration: 0.18
+  hitSquash: 0.07
+  depleteDuration: 0.22
+  clearedGroundRadius: 1.6

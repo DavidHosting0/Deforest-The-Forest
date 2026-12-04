@@ -1,0 +1,123 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 75841ccde019464abe86aea21a69ecf0, type: 3}
+  m_Name: VehicleDef_LongLogTruck
+  m_EditorClassIdentifier: Assembly-CSharp::DeforestTheForest.Vehicles.VehicleDefinitionSO
+  vehicleId: LongLogTruck
+  legacyIdAlias: 
+  displayNameDe: Langholz-LKW
+  displayNameEn: Long-Log Truck
+  description: Long-haul timber truck with twenty-log stanchions.
+  tier: 2
+  functionType: 0
+  icon: {fileID: 21300000, guid: f3b333e2736219f46aa8435e896e59e9, type: 3}
+  vehiclePrefab: {fileID: 3914072476688573811, guid: 33d2cb75fec655d4187b0a95441761ff, type: 3}
+  requiredGarageTier: 2
+  requiredPlayerLevel: 5
+  requiredStemsFelled: 180
+  basePurchaseCost: 3200
+  costGrowthFactor: 1.45
+  maxSpeedKmh: 40
+  accelerationMps2: 2.6
+  brakeDecelMps2: 7
+  coastDecelMps2: 1.8
+  turnSpeedDegPerSec: 55
+  seatCount: 2
+  baseOffroadTraction: 0.3
+  trailWearWeight: 1.6
+  wheelRadiusMeters: 0.55
+  isAircraft: 0
+  fuelMode: 0
+  baseFuelConsumption: 22
+  idleFuelLitersPerHour: 2.8
+  workFuelLitersPerHour: 4
+  driveTankCapacityLiters: 240
+  baseCargoCapacity: 20
+  secondaryCapacity: 0
+  secondaryCapacityPerCargoAdd: 0
+  workCycleSeconds: 0
+  workRangeMeters: 0
+  toolTier: 0
+  acceptedItems: 0100000002000000i
+  upgradeSlots:
+  - slotId: motor
+    displayNameDe: Motor
+    displayNameEn: Engine
+    primaryStat: 0
+    valuePerLevel: 0.06
+    secondaryStat: -1
+    secondaryPerLevel: 0
+    maxLevel: 5
+    baseCost: 700
+  - slotId: laderaum
+    displayNameDe: "Laderaum-Verst\xE4rkung"
+    displayNameEn: Reinforced Bunks
+    primaryStat: 3
+    valuePerLevel: 2
+    secondaryStat: -1
+    secondaryPerLevel: 0
+    maxLevel: 5
+    baseCost: 820
+  - slotId: luftfederung
+    displayNameDe: Luftfederung
+    displayNameEn: Air Suspension
+    primaryStat: 12
+    valuePerLevel: 0.15
+    secondaryStat: -1
+    secondaryPerLevel: 0
+    maxLevel: 5
+    baseCost: 640
+  - slotId: tank
+    displayNameDe: Tank-Erweiterung
+    displayNameEn: Tank Extension
+    primaryStat: 1
+    valuePerLevel: 0.25
+    secondaryStat: -1
+    secondaryPerLevel: 0
+    maxLevel: 5
+    baseCost: 540
+  liveries:
+  - liveryId: Default
+    displayNameDe: Werks-Lackierung
+    displayNameEn: Factory Default
+    swatchPrimary: {r: 0.2, g: 0.45, b: 0.65, a: 1}
+    swatchAccent: {r: 0.9, g: 0.6, b: 0.1, a: 1}
+    baseColorTexture: {fileID: 2800000, guid: b99ccd2da8e75305822e7ae571167c30, type: 3}
+    unlockCost: 0
+  - liveryId: ForestryGreen
+    displayNameDe: "Forstgr\xFCn"
+    displayNameEn: Forestry Green
+    swatchPrimary: {r: 0.14902, g: 0.305882, b: 0.211765, a: 1}
+    swatchAccent: {r: 0.788235, g: 0.886275, b: 0.235294, a: 1}
+    baseColorTexture: {fileID: 2800000, guid: 11483f7314025772af2a49d5b90d62a5, type: 3}
+    unlockCost: 400
+  - liveryId: HazardYellow
+    displayNameDe: Warn-Gelb
+    displayNameEn: Industrial Yellow
+    swatchPrimary: {r: 0.898039, g: 0.662745, b: 0.101961, a: 1}
+    swatchAccent: {r: 0.14902, g: 0.160784, b: 0.180392, a: 1}
+    baseColorTexture: {fileID: 2800000, guid: 97f249c4487a5adbafa920d0f5c0bd4a, type: 3}
+    unlockCost: 450
+  - liveryId: TimberRed
+    displayNameDe: Feuerwehr-Rot
+    displayNameEn: Timber Crimson
+    swatchPrimary: {r: 0.721569, g: 0.160784, b: 0.141176, a: 1}
+    swatchAccent: {r: 0.92549, g: 0.917647, b: 0.886275, a: 1}
+    baseColorTexture: {fileID: 2800000, guid: f05ebfee7ad35b23a0c4d999c8e5b618, type: 3}
+    unlockCost: 500
+  - liveryId: SteelSlate
+    displayNameDe: Industriegrau
+    displayNameEn: Heavy Slate
+    swatchPrimary: {r: 0.239216, g: 0.270588, b: 0.309804, a: 1}
+    swatchAccent: {r: 0.94902, g: 0.419608, b: 0.113725, a: 1}
+    baseColorTexture: {fileID: 2800000, guid: 2d53860a3ab35fd69fd6a3dfa0d08da8, type: 3}
+    unlockCost: 650

@@ -358,6 +358,13 @@ namespace DeforestTheForest.Tools
                 return;
             }
 
+            if (Machines.VehicleAgent.ActiveDriver != null
+                && Machines.VehicleAgent.ActiveDriver.IsBoarded
+                && Machines.VehicleAgent.ActiveDriver.SeatCount > 1)
+            {
+                return;
+            }
+
             for (int i = 0; i < unlockedTools.Count && i < 9; i++)
             {
                 if (GameInput.GetKeyDown(KeyCode.Alpha1 + i))

@@ -1,0 +1,20 @@
+{
+  "assetName": "MushroomMossCluster",
+  "source": "tripo",
+  "tripo": {
+    "taskId": "01a2411f-0a7a-716d-a51b-a3e834a7f19b",
+    "modelId": "01a2411f-9fc3-7aaf-b3b7-d1f73d6f1560",
+    "prompt": "Stylized low-poly cluster of forest mushrooms of varied heights nestled on a faceted green moss cushion, flat shaded, clean silhouette, no base plate",
+    "exportTaskId": "01a2411f-e432-7103-90b6-69206ea299a6",
+    "exportId": "01a2411f-f5ec-7b23-b37e-cb5be78c7113",
+    "model_version": "Nexus-v2.0-20260801",
+    "face_limit": 2500,
+    "texture_quality": "standard",
+    "pbr": false,
+    "quad": false
+  },
+  "author": "cursor-agent (world-props-tripo)",
+  "created": "2026-12-04",
+  "license": "own (Tripo generated)",
+  "notes": "Placement 1.1 x 0.7 x 1.1 m. The moss cushion has a thin soil rim at its underside. Variants: RedCap, AmberCap, GlowSwamp (local PIL recolors, 0 Tripo credits)."
+}

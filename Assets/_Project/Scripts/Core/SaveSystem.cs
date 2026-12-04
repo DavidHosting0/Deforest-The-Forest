@@ -9,6 +9,7 @@ using DeforestTheForest.Player;
 using DeforestTheForest.Tools;
 using DeforestTheForest.TreesAndLogs;
 using DeforestTheForest.UI;
+using DeforestTheForest.World;
 
 namespace DeforestTheForest.Core
 {
@@ -256,6 +257,10 @@ namespace DeforestTheForest.Core
             if (upgradeManager != null) upgradeManager.ResetToNewGame();
             if (toolController != null) toolController.ApplyLoadedToolSelection(0);
             if (forestZones != null) forestZones.ApplyLoadedState(Array.Empty<int>(), 0, 0);
+            if (ResourceNodeStreamer.Instance != null) ResourceNodeStreamer.Instance.ApplyLoadedBits(null);
+            if (TerrainWearSystem.Instance != null) TerrainWearSystem.Instance.ResetAll();
+            if (WorldFogOfWarSystem.Instance != null) WorldFogOfWarSystem.Instance.ResetAll();
+            RiverBridgeSite.ResetAll();
             if (playerController != null && _capturedDefaultSpawn)
             {
                 playerController.TeleportTo(_defaultSpawnPosition, _defaultSpawnYaw, 0f);
@@ -480,6 +485,23 @@ namespace DeforestTheForest.Core
                 data.playerPitch = playerController.Pitch;
             }
 
+            if (ResourceNodeStreamer.Instance != null)
+            {
+                _customState["world_nodes_v1"] = ResourceNodeStreamer.Instance.ExportStateBase64();
+            }
+
+            if (TerrainWearSystem.Instance != null)
+            {
+                _customState[TerrainWearSystem.SaveKey] = TerrainWearSystem.Instance.ExportState();
+            }
+
+            if (WorldFogOfWarSystem.Instance != null)
+            {
+                _customState[WorldFogOfWarSystem.SaveKey] = WorldFogOfWarSystem.Instance.ExportState();
+            }
+
+            _customState[RiverBridgeSite.SaveKey] = RiverBridgeSite.ExportState();
+
             foreach (KeyValuePair<string, string> pair in _customState)
             {
                 data.customState.Add(new SavedKeyValueEntry { key = pair.Key, value = pair.Value });
@@ -557,6 +579,39 @@ namespace DeforestTheForest.Core
             {
                 forestZones.ApplyLoadedState(data.felledTerrainIndices ?? Array.Empty<int>(), data.treesFelled, data.logsBucked);
             }
+
+            if (ResourceNodeStreamer.Instance != null)
+            {
+                _customState.TryGetValue("world_nodes_v1", out string nodesPayload);
+                ResourceNodeStreamer.Instance.ApplyStateBase64(nodesPayload ?? string.Empty);
+            }
+
+            if (TerrainWearSystem.Instance != null)
+            {
+                if (_customState.TryGetValue(TerrainWearSystem.SaveKey, out string trailsPayload) && !string.IsNullOrEmpty(trailsPayload))
+                {
+                    TerrainWearSystem.Instance.ImportState(trailsPayload);
+                }
+                else
+                {
+                    TerrainWearSystem.Instance.ResetAll();
+                }
+            }
+
+            if (WorldFogOfWarSystem.Instance != null)
+            {
+                if (_customState.TryGetValue(WorldFogOfWarSystem.SaveKey, out string fogPayload) && !string.IsNullOrEmpty(fogPayload))
+                {
+                    WorldFogOfWarSystem.Instance.ImportState(fogPayload);
+                }
+                else
+                {
+                    WorldFogOfWarSystem.Instance.ResetAll();
+                }
+            }
+
+            _customState.TryGetValue(RiverBridgeSite.SaveKey, out string bridgesPayload);
+            RiverBridgeSite.ImportState(bridgesPayload ?? string.Empty);
 
             if (playerController != null && data.hasPlayerTransform)
             {
@@ -697,7 +752,21 @@ namespace DeforestTheForest.Core
                 if (subscribe) forestZones.OnFelledCountChanged += HandleFelledTriggered;
                 else forestZones.OnFelledCountChanged -= HandleFelledTriggered;
             }
+
+            if (subscribe)
+            {
+                HarvestableNode.AnyNodeHarvested += HandleNodeHarvested;
+                RiverBridgeSite.OnBridgeBuilt += HandleBridgeBuilt;
+            }
+            else
+            {
+                HarvestableNode.AnyNodeHarvested -= HandleNodeHarvested;
+                RiverBridgeSite.OnBridgeBuilt -= HandleBridgeBuilt;
+            }
         }
+
+        private void HandleNodeHarvested(HarvestableNode node) => RequestEventSave();
+        private void HandleBridgeBuilt(RiverBridgeSite site) => RequestEventSave();
 
         private void HandleSaleTriggered(string itemName, double amount, Vector3 pos) => RequestEventSave();
         private void HandleUpgradeTriggered(UpgradeDefinition def, int newLevel) => RequestEventSave();

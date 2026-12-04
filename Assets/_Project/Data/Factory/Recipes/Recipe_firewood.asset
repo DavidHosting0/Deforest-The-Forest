@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::DeForest.Factory.MachineRecipeSO
   recipeId: firewood
   displayName: Firewood
-  description: Hydraulic split: thick logs into firewood pieces.
+  description: 'Hydraulic split: thick logs into firewood pieces.'
   icon: {fileID: 0}
   inputType: 1
   inputAmount: 1
