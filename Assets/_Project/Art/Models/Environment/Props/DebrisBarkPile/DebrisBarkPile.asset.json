@@ -1,0 +1,20 @@
+{
+  "assetName": "DebrisBarkPile",
+  "source": "tripo",
+  "tripo": {
+    "taskId": "01a2411f-14d8-7c18-a719-1685c8761152",
+    "modelId": "01a24120-adf4-72fd-884f-69efa923c0d5",
+    "prompt": "Low-poly mound of peeled tree bark strips, broken twigs, and scattered wood chips, flat shaded, clean grounded base, no base plate",
+    "exportTaskId": "01a24120-eb37-7a49-aa43-9b32e542cfe7",
+    "exportId": "01a24121-009a-728f-8c0e-b889e351b8a9",
+    "model_version": "Nexus-v2.0-20260801",
+    "face_limit": 3000,
+    "texture_quality": "standard",
+    "pbr": false,
+    "quad": false
+  },
+  "author": "cursor-agent (world-props-tripo)",
+  "created": "2026-12-04",
+  "license": "own (Tripo generated)",
+  "notes": "Placement 1.8 x 0.9 x 1.8 m. Variants: FreshChips, BurntAsh, PeatMulch (local PIL recolors, 0 Tripo credits)."
+}

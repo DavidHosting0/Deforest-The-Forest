@@ -1,0 +1,20 @@
+{
+  "assetName": "SwampStumpReeds",
+  "source": "tripo",
+  "tripo": {
+    "taskId": "01a2411e-fe23-779e-8a7a-70ae97c4e088",
+    "modelId": "01a24120-682a-77a9-ba4e-e0b92a0e71f7",
+    "prompt": "Gnarled mossy swamp tree stump sitting on a dark peat mound ringed by stylized low-poly cattails and reeds, flat shaded, clean silhouette, no base plate",
+    "exportTaskId": "01a24120-e2e9-70f0-b9ad-d696a7a3adce",
+    "exportId": "01a24120-f368-73c2-9a02-c80f832f94c2",
+    "model_version": "Nexus-v2.0-20260801",
+    "face_limit": 3500,
+    "texture_quality": "standard",
+    "pbr": false,
+    "quad": false
+  },
+  "author": "cursor-agent (world-props-tripo)",
+  "created": "2026-12-04",
+  "license": "own (Tripo generated)",
+  "notes": "Placement 2.0 x 1.8 x 2.0 m. Variants: MoorGreen, DryReed (local PIL recolors, 0 Tripo credits)."
+}
