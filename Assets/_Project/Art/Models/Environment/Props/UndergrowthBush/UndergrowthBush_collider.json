@@ -1,0 +1,35 @@
+{
+  "asset_name": "UndergrowthBush",
+  "coordinate_note": "Colliders are in prefab space: Y up, pivot bottom-centre (y=0), metres, after the builder rotates the Tripo FBX (-90 deg X, Z-up export) and applies placement.",
+  "source_triangle_count": 2958,
+  "placement": {
+    "rotate_z_deg": 0,
+    "cull_above_normalized_height": 0,
+    "target_size_m": [
+      1.8,
+      1.4,
+      1.8
+    ]
+  },
+  "final": {
+    "triangle_count": 2958,
+    "size_m": [
+      1.8,
+      1.4,
+      1.8
+    ],
+    "scale_xyz_vs_source": [
+      2.303,
+      1.401,
+      1.917
+    ]
+  },
+  "lod1_triangles": 1000,
+  "blocks_player": false,
+  "variants": [
+    "SummerGreen",
+    "AutumnDry",
+    "SwampDark"
+  ],
+  "colliders": []
+}

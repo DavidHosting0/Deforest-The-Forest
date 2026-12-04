@@ -1,0 +1,20 @@
+{
+  "assetName": "FallenDeadLog",
+  "source": "tripo",
+  "tripo": {
+    "taskId": "01a2411e-f493-7efa-a968-9c124c76f237",
+    "modelId": "01a2411f-9247-7427-a69f-e2e30ea2b2a1",
+    "prompt": "Broken fallen dead tree trunk with splintered hollow end, stubby broken branch, faceted low-poly bark, flat shaded, clean silhouette, no base plate",
+    "exportTaskId": "01a2411f-dfe2-7925-bd25-eaa8eed507a8",
+    "exportId": "01a2411f-f2e8-78b3-9f83-8e0253909320",
+    "model_version": "Nexus-v2.0-20260801",
+    "face_limit": 4000,
+    "texture_quality": "standard",
+    "pbr": false,
+    "quad": false
+  },
+  "author": "cursor-agent (world-props-tripo)",
+  "created": "2026-12-04",
+  "license": "own (Tripo generated)",
+  "notes": "Tripo returned an upright broken trunk; WorldPropBuilder lays it on its side (rotate Z -90) and scales to 4.5 x 1.5 x 1.6 m. Variants: WeatheredBrown, MossySwamp, CharredBlack (local PIL recolors, 0 Tripo credits)."
+}
