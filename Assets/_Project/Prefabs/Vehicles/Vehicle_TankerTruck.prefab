@@ -392,9 +392,12 @@ MonoBehaviour:
   chaseDistance: 9.5
   chaseHeight: 2.55
   chasePitchDegrees: 15
-  lookSensitivity: 0.14
+  lookSensitivity: 1.75
   followSharpness: 9
-  recenterDelay: 2.4
+  recenterDelay: 3.2
+  autoReturnToFollow: 1
+  chaseMinPitch: -12
+  chaseMaxPitch: 72
   collisionRadius: 0.35
   collisionMask:
     serializedVersion: 2

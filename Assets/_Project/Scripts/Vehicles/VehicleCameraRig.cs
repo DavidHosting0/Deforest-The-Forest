@@ -15,9 +15,9 @@ namespace DeforestTheForest.Vehicles
 
     /// <summary>
     /// Calibrated boarded camera system. Boards into 3rd-person Chase facing the vehicle nose.
-    /// Cockpit/ego is disabled for now (Madajo): no default cabin view; [V]/[C] only toggles
-    /// Chase ↔ Belly on aircraft. Places Main Camera in world space without reparenting the player
-    /// rig, clamps above terrain, and filters out foliage/log/player hits.
+    /// Mouse orbits freely around the vehicle (yaw/pitch clamps); optional soft return-to-follow
+    /// after idle. Cockpit/ego disabled (Madajo); [V]/[C] only toggles Chase ↔ Belly on aircraft.
+    /// Places Main Camera in world space without reparenting the player rig.
     /// </summary>
     [DisallowMultipleComponent]
     [DefaultExecutionOrder(300)]
@@ -29,9 +29,15 @@ namespace DeforestTheForest.Vehicles
         [SerializeField] private float chaseDistance = 0f;
         [SerializeField] private float chaseHeight = 0f;
         [SerializeField] private float chasePitchDegrees = 15f;
-        [SerializeField] private float lookSensitivity = 0.14f;
+        [Tooltip("Mouse orbit sensitivity while boarded (matched near on-foot feel).")]
+        [SerializeField] private float lookSensitivity = 1.75f;
         [SerializeField] private float followSharpness = 9f;
-        [SerializeField] private float recenterDelay = 2.4f;
+        [Tooltip("Seconds without mouse look before soft return-to-follow.")]
+        [SerializeField] private float recenterDelay = 3.2f;
+        [Tooltip("When true, chase cam gently returns behind the nose after recenterDelay with no mouse input.")]
+        [SerializeField] private bool autoReturnToFollow = true;
+        [SerializeField] private float chaseMinPitch = -12f;
+        [SerializeField] private float chaseMaxPitch = 72f;
         [SerializeField] private float collisionRadius = 0.35f;
         [SerializeField] private LayerMask collisionMask = ~0;
         [SerializeField] private float bellyDistance = 6.5f;
@@ -487,20 +493,22 @@ namespace DeforestTheForest.Vehicles
                 return;
             }
 
-            if (look.sqrMagnitude > 0.0001f)
+            // Free mouse orbit around the vehicle (yaw 360°, pitched clamps). Do not hard-lock behind the nose.
+            if (look.sqrMagnitude > 0.00001f)
             {
                 _idleTimer = 0f;
                 _yawOffset = Mathf.Repeat(_yawOffset + look.x + 180f, 360f) - 180f;
-                float minP = _mode == VehicleCameraMode.Belly ? 50f : -5f;
-                float maxP = _mode == VehicleCameraMode.Belly ? 88f : 68f;
+                float minP = _mode == VehicleCameraMode.Belly ? 50f : chaseMinPitch;
+                float maxP = _mode == VehicleCameraMode.Belly ? 88f : chaseMaxPitch;
                 _pitch = Mathf.Clamp(_pitch - look.y, minP, maxP);
             }
-            else
+            else if (autoReturnToFollow)
             {
                 _idleTimer += dt;
-                if (_idleTimer > recenterDelay || planarSpeed > 1.8f && _idleTimer > 1.2f)
+                // Soft return-to-follow only after a clear idle — never yank the cam back while the player is driving/looking.
+                if (_idleTimer > recenterDelay)
                 {
-                    float k = 1f - Mathf.Exp(-2.6f * dt);
+                    float k = 1f - Mathf.Exp(-1.6f * dt);
                     _yawOffset = Mathf.Lerp(_yawOffset, 0f, k);
                     float restPitch = _mode == VehicleCameraMode.Belly
                         ? 72f

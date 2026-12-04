@@ -277,10 +277,20 @@ namespace DeforestTheForest.Vehicles
             for (int i = 0; i < SpinWheelNames.Length; i++)
             {
                 Transform wheel = Get(nodes, SpinWheelNames[i]);
-                if (wheel != null)
+                if (wheel == null)
                 {
-                    wheels.Add(new WheelEntry { transform = wheel, baseRotation = wheel.localRotation, spinDegrees = 0f });
+                    continue;
                 }
+
+                // Spin only the tire/hub mesh, never the Wheel_* bone itself — mudguards / Dreckschutz /
+                // fenders are often parented under Wheel_* and must stay fixed relative to the chassis/pivot.
+                Transform spinTarget = ResolveTireSpinTransform(wheel);
+                wheels.Add(new WheelEntry
+                {
+                    transform = spinTarget,
+                    baseRotation = spinTarget.localRotation,
+                    spinDegrees = 0f
+                });
             }
 
             _wheels = wheels.ToArray();
@@ -1045,6 +1055,80 @@ namespace DeforestTheForest.Vehicles
             if (shader == null) shader = Shader.Find("Hidden/Internal-Colored");
             _lineMaterial = new Material(shader) { name = "VehicleCable_Runtime", hideFlags = HideFlags.HideAndDontSave };
             return _lineMaterial;
+        }
+
+        /// <summary>
+        /// Prefer Wheel_*_Geo / Tire / Hub / Rim meshes for spin. Keeps mudguard/fender/dirt-shield
+        /// siblings under the Wheel_* bone stationary relative to the steering pivot/chassis.
+        /// </summary>
+        private static Transform ResolveTireSpinTransform(Transform wheelBone)
+        {
+            if (wheelBone == null)
+            {
+                return null;
+            }
+
+            Transform namedGeo = wheelBone.Find(wheelBone.name + "_Geo");
+            if (namedGeo != null)
+            {
+                return namedGeo;
+            }
+
+            Transform best = null;
+            for (int i = 0; i < wheelBone.childCount; i++)
+            {
+                Transform child = wheelBone.GetChild(i);
+                if (IsMudguardOrShieldName(child.name))
+                {
+                    continue;
+                }
+
+                string n = child.name;
+                if (n.EndsWith("_Geo", System.StringComparison.Ordinal)
+                    || n.EndsWith("_Tire", System.StringComparison.Ordinal)
+                    || n.EndsWith("_Hub", System.StringComparison.Ordinal)
+                    || n.EndsWith("_Rim", System.StringComparison.Ordinal)
+                    || n.IndexOf("Tire", System.StringComparison.OrdinalIgnoreCase) >= 0
+                    || n.IndexOf("Tyre", System.StringComparison.OrdinalIgnoreCase) >= 0
+                    || n.IndexOf("Rim", System.StringComparison.OrdinalIgnoreCase) >= 0
+                    || n.IndexOf("Hub", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    return child;
+                }
+
+                if (best == null && (child.GetComponent<MeshFilter>() != null || child.GetComponent<Renderer>() != null))
+                {
+                    best = child;
+                }
+            }
+
+            // No safe child mesh — spinning the bone would rotate any mudguard children with it.
+            // Prefer a non-guard mesh child; otherwise fall back to the bone (legacy simple wheels).
+            return best != null ? best : wheelBone;
+        }
+
+        private static bool IsMudguardOrShieldName(string name)
+        {
+            if (string.IsNullOrEmpty(name))
+            {
+                return false;
+            }
+
+            string n = name.ToLowerInvariant();
+            return n.Contains("mud")
+                   || n.Contains("fender")
+                   || n.Contains("guard")
+                   || n.Contains("shield")
+                   || n.Contains("dirt")
+                   || n.Contains("dreck")
+                   || n.Contains("kotflugel")
+                   || n.Contains("kotflügel")
+                   || n.Contains("schutz")
+                   || n.Contains("radkasten")
+                   || n.Contains("radhaus")
+                   || n.Contains("wheelarch")
+                   || n.Contains("wheel_arch")
+                   || n.Contains("arch") && (n.Contains("wheel") || n.Contains("tire"));
         }
     }
 }
