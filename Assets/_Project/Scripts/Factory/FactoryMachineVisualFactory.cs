@@ -42,14 +42,11 @@ namespace DeForest.Factory
             ClearBuiltVisuals(root.transform);
 
             string id = string.IsNullOrEmpty(machineId) ? "kreissaege_station" : machineId;
-            bool fromFbx = TryBuildFromBlenderFbx(root.transform, id);
+            bool fromFbx = TryBuildFromPrefab(root.transform, id) || TryBuildFromBlenderFbx(root.transform, id);
             if (!fromFbx)
             {
                 switch (id)
                 {
-                    case "kreissaege_station":
-                        BuildKreissaege(root.transform);
-                        break;
                     case "holzspalter":
                         BuildHolzspalter(root.transform);
                         break;
@@ -82,6 +79,38 @@ namespace DeForest.Factory
                 case "entrinder": return "Machine_Entrinder_LowPoly";
                 default: return null;
             }
+        }
+
+        /// <summary>Resources path of a hand-authored / generated visual prefab, or null when the machine has none.</summary>
+        public static string PrefabResourceFor(string machineId)
+        {
+            switch (machineId)
+            {
+                case "kreissaege_station": return "Machines/Machine_Kreissaege_Station";
+                default: return null;
+            }
+        }
+
+        private static bool TryBuildFromPrefab(Transform root, string machineId)
+        {
+            string resource = PrefabResourceFor(machineId);
+            if (string.IsNullOrEmpty(resource))
+            {
+                return false;
+            }
+
+            GameObject source = Resources.Load<GameObject>(resource);
+            if (source == null)
+            {
+                return false;
+            }
+
+            GameObject visual = UnityEngine.Object.Instantiate(source, root);
+            visual.name = VisualRootName;
+            visual.transform.localPosition = Vector3.zero;
+            visual.transform.localRotation = Quaternion.identity;
+            visual.transform.localScale = Vector3.one;
+            return true;
         }
 
         private static bool TryBuildFromBlenderFbx(Transform root, string machineId)
@@ -196,27 +225,6 @@ namespace DeForest.Factory
         }
 
         // --- Primitive silhouettes (cute industrial, gray + hazard yellow) ---
-
-        private static void BuildKreissaege(Transform root)
-        {
-            Transform v = NewVisualRoot(root);
-            Prim(PrimitiveType.Cube, "Base", v, new Vector3(0f, 0.18f, 0f), new Vector3(2.4f, 0.36f, 1.2f), MetalDark());
-            Prim(PrimitiveType.Cube, "Deck", v, new Vector3(0f, 0.42f, 0f), new Vector3(2.2f, 0.12f, 1.05f), Metal());
-            Prim(PrimitiveType.Cube, "HazardFront", v, new Vector3(0f, 0.28f, 0.58f), new Vector3(2.0f, 0.1f, 0.06f), Hazard());
-            Prim(PrimitiveType.Cube, "Housing", v, new Vector3(0.15f, 0.95f, -0.15f), new Vector3(0.9f, 0.95f, 0.7f), Metal());
-            Prim(PrimitiveType.Cube, "PanelYellow", v, new Vector3(0.15f, 0.95f, 0.22f), new Vector3(0.55f, 0.35f, 0.04f), Accent());
-            Prim(PrimitiveType.Cube, "PipeLow", v, new Vector3(-0.85f, 0.35f, -0.35f), new Vector3(0.9f, 0.12f, 0.12f), MetalDark());
-            Prim(PrimitiveType.Cylinder, "SawBlade", v, new Vector3(-0.15f, 0.95f, 0.15f), new Vector3(0.08f, 0.55f, 0.55f), Blade(),
-                Quaternion.Euler(0f, 0f, 90f));
-            Prim(PrimitiveType.Cube, "SawGuard", v, new Vector3(-0.15f, 1.25f, 0.15f), new Vector3(0.22f, 0.35f, 0.7f), Metal());
-            Prim(PrimitiveType.Cube, "GuardStripe", v, new Vector3(-0.15f, 1.05f, 0.48f), new Vector3(0.24f, 0.12f, 0.05f), Hazard());
-            Prim(PrimitiveType.Cube, "InBelt", v, new Vector3(-1.05f, 0.55f, 0.15f), new Vector3(0.7f, 0.12f, 0.45f), MetalDark());
-            Prim(PrimitiveType.Cylinder, "InLog", v, new Vector3(-1.0f, 0.72f, 0.15f), new Vector3(0.22f, 0.35f, 0.22f), Wood(),
-                Quaternion.Euler(0f, 0f, 90f));
-            Prim(PrimitiveType.Cube, "OutStack", v, new Vector3(0.95f, 0.62f, 0.1f), new Vector3(0.45f, 0.28f, 0.35f), WoodLight());
-            BuildLamp(v, new Vector3(0.55f, 1.55f, 0.35f));
-            BuildControlPanel(v, new Vector3(0.85f, 0.75f, 0.55f));
-        }
 
         private static void BuildHolzspalter(Transform root)
         {
