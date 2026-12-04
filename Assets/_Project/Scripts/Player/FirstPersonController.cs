@@ -55,6 +55,7 @@ namespace DeforestTheForest.Player
         private float _externalSpeedMultiplier = 1f;
         private bool _motorSuppressed;
         private bool _boardedLook;
+        private bool _externalCameraSuppressed;
 
         public bool IsInputLocked => _isInputLocked;
         public bool IsMotorSuppressed => _motorSuppressed;
@@ -153,6 +154,7 @@ namespace DeforestTheForest.Player
             else
             {
                 _boardedLook = false;
+                _externalCameraSuppressed = false;
             }
         }
 
@@ -166,6 +168,17 @@ namespace DeforestTheForest.Player
             if (boarded)
             {
                 transform.localRotation = Quaternion.identity;
+            }
+        }
+
+        /// <summary>Yields mouse-look completely to an external vehicle camera rig while boarded.</summary>
+        public void SetExternalCameraLook(bool suppressed)
+        {
+            _externalCameraSuppressed = suppressed;
+            if (suppressed && cameraPivot != null)
+            {
+                _pitch = 0f;
+                cameraPivot.localRotation = Quaternion.identity;
             }
         }
 
@@ -198,7 +211,11 @@ namespace DeforestTheForest.Player
                 return;
             }
 
-            HandleMouseLook();
+            if (!_externalCameraSuppressed)
+            {
+                HandleMouseLook();
+            }
+
             if (!_motorSuppressed)
             {
                 HandleMovement();

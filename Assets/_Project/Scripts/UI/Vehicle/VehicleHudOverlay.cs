@@ -172,15 +172,15 @@ namespace DeforestTheForest.UI.Vehicle
             {
                 if (_boundSkycrane != null)
                 {
-                    keybindsText.text = "[Space/Ctrl] Höhe  [Shift] Hover  [G] Winde  [F] Haken  [V] Kam  [E] Aus";
+                    keybindsText.text = "[Space/Ctrl] Höhe  [Shift] Hover  [G] Winde  [F] Haken  [V/C] Kam  [E] Aus";
                 }
                 else if (_boundTanker != null)
                 {
-                    keybindsText.text = "[G] Pumpe  [T] Eigener Tank  [V] Kam  [R] Tanken  [E] Aussteigen";
+                    keybindsText.text = "[Space] Bremse  [G] Pumpe  [T] Tank  [V/C] Kam  [R] Tanken  [E] Aus";
                 }
                 else
                 {
-                    keybindsText.text = "[G] Funktion  [F] Entladen  [V] Kam  [R] Tanken  [E] Aussteigen";
+                    keybindsText.text = "[Space] Handbremse  [G] Funktion  [F] Entladen  [V/C] Kam  [R] Tanken  [E] Aus";
                 }
             }
         }
@@ -231,12 +231,22 @@ namespace DeforestTheForest.UI.Vehicle
                     badge = "NOTLAUF";
                     badgeColor = UiTheme.AccentDanger;
                 }
-                else if (signedMps < -0.35f)
+                else if (_boundAgent != null && _boundAgent.IsHandbraking)
+                {
+                    badge = "HANDBR";
+                    badgeColor = UiTheme.AccentDanger;
+                }
+                else if (_boundAgent != null && _boundAgent.IsBraking)
+                {
+                    badge = "BRAKE";
+                    badgeColor = UiTheme.AccentAmber;
+                }
+                else if (signedMps < -0.25f || (_boundAgent != null && _boundAgent.IsReversing))
                 {
                     badge = "REV";
                     badgeColor = UiTheme.AccentAmber;
                 }
-                else if (Mathf.Abs(signedMps) > 0.35f)
+                else if (Mathf.Abs(signedMps) > 0.25f)
                 {
                     badge = "DRIVE";
                     badgeColor = UiTheme.AccentEmeraldDeep;

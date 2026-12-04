@@ -794,6 +794,18 @@ namespace DeforestTheForest.EditorTools
 
                     Set(so, "audioChannel", _channel);
                 });
+
+                if (def.IsDriveable)
+                {
+                    VehicleCameraRig legacyCam = root.AddComponent<VehicleCameraRig>();
+                    VehicleCameraProfile camProfile = VehicleDefinitionSO.GetPresetCameraProfile(def.VehicleId);
+                    Apply(legacyCam, camSo =>
+                    {
+                        Set(camSo, "chaseDistance", camProfile.chaseDistance);
+                        Set(camSo, "chaseHeight", camProfile.chasePivotOffset.y);
+                        Set(camSo, "chasePitchDegrees", camProfile.chasePitchDegrees);
+                    });
+                }
             }
 
             SetLayer(root, _layerInteractable);
