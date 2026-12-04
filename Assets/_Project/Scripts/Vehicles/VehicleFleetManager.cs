@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using DeforestTheForest.Core;
 using DeforestTheForest.EconomyAndUpgrades;
+using DeforestTheForest.GarageSystem;
 using DeforestTheForest.Machines;
 using DeforestTheForest.TreesAndLogs;
 
@@ -28,6 +29,7 @@ namespace DeforestTheForest.Vehicles
         public float rotX, rotY, rotZ, rotW = 1f;
         public float driveFuelLiters;
         public float cargoDieselLiters;
+        public float condition = 1f;
         public int liveryIndex;
         public int unlockedLiveryMask = 1;
         public int[] upgradeLevels = new int[VehicleDefinitionSO.UpgradeSlotCount];
@@ -50,6 +52,7 @@ namespace DeforestTheForest.Vehicles
         public VehicleAgent Agent;
         public VehicleUpgradeComponent Upgrades;
         public VehicleFuelComponent Fuel;
+        public VehicleDamageComponent Damage;
         public VehicleLiveryController Livery;
         public VehicleAnimatorController Animator;
         public VehicleCameraRig CameraRig;
@@ -313,8 +316,137 @@ namespace DeforestTheForest.Vehicles
                 economy.AddMoney(cost);
                 failReason = "Fahrzeug-Prefab fehlt";
             }
+            else
+            {
+                GarageLedger.Record(GarageLedgerCategory.VehiclePurchase, cost);
+            }
 
             return vehicle;
+        }
+
+        // ------------------------------------------------------------------ sell + repair
+
+        public const float SellFractionOfNew = 0.55f;
+        public const float SellUpgradeRefundFraction = 0.35f;
+
+        /// <summary>Payout for selling <paramref name="vehicle"/>: 55 % of the base price scaled by condition, plus 35 % of the upgrade money invested.</summary>
+        public double GetSellValue(FleetVehicle vehicle)
+        {
+            if (vehicle == null || vehicle.Definition == null)
+            {
+                return 0d;
+            }
+
+            VehicleDefinitionSO def = vehicle.Definition;
+            float condition = vehicle.Damage != null ? vehicle.Damage.Condition01 : 1f;
+            double value = Math.Max(0d, def.basePurchaseCost) * SellFractionOfNew * (0.45d + 0.55d * condition);
+            if (vehicle.Upgrades != null && def.upgradeSlots != null)
+            {
+                double invested = 0d;
+                int slots = Math.Min(def.upgradeSlots.Length, VehicleDefinitionSO.UpgradeSlotCount);
+                for (int s = 0; s < slots; s++)
+                {
+                    int level = vehicle.Upgrades.GetLevel(s);
+                    for (int l = 0; l < level; l++)
+                    {
+                        invested += def.upgradeSlots[s].CostForNextLevel(l);
+                    }
+                }
+
+                value += invested * SellUpgradeRefundFraction;
+            }
+
+            return Math.Floor(value);
+        }
+
+        /// <summary>Empty string when the vehicle can be sold, otherwise the reason (German).</summary>
+        public string GetSellBlockReason(FleetVehicle vehicle)
+        {
+            if (vehicle == null || !vehicle.IsAlive)
+            {
+                return "Kein Fahrzeug gewählt";
+            }
+
+            if (vehicle.Agent != null && vehicle.Agent.IsBoarded)
+            {
+                return "Erst aus dem Fahrzeug aussteigen";
+            }
+
+            return string.Empty;
+        }
+
+        public bool SellVehicle(FleetVehicle vehicle, out double payout, out string failReason)
+        {
+            payout = 0d;
+            failReason = GetSellBlockReason(vehicle);
+            if (!string.IsNullOrEmpty(failReason))
+            {
+                return false;
+            }
+
+            if (economy == null)
+            {
+                failReason = "Keine Wirtschaft verfügbar";
+                return false;
+            }
+
+            payout = GetSellValue(vehicle);
+            if (!RemoveVehicle(vehicle, destroy: true))
+            {
+                failReason = "Fahrzeug nicht im Fuhrpark";
+                payout = 0d;
+                return false;
+            }
+
+            if (payout > 0d)
+            {
+                economy.AddMoney(payout, "Fahrzeugverkauf");
+            }
+
+            GarageLedger.Record(GarageLedgerCategory.VehicleSale, payout);
+            return true;
+        }
+
+        public double GetRepairCost(FleetVehicle vehicle)
+        {
+            if (vehicle == null || vehicle.Damage == null)
+            {
+                return 0d;
+            }
+
+            return VehicleDamageComponent.GetRepairCost(vehicle.Definition, vehicle.Damage.Condition01);
+        }
+
+        public bool NeedsRepair(FleetVehicle vehicle) => vehicle != null && vehicle.Damage != null && vehicle.Damage.IsDamaged;
+
+        public bool TryRepairVehicle(FleetVehicle vehicle, out double cost, out string failReason)
+        {
+            cost = 0d;
+            failReason = string.Empty;
+            if (vehicle == null || !vehicle.IsAlive || vehicle.Damage == null)
+            {
+                failReason = "Kein Fahrzeug gewählt";
+                return false;
+            }
+
+            if (!vehicle.Damage.IsDamaged)
+            {
+                failReason = "Kein Schaden";
+                return false;
+            }
+
+            cost = GetRepairCost(vehicle);
+            if (economy == null || !economy.TrySpend(cost))
+            {
+                failReason = "Nicht genug Geld";
+                cost = 0d;
+                return false;
+            }
+
+            vehicle.Damage.RepairFully();
+            GarageLedger.Record(GarageLedgerCategory.Repair, cost);
+            OnFleetChanged?.Invoke();
+            return true;
         }
 
         // ------------------------------------------------------------------ spawn / adopt
@@ -361,6 +493,7 @@ namespace DeforestTheForest.Vehicles
                 Agent = instance.GetComponent<VehicleAgent>(),
                 Upgrades = GetOrAdd<VehicleUpgradeComponent>(instance),
                 Fuel = GetOrAdd<VehicleFuelComponent>(instance),
+                Damage = GetOrAdd<VehicleDamageComponent>(instance),
                 Livery = GetOrAdd<VehicleLiveryController>(instance),
                 Animator = GetOrAdd<VehicleAnimatorController>(instance),
                 CameraRig = GetOrAdd<VehicleCameraRig>(instance)
@@ -368,6 +501,8 @@ namespace DeforestTheForest.Vehicles
 
             vehicle.Upgrades.Initialize(def, saved != null ? saved.upgradeLevels : null);
             vehicle.Fuel.Initialize(def, fuelConfig, saved != null ? saved.driveFuelLiters : -1f, saved != null ? saved.cargoDieselLiters : -1f);
+            vehicle.Damage.Initialize(def, saved != null ? saved.condition : 1f);
+            vehicle.Fuel.RefreshModules();
             vehicle.Livery.Initialize(def, saved != null ? saved.liveryIndex : 0, saved != null ? saved.unlockedLiveryMask : 1);
             vehicle.Animator.Initialize(def);
             vehicle.CameraRig.Initialize(def);
@@ -497,6 +632,7 @@ namespace DeforestTheForest.Vehicles
                     rotW = q.w,
                     driveFuelLiters = v.Fuel != null ? v.Fuel.CurrentFuelLiters : 0f,
                     cargoDieselLiters = v.Fuel != null ? v.Fuel.CargoDieselLiters : 0f,
+                    condition = v.Damage != null ? v.Damage.Condition01 : 1f,
                     liveryIndex = v.Livery != null ? v.Livery.LiveryIndex : 0,
                     unlockedLiveryMask = v.Livery != null ? v.Livery.UnlockedLiveryMask : 1,
                     upgradeLevels = v.Upgrades != null ? v.Upgrades.CaptureLevels() : new int[VehicleDefinitionSO.UpgradeSlotCount],

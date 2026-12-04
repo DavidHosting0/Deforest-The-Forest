@@ -163,11 +163,13 @@ namespace DeforestTheForest.Vehicles
                 return false;
             }
 
-            if (economy != null && !economy.TrySpend(GetNextCost(slotIndex)))
+            double upgradeCost = GetNextCost(slotIndex);
+            if (economy != null && !economy.TrySpend(upgradeCost))
             {
                 return false;
             }
 
+            GarageSystem.GarageLedger.Record(GarageSystem.GarageLedgerCategory.Upgrade, upgradeCost);
             levels[slotIndex] = Mathf.Min(levels[slotIndex] + 1, GetMaxLevel(slotIndex));
             OnUpgradesChanged?.Invoke();
             return true;

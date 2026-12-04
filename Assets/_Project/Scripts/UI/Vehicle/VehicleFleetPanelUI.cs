@@ -27,11 +27,15 @@ namespace DeforestTheForest.UI.Vehicle
         private Vector3 _servicePadPosition;
         private float _servicePadRadius;
         private bool _built;
+        private FleetVehicle _sellArmed;
 
         public FleetVehicle SelectedVehicle => _selected;
 
         public event Action<FleetVehicle> OnSelectedVehicleChanged;
         public event Action<FleetVehicle> OnOpenUpgradesRequested;
+        public event Action<FleetVehicle, double> OnVehicleRepaired;
+        public event Action<FleetVehicle, double> OnVehicleSold;
+        public event Action<string> OnActionFailed;
 
         public void EnsureBuiltUnder(Transform parent, GarageDetailView detail)
         {
@@ -60,6 +64,11 @@ namespace DeforestTheForest.UI.Vehicle
             _economy = economy;
             _servicePadPosition = servicePadPosition;
             _servicePadRadius = servicePadRadius;
+            if (!ReferenceEquals(_selected, selected))
+            {
+                _sellArmed = null;
+            }
+
             _selected = selected;
             if (_listContent == null)
             {
@@ -101,6 +110,8 @@ namespace DeforestTheForest.UI.Vehicle
             int maxLevels = 0;
             float fuelSum = 0f;
             int fuelCount = 0;
+            float conditionSum = 0f;
+            int damaged = 0;
 
             if (_fleet != null)
             {
@@ -124,12 +135,26 @@ namespace DeforestTheForest.UI.Vehicle
                         fuelSum += fv.Fuel.Fill01;
                         fuelCount++;
                     }
+
+                    if (fv.Damage != null)
+                    {
+                        conditionSum += fv.Damage.Condition01;
+                        if (fv.Damage.IsDamaged)
+                        {
+                            damaged++;
+                        }
+                    }
+                    else
+                    {
+                        conditionSum += 1f;
+                    }
                 }
             }
 
             AddSummaryCell("Fahrzeuge", count.ToString(), GarageIcon.Box);
             AddSummaryCell("Upgrade-Stufen", maxLevels > 0 ? levels + " / " + maxLevels : "0", GarageIcon.Bolt);
             AddSummaryCell("Ø Tankstand", fuelCount > 0 ? Mathf.RoundToInt(fuelSum / fuelCount * 100f) + " %" : "—", GarageIcon.Drop);
+            AddSummaryCell("Zustand", count > 0 ? Mathf.RoundToInt(conditionSum / count * 100f) + " %" + (damaged > 0 ? "  (" + damaged + " defekt)" : string.Empty) : "—", GarageIcon.Target);
         }
 
         private void AddSummaryCell(string label, string value, GarageIcon icon)
@@ -263,15 +288,109 @@ namespace DeforestTheForest.UI.Vehicle
                 ? $"{_selected.Fuel.CurrentFuelLiters:0} / {_selected.Fuel.MaxFuelLiters:0} L"
                 : "—";
             bool onPad = OnServicePad(_selected);
+            float condition = _selected.Damage != null ? _selected.Damage.Condition01 : 1f;
+            Color conditionColor = condition >= 0.8f ? GarageUiKit.Emerald : condition >= 0.5f ? GarageUiKit.Gold : GarageUiKit.Danger;
             _detail.SetRows(
                 new GarageDetailRow("Tank", fuelValue),
+                new GarageDetailRow("Zustand", Mathf.RoundToInt(condition * 100f) + " %", conditionColor),
                 new GarageDetailRow("Upgrades", maxLevels > 0 ? levels + " / " + maxLevels + " Stufen" : "—"),
                 new GarageDetailRow("Lackierung", LiveryName(_selected)),
                 new GarageDetailRow("Standort", onPad ? "Service-Pad" : "Unterwegs", onPad ? GarageUiKit.Emerald : GarageUiKit.TextPrimary));
 
             FleetVehicle target = _selected;
-            _detail.SetAction("Upgrades öffnen", up != null, () => OnOpenUpgradesRequested?.Invoke(target));
-            _detail.SetFooter(onPad ? "Steht bereit in der Werkstatt." : "Das Fahrzeug steht außerhalb der Werkstatt.", GarageUiKit.TextSecondary);
+            bool needsRepair = _fleet != null && _fleet.NeedsRepair(target);
+            double repairCost = _fleet != null ? _fleet.GetRepairCost(target) : 0d;
+            bool canAffordRepair = _economy != null && _economy.CanAfford(repairCost);
+            string repairLabel = needsRepair ? "Reparieren  " + NumberFormatter.FormatCurrency(repairCost) : "Kein Schaden";
+            _detail.SetAction(repairLabel, needsRepair && canAffordRepair, () => RepairSelected(target));
+
+            string sellBlock = _fleet != null ? _fleet.GetSellBlockReason(target) : "Kein Fuhrpark.";
+            bool armed = ReferenceEquals(_sellArmed, target);
+            double sellValue = _fleet != null ? _fleet.GetSellValue(target) : 0d;
+            string sellLabel = armed ? "Sicher? " + NumberFormatter.FormatCurrency(sellValue) : "Verkaufen " + NumberFormatter.FormatCurrency(sellValue);
+            _detail.SetExtraActions(
+                new GarageExtraAction("Upgrades", up != null, () => OnOpenUpgradesRequested?.Invoke(target)),
+                new GarageExtraAction(sellLabel, string.IsNullOrEmpty(sellBlock), () => SellSelected(target), true));
+
+            string footer;
+            Color footerColor = GarageUiKit.TextSecondary;
+            if (!string.IsNullOrEmpty(sellBlock) && _fleet != null)
+            {
+                footer = sellBlock;
+            }
+            else if (needsRepair && !canAffordRepair)
+            {
+                footer = "Reparatur kostet " + NumberFormatter.FormatCurrency(repairCost) + " - zu wenig Geld.";
+                footerColor = GarageUiKit.Danger;
+            }
+            else if (armed)
+            {
+                footer = "Erneut klicken, um den Verkauf zu bestaetigen.";
+                footerColor = GarageUiKit.Gold;
+            }
+            else
+            {
+                footer = onPad ? "Steht bereit in der Werkstatt." : "Das Fahrzeug steht außerhalb der Werkstatt.";
+            }
+
+            _detail.SetFooter(footer, footerColor);
+        }
+
+        private void RepairSelected(FleetVehicle target)
+        {
+            if (_fleet == null || target == null)
+            {
+                return;
+            }
+
+            _sellArmed = null;
+            if (_fleet.TryRepairVehicle(target, out double cost, out string fail))
+            {
+                OnVehicleRepaired?.Invoke(target, cost);
+            }
+            else
+            {
+                OnActionFailed?.Invoke(string.IsNullOrEmpty(fail) ? "Reparatur fehlgeschlagen." : fail);
+            }
+
+            RebuildSummary();
+            RebuildRows();
+            RefreshDetail();
+        }
+
+        private void SellSelected(FleetVehicle target)
+        {
+            if (_fleet == null || target == null)
+            {
+                return;
+            }
+
+            if (!ReferenceEquals(_sellArmed, target))
+            {
+                _sellArmed = target;
+                RefreshDetail();
+                return;
+            }
+
+            _sellArmed = null;
+            if (_fleet.SellVehicle(target, out double payout, out string fail))
+            {
+                if (ReferenceEquals(_selected, target))
+                {
+                    _selected = FirstAlive();
+                    OnSelectedVehicleChanged?.Invoke(_selected);
+                }
+
+                OnVehicleSold?.Invoke(target, payout);
+            }
+            else
+            {
+                OnActionFailed?.Invoke(string.IsNullOrEmpty(fail) ? "Verkauf fehlgeschlagen." : fail);
+            }
+
+            RebuildSummary();
+            RebuildRows();
+            RefreshDetail();
         }
     }
 }

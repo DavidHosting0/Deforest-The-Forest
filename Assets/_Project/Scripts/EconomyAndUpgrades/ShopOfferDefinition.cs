@@ -8,7 +8,8 @@ namespace DeforestTheForest.EconomyAndUpgrades
     public enum ShopOfferKind
     {
         Tool = 0,
-        Vehicle = 1
+        Vehicle = 1,
+        Building = 2
     }
 
     /// <summary>
@@ -59,6 +60,22 @@ namespace DeforestTheForest.EconomyAndUpgrades
             }
 
             return Math.Ceiling(baseCost * Math.Pow(Math.Max(1d, costGrowthFactor), safeOwned));
+        }
+
+        /// <summary>Creates an in-memory offer (not an asset), e.g. the placeable garage injected by <c>GarageManager</c>.</summary>
+        public static ShopOfferDefinition CreateRuntime(string id, string title, string text, ShopOfferKind kind, double cost, int purchaseLimit, double growth)
+        {
+            ShopOfferDefinition offer = CreateInstance<ShopOfferDefinition>();
+            offer.name = "ShopOffer_" + id;
+            offer.hideFlags = HideFlags.DontSave;
+            offer.offerId = id;
+            offer.displayName = title;
+            offer.description = text;
+            offer.offerKind = kind;
+            offer.baseCost = cost;
+            offer.maxPurchases = purchaseLimit;
+            offer.costGrowthFactor = growth;
+            return offer;
         }
 
         private void OnValidate()

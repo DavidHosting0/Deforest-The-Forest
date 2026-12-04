@@ -35,7 +35,12 @@ namespace DeForest.Factory
         private bool _holdingBauhammer;
 
         /// <summary>True while any placement controller is aiming a ghost (blocks tool swing / E interact).</summary>
-        public static bool IsAnyPlacing { get; private set; }
+        private static bool _isPlacing;
+
+        /// <summary>Set by other placement tools (placeable garage) so tools and interaction stay blocked while they place.</summary>
+        public static bool ExternalPlacing { get; set; }
+
+        public static bool IsAnyPlacing => _isPlacing || ExternalPlacing;
 
         public bool IsPlacing => _active;
         public string ActiveCatalogId => _catalogId;
@@ -198,7 +203,7 @@ namespace DeForest.Factory
             DestroyGhost();
             ClearBauhammer();
             _active = false;
-            IsAnyPlacing = false;
+            _isPlacing = false;
             _catalogId = null;
             _displayName = null;
             _hasValidHit = false;
@@ -213,7 +218,7 @@ namespace DeForest.Factory
             _isMachine = isMachine;
             _yaw = playerController != null ? playerController.transform.eulerAngles.y : 0f;
             _active = true;
-            IsAnyPlacing = true;
+            _isPlacing = true;
             ShowBauhammer();
             BuildGhost();
             return true;

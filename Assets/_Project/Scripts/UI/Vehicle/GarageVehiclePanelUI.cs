@@ -4,6 +4,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using DeforestTheForest.Core;
 using DeforestTheForest.EconomyAndUpgrades;
+using DeforestTheForest.GarageSystem;
 using DeforestTheForest.Player;
 using DeforestTheForest.Vehicles;
 
@@ -62,6 +63,7 @@ namespace DeforestTheForest.UI.Vehicle
         private GarageDetailView detailView;
 
         private IOfferShop _activeShop;
+        private PlaceableGarage _garage;
         private GarageTab _activeTab = GarageTab.Buy;
         private FleetVehicle _selectedVehicle;
         private bool _isOpen;
@@ -69,6 +71,8 @@ namespace DeforestTheForest.UI.Vehicle
         private float _toastTimer;
 
         public bool IsOpen => _isOpen;
+        public PlaceableGarage ActiveGarage => _garage;
+        public FleetVehicle SelectedVehicle => _selectedVehicle;
         public GarageTab ActiveTab => _activeTab;
 
         private bool GameplayLive => rainforestIntro == null || rainforestIntro.HandoffComplete;
@@ -125,6 +129,11 @@ namespace DeforestTheForest.UI.Vehicle
                 return;
             }
 
+            if (_garage != null)
+            {
+                _garage.SetPanelState(true, _selectedVehicle);
+            }
+
             if (closeOnEscape && GameInput.GetKeyDown(KeyCode.Escape))
             {
                 CloseMenu();
@@ -164,7 +173,21 @@ namespace DeforestTheForest.UI.Vehicle
             }
 
             _activeShop = shop;
+            _garage = null;
             OpenGarage(fleetManager, vehicleSpawnPad, servicePadPoint);
+        }
+
+        /// <summary>Opens the shared vehicle panel at a placed garage: its service pad, bays and title.</summary>
+        public void OpenAtGarage(PlaceableGarage garage)
+        {
+            if (!GameplayLive || garage == null)
+            {
+                return;
+            }
+
+            _activeShop = null;
+            _garage = garage;
+            OpenGarage(fleetManager, null, null);
         }
 
         /// <summary>Opens the Garage panel directly with optional fleet/pad overrides.</summary>
@@ -227,14 +250,23 @@ namespace DeforestTheForest.UI.Vehicle
                 playerController.SetInputLocked(_isOpen || !GameplayLive);
             }
 
+            if (wasOpen != _isOpen)
+            {
+                GarageModalShell.Track(_isOpen);
+            }
+
             if (_isOpen)
             {
                 if (titleText != null)
                 {
-                    titleText.text = _activeShop != null && !string.IsNullOrEmpty(_activeShop.ShopTitle)
-                        ? _activeShop.ShopTitle
-                        : "Forst-Garage & Werkstatt";
+                    titleText.text = _garage != null
+                        ? _garage.DisplayName + " - Werkstatt"
+                        : _activeShop != null && !string.IsNullOrEmpty(_activeShop.ShopTitle)
+                            ? _activeShop.ShopTitle
+                            : "Forst-Garage & Werkstatt";
                 }
+
+                _garage?.SetPanelState(true, _selectedVehicle);
 
                 if (toastRoot != null) toastRoot.SetActive(false);
                 RefreshHeaderBalance();
@@ -243,6 +275,8 @@ namespace DeforestTheForest.UI.Vehicle
             else if (wasOpen)
             {
                 paintPanel?.CancelPreview();
+                _garage?.SetPanelState(false, null);
+                _garage = null;
                 _activeShop?.NotifyClosed();
             }
         }
@@ -259,7 +293,7 @@ namespace DeforestTheForest.UI.Vehicle
                     upgradePanel?.Refresh(fleetManager, economyManager, _selectedVehicle);
                     break;
                 case GarageTab.Fleet:
-                    Vector3 padPos = servicePadPoint != null ? servicePadPoint.position : DefaultServicePadPosition;
+                    Vector3 padPos = CurrentServicePadPosition();
                     fleetPanel?.Refresh(fleetManager, economyManager, _selectedVehicle, padPos, ServicePadSnapRadius);
                     break;
                 case GarageTab.Paint:
@@ -274,6 +308,12 @@ namespace DeforestTheForest.UI.Vehicle
 
             Vector3 spawnPos = vehicleSpawnPad != null ? vehicleSpawnPad.position : DefaultSpawnPadPosition;
             Quaternion spawnRot = vehicleSpawnPad != null ? vehicleSpawnPad.rotation : Quaternion.identity;
+            if (_garage != null)
+            {
+                Pose bayPose = PickFreeBayPose(_garage);
+                spawnPos = bayPose.position;
+                spawnRot = bayPose.rotation;
+            }
 
             FleetVehicle spawned = fleetManager.PurchaseVehicle(def, spawnPos, spawnRot, out string error);
             if (spawned == null)
@@ -287,11 +327,36 @@ namespace DeforestTheForest.UI.Vehicle
             RefreshActiveTab();
         }
 
+        private Vector3 CurrentServicePadPosition()
+        {
+            if (_garage != null)
+            {
+                return _garage.ServicePadPosition;
+            }
+
+            return servicePadPoint != null ? servicePadPoint.position : DefaultServicePadPosition;
+        }
+
+        private Pose PickFreeBayPose(PlaceableGarage garage)
+        {
+            for (int bay = 0; bay < GarageLayout.BayCount; bay++)
+            {
+                Pose pose = garage.GetSpawnPose(bay);
+                FleetVehicle occupant = fleetManager != null ? fleetManager.FindNearest(pose.position, 3.5f) : null;
+                if (occupant == null || !occupant.IsAlive)
+                {
+                    return pose;
+                }
+            }
+
+            return garage.GetSpawnPose(0);
+        }
+
         private void AutoSelectServicePadVehicle()
         {
             if (fleetManager == null) return;
 
-            Vector3 padPos = servicePadPoint != null ? servicePadPoint.position : DefaultServicePadPosition;
+            Vector3 padPos = CurrentServicePadPosition();
             FleetVehicle onPad = fleetManager.FindNearest(padPos, ServicePadSnapRadius);
             if (onPad != null && onPad.IsAlive)
             {
@@ -523,6 +588,18 @@ namespace DeforestTheForest.UI.Vehicle
                 _selectedVehicle = fv;
                 SelectTab(GarageTab.Upgrades);
             };
+
+            fleetPanel.OnVehicleRepaired += (fv, cost) =>
+            {
+                RefreshHeaderBalance();
+                ShowToast("Repariert: -" + NumberFormatter.FormatCurrency(cost), UiTheme.AccentEmerald);
+            };
+            fleetPanel.OnVehicleSold += (fv, payout) =>
+            {
+                RefreshHeaderBalance();
+                ShowToast("Verkauft: +" + NumberFormatter.FormatCurrency(payout), UiTheme.AccentEmerald);
+            };
+            fleetPanel.OnActionFailed += message => ShowToast(message, UiTheme.AccentDanger);
 
             paintPanel.OnSelectedVehicleChanged += fv => _selectedVehicle = fv;
             paintPanel.OnLiveryApplied += (fv, idx) =>
