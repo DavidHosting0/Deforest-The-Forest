@@ -104,7 +104,11 @@ namespace DeforestTheForest.UI
 
             if (statusText != null)
             {
-                if (soldOut)
+                if (_offer.OfferKind == ShopOfferKind.Building)
+                {
+                    statusText.text = owned > 0 ? $"Placed/owned {owned}" : "Building";
+                }
+                else if (soldOut)
                 {
                     statusText.text = "Owned";
                 }

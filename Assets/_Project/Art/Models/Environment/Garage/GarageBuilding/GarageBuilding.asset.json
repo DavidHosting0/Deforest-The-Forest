@@ -1,0 +1,67 @@
+{
+  "assetName": "GarageBuilding",
+  "source": "tripo",
+  "tripo": {
+    "taskId": "01a242ac-c44d-7bdf-a494-29619fd0249f",
+    "modelId": "01a242ad-67d9-7948-8682-cba77723d3c1",
+    "prompt": "Low-poly stylized industrial forestry truck workshop and garage building matching the style reference, warm orange timber plank exterior siding panels, dark charcoal slate steel I-beams and columns and orange railings, yellow and black diagonal hazard warning stripes, grey concrete shop floor with bay lines, translucent office glass, plus Tripo WorkshopWorkbench and RooftopHVAC props",
+    "model_version": "clean-palette-core + Nexus-v2.0-20260801 (props)",
+    "texture_quality": "detailed",
+    "delight": true,
+    "pbr": true,
+    "quad": false,
+    "importTaskId": "01a242ab-31a2-7025-8b62-02bff9c38ab3",
+    "propTaskIds": [
+      "01a242a9-e99b-7493-8a0e-76c20f5cb340",
+      "01a242a9-eb8e-766f-b17e-1d2aef2a2041"
+    ]
+  },
+  "author": "cursor-agent (garage-models-tripo)",
+  "created": "2026-12-04",
+  "license": "Project Generated",
+  "notes": "Post-processed by tools/blender/prep_garage_assets.py: flat low-poly, 7207 tris (LOD1 3612 tris), +Z front Unity-oriented matching GarageLayout.cs.",
+  "prep": {
+    "source_triangles": 2184,
+    "final_triangles": 7207,
+    "lod1_triangles": 3612,
+    "size_m_xyz_blender": [
+      28.07,
+      14.96,
+      8.391
+    ],
+    "size_m_xyz_unity": [
+      28.07,
+      8.391,
+      14.96
+    ],
+    "child_nodes": [
+      "Bay1",
+      "Bay2",
+      "Bay3",
+      "Bay4",
+      "OfficeLaptop",
+      "LaptopScreen"
+    ],
+    "texture_px": 2048,
+    "details": {
+      "bay_centers_x": [
+        7.5,
+        2.5,
+        -2.5,
+        -7.5
+      ],
+      "bay_front_y": -0.35,
+      "bay_clear_size": [
+        4.35,
+        13.4,
+        4.95
+      ],
+      "roof_deck_z": 6.9,
+      "office_laptop_loc": [
+        13.6,
+        -4.6,
+        0.88
+      ]
+    }
+  }
+}

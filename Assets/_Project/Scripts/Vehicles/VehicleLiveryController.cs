@@ -152,6 +152,7 @@ namespace DeforestTheForest.Vehicles
             }
 
             unlockedLiveryMask |= 1 << index;
+            DeforestTheForest.GarageSystem.GarageLedger.Record(DeforestTheForest.GarageSystem.GarageLedgerCategory.Paint, cost);
             return true;
         }
 

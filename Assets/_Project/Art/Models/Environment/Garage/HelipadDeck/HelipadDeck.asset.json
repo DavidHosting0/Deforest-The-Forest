@@ -1,0 +1,51 @@
+{
+  "assetName": "HelipadDeck",
+  "source": "tripo",
+  "tripo": {
+    "taskId": "01a242ab-6a62-7238-9779-0fc91922a5cf",
+    "modelId": "01a242ac-a01f-7cbb-8145-975992618b43",
+    "prompt": "Low-poly stylized rooftop helipad landing deck, dark charcoal asphalt landing pad surface, bright yellow hexagon ring and crisp white H marking in the center, yellow and black diagonal hazard stripe border rim, vivid orange perimeter corner safety railings",
+    "model_version": "clean-palette-core",
+    "texture_quality": "detailed",
+    "delight": true,
+    "pbr": true,
+    "quad": false,
+    "importTaskId": "01a242ab-3493-7cd2-a158-5046369ebce2"
+  },
+  "author": "cursor-agent (garage-models-tripo)",
+  "created": "2026-12-04",
+  "license": "Project Generated",
+  "notes": "Post-processed by tools/blender/prep_garage_assets.py: flat low-poly, 660 tris (LOD1 660 tris), +Z front Unity-oriented matching GarageLayout.cs.",
+  "prep": {
+    "source_triangles": 660,
+    "final_triangles": 660,
+    "lod1_triangles": 660,
+    "size_m_xyz_blender": [
+      13.6,
+      11.6,
+      1.035
+    ],
+    "size_m_xyz_unity": [
+      13.6,
+      1.035,
+      11.6
+    ],
+    "child_nodes": [
+      "HeliPumpAnchor"
+    ],
+    "texture_px": 2048,
+    "details": {
+      "helipad_size": [
+        13.6,
+        11.6,
+        1.03
+      ],
+      "deck_surface_z": 0.326,
+      "heli_pump_anchor": [
+        -5.55,
+        -4.45,
+        0.326
+      ]
+    }
+  }
+}

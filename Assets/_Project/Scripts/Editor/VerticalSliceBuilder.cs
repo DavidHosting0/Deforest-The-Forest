@@ -192,6 +192,7 @@ namespace DeforestTheForest.EditorTools
                 {
                     PlayerAvatarBuilder.Attach(existingPlayer.transform, existingPlayer.GetComponent<FirstPersonController>());
                 }
+                GaragePrefabBuilder.EnsureSceneWiring();
                 EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene());
             }
 
@@ -1562,6 +1563,7 @@ namespace DeforestTheForest.EditorTools
             BuildIndustryShopUi(factoryManager, controller);
             BuildFactoryInventoryUi(factoryManager, controller);
             BuildVehicleSystems(managers, economy, gameManager, forest, saveSystem, controller, garage);
+            GaragePrefabBuilder.EnsureSceneWiring();
 
             Apply(saveSystem, so =>
             {

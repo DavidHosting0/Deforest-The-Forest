@@ -39,6 +39,7 @@ namespace DeforestTheForest.Vehicles
         [SerializeField] private float cargoDieselLiters;
 
         private VehicleUpgradeComponent _upgrades;
+        private VehicleDamageComponent _damage;
         private VehicleAgent _agent;
         private IVehicleFunctionModule[] _modules = Array.Empty<IVehicleFunctionModule>();
         private bool _occupiedOverride;
@@ -77,7 +78,14 @@ namespace DeforestTheForest.Vehicles
         public float BurnRateLitersPerSecond => _smoothedBurn;
 
         /// <summary>1 normally; <c>limpSpeedFraction</c> (0.15) for ground vehicles with an empty tank.</summary>
-        public float SpeedLimitMultiplier => (IsEmpty && !IsAircraft) ? Config.limpSpeedFraction : 1f;
+        public float SpeedLimitMultiplier
+        {
+            get
+            {
+                float fuelLimit = (IsEmpty && !IsAircraft) ? Config.limpSpeedFraction : 1f;
+                return _damage != null ? fuelLimit * _damage.SpeedMultiplier : fuelLimit;
+            }
+        }
 
         /// <summary>False when empty: active functions (winch, crane, harvester, pumps...) are disabled.</summary>
         public bool AllowsActiveWork => !IsEmpty;
@@ -178,6 +186,7 @@ namespace DeforestTheForest.Vehicles
         private void ResolveSiblings()
         {
             _upgrades = GetComponent<VehicleUpgradeComponent>();
+            _damage = GetComponent<VehicleDamageComponent>();
             _agent = GetComponent<VehicleAgent>();
             _modules = GetComponents<IVehicleFunctionModule>();
             if (fuelCapAnchor == null)
@@ -300,7 +309,7 @@ namespace DeforestTheForest.Vehicles
             bool moving = speed > MovingMetersPerSecond;
             if (IsAircraft)
             {
-                float ground = WorldTerrainQuery.GetGroundHeight(pos.x, pos.z);
+                float ground = FlightSurfaceQuery.GetSurfaceHeight(pos);
                 moving |= pos.y - ground > AirborneHeightMeters;
             }
 
