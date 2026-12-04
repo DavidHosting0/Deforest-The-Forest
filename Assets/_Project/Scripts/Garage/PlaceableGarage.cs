@@ -119,7 +119,7 @@ namespace DeforestTheForest.GarageSystem
                 bays = new Transform[GarageLayout.BayCount];
                 for (int i = 0; i < bays.Length; i++)
                 {
-                    bays[i] = FindDeep(root, Names.BayName(i));
+                    bays[i] = FindDeep(root, Names.BayDoorName(i)) ?? FindDeep(root, Names.BayName(i));
                 }
             }
 
@@ -176,7 +176,7 @@ namespace DeforestTheForest.GarageSystem
 
         public Vector3 GetBayFrontWorld(int bayIndex)
         {
-            return transform.TransformPoint(new Vector3(GarageLayout.BayCenterX(bayIndex), 0f, 4.5f));
+            return transform.TransformPoint(new Vector3(GarageLayout.BayCenterX(bayIndex), 0f, GarageLayout.BayApproachZ - 1f));
         }
 
         public bool ContainsXZ(Vector3 worldPosition, float margin = 0f)

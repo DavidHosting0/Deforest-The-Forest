@@ -9,7 +9,7 @@ using Names = DeforestTheForest.GarageSystem.GarageLayout.Names;
 namespace DeforestTheForest.GarageSystem
 {
     /// <summary>
-    /// Drives the garage animation nodes by name (Bay1..Bay4, DoorPanel, Lamp, Sock, SiloGauge, HoseReel, HoseNozzle, Nozzle,
+    /// Drives the garage animation nodes by name (BayDoor1..BayDoor4, DoorPanel, Lamp, Sock, SiloGauge, HoseReel, HoseNozzle, Nozzle,
     /// Display, LaptopScreen). Works on the primitive fallback and on the Tripo model parts alike; any missing node is skipped.
     /// </summary>
     [DisallowMultipleComponent]
@@ -46,6 +46,7 @@ namespace DeforestTheForest.GarageSystem
             public Transform Panel;
             public Vector3 ClosedLocalPos;
             public float Travel;
+            public Vector3 OpenOffset;
             public float Open01;
             public float Velocity;
         }
@@ -169,15 +170,29 @@ namespace DeforestTheForest.GarageSystem
             Transform root = transform;
             for (int i = 0; i < GarageLayout.BayCount; i++)
             {
-                Transform bay = PlaceableGarage.FindDeep(root, Names.BayName(i));
-                if (bay == null)
+                Transform bay = PlaceableGarage.FindDeep(root, Names.BayDoorName(i));
+                Transform panel = bay != null ? PlaceableGarage.FindDeep(bay, Names.DoorPanel) ?? bay : null;
+                if (panel == null)
+                {
+                    Transform bayNode = PlaceableGarage.FindDeep(root, Names.BayName(i));
+                    panel = bayNode != null ? PlaceableGarage.FindDeep(bayNode, Names.DoorPanel) : null;
+                }
+
+                if (panel == null)
                 {
                     _doors.Add(new Door());
                     continue;
                 }
 
-                Transform panel = PlaceableGarage.FindDeep(bay, Names.DoorPanel) ?? bay;
-                Door door = new Door { Panel = panel, ClosedLocalPos = panel.localPosition, Travel = MeasureDoorTravel(panel) };
+                float travel = MeasureDoorTravel(panel);
+                Transform parent = panel.parent != null ? panel.parent : transform;
+                Door door = new Door
+                {
+                    Panel = panel,
+                    ClosedLocalPos = panel.localPosition,
+                    Travel = travel,
+                    OpenOffset = parent.InverseTransformVector(transform.up * (travel * transform.lossyScale.y))
+                };
                 _doors.Add(door);
             }
 
@@ -401,7 +416,7 @@ namespace DeforestTheForest.GarageSystem
                 }
 
                 door.Open01 = Mathf.SmoothDamp(door.Open01, wanted[i] ? 1f : 0f, ref door.Velocity, DoorOpenSeconds * 0.35f, 10f);
-                door.Panel.localPosition = door.ClosedLocalPos + Vector3.up * (door.Travel * Mathf.Clamp01(door.Open01));
+                door.Panel.localPosition = door.ClosedLocalPos + door.OpenOffset * Mathf.Clamp01(door.Open01);
             }
         }
 

@@ -283,12 +283,14 @@ namespace DeforestTheForest.GarageSystem
             AddGhostPart(root, PrimitiveType.Cube, new Vector3(GarageLayout.FootprintCenter.x, 0.05f, GarageLayout.FootprintCenter.z),
                 new Vector3(GarageLayout.FootprintSize.x, 0.1f, GarageLayout.FootprintSize.z));
             AddGhostPart(root, PrimitiveType.Cube, new Vector3(0f, 3.45f, -7f), new Vector3(20.8f, 6.9f, 14.4f));
-            AddGhostPart(root, PrimitiveType.Cube, new Vector3(-13.5f, 1.7f, -7f), new Vector3(7.3f, 3.4f, 10.3f));
-            AddGhostPart(root, PrimitiveType.Cube, new Vector3(17.5f, 5.75f, 7f), new Vector3(11.4f, 0.3f, 17.4f));
+            AddGhostPart(root, PrimitiveType.Cube,
+                new Vector3((GarageLayout.OfficeMinX + GarageLayout.OfficeMaxX) * 0.5f, GarageLayout.OfficeHeight * 0.5f, (GarageLayout.OfficeMinZ + GarageLayout.OfficeMaxZ) * 0.5f),
+                new Vector3(GarageLayout.OfficeMaxX - GarageLayout.OfficeMinX, GarageLayout.OfficeHeight, GarageLayout.OfficeMaxZ - GarageLayout.OfficeMinZ));
+            AddGhostPart(root, PrimitiveType.Cube,
+                new Vector3(GarageLayout.CanopyCenter.x, GarageLayout.CanopyHeight + 0.15f, GarageLayout.CanopyCenter.z),
+                new Vector3(GarageLayout.CanopyMaxX - GarageLayout.CanopyMinX + 1.4f, 0.3f, GarageLayout.CanopyMaxZ - GarageLayout.CanopyMinZ + 1.4f));
             AddGhostPart(root, PrimitiveType.Cylinder, GarageLayout.SiloCenter + new Vector3(0f, GarageLayout.SiloHeight * 0.5f, 0f),
                 new Vector3(GarageLayout.SiloRadius * 2f, GarageLayout.SiloHeight * 0.5f, GarageLayout.SiloRadius * 2f));
-            AddGhostPart(root, PrimitiveType.Cube, new Vector3(0f, 0.2f, 14.5f), new Vector3(1.2f, 0.12f, 4f));
-            AddGhostPart(root, PrimitiveType.Cube, new Vector3(0f, 0.2f, 16.8f), new Vector3(3.2f, 0.12f, 0.9f));
 
             _ghostRenderers = _ghost.GetComponentsInChildren<Renderer>();
             SetGhostVisible(false);

@@ -17,10 +17,12 @@ using Object = UnityEngine.Object;
 namespace DeforestTheForest.EditorTools
 {
     /// <summary>
-    /// Bakes the placeable garage prefab. Real FBX parts from <see cref="GarageLayout.ModelFolder"/> (Garage.fbx or
-    /// Garage_Workshop / _Office / _Canopy / _Silo / _Pump / _HeliPad / _Laptop / _Windsock .fbx) replace the matching
-    /// primitive blocks; everything that has no FBX keeps the coloured-primitive fallback, so the garage works before the
-    /// models land. Also wires GarageManager and the placement controller into the open scene (idempotent).
+    /// Bakes the placeable garage prefab from the final Tripo FBX parts in <see cref="GarageLayout.ModelFolder"/>
+    /// (<c>&lt;Part&gt;/&lt;Part&gt;.fbx</c> for every <see cref="GarageLayout.PartKeys"/> entry). The parts are placed at the
+    /// positions from GarageFootprint.json without any fitting or scaling; a part whose FBX is missing keeps the coloured
+    /// primitive fallback. Collision comes from mesh colliders on the building (windows left out so the office laptop can be
+    /// targeted), the canopy (only what is below the roof), the silo and the helipad deck. Also wires GarageManager and the
+    /// placement controller into the open scene (idempotent).
     ///
     /// Batch: -executeMethod DeforestTheForest.EditorTools.GaragePrefabBuilder.BuildBatch
     /// </summary>
@@ -34,24 +36,8 @@ namespace DeforestTheForest.EditorTools
         {
             GarageLayout.Names.DoorPanel, GarageLayout.Names.Lamp, GarageLayout.Names.Sock, GarageLayout.Names.SiloGauge,
             GarageLayout.Names.HoseReel, GarageLayout.Names.HoseNozzle, GarageLayout.Names.Nozzle, GarageLayout.Names.Display,
-            GarageLayout.Names.LaptopScreen
+            GarageLayout.Names.LaptopScreen, "OfficeLaptop", "CanopyLight"
         };
-
-        private readonly struct PartExpectation
-        {
-            public readonly Vector3 Attach;
-            public readonly Vector2 CenterXZ;
-            public readonly Vector2 SizeXZ;
-            public readonly float BaseY;
-
-            public PartExpectation(Vector3 attach, Vector2 centerXZ, Vector2 sizeXZ, float baseY)
-            {
-                Attach = attach;
-                CenterXZ = centerXZ;
-                SizeXZ = sizeXZ;
-                BaseY = baseY;
-            }
-        }
 
         // ------------------------------------------------------------------ menu / batch entry points
 
@@ -59,7 +45,7 @@ namespace DeforestTheForest.EditorTools
         public static void BuildMenu()
         {
             BuildPrefab(out int parts);
-            Debug.Log($"[GaragePrefabBuilder] Prefab saved to {PrefabPath} ({parts} FBX part(s) used, rest primitive fallback).");
+            Debug.Log($"[GaragePrefabBuilder] Prefab saved to {PrefabPath} ({parts} FBX part instance(s) used, rest primitive fallback).");
         }
 
         [MenuItem("Tools/Deforest/Garage/Wire Garage Into Open Scene")]
@@ -131,15 +117,14 @@ namespace DeforestTheForest.EditorTools
 
         private static GameObject LoadPart(string key)
         {
-            string file = string.IsNullOrEmpty(key) ? "Garage.fbx" : "Garage_" + key + ".fbx";
-            string path = GarageLayout.ModelFolder + "/" + file;
+            string path = GarageLayout.ModelFolder + "/" + key + "/" + key + ".fbx";
             GameObject model = AssetDatabase.LoadAssetAtPath<GameObject>(path);
             if (model == null)
             {
                 return null;
             }
 
-            GameObject wrapper = new GameObject(string.IsNullOrEmpty(key) ? "Model" : key);
+            GameObject wrapper = new GameObject(key);
             GameObject instance = PrefabUtility.InstantiatePrefab(model) as GameObject;
             if (instance == null)
             {
@@ -148,112 +133,28 @@ namespace DeforestTheForest.EditorTools
             }
 
             instance.transform.SetParent(wrapper.transform, false);
-            if (TryGetExpectation(key, out PartExpectation expectation))
-            {
-                FitToLayout(wrapper.transform, instance.transform, expectation, key);
-            }
-
-            if (NeedsColliders(key))
-            {
-                AddMeshColliders(wrapper);
-            }
-
+            AddCollision(wrapper, key);
             return wrapper;
         }
 
-        private static bool TryGetExpectation(string key, out PartExpectation expectation)
+        private static void AddCollision(GameObject wrapper, string key)
         {
             switch (key)
             {
-                case GarageLayout.PartKeys.Combined:
-                    expectation = new PartExpectation(Vector3.zero, new Vector2(6.6f, -0.25f), new Vector2(47.6f, 31.5f), 0f);
-                    return true;
-                case GarageLayout.PartKeys.Workshop:
-                    expectation = new PartExpectation(Vector3.zero, new Vector2(0f, -7f), new Vector2(20f, 14f), 0f);
-                    return true;
-                case GarageLayout.PartKeys.Office:
-                    expectation = new PartExpectation(Vector3.zero, new Vector2(-13.5f, -7f), new Vector2(7f, 10f), 0f);
-                    return true;
+                case GarageLayout.PartKeys.Building:
+                    AddMeshColliders(wrapper, key, true, float.PositiveInfinity);
+                    break;
                 case GarageLayout.PartKeys.Canopy:
-                    expectation = new PartExpectation(Vector3.zero, new Vector2(17.5f, 7f), new Vector2(10f, 16f), 0f);
-                    return true;
+                    AddMeshColliders(wrapper, key, false, GarageLayout.CanopyHeight - 1.6f);
+                    break;
                 case GarageLayout.PartKeys.Silo:
-                    expectation = new PartExpectation(GarageLayout.SiloCenter, new Vector2(GarageLayout.SiloCenter.x, GarageLayout.SiloCenter.z), new Vector2(5.4f, 5.4f), 0f);
-                    return true;
-                default:
-                    expectation = default;
-                    return false;
+                case GarageLayout.PartKeys.HeliPad:
+                    AddMeshColliders(wrapper, key, false, float.PositiveInfinity);
+                    break;
+                case GarageLayout.PartKeys.Bollard:
+                    AddBoundsCollider(wrapper);
+                    break;
             }
-        }
-
-        /// <summary>
-        /// Positions (and, when the footprint is clearly off, uniformly scales) an FBX part so its bounds sit where the
-        /// garage layout expects them. Makes the builder tolerant to arbitrary FBX pivots and Tripo export scale.
-        /// </summary>
-        private static void FitToLayout(Transform wrapper, Transform model, PartExpectation exp, string key)
-        {
-            wrapper.position = Vector3.zero;
-            wrapper.rotation = Quaternion.identity;
-            model.localPosition = Vector3.zero;
-            model.localRotation = Quaternion.identity;
-            model.localScale = Vector3.one;
-
-            if (!TryGetBounds(model, out Bounds bounds) || bounds.size.x < 0.01f || bounds.size.z < 0.01f)
-            {
-                return;
-            }
-
-            float scale = Mathf.Min(exp.SizeXZ.x / bounds.size.x, exp.SizeXZ.y / bounds.size.z);
-            scale = Mathf.Clamp(scale, 0.05f, 20f);
-            if (Mathf.Abs(scale - 1f) < 0.04f)
-            {
-                scale = 1f;
-            }
-
-            model.localScale = Vector3.one * scale;
-            TryGetBounds(model, out bounds);
-            Vector3 offset = new Vector3(
-                exp.CenterXZ.x - exp.Attach.x - bounds.center.x,
-                exp.BaseY - exp.Attach.y - bounds.min.y,
-                exp.CenterXZ.y - exp.Attach.z - bounds.center.z);
-            model.localPosition = offset;
-            Debug.Log($"[GaragePrefabBuilder] Part '{(string.IsNullOrEmpty(key) ? "Combined" : key)}': size {bounds.size.x:0.0} x {bounds.size.y:0.0} x {bounds.size.z:0.0} m after scale {scale:0.###}, offset {offset}.");
-        }
-
-        private static bool TryGetBounds(Transform root, out Bounds bounds)
-        {
-            Renderer[] renderers = root.GetComponentsInChildren<Renderer>(true);
-            bounds = default;
-            bool any = false;
-            for (int i = 0; i < renderers.Length; i++)
-            {
-                if (IsNonColliding(renderers[i].name))
-                {
-                    continue;
-                }
-
-                if (!any)
-                {
-                    bounds = renderers[i].bounds;
-                    any = true;
-                }
-                else
-                {
-                    bounds.Encapsulate(renderers[i].bounds);
-                }
-            }
-
-            return any;
-        }
-
-        private static bool NeedsColliders(string key)
-        {
-            return key == GarageLayout.PartKeys.Combined
-                   || key == GarageLayout.PartKeys.Workshop
-                   || key == GarageLayout.PartKeys.Office
-                   || key == GarageLayout.PartKeys.Canopy
-                   || key == GarageLayout.PartKeys.Silo
-                   || key == GarageLayout.PartKeys.HeliPad;
         }
 
         private static bool IsNonColliding(string nodeName)
@@ -269,29 +170,9 @@ namespace DeforestTheForest.EditorTools
             return false;
         }
 
-        private static void AddMeshColliders(GameObject root)
-        {
-            if (root.GetComponentInChildren<Collider>(true) != null)
-            {
-                return;
-            }
-
-            MeshFilter[] filters = root.GetComponentsInChildren<MeshFilter>(true);
-            for (int i = 0; i < filters.Length; i++)
-            {
-                MeshFilter filter = filters[i];
-                if (filter.sharedMesh == null || IsNonColliding(filter.name) || HasNonCollidingAncestor(filter.transform, root.transform))
-                {
-                    continue;
-                }
-
-                filter.gameObject.AddComponent<MeshCollider>().sharedMesh = filter.sharedMesh;
-            }
-        }
-
         private static bool HasNonCollidingAncestor(Transform node, Transform stop)
         {
-            for (Transform t = node.parent; t != null && t != stop; t = t.parent)
+            for (Transform t = node; t != null && t != stop; t = t.parent)
             {
                 if (IsNonColliding(t.name))
                 {
@@ -300,6 +181,131 @@ namespace DeforestTheForest.EditorTools
             }
 
             return false;
+        }
+
+        private static bool IsGlassMaterial(Material material)
+        {
+            if (material == null)
+            {
+                return false;
+            }
+
+            string n = material.name;
+            return n.IndexOf("glass", StringComparison.OrdinalIgnoreCase) >= 0 || n.IndexOf("window", StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        /// <summary>
+        /// Adds mesh colliders for every mesh below <paramref name="wrapper"/>. Glass sub-meshes can be dropped and triangles
+        /// that start above <paramref name="maxStartHeight"/> (measured in the part's floor-pivot space) are dropped, which keeps a
+        /// canopy roof from catching vehicle ground rays.
+        /// </summary>
+        private static void AddMeshColliders(GameObject wrapper, string key, bool dropGlass, float maxStartHeight)
+        {
+            if (wrapper.GetComponentInChildren<Collider>(true) != null)
+            {
+                return;
+            }
+
+            EnsureFolder(PrefabRoot, "Collision");
+            MeshFilter[] filters = wrapper.GetComponentsInChildren<MeshFilter>(true);
+            for (int i = 0; i < filters.Length; i++)
+            {
+                MeshFilter filter = filters[i];
+                if (filter.sharedMesh == null || HasNonCollidingAncestor(filter.transform, wrapper.transform))
+                {
+                    continue;
+                }
+
+                Renderer renderer = filter.GetComponent<Renderer>();
+                Mesh collisionMesh = BuildCollisionMesh(filter, renderer, wrapper.transform, key + "_" + i, dropGlass, maxStartHeight);
+                filter.gameObject.AddComponent<MeshCollider>().sharedMesh = collisionMesh;
+            }
+        }
+
+        private static Mesh BuildCollisionMesh(MeshFilter filter, Renderer renderer, Transform space, string assetName, bool dropGlass, float maxStartHeight)
+        {
+            Mesh source = filter.sharedMesh;
+            Material[] materials = renderer != null ? renderer.sharedMaterials : Array.Empty<Material>();
+            bool anyGlass = false;
+            if (dropGlass)
+            {
+                for (int m = 0; m < materials.Length; m++)
+                {
+                    anyGlass |= IsGlassMaterial(materials[m]);
+                }
+            }
+
+            bool cutHeight = !float.IsPositiveInfinity(maxStartHeight);
+            if ((!anyGlass && !cutHeight) || !source.isReadable)
+            {
+                return source;
+            }
+
+            Vector3[] vertices = source.vertices;
+            float[] worldY = new float[vertices.Length];
+            for (int v = 0; v < vertices.Length; v++)
+            {
+                worldY[v] = space.InverseTransformPoint(filter.transform.TransformPoint(vertices[v])).y;
+            }
+
+            List<int> kept = new List<int>();
+            int dropped = 0;
+            for (int sub = 0; sub < source.subMeshCount; sub++)
+            {
+                if (dropGlass && sub < materials.Length && IsGlassMaterial(materials[sub]))
+                {
+                    dropped++;
+                    continue;
+                }
+
+                int[] tris = source.GetTriangles(sub);
+                for (int t = 0; t + 2 < tris.Length; t += 3)
+                {
+                    if (cutHeight && Mathf.Min(worldY[tris[t]], worldY[tris[t + 1]], worldY[tris[t + 2]]) > maxStartHeight)
+                    {
+                        continue;
+                    }
+
+                    kept.Add(tris[t]);
+                    kept.Add(tris[t + 1]);
+                    kept.Add(tris[t + 2]);
+                }
+            }
+
+            Mesh mesh = new Mesh { name = assetName + "_Collision" };
+            if (vertices.Length > 65535)
+            {
+                mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
+            }
+
+            mesh.vertices = vertices;
+            mesh.triangles = kept.ToArray();
+            mesh.RecalculateBounds();
+
+            string path = PrefabRoot + "/Collision/" + mesh.name + ".asset";
+            AssetDatabase.DeleteAsset(path);
+            AssetDatabase.CreateAsset(mesh, path);
+            Debug.Log($"[GaragePrefabBuilder] Collision mesh {path}: {kept.Count / 3} of {source.triangles.Length / 3} triangles ({dropped} glass sub-mesh(es) dropped).");
+            return mesh;
+        }
+
+        private static void AddBoundsCollider(GameObject wrapper)
+        {
+            Renderer[] renderers = wrapper.GetComponentsInChildren<Renderer>(true);
+            if (renderers.Length == 0)
+            {
+                return;
+            }
+
+            Bounds bounds = renderers[0].bounds;
+            for (int i = 1; i < renderers.Length; i++)
+            {
+                bounds.Encapsulate(renderers[i].bounds);
+            }
+
+            BoxCollider box = wrapper.AddComponent<BoxCollider>();
+            box.center = wrapper.transform.InverseTransformPoint(bounds.center);
+            box.size = bounds.size;
         }
 
         private static void SaveRuntimeMaterials(GameObject root)

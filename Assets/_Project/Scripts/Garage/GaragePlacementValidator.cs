@@ -13,10 +13,10 @@ namespace DeforestTheForest.GarageSystem
     {
         public const float MaxHeightSpan = 1.0f;
         public const float GarageMargin = 2f;
-        private const int GridX = 7;
+        private const int GridX = 9;
         private const int GridZ = 5;
         private const float ClearanceAboveGround = 0.7f;
-        private const float ClearanceHeight = 7f;
+        private const float ClearanceHeight = 10f;
 
         private static readonly Collider[] Buffer = new Collider[64];
 

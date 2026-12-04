@@ -177,15 +177,17 @@ namespace DeforestTheForest.EditorTools
                 if (pads[i].IsGarageBound) bound++;
             }
 
-            Check(pads.Length == 3 && bound == 3, $"Static: 3 garage-bound fuel pads (pads={pads.Length}, bound={bound})");
-            Check(prefab.GetComponentsInChildren<GaragePumpPoint>(true).Length == 3, "Static: 3 pump interaction points");
+            Check(pads.Length == 3 && bound == 3, $"Static: 3 garage-bound fuel pads, 2 truck lanes + 1 heli pad (pads={pads.Length}, bound={bound})");
+            GaragePumpPoint[] pumpPoints = prefab.GetComponentsInChildren<GaragePumpPoint>(true);
+            Check(pumpPoints.Length == GarageLayout.PumpSlots.Length + 1, $"Static: {GarageLayout.PumpSlots.Length} diesel pump points + 1 heli pump point (found {pumpPoints.Length})");
             Check(prefab.GetComponentInChildren<GarageLaptopTerminal>(true) != null, "Static: laptop terminal present");
             Check(prefab.GetComponentInChildren<GarageWorkshopConsole>(true) != null, "Static: workshop console present");
 
             List<string> missing = new List<string>();
             for (int i = 0; i < GarageLayout.BayCount; i++)
             {
-                RequireNode(prefab.transform, GarageLayout.Names.BayName(i), missing);
+                RequireNode(prefab.transform, GarageLayout.Names.BayDoorName(i), missing);
+                RequireNode(prefab.transform, GarageLayout.Names.ParkBayPrefix + (i + 1), missing);
             }
 
             string[] required =
@@ -193,7 +195,8 @@ namespace DeforestTheForest.EditorTools
                 GarageLayout.Names.DoorPanel, GarageLayout.Names.Lamp, GarageLayout.Names.Sock, GarageLayout.Names.SiloGauge,
                 GarageLayout.Names.HoseReel, GarageLayout.Names.HoseNozzle, GarageLayout.Names.Nozzle,
                 GarageLayout.Names.Display, GarageLayout.Names.LaptopScreen, GarageLayout.Names.ServicePad,
-                GarageLayout.Names.HeliPadSurface
+                GarageLayout.Names.HeliPadSurface, GarageLayout.Names.HeliPumpAnchor, GarageLayout.Names.LaptopStand,
+                GarageLayout.Names.Laptop, GarageLayout.Names.HeliPump
             };
             for (int i = 0; i < required.Length; i++)
             {
@@ -214,6 +217,235 @@ namespace DeforestTheForest.EditorTools
             }
 
             Check(unsavedMaterials == 0, "Static: all prefab materials are saved assets (unsaved=" + unsavedMaterials + ")");
+
+            VerifyFootprintJson(prefab);
+        }
+
+        [Serializable] private class JsonOverall { public float[] boundsMin_unity; public float[] boundsMax_unity; }
+        [Serializable] private class JsonPlacement { public float[] position_unity; public float rotationY_deg; }
+        [Serializable] private class JsonSlot { public string slot; public float[] position_unity; public float rotationY_deg; }
+        [Serializable] private class JsonLocation { public string location; public float[] position_unity; }
+        [Serializable]
+        private class JsonPlacements
+        {
+            public JsonPlacement GarageBuilding;
+            public JsonSlot[] GarageBayDoors;
+            public JsonPlacement FuelCanopy;
+            public JsonSlot[] FuelPumps;
+            public JsonPlacement DieselSilo;
+            public JsonPlacement HelipadDeck;
+            public JsonPlacement HeliPumpUnit;
+            public JsonPlacement Windsock;
+            public JsonLocation[] Beacons;
+            public JsonLocation[] Bollards;
+        }
+
+        [Serializable]
+        private class JsonEntry
+        {
+            public string id;
+            public float[] approach_unity;
+            public float[] threshold_unity;
+            public float[] park_unity;
+            public float[] entryFront_unity;
+            public float[] stopCenter_unity;
+            public float[] exitRear_unity;
+        }
+
+        [Serializable] private class JsonLaptop { public float[] world_unity; public float[] playerStand_unity; public float radius_m; }
+        [Serializable] private class JsonHeliPad { public float[] touchdown_unity; }
+        [Serializable] private class JsonHeliPump { public float[] world_unity; }
+        [Serializable] private class JsonInteraction { public JsonLaptop officeLaptop; public JsonHeliPad heliPad; public JsonHeliPump heliPump; }
+
+        [Serializable]
+        private class JsonFootprint
+        {
+            public int schemaVersion;
+            public JsonOverall overallFootprint;
+            public JsonPlacements placements;
+            public JsonEntry[] truckEntryPoints;
+            public JsonInteraction interactionPoints;
+        }
+
+        private static Vector3 V(float[] a)
+        {
+            return a != null && a.Length >= 3 ? new Vector3(a[0], a[1], a[2]) : new Vector3(float.NaN, float.NaN, float.NaN);
+        }
+
+        private static bool Same(Vector3 a, Vector3 b, float tolerance = 0.02f)
+        {
+            return (a - b).sqrMagnitude <= tolerance * tolerance;
+        }
+
+        private static Transform FindIn(Transform root, string nodeName)
+        {
+            return PlaceableGarage.FindDeep(root, nodeName);
+        }
+
+        private static Vector3 LocalOf(Transform root, Transform node)
+        {
+            return node == null ? new Vector3(float.NaN, float.NaN, float.NaN) : root.InverseTransformPoint(node.position);
+        }
+
+        /// <summary>Compares GarageLayout and the baked prefab with GarageFootprint.json (schemaVersion 3).</summary>
+        private static void VerifyFootprintJson(GameObject prefab)
+        {
+            TextAsset asset = AssetDatabase.LoadAssetAtPath<TextAsset>(GarageLayout.FootprintJson);
+            Check(asset != null, "JSON: " + GarageLayout.FootprintJson + " exists");
+            if (asset == null)
+            {
+                return;
+            }
+
+            JsonFootprint json = JsonUtility.FromJson<JsonFootprint>(asset.text);
+            Check(json != null && json.schemaVersion == 3 && json.placements != null, "JSON: schemaVersion 3 parsed");
+            if (json == null || json.placements == null)
+            {
+                return;
+            }
+
+            List<string> problems = new List<string>();
+            Vector3 min = V(json.overallFootprint.boundsMin_unity);
+            Vector3 max = V(json.overallFootprint.boundsMax_unity);
+            if (!Same(min, GarageLayout.FootprintMin) || !Same(max, GarageLayout.FootprintMax)) problems.Add("footprint bounds");
+            if (!Same(V(json.placements.FuelCanopy.position_unity), GarageLayout.CanopyCenter)) problems.Add("canopy centre");
+            if (!Same(V(json.placements.DieselSilo.position_unity), GarageLayout.SiloCenter)) problems.Add("silo centre");
+            if (!Same(V(json.placements.HelipadDeck.position_unity), GarageLayout.HeliPadCenter)) problems.Add("helipad deck");
+            if (!Same(V(json.placements.HeliPumpUnit.position_unity), GarageLayout.HeliPumpAnchor)) problems.Add("heli pump");
+            if (!Same(V(json.placements.Windsock.position_unity), GarageLayout.WindsockBase)) problems.Add("windsock");
+            if (!Same(V(json.interactionPoints.officeLaptop.world_unity), GarageLayout.LaptopPosition)) problems.Add("laptop");
+            if (!Same(V(json.interactionPoints.officeLaptop.playerStand_unity), GarageLayout.LaptopStand)) problems.Add("laptop stand");
+            if (!Same(V(json.interactionPoints.heliPad.touchdown_unity), GarageLayout.HeliTouchdown)) problems.Add("heli touchdown");
+
+            for (int i = 0; i < GarageLayout.BayCount; i++)
+            {
+                JsonSlot door = json.placements.GarageBayDoors != null && i < json.placements.GarageBayDoors.Length ? json.placements.GarageBayDoors[i] : null;
+                if (door == null || !Same(V(door.position_unity), GarageLayout.BayThresholdLocal(i))) problems.Add("bay door " + (i + 1));
+                JsonEntry entry = FindEntry(json, "Bay" + (i + 1) + "_Entry");
+                if (entry == null || !Same(V(entry.approach_unity), GarageLayout.BaySpawnLocal(i)) || !Same(V(entry.park_unity), GarageLayout.BayParkLocal(i))) problems.Add("bay entry " + (i + 1));
+            }
+
+            for (int lane = 0; lane < 2; lane++)
+            {
+                JsonEntry entry = FindEntry(json, "FuelLane_" + (lane + 1));
+                bool ok = entry != null
+                    && Same(V(entry.stopCenter_unity), new Vector3(GarageLayout.LaneCenterX(lane), 0f, GarageLayout.TruckPadCenterZ))
+                    && Mathf.Abs(V(entry.entryFront_unity).z - GarageLayout.FuelLaneEntryZ) < 0.02f
+                    && Mathf.Abs(V(entry.exitRear_unity).z - GarageLayout.FuelLaneExitZ) < 0.02f;
+                if (!ok) problems.Add("fuel lane " + (lane + 1));
+            }
+
+            for (int i = 0; i < GarageLayout.PumpSlots.Length; i++)
+            {
+                JsonSlot pump = json.placements.FuelPumps != null && i < json.placements.FuelPumps.Length ? json.placements.FuelPumps[i] : null;
+                GarageLayout.PumpSlot slot = GarageLayout.PumpSlots[i];
+                if (pump == null || !Same(V(pump.position_unity), slot.Position) || Mathf.Abs(Mathf.DeltaAngle(pump.rotationY_deg, slot.Yaw)) > 0.5f) problems.Add("pump " + (i + 1));
+            }
+
+            if (json.placements.Beacons == null || json.placements.Beacons.Length != GarageLayout.BeaconPositions.Length) problems.Add("beacon count");
+            else for (int i = 0; i < json.placements.Beacons.Length; i++) if (!Same(V(json.placements.Beacons[i].position_unity), GarageLayout.BeaconPositions[i])) problems.Add("beacon " + (i + 1));
+            if (json.placements.Bollards == null || json.placements.Bollards.Length != GarageLayout.BollardPositions.Length) problems.Add("bollard count");
+            else for (int i = 0; i < json.placements.Bollards.Length; i++) if (!Same(V(json.placements.Bollards[i].position_unity), GarageLayout.BollardPositions[i])) problems.Add("bollard " + (i + 1));
+
+            Check(problems.Count == 0, "JSON: GarageLayout matches GarageFootprint.json" + (problems.Count > 0 ? " - mismatches: " + string.Join(", ", problems) : string.Empty));
+
+            Transform root = prefab.transform;
+            List<string> nodeProblems = new List<string>();
+            for (int i = 0; i < GarageLayout.BayCount; i++)
+            {
+                if (!Same(LocalOf(root, FindIn(root, GarageLayout.Names.BayDoorName(i))), GarageLayout.BayThresholdLocal(i))) nodeProblems.Add("BayDoor" + (i + 1));
+                if (!Same(LocalOf(root, FindIn(root, GarageLayout.Names.SpawnBayPrefix + (i + 1))), GarageLayout.BaySpawnLocal(i))) nodeProblems.Add("SpawnBay" + (i + 1));
+            }
+
+            for (int i = 0; i < GarageLayout.PumpSlots.Length; i++)
+            {
+                Transform pump = FindIn(root, GarageLayout.Names.PumpPrefix + (i + 1));
+                if (!Same(LocalOf(root, pump), GarageLayout.PumpSlots[i].Position)) nodeProblems.Add("Pump_" + (i + 1));
+            }
+
+            if (!Same(LocalOf(root, FindIn(root, GarageLayout.Names.Laptop)), GarageLayout.LaptopPosition)) nodeProblems.Add("Laptop");
+            if (!Same(LocalOf(root, FindIn(root, GarageLayout.Names.HeliPump)), GarageLayout.HeliPumpAnchor)) nodeProblems.Add("HeliPump");
+            if (!Same(LocalOf(root, FindIn(root, GarageLayout.Names.HeliPadSurface)), GarageLayout.HeliTouchdown)) nodeProblems.Add("HeliPadSurface");
+            GarageDieselSilo[] tanks = prefab.GetComponentsInChildren<GarageDieselSilo>(true);
+            for (int i = 0; i < tanks.Length; i++)
+            {
+                if (tanks[i].Kind == GarageFuelKind.HeliFuel && !Same(LocalOf(root, tanks[i].transform), GarageLayout.HeliPumpAnchor)) nodeProblems.Add("HeliTank");
+            }
+
+            Check(nodeProblems.Count == 0, "Static: prefab nodes sit on the JSON positions" + (nodeProblems.Count > 0 ? " - off: " + string.Join(", ", nodeProblems) : string.Empty));
+
+            Renderer[] renderers = prefab.GetComponentsInChildren<Renderer>(true);
+            bool any = false;
+            Bounds bounds = default;
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                if (renderers[i] is ParticleSystemRenderer || IsUnder(renderers[i].transform, root, "Apron"))
+                {
+                    continue;
+                }
+
+                Bounds local = LocalBounds(root, renderers[i]);
+                if (!any)
+                {
+                    bounds = local;
+                    any = true;
+                }
+                else
+                {
+                    bounds.Encapsulate(local);
+                }
+            }
+
+            const float xzTolerance = 0.8f;
+            const float yTolerance = 1.7f;
+            bool inside = any
+                && bounds.min.x >= min.x - xzTolerance && bounds.max.x <= max.x + xzTolerance
+                && bounds.min.z >= min.z - xzTolerance && bounds.max.z <= max.z + xzTolerance
+                && bounds.min.y >= min.y - 0.3f && bounds.max.y <= max.y + yTolerance;
+            Check(inside, $"Static: prefab geometry sits within the JSON footprint (min {bounds.min:0.0}, max {bounds.max:0.0})");
+        }
+
+        private static JsonEntry FindEntry(JsonFootprint json, string id)
+        {
+            if (json.truckEntryPoints != null)
+            {
+                for (int i = 0; i < json.truckEntryPoints.Length; i++)
+                {
+                    if (json.truckEntryPoints[i].id == id)
+                    {
+                        return json.truckEntryPoints[i];
+                    }
+                }
+            }
+
+            return null;
+        }
+
+        private static bool IsUnder(Transform node, Transform stop, string ancestorName)
+        {
+            for (Transform t = node; t != null && t != stop; t = t.parent)
+            {
+                if (t.name == ancestorName)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static Bounds LocalBounds(Transform root, Renderer renderer)
+        {
+            Bounds world = renderer.bounds;
+            Vector3 e = world.extents;
+            Bounds result = new Bounds(root.InverseTransformPoint(world.center + new Vector3(e.x, e.y, e.z)), Vector3.zero);
+            for (int i = 1; i < 8; i++)
+            {
+                Vector3 corner = world.center + new Vector3((i & 1) == 0 ? -e.x : e.x, (i & 2) == 0 ? -e.y : e.y, (i & 4) == 0 ? -e.z : e.z);
+                result.Encapsulate(root.InverseTransformPoint(corner));
+            }
+
+            return result;
         }
 
         private static void RequireNode(Transform root, string nodeName, List<string> missing)
@@ -443,6 +675,10 @@ namespace DeforestTheForest.EditorTools
             Check(!ReferenceEquals(a.GroundSilo, b.GroundSilo) && !ReferenceEquals(a.HeliTank, b.HeliTank), "Silo: tanks are separate objects per garage");
             Check(!ReferenceEquals(a.GroundSilo, a.HeliTank), "Heli: heli tank is a separate object from the ground silo");
 
+            Physics.SyncTransforms();
+            VerifyInteractionReach(a);
+            VerifyInteractionReach(b);
+
             float aStart = a.GroundSilo.StockLiters;
             float bStart = b.GroundSilo.StockLiters;
             float aHeliStart = a.HeliTank.StockLiters;
@@ -498,7 +734,7 @@ namespace DeforestTheForest.EditorTools
 
             // 5. Shared fleet and vehicles.
             FleetVehicle tractor = SpawnVehicle("Tractor", a.transform.TransformPoint(new Vector3(GarageLayout.LaneCenterX1, 0.2f, GarageLayout.TruckPadCenterZ)), a.transform.rotation);
-            FleetVehicle skycrane = SpawnVehicle("Skycrane", a.transform.TransformPoint(GarageLayout.HeliPadCenter + Vector3.up * 0.6f), a.transform.rotation);
+            FleetVehicle skycrane = SpawnVehicle("Skycrane", a.transform.TransformPoint(GarageLayout.HeliTouchdown + Vector3.up * 0.6f), a.transform.rotation);
             FleetVehicle pickup = SpawnVehicle("Pickup", b.GetSpawnPose(0).position, b.GetSpawnPose(0).rotation);
             Check(tractor != null && skycrane != null && pickup != null, "Fleet: tractor, skycrane and pickup bought");
             if (tractor == null || skycrane == null || pickup == null)
@@ -639,6 +875,64 @@ namespace DeforestTheForest.EditorTools
 
             _manager.RemoveAllGarages();
             yield return 2;
+        }
+
+        /// <summary>
+        /// Mimics the player interaction ray (3.2 m, all colliders, triggers included): the first collider hit from the player stand
+        /// point must belong to the laptop, console and every pump, so mesh colliders of the real building and canopy do not shadow them.
+        /// </summary>
+        private static void VerifyInteractionReach(PlaceableGarage garage)
+        {
+            Transform t = garage.transform;
+            string tag = garage.DisplayName + ": ";
+            Vector3 eyeLift = Vector3.up * 1.6f;
+
+            Vector3 laptop = t.TransformPoint(GarageLayout.LaptopPosition);
+            Vector3 laptopEye = t.TransformPoint(GarageLayout.LaptopStand) + t.rotation * eyeLift;
+            Check(RayHits<GarageLaptopTerminal>(laptopEye, laptop + t.up * 0.15f, 3.2f, out string laptopBlocker), tag + "Reach: laptop is targetable from the stand point" + laptopBlocker);
+
+            Vector3 console = t.TransformPoint(GarageLayout.ConsolePosition + Vector3.up * 1.1f);
+            Vector3 consoleEye = t.TransformPoint(GarageLayout.ConsolePosition + new Vector3(0f, 1.6f, 1.3f));
+            Check(RayHits<GarageWorkshopConsole>(consoleEye, console, 3.2f, out string consoleBlocker), tag + "Reach: workshop console is targetable" + consoleBlocker);
+
+            IReadOnlyList<GaragePumpPoint> pumps = garage.Pumps;
+            int reachable = 0;
+            List<string> blocked = new List<string>();
+            for (int i = 0; i < pumps.Count; i++)
+            {
+                Transform pump = pumps[i].transform;
+                Vector3 target = pump.position + pump.up * 1f;
+                Vector3 eye = pump.position + pump.forward * 1.5f + t.rotation * eyeLift;
+                if (RayHits<GaragePumpPoint>(eye, target, 3.2f, out string blocker))
+                {
+                    reachable++;
+                }
+                else
+                {
+                    blocked.Add(pump.name + blocker);
+                }
+            }
+
+            Check(pumps.Count > 0 && reachable == pumps.Count, tag + $"Reach: all {pumps.Count} pump points are targetable" + (blocked.Count > 0 ? " - blocked: " + string.Join(", ", blocked) : string.Empty));
+        }
+
+        private static bool RayHits<T>(Vector3 from, Vector3 to, float range, out string blocker) where T : Component
+        {
+            blocker = string.Empty;
+            Vector3 dir = to - from;
+            if (!Physics.Raycast(from, dir.normalized, out RaycastHit hit, Mathf.Min(range, dir.magnitude + 0.5f), ~0, QueryTriggerInteraction.Collide))
+            {
+                blocker = " (ray hit nothing)";
+                return false;
+            }
+
+            if (hit.collider.GetComponentInParent<T>() != null)
+            {
+                return true;
+            }
+
+            blocker = " (blocked by " + hit.collider.name + ")";
+            return false;
         }
 
         private static IEnumerator SaveLoadChecks(PlaceableGarage a, PlaceableGarage b)
@@ -785,17 +1079,17 @@ namespace DeforestTheForest.EditorTools
 
         private static IEnumerator CaptureGarageShots(PlaceableGarage garage, string tag)
         {
-            Shot(garage, tag + "_front", new Vector3(6.6f, 15f, 42f), new Vector3(6.6f, 2f, -2f));
+            Shot(garage, tag + "_front", new Vector3(-6.4f, 15f, 42f), new Vector3(-6.4f, 2f, -2f));
             yield return 1;
-            Shot(garage, tag + "_back_roof", new Vector3(-22f, 17f, -32f), GarageLayout.HeliPadCenter);
+            Shot(garage, tag + "_back_roof", new Vector3(22f, 17f, -32f), GarageLayout.HeliTouchdown);
             yield return 1;
-            Shot(garage, tag + "_pumps", new Vector3(17.5f, 4.5f, 27f), new Vector3(17.5f, 1.5f, 7f));
+            Shot(garage, tag + "_pumps", new Vector3(-17.5f, 4.5f, 27f), new Vector3(-17.5f, 1.5f, 7f));
             yield return 1;
-            Shot(garage, tag + "_silo_side", new Vector3(40f, 7f, 16f), GarageLayout.SiloCenter + Vector3.up * 3f);
+            Shot(garage, tag + "_silo_side", new Vector3(-8f, 7f, 14f), GarageLayout.SiloCenter + Vector3.up * 3f);
             yield return 1;
-            Shot(garage, tag + "_heli_pad", new Vector3(-5f, 11f, 6f), GarageLayout.HeliPadCenter);
+            Shot(garage, tag + "_heli_pad", new Vector3(5f, 11f, 6f), GarageLayout.HeliTouchdown);
             yield return 1;
-            Shot(garage, tag + "_office_laptop", new Vector3(-12f, 3.4f, 4f), new Vector3(-14f, 1f, -9.2f));
+            Shot(garage, tag + "_office_laptop", new Vector3(13.6f, 2.2f, 3.2f), GarageLayout.LaptopPosition);
             yield return 1;
         }
 
