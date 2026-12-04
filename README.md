@@ -33,4 +33,5 @@ A 3D first-person incremental/tycoon jungle logging game built in Unity (continu
 ## Documentation
 
 - [System Architecture](Docs/Architecture.md) — Folder layout, namespace dependency graph, ScriptableObjects, events/interfaces, and UI design.
+- [Asset system](Assets/_Project/ASSETS.md) — Where assets go, naming rules, Tripo ids, pre-commit checklist; the generated index is `Assets/_Project/ASSET_CATALOG.md` (`Tools -> Deforest -> Rebuild Asset Catalog`).
 - [Unity Editor Setup Guide](Docs/UnitySetupGuide.md) — Builder menu item first, then the manual reference for Layers, ScriptableObjects, Prefabs, Inspector wiring, and controls.
