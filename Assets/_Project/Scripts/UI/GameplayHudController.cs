@@ -7,6 +7,7 @@ using DeforestTheForest.Machines;
 using DeforestTheForest.Player;
 using DeforestTheForest.Tools;
 using DeforestTheForest.TreesAndLogs;
+using DeforestTheForest.UI.Map;
 using DeforestTheForest.World;
 
 namespace DeforestTheForest.UI
@@ -89,17 +90,7 @@ namespace DeforestTheForest.UI
         private Vector2 _noticeBasePos;
         private bool _capturedPositions;
 
-        private const int MapTexSize = 256;
-        private GameObject _worldMapRoot;
-        private RawImage _worldMapImage;
-        private TMP_Text _worldMapStatsText;
-        private Texture2D _worldMapTexture;
-        private Color32[] _worldMapBasePixels;
-        private Color32[] _worldMapCompositePixels;
-        private float _worldMapRefreshTimer;
-        private bool _worldMapOpen;
-
-        public bool IsWorldMapOpen => _worldMapOpen;
+        public bool IsWorldMapOpen => WorldMapScreenUI.Instance != null && WorldMapScreenUI.Instance.IsOpen;
 
         private void OnEnable()
         {
@@ -218,25 +209,11 @@ namespace DeforestTheForest.UI
 
             RefreshProgressLabels();
             RefreshHolding();
+            EnsureMapUiComponents();
         }
 
         private void Update()
         {
-            if (GameInput.GetKeyDown(KeyCode.M) && (_worldMapOpen || playerController == null || !playerController.IsInputLocked))
-            {
-                SetWorldMapOpen(!_worldMapOpen);
-            }
-
-            if (_worldMapOpen)
-            {
-                _worldMapRefreshTimer -= Time.unscaledDeltaTime;
-                if (_worldMapRefreshTimer <= 0f)
-                {
-                    _worldMapRefreshTimer = 0.25f;
-                    RefreshWorldMapOverlay();
-                }
-            }
-
             UpdatePromptsAndDebarkBar();
             UpdateAnimatedCounters();
             UpdateSaleToast();
@@ -245,32 +222,29 @@ namespace DeforestTheForest.UI
             RefreshHolding();
         }
 
-        private void OnDestroy()
+        public void SetWorldMapOpen(bool open)
         {
-            if (_worldMapTexture != null)
+            EnsureMapUiComponents();
+            if (WorldMapScreenUI.Instance != null)
             {
-                Destroy(_worldMapTexture);
-                _worldMapTexture = null;
+                WorldMapScreenUI.Instance.SetOpen(open);
             }
         }
 
-        public void SetWorldMapOpen(bool open)
+        private void EnsureMapUiComponents()
         {
-            _worldMapOpen = open;
-            if (open)
-            {
-                EnsureWorldMapOverlay();
-                if (_worldMapRoot != null)
-                {
-                    _worldMapRoot.SetActive(true);
-                }
+            Canvas canvas = GetComponentInParent<Canvas>();
+            if (canvas == null) canvas = FindFirstObjectByType<Canvas>();
+            GameObject host = canvas != null ? canvas.gameObject : gameObject;
 
-                _worldMapRefreshTimer = 0f;
-                RefreshWorldMapOverlay();
-            }
-            else if (_worldMapRoot != null)
+            if (WorldMapScreenUI.Instance == null && FindFirstObjectByType<WorldMapScreenUI>() == null)
             {
-                _worldMapRoot.SetActive(false);
+                host.AddComponent<WorldMapScreenUI>();
+            }
+
+            if (MinimapHudUI.Instance == null && FindFirstObjectByType<MinimapHudUI>() == null)
+            {
+                host.AddComponent<MinimapHudUI>();
             }
         }
 
@@ -934,249 +908,6 @@ namespace DeforestTheForest.UI
             {
                 float pct = (forestZones.TreesFelled / (float)Mathf.Max(1, ForestZoneStreamer.ClearGoal)) * 100f;
                 forestProgressText.text = $"{forestZones.TreesFelled:N0} / {ForestZoneStreamer.ClearGoal:N0}   ({pct:0.00}%)";
-            }
-        }
-
-        private void EnsureWorldMapOverlay()
-        {
-            if (_worldMapRoot != null)
-            {
-                return;
-            }
-
-            Canvas parentCanvas = GetComponentInParent<Canvas>();
-            if (parentCanvas == null)
-            {
-                parentCanvas = FindFirstObjectByType<Canvas>();
-            }
-
-            if (parentCanvas == null)
-            {
-                return;
-            }
-
-            GameObject root = new GameObject("WorldMapOverlay", typeof(RectTransform), typeof(Image));
-            root.transform.SetParent(parentCanvas.transform, false);
-            RectTransform rt = root.GetComponent<RectTransform>();
-            rt.anchorMin = new Vector2(0.5f, 0.5f);
-            rt.anchorMax = new Vector2(0.5f, 0.5f);
-            rt.pivot = new Vector2(0.5f, 0.5f);
-            rt.sizeDelta = new Vector2(560f, 620f);
-            rt.anchoredPosition = Vector2.zero;
-
-            Image bg = root.GetComponent<Image>();
-            bg.color = new Color(0.06f, 0.08f, 0.09f, 0.94f);
-            bg.raycastTarget = false;
-
-            GameObject titleGo = new GameObject("Title", typeof(RectTransform), typeof(TextMeshProUGUI));
-            titleGo.transform.SetParent(root.transform, false);
-            RectTransform titleRt = titleGo.GetComponent<RectTransform>();
-            titleRt.anchorMin = new Vector2(0f, 1f);
-            titleRt.anchorMax = new Vector2(1f, 1f);
-            titleRt.pivot = new Vector2(0.5f, 1f);
-            titleRt.sizeDelta = new Vector2(-24f, 34f);
-            titleRt.anchoredPosition = new Vector2(0f, -10f);
-            TextMeshProUGUI titleTmp = titleGo.GetComponent<TextMeshProUGUI>();
-            titleTmp.text = "WORLD MAP  [M] Close";
-            titleTmp.fontSize = 20f;
-            titleTmp.fontStyle = FontStyles.Bold;
-            titleTmp.color = UiTheme.AccentGold;
-            titleTmp.alignment = TextAlignmentOptions.Center;
-
-            GameObject statsGo = new GameObject("Stats", typeof(RectTransform), typeof(TextMeshProUGUI));
-            statsGo.transform.SetParent(root.transform, false);
-            RectTransform statsRt = statsGo.GetComponent<RectTransform>();
-            statsRt.anchorMin = new Vector2(0f, 1f);
-            statsRt.anchorMax = new Vector2(1f, 1f);
-            statsRt.pivot = new Vector2(0.5f, 1f);
-            statsRt.sizeDelta = new Vector2(-24f, 26f);
-            statsRt.anchoredPosition = new Vector2(0f, -42f);
-            TextMeshProUGUI statsTmp = statsGo.GetComponent<TextMeshProUGUI>();
-            statsTmp.fontSize = 14f;
-            statsTmp.color = new Color(0.86f, 0.91f, 0.93f, 1f);
-            statsTmp.alignment = TextAlignmentOptions.Center;
-
-            GameObject mapGo = new GameObject("MapTexture", typeof(RectTransform), typeof(RawImage));
-            mapGo.transform.SetParent(root.transform, false);
-            RectTransform mapRt = mapGo.GetComponent<RectTransform>();
-            mapRt.anchorMin = new Vector2(0.5f, 0.5f);
-            mapRt.anchorMax = new Vector2(0.5f, 0.5f);
-            mapRt.pivot = new Vector2(0.5f, 0.5f);
-            mapRt.sizeDelta = new Vector2(488f, 488f);
-            mapRt.anchoredPosition = new Vector2(0f, -10f);
-
-            _worldMapTexture = new Texture2D(MapTexSize, MapTexSize, TextureFormat.RGBA32, false)
-            {
-                name = "RuntimeWorldMapTex",
-                wrapMode = TextureWrapMode.Clamp,
-                filterMode = FilterMode.Point
-            };
-            RawImage raw = mapGo.GetComponent<RawImage>();
-            raw.texture = _worldMapTexture;
-            raw.raycastTarget = false;
-
-            GameObject legendGo = new GameObject("Legend", typeof(RectTransform), typeof(TextMeshProUGUI));
-            legendGo.transform.SetParent(root.transform, false);
-            RectTransform legendRt = legendGo.GetComponent<RectTransform>();
-            legendRt.anchorMin = new Vector2(0f, 0f);
-            legendRt.anchorMax = new Vector2(1f, 0f);
-            legendRt.pivot = new Vector2(0.5f, 0f);
-            legendRt.sizeDelta = new Vector2(-24f, 34f);
-            legendRt.anchoredPosition = new Vector2(0f, 8f);
-            TextMeshProUGUI legendTmp = legendGo.GetComponent<TextMeshProUGUI>();
-            legendTmp.text = "White = Player  |  Gold = Hub  |  Cyan = Built Bridge  |  Amber = Bridge Site";
-            legendTmp.fontSize = 12f;
-            legendTmp.color = new Color(0.72f, 0.78f, 0.80f, 1f);
-            legendTmp.alignment = TextAlignmentOptions.Center;
-
-            _worldMapRoot = root;
-            _worldMapImage = raw;
-            _worldMapStatsText = statsTmp;
-            BakeWorldMapBasePixels();
-        }
-
-        private void BakeWorldMapBasePixels()
-        {
-            _worldMapBasePixels = new Color32[MapTexSize * MapTexSize];
-            _worldMapCompositePixels = new Color32[MapTexSize * MapTexSize];
-
-            float half = WorldBiomeMap.TerrainSize * 0.5f;
-            for (int y = 0; y < MapTexSize; y++)
-            {
-                float wz = -half + ((y + 0.5f) / MapTexSize) * WorldBiomeMap.TerrainSize;
-                for (int x = 0; x < MapTexSize; x++)
-                {
-                    float wx = -half + ((x + 0.5f) / MapTexSize) * WorldBiomeMap.TerrainSize;
-                    Color c;
-                    if (WorldBiomeMap.TrySampleWaterSurface(wx, wz, out _))
-                    {
-                        c = new Color(0.14f, 0.44f, 0.68f, 1f);
-                    }
-                    else if (WorldBiomeMap.ForestRoadDistance(wx, wz) < 4.5f)
-                    {
-                        c = new Color(0.62f, 0.52f, 0.36f, 1f);
-                    }
-                    else
-                    {
-                        BiomeType biome = WorldBiomeMap.SamplePrimaryBiome(wx, wz);
-                        c = BiomeMapColor(biome);
-                    }
-
-                    _worldMapBasePixels[y * MapTexSize + x] = c;
-                }
-            }
-        }
-
-        private static Color BiomeMapColor(BiomeType biome)
-        {
-            switch (biome)
-            {
-                case BiomeType.StarterClearing: return new Color(0.56f, 0.70f, 0.36f, 1f);
-                case BiomeType.SoftwoodLowlands: return new Color(0.22f, 0.48f, 0.22f, 1f);
-                case BiomeType.HillyHardwood: return new Color(0.42f, 0.56f, 0.24f, 1f);
-                case BiomeType.SwampMoor: return new Color(0.24f, 0.34f, 0.24f, 1f);
-                case BiomeType.StonyRocky: return new Color(0.48f, 0.48f, 0.46f, 1f);
-                case BiomeType.AncientForest: return new Color(0.12f, 0.34f, 0.18f, 1f);
-                case BiomeType.BurntForest: return new Color(0.22f, 0.19f, 0.18f, 1f);
-                case BiomeType.ElevatedPlateau: return new Color(0.54f, 0.50f, 0.38f, 1f);
-                default: return new Color(0.18f, 0.44f, 0.62f, 1f);
-            }
-        }
-
-        private void RefreshWorldMapOverlay()
-        {
-            if (_worldMapTexture == null || _worldMapBasePixels == null)
-            {
-                return;
-            }
-
-            WorldFogOfWarSystem fog = WorldFogOfWarSystem.Instance;
-            float half = WorldBiomeMap.TerrainSize * 0.5f;
-            for (int y = 0; y < MapTexSize; y++)
-            {
-                float wz = -half + ((y + 0.5f) / MapTexSize) * WorldBiomeMap.TerrainSize;
-                for (int x = 0; x < MapTexSize; x++)
-                {
-                    int idx = y * MapTexSize + x;
-                    Color32 baseCol = _worldMapBasePixels[idx];
-                    if (fog == null)
-                    {
-                        _worldMapCompositePixels[idx] = baseCol;
-                        continue;
-                    }
-
-                    float wx = -half + ((x + 0.5f) / MapTexSize) * WorldBiomeMap.TerrainSize;
-                    FogCellState state = fog.GetCellState(wx, wz);
-                    if (state == FogCellState.Unexplored)
-                    {
-                        _worldMapCompositePixels[idx] = new Color32(14, 18, 20, 255);
-                    }
-                    else if (state == FogCellState.Explored)
-                    {
-                        _worldMapCompositePixels[idx] = new Color32(
-                            (byte)(baseCol.r * 0.58f),
-                            (byte)(baseCol.g * 0.58f),
-                            (byte)(baseCol.b * 0.58f),
-                            255);
-                    }
-                    else
-                    {
-                        _worldMapCompositePixels[idx] = baseCol;
-                    }
-                }
-            }
-
-            // Hub marker (Starter Clearing)
-            PlotMapMarker(WorldBiomeMap.StarterHouseXz.x, WorldBiomeMap.StarterHouseXz.y, new Color32(250, 205, 70, 255), 3);
-
-            // Crossing / Bridge markers C1..C4
-            var crossings = WorldBiomeMap.Crossings;
-            for (int i = 0; i < crossings.Count; i++)
-            {
-                RiverBridgeSite site = RiverBridgeSite.Find(crossings[i].Id);
-                Color32 col = site != null && site.IsBuilt
-                    ? new Color32(70, 235, 245, 255)
-                    : new Color32(245, 165, 55, 255);
-                PlotMapMarker(crossings[i].Position.x, crossings[i].Position.y, col, 2);
-            }
-
-            // Player marker
-            if (playerController != null)
-            {
-                Vector3 p = playerController.transform.position;
-                PlotMapMarker(p.x, p.z, new Color32(255, 255, 255, 255), 3);
-                PlotMapMarker(p.x, p.z, new Color32(235, 65, 65, 255), 1);
-            }
-
-            _worldMapTexture.SetPixels32(_worldMapCompositePixels);
-            _worldMapTexture.Apply(false);
-
-            if (_worldMapStatsText != null)
-            {
-                float exploredPct = fog != null ? fog.ExploredFraction * 100f : 100f;
-                int biomes = fog != null ? fog.DiscoveredBiomeCount : 9;
-                float clearedPct = forestZones != null
-                    ? (forestZones.TreesFelled / (float)Mathf.Max(1, ForestZoneStreamer.ClearGoal)) * 100f
-                    : 0f;
-                _worldMapStatsText.text = $"Explored: {exploredPct:0.0}%   |   Biomes: {biomes}/9   |   Cleared: {clearedPct:0.00}%";
-            }
-        }
-
-        private void PlotMapMarker(float wx, float wz, Color32 color, int radius)
-        {
-            float half = WorldBiomeMap.TerrainSize * 0.5f;
-            int px = Mathf.Clamp(Mathf.RoundToInt(((wx + half) / WorldBiomeMap.TerrainSize) * (MapTexSize - 1)), 0, MapTexSize - 1);
-            int py = Mathf.Clamp(Mathf.RoundToInt(((wz + half) / WorldBiomeMap.TerrainSize) * (MapTexSize - 1)), 0, MapTexSize - 1);
-            for (int dy = -radius; dy <= radius; dy++)
-            {
-                int y = py + dy;
-                if (y < 0 || y >= MapTexSize) continue;
-                for (int dx = -radius; dx <= radius; dx++)
-                {
-                    int x = px + dx;
-                    if (x < 0 || x >= MapTexSize) continue;
-                    _worldMapCompositePixels[y * MapTexSize + x] = color;
-                }
             }
         }
     }

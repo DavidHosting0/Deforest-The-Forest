@@ -16,6 +16,7 @@ using DeforestTheForest.Player;
 using DeforestTheForest.Tools;
 using DeforestTheForest.TreesAndLogs;
 using DeforestTheForest.UI;
+using DeforestTheForest.UI.Map;
 using DeforestTheForest.UI.Vehicle;
 using DeforestTheForest.Vehicles;
 using DeforestTheForest.World;
@@ -193,6 +194,7 @@ namespace DeforestTheForest.EditorTools
                     PlayerAvatarBuilder.Attach(existingPlayer.transform, existingPlayer.GetComponent<FirstPersonController>());
                 }
                 GaragePrefabBuilder.EnsureSceneWiring();
+                EnsureMapUiInOpenScene();
                 EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene());
             }
 
@@ -3069,6 +3071,8 @@ namespace DeforestTheForest.EditorTools
                 Set(so, "flyDuration", 2.6f);
             });
 
+            EnsureMapUiComponents(canvasObject, economy, controller, intro);
+
             UpgradeMenuUI menuUi = canvasObject.AddComponent<UpgradeMenuUI>();
             Apply(menuUi, so =>
             {
@@ -3240,6 +3244,53 @@ namespace DeforestTheForest.EditorTools
                     canvasObject.AddComponent<VehicleHudOverlay>();
                 }
             }
+        }
+
+        private static void EnsureMapUiInOpenScene()
+        {
+            GameObject canvasObject = GameObject.Find("HUDCanvas");
+            if (canvasObject == null) return;
+            EconomyManager economy = Object.FindAnyObjectByType<EconomyManager>();
+            FirstPersonController controller = Object.FindAnyObjectByType<FirstPersonController>();
+            RainforestIntro intro = canvasObject.GetComponent<RainforestIntro>() ?? Object.FindAnyObjectByType<RainforestIntro>();
+            EnsureMapUiComponents(canvasObject, economy, controller, intro);
+        }
+
+        private static void EnsureMapUiComponents(
+            GameObject canvasObject,
+            EconomyManager economy,
+            FirstPersonController controller,
+            RainforestIntro intro)
+        {
+            if (canvasObject == null) return;
+
+            TextAsset configJson = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/_Project/Resources/Map/world_map_config.json");
+            Texture2D map4096 = AssetDatabase.LoadAssetAtPath<Texture2D>(WorldMapConfigLoader.Baked4096AssetPath);
+            Texture2D mini512 = AssetDatabase.LoadAssetAtPath<Texture2D>(WorldMapConfigLoader.BakedMinimapAssetPath);
+            Texture2D contours2048 = AssetDatabase.LoadAssetAtPath<Texture2D>(WorldMapConfigLoader.BakedContoursAssetPath);
+
+            WorldMapScreenUI worldMap = canvasObject.GetComponent<WorldMapScreenUI>() ?? canvasObject.AddComponent<WorldMapScreenUI>();
+            Apply(worldMap, so =>
+            {
+                Set(so, "playerController", controller);
+                Set(so, "economyManager", economy);
+                Set(so, "rainforestIntro", intro);
+                Set(so, "worldMapConfigJson", configJson);
+                Set(so, "bakedWorldMap4096", map4096);
+                Set(so, "bakedMinimap512", mini512);
+                Set(so, "bakedContours2048", contours2048);
+            });
+
+            MinimapHudUI minimap = canvasObject.GetComponent<MinimapHudUI>() ?? canvasObject.AddComponent<MinimapHudUI>();
+            Apply(minimap, so =>
+            {
+                Set(so, "playerController", controller);
+                Set(so, "rainforestIntro", intro);
+                Set(so, "worldMapConfigJson", configJson);
+                Set(so, "bakedWorldMap4096", map4096);
+                Set(so, "bakedMinimap512", mini512);
+                Set(so, "bakedContours2048", contours2048);
+            });
         }
 
         /// <summary>

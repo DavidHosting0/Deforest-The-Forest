@@ -55,6 +55,21 @@ namespace DeforestTheForest.Core
             }
         }
 
+        public static Vector2 MousePosition
+        {
+            get
+            {
+#if ENABLE_INPUT_SYSTEM
+                Mouse mouse = Mouse.current;
+                return mouse != null ? mouse.position.ReadValue() : Vector2.zero;
+#elif ENABLE_LEGACY_INPUT_MANAGER
+                return Input.mousePosition;
+#else
+                return Vector2.zero;
+#endif
+            }
+        }
+
         public static bool GetKey(KeyCode code)
         {
 #if ENABLE_INPUT_SYSTEM
