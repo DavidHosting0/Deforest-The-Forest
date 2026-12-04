@@ -41,15 +41,19 @@ namespace DeforestTheForest.Machines
 
         [Header("Drive")]
         [SerializeField] private Transform seatPoint;
-        [SerializeField] private float turnSpeedDegrees = 95f;
-        [Tooltip("How quickly the vehicle reaches MoveSpeed (units/sec²).")]
-        [SerializeField] private float acceleration = 14f;
+        [SerializeField] private float turnSpeedDegrees = 68f;
+        [Tooltip("How quickly the vehicle reaches MoveSpeed (units/sec²). Lower = heavier inertia.")]
+        [SerializeField] private float acceleration = 6.5f;
         [Tooltip("Deceleration when holding reverse while rolling forward (units/sec²).")]
-        [SerializeField] private float brakeDeceleration = 28f;
-        [Tooltip("Natural coast when no throttle is held (units/sec²).")]
-        [SerializeField] private float coastDeceleration = 8f;
+        [SerializeField] private float brakeDeceleration = 20f;
+        [Tooltip("Natural coast when no throttle is held (units/sec²). Lower = longer glide.")]
+        [SerializeField] private float coastDeceleration = 3.2f;
         [Tooltip("Reverse top speed as a fraction of MoveSpeed.")]
-        [SerializeField] [Range(0.2f, 0.8f)] private float reverseSpeedFraction = 0.4f;
+        [SerializeField] [Range(0.2f, 0.8f)] private float reverseSpeedFraction = 0.35f;
+        [Tooltip("Absolute minimum |speed| before steering engages (no turn-in-place).")]
+        [SerializeField] private float minSteerSpeed = 1.5f;
+        [Tooltip("Also require this fraction of MoveSpeed before steering engages.")]
+        [SerializeField] [Range(0.08f, 0.45f)] private float minSteerSpeedFraction = 0.2f;
         [SerializeField] private float groundProbeHeight = 2.5f;
         [SerializeField] private float groundOffset = 0.05f;
         [Tooltip("How quickly the chassis pitches/rolls to match the ground normal.")]
@@ -556,20 +560,22 @@ namespace DeforestTheForest.Machines
             if (throttle > 0.01f)
             {
                 float target = maxSpeed * throttle;
-                float rate = _driveSpeed >= 0f ? acceleration : brakeDeceleration;
+                // Forward throttle while rolling back = engine braking into forward.
+                float rate = _driveSpeed >= -0.15f ? acceleration : brakeDeceleration;
                 _driveSpeed = Mathf.MoveTowards(_driveSpeed, target, rate * dt);
             }
             else if (throttle < -0.01f)
             {
-                if (_driveSpeed > 0.35f)
+                if (_driveSpeed > 0.4f)
                 {
-                    // Brake while rolling forward.
+                    // Brake while rolling forward — firm but not teleport-stop.
                     _driveSpeed = Mathf.MoveTowards(_driveSpeed, 0f, brakeDeceleration * dt);
                 }
                 else
                 {
+                    // Reverse builds slower than forward (heavy logging chassis).
                     float target = -reverseMax * Mathf.Abs(throttle);
-                    _driveSpeed = Mathf.MoveTowards(_driveSpeed, target, acceleration * 0.75f * dt);
+                    _driveSpeed = Mathf.MoveTowards(_driveSpeed, target, acceleration * 0.55f * dt);
                 }
             }
             else
@@ -585,12 +591,17 @@ namespace DeforestTheForest.Machines
                 _driveSpeed += Vector3.Dot(slopeAccel, nose) * dt;
             }
 
-            // Speed-sensitive steer: tighter at crawl, wider at cruise. No turn while fully stopped.
+            // No turn-in-place: need meaningful forward/back speed before A/D does anything.
             float absSpeed = Mathf.Abs(_driveSpeed);
-            if (absSpeed > 0.2f && Mathf.Abs(steer) > 0.01f)
+            float steerGate = Mathf.Max(minSteerSpeed, maxSpeed * minSteerSpeedFraction);
+            if (absSpeed >= steerGate && Mathf.Abs(steer) > 0.01f)
             {
                 float speed01 = Mathf.Clamp01(absSpeed / Mathf.Max(0.01f, maxSpeed));
-                float turnRate = turnSpeedDegrees * Mathf.Lerp(1.2f, 0.38f, speed01);
+                // Authority ramps in just above the gate, then tightens at cruise (wider radius).
+                float authority = Mathf.InverseLerp(steerGate, Mathf.Max(steerGate + 0.01f, maxSpeed * 0.45f), absSpeed);
+                float turnRate = turnSpeedDegrees
+                                 * Mathf.Lerp(0.35f, 1f, authority)
+                                 * Mathf.Lerp(1f, 0.42f, speed01);
                 float moveSign = _driveSpeed >= 0f ? 1f : -1f;
                 transform.Rotate(0f, steer * moveSign * turnRate * dt, 0f, Space.World);
             }

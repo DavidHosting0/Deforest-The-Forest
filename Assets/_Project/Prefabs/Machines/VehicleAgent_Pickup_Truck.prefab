@@ -2829,7 +2829,13 @@ MonoBehaviour:
   towYawLerp: 10
   loadedMoveSpeedMultiplier: 0.82
   seatPoint: {fileID: 1412952556361885941}
-  turnSpeedDegrees: 95
+  turnSpeedDegrees: 68
+  acceleration: 6.5
+  brakeDeceleration: 20
+  coastDeceleration: 3.2
+  reverseSpeedFraction: 0.35
+  minSteerSpeed: 1.5
+  minSteerSpeedFraction: 0.2
   groundProbeHeight: 2.5
   groundOffset: 0.05
   exitOffset: {x: 1.6, y: 0, z: 0}
