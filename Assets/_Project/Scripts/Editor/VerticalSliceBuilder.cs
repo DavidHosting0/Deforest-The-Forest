@@ -723,12 +723,16 @@ namespace DeforestTheForest.EditorTools
                     Set(so, "fellToolTier", seed.FellToolTier);
                 });
 
-                // Keep role / pricing / ops fields fresh when the builder re-runs.
+                // Keep identity / pricing / ops fields fresh when the builder re-runs.
                 Apply(vehicle, so =>
                 {
+                    Set(so, "vehicleId", seed.VehicleId);
+                    Set(so, "displayName", seed.DisplayName);
+                    Set(so, "description", seed.Description);
                     Set(so, "role", (int)seed.Role);
                     Set(so, "basePurchaseCost", seed.BasePurchaseCost);
-                    Set(so, "description", seed.Description);
+                    Set(so, "workDurationSeconds", seed.WorkDurationSeconds);
+                    Set(so, "unloadDurationSeconds", seed.UnloadDurationSeconds);
                     Set(so, "cargoCapacity", seed.CargoCapacity);
                     Set(so, "moveSpeed", seed.MoveSpeed);
                     Set(so, "playerDriven", playerDriven);

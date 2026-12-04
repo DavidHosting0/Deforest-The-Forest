@@ -12,17 +12,17 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 39e34edbca604774f82721ed6f684b07, type: 3}
   m_Name: VehicleDef_Flatbed_Hauler
   m_EditorClassIdentifier: Assembly-CSharp::DeforestTheForest.Machines.VehicleDefinition
-  vehicleId: pickup_truck
-  displayName: Pickup Truck
+  vehicleId: flatbed_hauler
+  displayName: Flatbed Hauler
   description: Open bed for stacking longer stems.
   icon: {fileID: 0}
   role: 0
   basePurchaseCost: 450
   costGrowthFactor: 1.45
-  workDurationSeconds: 8
+  workDurationSeconds: 7
   unloadDurationSeconds: 2
   cargoCapacity: 8
-  moveSpeed: 6.5
+  moveSpeed: 11
   playerDriven: 1
   driveable: 1
   fellPower: 0

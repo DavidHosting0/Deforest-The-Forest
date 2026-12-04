@@ -1059,8 +1059,12 @@ namespace DeforestTheForest.EditorTools
             }
 
             float eyeDelta = Vector3.Distance(camPivot.position, seat.position);
-            float forwardDot = Vector3.Dot(player.transform.forward.normalized, bought.transform.forward.normalized);
-            report.AppendLine($"seatEyeDelta={eyeDelta:0.###} forwardDot={forwardDot:0.###} playerParent={player.transform.parent?.name}");
+            Vector3 driveFwd = bought.DriveForwardFlat();
+            float forwardDot = Vector3.Dot(player.transform.forward.normalized, driveFwd);
+            float seatDot = Vector3.Dot(seat.forward.normalized, driveFwd);
+            float seatScaleMax = Mathf.Max(seat.localScale.x, seat.localScale.y, seat.localScale.z);
+            report.AppendLine(
+                $"seatEyeDelta={eyeDelta:0.###} forwardDot={forwardDot:0.###} seatDot={seatDot:0.###} seatScale={seatScaleMax:0.###} playerParent={player.transform.parent?.name}");
             if (eyeDelta > 0.35f)
             {
                 report.AppendLine("FAIL: camera not aligned to seat eye (sitting on top?)");
@@ -1068,15 +1072,23 @@ namespace DeforestTheForest.EditorTools
                 return false;
             }
 
-            if (forwardDot < 0.85f)
+            if (forwardDot < 0.85f || seatDot < 0.85f)
             {
-                report.AppendLine("FAIL: player faces wrong way in vehicle");
+                report.AppendLine("FAIL: player/seat faces wrong way in vehicle (not toward nose)");
                 RestoreThreshold(garageSo, threshold, originalThreshold);
                 return false;
             }
 
+            if (seatScaleMax > 1.05f)
+            {
+                report.AppendLine("FAIL: Seat localScale not normalized (would grow player on exit)");
+                RestoreThreshold(garageSo, threshold, originalThreshold);
+                return false;
+            }
+
+            Vector3 scaleBeforeExit = player.transform.localScale;
             Vector3 before = bought.transform.position;
-            // DriveTick reads GameInput; apply the same forward step the drive loop uses.
+            // DriveTick reads GameInput; apply the same forward step the drive loop uses (nose axis).
             float speed = bought.Definition != null ? bought.Definition.MoveSpeed : 0f;
             if (speed <= 0.01f)
             {
@@ -1085,7 +1097,7 @@ namespace DeforestTheForest.EditorTools
                 return false;
             }
 
-            bought.transform.position = before + bought.transform.forward * (speed * 0.1f);
+            bought.transform.position = before + driveFwd * (speed * 0.1f);
             Vector3 after = bought.transform.position;
             float moved = Vector3.Distance(before, after);
             report.AppendLine($"driveStep speed={speed:0.##} moved={moved:0.###}");
@@ -1097,7 +1109,7 @@ namespace DeforestTheForest.EditorTools
             }
 
             bought.Interact(player);
-            report.AppendLine($"exited boarded={bought.IsBoarded}");
+            report.AppendLine($"exited boarded={bought.IsBoarded} playerScale={player.transform.localScale}");
             if (bought.IsBoarded)
             {
                 report.AppendLine("FAIL: second Interact did not exit");
@@ -1105,9 +1117,30 @@ namespace DeforestTheForest.EditorTools
                 return false;
             }
 
+            if (Vector3.Distance(player.transform.localScale, scaleBeforeExit) > 0.05f
+                && Vector3.Distance(player.transform.localScale, Vector3.one) > 0.05f)
+            {
+                // Scale should match the pre-exit boarded localScale (which is the cached walk scale).
+                report.AppendLine("FAIL: player localScale changed across exit");
+                RestoreThreshold(garageSo, threshold, originalThreshold);
+                return false;
+            }
+
+            // Second board/exit cycle — scale must not compound.
+            Vector3 scaleWalk = player.transform.localScale;
+            bought.Interact(player);
+            bought.Interact(player);
+            if (bought.IsBoarded || Vector3.Distance(player.transform.localScale, scaleWalk) > 0.05f)
+            {
+                report.AppendLine(
+                    $"FAIL: enter/exit scale drift walk={scaleWalk} after={player.transform.localScale} boarded={bought.IsBoarded}");
+                RestoreThreshold(garageSo, threshold, originalThreshold);
+                return false;
+            }
+
             RestoreThreshold(garageSo, threshold, originalThreshold);
             // Do not save scene — smoke mutated runtime/serialized unlock only for the check.
-            report.AppendLine("PASS: garage buy → enter → drive step → exit");
+            report.AppendLine("PASS: garage buy → enter → drive step → exit (scale stable)");
             return true;
         }
 

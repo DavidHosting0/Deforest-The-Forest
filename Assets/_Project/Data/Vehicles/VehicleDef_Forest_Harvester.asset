@@ -12,8 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 39e34edbca604774f82721ed6f684b07, type: 3}
   m_Name: VehicleDef_Forest_Harvester
   m_EditorClassIdentifier: Assembly-CSharp::DeforestTheForest.Machines.VehicleDefinition
-  vehicleId: pickup_truck
-  displayName: Pickup Truck
+  vehicleId: forest_harvester
+  displayName: Forest Harvester
   description: Chops and loads mid-tier stands.
   icon: {fileID: 0}
   role: 1

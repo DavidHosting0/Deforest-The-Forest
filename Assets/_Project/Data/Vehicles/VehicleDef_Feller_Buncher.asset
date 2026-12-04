@@ -12,17 +12,17 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 39e34edbca604774f82721ed6f684b07, type: 3}
   m_Name: VehicleDef_Feller_Buncher
   m_EditorClassIdentifier: Assembly-CSharp::DeforestTheForest.Machines.VehicleDefinition
-  vehicleId: pickup_truck
-  displayName: Pickup Truck
+  vehicleId: feller_buncher
+  displayName: Feller Buncher
   description: Multi-tree fell and bunch for bigger clears.
   icon: {fileID: 0}
   role: 1
   basePurchaseCost: 3500
   costGrowthFactor: 1.45
-  workDurationSeconds: 8
-  unloadDurationSeconds: 2
+  workDurationSeconds: 9
+  unloadDurationSeconds: 2.2
   cargoCapacity: 12
-  moveSpeed: 5.5
+  moveSpeed: 7
   playerDriven: 1
   driveable: 1
   fellPower: 85

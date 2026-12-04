@@ -566,7 +566,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 2.5696204, z: -0.061181437}
-  m_LocalScale: {x: 1.2236288, y: 1.2236288, z: 1.2236288}
+  m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 3772550008694056245}
@@ -967,7 +967,13 @@ MonoBehaviour:
   towYawLerp: 10
   loadedMoveSpeedMultiplier: 0.82
   seatPoint: {fileID: 1331927122774451160}
-  turnSpeedDegrees: 95
+  turnSpeedDegrees: 68
+  acceleration: 6.5
+  brakeDeceleration: 20
+  coastDeceleration: 3.2
+  reverseSpeedFraction: 0.35
+  minSteerSpeed: 1.5
+  minSteerSpeedFraction: 0.2
   groundProbeHeight: 2.5
   groundOffset: 0.05
   exitOffset: {x: 1.6, y: 0, z: 0}
@@ -1183,7 +1189,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
   m_LocalPosition: {x: 0, y: 1.4683546, z: 1.1012659}
-  m_LocalScale: {x: 1.2236288, y: 1.2236288, z: 1.2236288}
+  m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 3772550008694056245}
