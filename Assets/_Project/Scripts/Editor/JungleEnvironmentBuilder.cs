@@ -212,8 +212,8 @@ namespace DeforestTheForest.EditorTools
             _terrain.drawInstanced = true;
             _terrain.heightmapPixelError = 5f;
             _terrain.basemapDistance = 420f;
-            _terrain.treeDistance = 260f;
-            _terrain.treeBillboardDistance = 260f;
+            _terrain.treeDistance = 900f;
+            _terrain.treeBillboardDistance = 420f;
             _terrain.treeCrossFadeLength = 0f;
             _terrain.treeMaximumFullLODCount = 4500;
             _terrain.detailObjectDistance = 80f;
@@ -255,8 +255,8 @@ namespace DeforestTheForest.EditorTools
             terrain.drawInstanced = true;
             terrain.heightmapPixelError = 5f;
             terrain.basemapDistance = 420f;
-            terrain.treeDistance = 260f;
-            terrain.treeBillboardDistance = 260f;
+            terrain.treeDistance = 900f;
+            terrain.treeBillboardDistance = 420f;
             terrain.treeCrossFadeLength = 0f;
             terrain.treeMaximumFullLODCount = 4500;
             terrain.detailObjectDistance = 80f;
@@ -2301,6 +2301,7 @@ namespace DeforestTheForest.EditorTools
             if (existing != null)
             {
                 existing.color = color;
+                existing.enableInstancing = true;
                 if (existing.HasProperty("_BaseColor"))
                 {
                     existing.SetColor("_BaseColor", color);
@@ -2318,7 +2319,7 @@ namespace DeforestTheForest.EditorTools
             Shader shader = Shader.Find("Universal Render Pipeline/Lit")
                             ?? Shader.Find("Universal Render Pipeline/Simple Lit")
                             ?? Shader.Find("Standard");
-            Material mat = new Material(shader) { name = name, color = color };
+            Material mat = new Material(shader) { name = name, color = color, enableInstancing = true };
             if (mat.HasProperty("_BaseColor"))
             {
                 mat.SetColor("_BaseColor", color);

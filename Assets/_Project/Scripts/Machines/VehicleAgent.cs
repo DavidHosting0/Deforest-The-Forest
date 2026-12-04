@@ -1697,8 +1697,46 @@ namespace DeforestTheForest.Machines
                 return;
             }
 
+            // Blender fleet: mesh authored nose-at-Z; VehicleVisualFactory yaws visual +180 so nose is +Z
+            // and promoted Seat(+Z)/Cargo(-Z) match. Some prefabs lost that yaw (identity override) which
+            // made Hood/Bed disagree with Seat/Cargo and flipped W/S vs the chase camera.
+            AlignBlenderVisualYawIfNeeded();
             _driveForwardSign = ResolveDriveForwardSign();
             _driveAxisReady = true;
+        }
+
+        /// <summary>
+        /// If promoted Seat sits on +Z while Hood is still on -Z, the FBX visual lost its yaw-180.
+        /// Re-apply it so mesh nose, markers, drive sign, and chase cam all agree (+Z forward).
+        /// </summary>
+        private void AlignBlenderVisualYawIfNeeded()
+        {
+            Transform hood = FindPartNamed(transform, "Hood");
+            Transform seat = seatPoint != null ? seatPoint : transform.Find("Seat");
+            if (hood == null || seat == null)
+            {
+                return;
+            }
+
+            float hoodZ = transform.InverseTransformPoint(hood.position).z;
+            float seatZ = transform.InverseTransformPoint(seat.position).z;
+            if (!(seatZ > 0.05f && hoodZ < -0.05f))
+            {
+                return;
+            }
+
+            Transform visual = hood;
+            while (visual.parent != null && visual.parent != transform)
+            {
+                visual = visual.parent;
+            }
+
+            if (visual.parent != transform || visual == seat || visual == transform)
+            {
+                return;
+            }
+
+            visual.localRotation = Quaternion.Euler(0f, 180f, 0f) * visual.localRotation;
         }
 
         /// <summary>
@@ -1707,8 +1745,18 @@ namespace DeforestTheForest.Machines
         /// </summary>
         private float ResolveDriveForwardSign()
         {
-            // Do NOT early-return from Blender LowPoly yaw-180 visuals — that forced +1 and
-            // reversed W/S on garage FBX vehicles whose nose is actually -Z after import.
+            // Prefer promoted Seat vs CargoAnchor — these survive visual yaw and encode intended nose.
+            Transform seat = seatPoint != null ? seatPoint : transform.Find("Seat");
+            Transform cargo = cargoAnchor != null ? cargoAnchor : transform.Find("CargoAnchor");
+            if (seat != null && cargo != null)
+            {
+                float seatZ = transform.InverseTransformPoint(seat.position).z;
+                float cargoZ = transform.InverseTransformPoint(cargo.position).z;
+                if (Mathf.Abs(cargoZ - seatZ) > 0.05f)
+                {
+                    return cargoZ > seatZ ? -1f : 1f;
+                }
+            }
 
             Transform noseHint = FindPartNamed(transform, "Hood");
             if (noseHint == null)
@@ -1737,11 +1785,6 @@ namespace DeforestTheForest.Machines
                 rearHint = FindPartNamed(transform, "Tailgate");
             }
 
-            if (rearHint == null)
-            {
-                rearHint = cargoAnchor != null ? cargoAnchor : transform.Find("CargoAnchor");
-            }
-
             if (noseHint != null && rearHint != null
                 && !ReferenceEquals(noseHint, rearHint))
             {
@@ -1763,18 +1806,6 @@ namespace DeforestTheForest.Machines
                 if (Mathf.Abs(backZ - cushionZ) > 0.02f)
                 {
                     return backZ > cushionZ ? -1f : 1f;
-                }
-            }
-
-            Transform seat = seatPoint != null ? seatPoint : transform.Find("Seat");
-            Transform cargo = cargoAnchor != null ? cargoAnchor : transform.Find("CargoAnchor");
-            if (seat != null && cargo != null)
-            {
-                float seatZ = transform.InverseTransformPoint(seat.position).z;
-                float cargoZ = transform.InverseTransformPoint(cargo.position).z;
-                if (Mathf.Abs(cargoZ - seatZ) > 0.05f)
-                {
-                    return cargoZ > seatZ ? -1f : 1f;
                 }
             }
 

@@ -11,11 +11,11 @@ namespace DeforestTheForest.TreesAndLogs
     public class ForestRenderSettings : ScriptableObject
     {
         [Header("Tree Draw Distance & Zone Grid")]
-        [Tooltip("Hard max draw distance (metres) for terrain trees. At fogDensity 0.012 Exp2, >240m is 99.99% fogged so culling is invisible.")]
-        [Min(80f)] public float maxTreeDrawDistance = 260f;
+        [Tooltip("Hard max draw distance (metres) for terrain trees. Open-world Softwood Lowlands needs far ahead visibility to avoid pop-in.")]
+        [Min(80f)] public float maxTreeDrawDistance = 900f;
 
         [Tooltip("Square zone cell size (metres) for spatial frustum + distance culling of forest trees.")]
-        [Range(16f, 80f)] public float treeZoneCellSize = 40f;
+        [Range(16f, 80f)] public float treeZoneCellSize = 48f;
 
         [Tooltip("Renders terrain trees through ForestRenderOptimizer's GPU-instanced zone grid and sets terrain.treeDistance=0 so Unity Terrain skips iterating 47k trees every frame.")]
         public bool useZoneInstancedTreeRenderer = true;
@@ -25,10 +25,10 @@ namespace DeforestTheForest.TreesAndLogs
         [Range(15f, 60f)] public float lod0MaxDistance = 30f;
 
         [Tooltip("Mid-detail decimated mesh (~1.1k tris) max distance.")]
-        [Range(35f, 120f)] public float lod1MaxDistance = 72f;
+        [Range(35f, 220f)] public float lod1MaxDistance = 110f;
 
         [Tooltip("Low-detail decimated mesh (~260 tris) max distance; beyond this trees switch to LOD3 far impostors.")]
-        [Range(75f, 200f)] public float lod2MaxDistance = 130f;
+        [Range(75f, 450f)] public float lod2MaxDistance = 280f;
 
         [Tooltip("Enable LOD crossfade dithering on tree prefabs / LODGroups.")]
         public bool lodCrossFadeOnPrefabs = true;
@@ -76,7 +76,7 @@ namespace DeforestTheForest.TreesAndLogs
         [Range(400f, 3000f)] public float cameraFarClipPlane = 2350f;
 
         [Tooltip("Camera per-layer spherical cull distance for Layer 9 (Tree), Layer 10 (Log), Layer 11 (Interactable).")]
-        public float treeLayerCullDistance = 260f;
+        public float treeLayerCullDistance = 900f;
         public float logLayerCullDistance = 130f;
         public float interactableLayerCullDistance = 160f;
 

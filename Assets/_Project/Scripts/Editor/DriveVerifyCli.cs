@@ -8,6 +8,7 @@ using UnityEngine;
 using DeforestTheForest.Core;
 using DeforestTheForest.Machines;
 using DeforestTheForest.Player;
+using DeforestTheForest.TreesAndLogs;
 using DeforestTheForest.UI;
 using DeforestTheForest.Vehicles;
 
@@ -199,6 +200,48 @@ namespace DeforestTheForest.EditorTools
                 Fail("lookout/ruined towers not found as scene geometry");
             }
 
+            ForestRenderOptimizer opt = ForestRenderOptimizer.Instance
+                                        ?? Object.FindFirstObjectByType<ForestRenderOptimizer>();
+            if (opt != null)
+            {
+                opt.ApplyGlobalSettings();
+                opt.MarkGridDirty();
+                // Softwood Lowlands play path — look into the dense ring so GPU trees must draw at range.
+                Vector3 lookFrom = new Vector3(40f, 12f, -60f);
+                if (Physics.Raycast(lookFrom + Vector3.up * 80f, Vector3.down, out RaycastHit ground, 200f,
+                        ~0, QueryTriggerInteraction.Ignore))
+                {
+                    lookFrom = ground.point + Vector3.up * 1.7f;
+                }
+
+                Camera cam = Camera.main;
+                if (cam != null)
+                {
+                    cam.transform.SetPositionAndRotation(lookFrom, Quaternion.Euler(8f, 25f, 0f));
+                    opt.ApplyCameraSettings(cam);
+                }
+
+                for (int i = 0; i < 30; i++)
+                {
+                    yield return null;
+                }
+
+                float maxDraw = opt.Settings.maxTreeDrawDistance;
+                int visible = opt.LastVisibleTrees;
+                Report.AppendLine($"treeMaxDraw={maxDraw:0} gpuVisibleTrees={visible} treeDist={terrain.treeDistance:0}");
+                bool treesAtRange = maxDraw >= 700f && visible >= 40;
+                Report.AppendLine("treesVisibleAtRange=" + treesAtRange);
+                if (!treesAtRange)
+                {
+                    Fail("trees not visible at Softwood range (pop-in)");
+                }
+            }
+            else
+            {
+                Report.AppendLine("ForestRenderOptimizer=missing");
+                Fail("ForestRenderOptimizer missing for tree-distance check");
+            }
+
             yield return null;
         }
 
@@ -304,13 +347,33 @@ namespace DeforestTheForest.EditorTools
             }
 
             Camera cam = Camera.main;
+            VehicleCameraRig camRig = agent.GetComponent<VehicleCameraRig>();
+            bool chaseMode = camRig != null && camRig.Mode == VehicleCameraMode.Chase;
             bool camInside = false;
+            bool camFacesNose = false;
             if (cam != null)
             {
                 Vector3 local = agent.transform.InverseTransformPoint(cam.transform.position);
                 float planar = new Vector2(local.x, local.z).magnitude;
-                camInside = planar < 0.35f && local.y > 0.35f && local.y < 1.7f;
-                Report.AppendLine("cameraLocal=" + Format(local) + " camInsideHeuristic=" + camInside + " controlsCamera=" + agent.ControlsCamera);
+                camInside = planar < 0.55f && local.y > 0.2f && local.y < 2.2f;
+                Vector3 toVehicle = agent.transform.position - cam.transform.position;
+                toVehicle.y = 0f;
+                Vector3 camFromVehicle = -toVehicle;
+                float lookDot = toVehicle.sqrMagnitude > 0.01f
+                    ? Vector3.Dot(toVehicle.normalized, nose)
+                    : 0f;
+                // Chase sits behind the nose (camFromVehicle opposite nose) looking toward it.
+                float behindDot = camFromVehicle.sqrMagnitude > 0.01f
+                    ? Vector3.Dot(camFromVehicle.normalized, nose)
+                    : 0f;
+                camFacesNose = lookDot > 0.35f && behindDot < -0.15f && !camInside;
+                Report.AppendLine("cameraLocal=" + Format(local)
+                                  + " camInsideHeuristic=" + camInside
+                                  + " chaseMode=" + chaseMode
+                                  + " camFacesNose=" + camFacesNose
+                                  + " lookDot=" + lookDot.ToString("F2")
+                                  + " behindDot=" + behindDot.ToString("F2")
+                                  + " controlsCamera=" + agent.ControlsCamera);
             }
 
             Vector3 start = agent.transform.position;
@@ -395,10 +458,21 @@ namespace DeforestTheForest.EditorTools
                 Object.Destroy(fv.GameObject);
             }
 
-            Report.AppendLine("cameraPass=" + (!camInside));
+            bool cameraPass = chaseMode && camFacesNose && !camInside;
+            Report.AppendLine("cameraPass=" + cameraPass);
+            if (!chaseMode)
+            {
+                Fail(vehicleId + " not in third-person Chase after board");
+            }
+
             if (camInside)
             {
                 Fail(vehicleId + " camera inside mesh heuristic");
+            }
+
+            if (!camFacesNose)
+            {
+                Fail(vehicleId + " chase camera not facing vehicle nose");
             }
         }
 

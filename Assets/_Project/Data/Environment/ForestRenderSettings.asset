@@ -12,12 +12,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e95821982c330b848b766a729f6ca5b0, type: 3}
   m_Name: ForestRenderSettings
   m_EditorClassIdentifier: Assembly-CSharp::DeforestTheForest.TreesAndLogs.ForestRenderSettings
-  maxTreeDrawDistance: 350
-  treeZoneCellSize: 40
+  maxTreeDrawDistance: 900
+  treeZoneCellSize: 48
   useZoneInstancedTreeRenderer: 1
-  lod0MaxDistance: 30
-  lod1MaxDistance: 72
-  lod2MaxDistance: 130
+  lod0MaxDistance: 35
+  lod1MaxDistance: 110
+  lod2MaxDistance: 280
   lodCrossFadeOnPrefabs: 1
   referenceTreeHeight: 9
   minHeightLodScale: 0.85
@@ -35,7 +35,7 @@ MonoBehaviour:
   terrainDetailDistance: 80
   terrainDetailDensity: 0.75
   cameraFarClipPlane: 2650
-  treeLayerCullDistance: 350
+  treeLayerCullDistance: 900
   logLayerCullDistance: 130
   interactableLayerCullDistance: 160
   fogMode: 1

@@ -144,8 +144,9 @@ namespace DeforestTheForest.EditorTools
                     }
 
                     terrain.basemapDistance = 1200f;
-                    terrain.treeDistance = 450f;
-                    terrain.treeBillboardDistance = 220f;
+                    // Fallback when zone GPU path is off; ForestRenderOptimizer zeros this when instancing is on.
+                    terrain.treeDistance = 900f;
+                    terrain.treeBillboardDistance = 420f;
                     terrain.heightmapPixelError = 5f;
                     terrain.Flush();
                     EditorUtility.SetDirty(terrain);

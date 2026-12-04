@@ -14,10 +14,10 @@ namespace DeforestTheForest.Vehicles
     }
 
     /// <summary>
-    /// Calibrated boarded camera system. Defaults to 3rd-person Chase on boarding so solid-mesh
-    /// Tripo cabs never trap the camera inside geometry. [V] or [C] cycles Chase -> Cab-Roof/Hood
-    /// Overlook (Cockpit) (-> Belly winch view for Skycrane). Places Main Camera cleanly in world space
-    /// without reparenting the player rig, clamps above terrain, and filters out foliage/log/player hits.
+    /// Calibrated boarded camera system. Boards into 3rd-person Chase facing the vehicle nose.
+    /// Cockpit/ego is disabled for now (Madajo): no default cabin view; [V]/[C] only toggles
+    /// Chase ↔ Belly on aircraft. Places Main Camera in world space without reparenting the player
+    /// rig, clamps above terrain, and filters out foliage/log/player hits.
     /// </summary>
     [DisallowMultipleComponent]
     [DefaultExecutionOrder(300)]
@@ -112,8 +112,8 @@ namespace DeforestTheForest.Vehicles
                 _idleTimer = 0f;
                 _hasSmoothed = false;
                 _smoothedLookAhead = Vector3.zero;
-                // Start in cabin ego view so the player is inside the Führerhaus facing the nose.
-                SetMode(VehicleCameraMode.Cockpit);
+                // Third-person only: board into chase looking at the nose (no cockpit/ego).
+                SetMode(VehicleCameraMode.Chase);
             }
             else
             {
@@ -158,18 +158,14 @@ namespace DeforestTheForest.Vehicles
 
         public void CycleMode()
         {
-            switch (_mode)
+            // Cockpit/ego disabled — keep chase, or chase↔belly on aircraft winch view only.
+            if (!SupportsBelly)
             {
-                case VehicleCameraMode.Chase:
-                    SetMode(VehicleCameraMode.Cockpit);
-                    break;
-                case VehicleCameraMode.Cockpit:
-                    SetMode(SupportsBelly ? VehicleCameraMode.Belly : VehicleCameraMode.Chase);
-                    break;
-                default:
-                    SetMode(VehicleCameraMode.Chase);
-                    break;
+                SetMode(VehicleCameraMode.Chase);
+                return;
             }
+
+            SetMode(_mode == VehicleCameraMode.Belly ? VehicleCameraMode.Chase : VehicleCameraMode.Belly);
         }
 
         private void LateUpdate()

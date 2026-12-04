@@ -295,17 +295,19 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::DeforestTheForest.Vehicles.VehicleCameraRig
   definition: {fileID: 11400000, guid: b7195ab71dfb4d6390034cec8d2c2ffd, type: 2}
   toggleKey: 118
-  chaseDistance: 0
-  chaseHeight: 0
-  chasePitchDegrees: 14
-  lookSensitivity: 0.12
-  followSharpness: 8
-  recenterDelay: 2.5
+  secondaryToggleKey: 99
+  chaseDistance: 11.6
+  chaseHeight: 2.7
+  chasePitchDegrees: 16
+  lookSensitivity: 0.14
+  followSharpness: 9
+  recenterDelay: 2.4
   collisionRadius: 0.35
   collisionMask:
     serializedVersion: 2
     m_Bits: 4294967295
-  bellyDistance: 6
+  bellyDistance: 6.5
+  terrainClearance: 0.55
 --- !u!114 &8273674705868190733
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -503,7 +505,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 088e8cd3476b5abd92123108e580707a, type: 3}
       propertyPath: m_LocalRotation.w
-      value: 1
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 088e8cd3476b5abd92123108e580707a, type: 3}
       propertyPath: m_LocalRotation.x
@@ -511,7 +513,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 088e8cd3476b5abd92123108e580707a, type: 3}
       propertyPath: m_LocalRotation.y
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 088e8cd3476b5abd92123108e580707a, type: 3}
       propertyPath: m_LocalRotation.z
@@ -523,7 +525,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 088e8cd3476b5abd92123108e580707a, type: 3}
       propertyPath: m_LocalEulerAnglesHint.y
-      value: 0
+      value: 180
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 088e8cd3476b5abd92123108e580707a, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
