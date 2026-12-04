@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Blocks commits that add or remove Unity assets without their .meta files.
+# Installed with tools/install-git-hooks.ps1 or tools/install-git-hooks.sh (core.hooksPath).
+root=$(git rev-parse --show-toplevel) || exit 1
+exec bash "$root/tools/check-asset-metas.sh" --staged

@@ -4,9 +4,10 @@ A 3D first-person incremental/tycoon jungle logging game built in Unity (continu
 
 ## Quick Start
 
-1. Open the repository folder as a project in **Unity 6.6 (`6000.6.11f1`)** via Unity Hub (`Add -> Add project from disk`). Import TMP Essential Resources (input needs no setup). Third-party art is listed in `Docs/ThirdPartyAssets.md`.
-2. Run **`Tools -> Deforest -> Build Vertical Slice`** to generate the layers, data assets, prefabs and a fully wired `VerticalSlice` scene.
-3. Press Play.
+1. **Everyone (including Carlo):** install the git hook once per clone: `powershell -ExecutionPolicy Bypass -File tools/install-git-hooks.ps1` (or `bash tools/install-git-hooks.sh`). It blocks commits whose assets lack their `.meta` files; see [Asset system](Assets/_Project/ASSETS.md).
+2. Open the repository folder as a project in **Unity 6.6 (`6000.6.11f1`)** via Unity Hub (`Add -> Add project from disk`). Import TMP Essential Resources (input needs no setup). Third-party art is listed in `Docs/ThirdPartyAssets.md`.
+3. Run **`Tools -> Deforest -> Build Vertical Slice`** to generate the layers, data assets, prefabs and a fully wired `VerticalSlice` scene.
+4. Press Play.
 
 ## Core Gameplay Loop
 
@@ -33,5 +34,6 @@ A 3D first-person incremental/tycoon jungle logging game built in Unity (continu
 ## Documentation
 
 - [System Architecture](Docs/Architecture.md) — Folder layout, namespace dependency graph, ScriptableObjects, events/interfaces, and UI design.
+- [Agent rules](AGENTS.md) — Hard rule: every asset is committed with its `.meta`.
 - [Asset system](Assets/_Project/ASSETS.md) — Where assets go, naming rules, Tripo ids, pre-commit checklist; the generated index is `Assets/_Project/ASSET_CATALOG.md` (`Tools -> Deforest -> Rebuild Asset Catalog`).
 - [Unity Editor Setup Guide](Docs/UnitySetupGuide.md) — Builder menu item first, then the manual reference for Layers, ScriptableObjects, Prefabs, Inspector wiring, and controls.
