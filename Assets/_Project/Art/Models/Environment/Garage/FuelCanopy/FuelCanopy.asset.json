@@ -1,0 +1,75 @@
+{
+  "assetName": "FuelCanopy",
+  "source": "tripo",
+  "tripo": {
+    "taskId": "01a242ab-6c46-73d7-a23a-cf8c29e8497c",
+    "modelId": "01a242ac-838f-7977-bb86-550c83a5414b",
+    "prompt": "Low-poly stylized 2-lane truck diesel fuel station canopy, warm orange timber plank roof fascia and column wraps, dark charcoal slate steel frame and overhead fuel pipes, yellow and black hazard stripe column bumper guards and island curbs",
+    "model_version": "clean-palette-core",
+    "texture_quality": "detailed",
+    "delight": true,
+    "pbr": true,
+    "quad": false,
+    "importTaskId": "01a242ab-366d-7508-9ebd-e7a375624444"
+  },
+  "author": "cursor-agent (garage-models-tripo)",
+  "created": "2026-12-04",
+  "license": "Project Generated",
+  "notes": "Post-processed by tools/blender/prep_garage_assets.py: flat low-poly, 692 tris (LOD1 574 tris), +Z front Unity-oriented matching GarageLayout.cs.",
+  "prep": {
+    "source_triangles": 692,
+    "final_triangles": 692,
+    "lod1_triangles": 574,
+    "size_m_xyz_blender": [
+      12.81,
+      14.28,
+      5.853
+    ],
+    "size_m_xyz_unity": [
+      12.81,
+      5.853,
+      14.28
+    ],
+    "child_nodes": [
+      "CanopyLight_1",
+      "PumpSlot_1",
+      "PumpSlot_2",
+      "PumpSlot_3",
+      "PumpSlot_4"
+    ],
+    "texture_px": 2048,
+    "details": {
+      "canopy_size": [
+        11.4,
+        14.0,
+        5.6
+      ],
+      "pump_slots": {
+        "PumpSlot_1": [
+          -0.36,
+          -1.65,
+          0.22
+        ],
+        "PumpSlot_2": [
+          -0.36,
+          1.65,
+          0.22
+        ],
+        "PumpSlot_3": [
+          0.36,
+          -1.65,
+          0.22
+        ],
+        "PumpSlot_4": [
+          0.36,
+          1.65,
+          0.22
+        ]
+      },
+      "lane_x": [
+        -2.9,
+        2.9
+      ]
+    }
+  }
+}

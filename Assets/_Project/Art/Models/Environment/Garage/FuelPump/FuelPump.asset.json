@@ -1,0 +1,47 @@
+{
+  "assetName": "FuelPump",
+  "source": "tripo",
+  "tripo": {
+    "taskId": "01a2427d-64b4-745b-a740-a24cbb77e1bd",
+    "modelId": "01a2427e-e531-7388-9de8-e2673a0300d1",
+    "prompt": "Low-poly stylized industrial diesel truck fuel dispenser pump, orange steel body, glowing cyan digital display screen, black hose and nozzle on side, hazard stripe base",
+    "model_version": "Nexus-v2.0-20260801",
+    "texture_quality": "detailed",
+    "delight": true,
+    "pbr": true,
+    "quad": false
+  },
+  "author": "cursor-agent (garage-models-tripo)",
+  "created": "2026-12-04",
+  "license": "Project Generated",
+  "notes": "Post-processed by tools/blender/prep_garage_assets.py: flat low-poly, 4244 tris (LOD1 1503 tris), +Z front Unity-oriented matching GarageLayout.cs.",
+  "prep": {
+    "source_triangles": 25339,
+    "final_triangles": 4244,
+    "lod1_triangles": 1503,
+    "size_m_xyz_blender": [
+      1.2,
+      0.62,
+      2.1
+    ],
+    "size_m_xyz_unity": [
+      1.2,
+      2.1,
+      0.62
+    ],
+    "child_nodes": [
+      "Display",
+      "HoseNozzle",
+      "Nozzle",
+      "HoseReel"
+    ],
+    "texture_px": 2048,
+    "details": {
+      "pump_size": [
+        1.2,
+        0.62,
+        2.1
+      ]
+    }
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "assetName": "Windsock",
+  "source": "tripo",
+  "tripo": {
+    "taskId": "01a2427f-39b1-7bb6-a515-fdda9500ed71",
+    "modelId": "01a24280-587f-7cb5-910b-f54dab849470",
+    "prompt": "Low-poly stylized airfield windsock on dark steel mast pole with swivel arm and horizontal orange-red and white striped fabric cone",
+    "model_version": "Nexus-v2.0-20260801",
+    "texture_quality": "detailed",
+    "delight": true,
+    "pbr": true,
+    "quad": false
+  },
+  "author": "cursor-agent (garage-models-tripo)",
+  "created": "2026-12-04",
+  "license": "Project Generated",
+  "notes": "Post-processed by tools/blender/prep_garage_assets.py: flat low-poly, 2399 tris (LOD1 883 tris), +Z front Unity-oriented matching GarageLayout.cs.",
+  "prep": {
+    "source_triangles": 31106,
+    "final_triangles": 2399,
+    "lod1_triangles": 883,
+    "size_m_xyz_blender": [
+      0.582,
+      2.783,
+      3.8
+    ],
+    "size_m_xyz_unity": [
+      0.582,
+      3.8,
+      2.783
+    ],
+    "child_nodes": [
+      "Sock"
+    ],
+    "texture_px": 2048,
+    "details": {
+      "windsock_height": 3.8,
+      "sock_pivot": [
+        0.0,
+        0.22,
+        2.994
+      ]
+    }
+  }
+}
