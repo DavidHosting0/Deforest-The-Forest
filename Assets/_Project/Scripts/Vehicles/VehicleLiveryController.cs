@@ -18,7 +18,13 @@ namespace DeforestTheForest.Vehicles
 
         private static readonly int MainTexId = Shader.PropertyToID("_MainTex");
         private static readonly int BaseMapId = Shader.PropertyToID("_BaseMap");
-        private static readonly string[] PaintablePrefixes = { "Body", "Cab", "Hood", "ContainerBox", "TankBody" };
+        private static readonly string[] PaintablePrefixes =
+        {
+            "Body", "Cab", "Hood", "ContainerBox", "TankBody",
+            "TipperBedPivot", "TailgatePivot", "FillHatchPivot",
+            "ContainerSlot_", "CraneBase", "CraneBoom", "CraneStick",
+            "IntakeHopper", "DischargeChute", "OutputChute"
+        };
         private static readonly string[] ExcludedNames = { "Hardware" };
         private static MaterialPropertyBlock _block;
 

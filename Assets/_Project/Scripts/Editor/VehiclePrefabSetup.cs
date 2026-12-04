@@ -1,15 +1,21 @@
 #if UNITY_EDITOR
 using System;
+using System.Collections.Generic;
 using System.IO;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.Rendering;
+using DeforestTheForest.Machines;
+using DeforestTheForest.Vehicles;
+using DeforestTheForest.Vehicles.Modules;
 
 namespace DeforestTheForest.EditorTools
 {
     /// <summary>
     /// Configures imported Tripo vehicle FBXs + 5-livery 2048px basecolor textures,
-    /// generates Mat_&lt;VehicleId&gt;.mat materials, and assembles rigged Vehicle_&lt;VehicleId&gt;.prefab
-    /// assets with promoted markers (Seat, CargoAnchor, FuelCapAnchor, ExitPoint_L/R) at localScale=(1,1,1).
+    /// generates Mat_&lt;VehicleId&gt;.mat materials, builds all 14 Vehicle_&lt;VehicleId&gt;.prefab
+    /// assets with promoted markers, runtime gameplay components and function modules,
+    /// and binds all prefabs + liveries back onto VehicleDef_&lt;VehicleId&gt;.asset.
     /// Batch: -executeMethod DeforestTheForest.EditorTools.VehiclePrefabSetup.RunBatch
     /// </summary>
     public static class VehiclePrefabSetup
@@ -50,11 +56,13 @@ namespace DeforestTheForest.EditorTools
         {
             AssetDatabase.Refresh();
             EnsureFolderHierarchy();
+            VehicleAssetBuilder.BuildAll();
+            VehicleFuelConfigSO fuelConfig = VehicleAssetBuilder.LoadFuelConfig();
 
             int built = 0;
             foreach (string vehicleId in VehicleIds)
             {
-                if (SetupVehicle(vehicleId))
+                if (SetupVehicle(vehicleId, fuelConfig))
                 {
                     built++;
                 }
@@ -62,6 +70,8 @@ namespace DeforestTheForest.EditorTools
 
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
+            VehicleAssetBuilder.BindAllPrefabsAndLiveries();
+            VehicleAssetBuilder.VerifyAll();
             Debug.Log($"[Deforest] VehiclePrefabSetup completed: {built}/{VehicleIds.Length} vehicles configured.");
         }
 
@@ -94,7 +104,7 @@ namespace DeforestTheForest.EditorTools
             }
         }
 
-        private static bool SetupVehicle(string vehicleId)
+        private static bool SetupVehicle(string vehicleId, VehicleFuelConfigSO fuelConfig)
         {
             string modelFolder = $"{ModelsRoot}/{vehicleId}";
             string fbxPath = $"{modelFolder}/{vehicleId}.fbx";
@@ -117,8 +127,9 @@ namespace DeforestTheForest.EditorTools
             string defaultTexPath = $"{modelFolder}/Textures/{vehicleId}_Default_basecolor.png";
             Material mainMat = BuildMaterial(vehicleId, defaultTexPath);
             Material rotorBlurMat = vehicleId == "Skycrane" ? BuildRotorBlurMaterial() : null;
+            VehicleDefinitionSO definition = AssetDatabase.LoadAssetAtPath<VehicleDefinitionSO>(VehicleAssetBuilder.GetAssetPath(vehicleId));
 
-            BuildPrefab(vehicleId, fbxPath, rigJsonPath, mainMat, rotorBlurMat);
+            BuildPrefab(vehicleId, fbxPath, rigJsonPath, mainMat, rotorBlurMat, definition, fuelConfig);
             return true;
         }
 
@@ -233,12 +244,20 @@ namespace DeforestTheForest.EditorTools
                 mat.shader = shader;
             }
 
-            Color col = new Color(0.75f, 0.78f, 0.82f, 0.16f);
+            Color col = new Color(0.18f, 0.20f, 0.22f, 0.35f);
             if (mat.HasProperty("_Surface")) mat.SetFloat("_Surface", 1f);
+            if (mat.HasProperty("_Blend")) mat.SetFloat("_Blend", 0f);
+            if (mat.HasProperty("_SrcBlend")) mat.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+            if (mat.HasProperty("_DstBlend")) mat.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+            if (mat.HasProperty("_ZWrite")) mat.SetFloat("_ZWrite", 0f);
+            if (mat.HasProperty("_AlphaClip")) mat.SetFloat("_AlphaClip", 0f);
             if (mat.HasProperty("_Mode")) mat.SetFloat("_Mode", 3f);
             if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", col);
             if (mat.HasProperty("_Color")) mat.SetColor("_Color", col);
-            mat.renderQueue = 3000;
+            mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            mat.DisableKeyword("_ALPHATEST_ON");
+            mat.SetOverrideTag("RenderType", "Transparent");
+            mat.renderQueue = (int)RenderQueue.Transparent;
 
             if (isNew)
             {
@@ -257,7 +276,9 @@ namespace DeforestTheForest.EditorTools
             string fbxPath,
             string rigJsonPath,
             Material mainMat,
-            Material rotorBlurMat)
+            Material rotorBlurMat,
+            VehicleDefinitionSO definition,
+            VehicleFuelConfigSO fuelConfig)
         {
             GameObject fbx = AssetDatabase.LoadAssetAtPath<GameObject>(fbxPath);
             if (fbx == null)
@@ -273,6 +294,7 @@ namespace DeforestTheForest.EditorTools
             modelGo.transform.localScale = Vector3.one;
 
             MeshRenderer[] renderers = modelGo.GetComponentsInChildren<MeshRenderer>(true);
+            List<Renderer> lodRenderers = new List<Renderer>(renderers.Length);
             foreach (MeshRenderer mr in renderers)
             {
                 if (vehicleId == "Skycrane" && mr.gameObject.name == "MainRotorBlurDisc")
@@ -281,20 +303,25 @@ namespace DeforestTheForest.EditorTools
                     {
                         mr.sharedMaterial = rotorBlurMat;
                     }
-                    mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+
+                    mr.shadowCastingMode = ShadowCastingMode.Off;
                     mr.enabled = false;
+                    continue;
                 }
-                else if (mainMat != null)
+
+                if (mainMat != null)
                 {
                     int slotCount = Mathf.Max(1, mr.sharedMaterials.Length);
                     Material[] mats = new Material[slotCount];
                     for (int i = 0; i < slotCount; i++) mats[i] = mainMat;
                     mr.sharedMaterials = mats;
                 }
+
+                lodRenderers.Add(mr);
             }
 
             // Parse rig JSON for promoted markers & colliders
-            Vector3 seatPos = new Vector3(0f, 1.75f, 0.5f);
+            List<Vector3> seats = new List<Vector3>(3);
             Vector3 cargoPos = new Vector3(0f, 1.2f, -1.0f);
             Vector3 fuelPos = new Vector3(1.0f, 1.0f, 0.5f);
             Vector3 exitL = new Vector3(-2.0f, 0.1f, 0.5f);
@@ -311,12 +338,22 @@ namespace DeforestTheForest.EditorTools
                 exitR = ReadVec3Field(json, "exitPointR", exitR);
                 colCenter = ReadVec3Field(json, "colliderCenter", colCenter);
                 colSize = ReadVec3Field(json, "colliderSize", colSize);
-                seatPos = ReadFirstSeat(json, seatPos);
+                ReadAllSeats(json, seats);
             }
 
-            CreateMarker(root.transform, "Seat", seatPos);
-            CreateMarker(root.transform, "CargoAnchor", cargoPos);
-            CreateMarker(root.transform, "FuelCapAnchor", fuelPos);
+            if (seats.Count == 0)
+            {
+                seats.Add(new Vector3(0f, 1.75f, 0.5f));
+            }
+
+            Transform primarySeat = CreateMarker(root.transform, "Seat", seats[0]);
+            for (int i = 1; i < seats.Count && i < 3; i++)
+            {
+                CreateMarker(root.transform, "Seat_" + i, seats[i]);
+            }
+
+            Transform cargoAnchor = CreateMarker(root.transform, "CargoAnchor", cargoPos);
+            Transform fuelCapAnchor = CreateMarker(root.transform, "FuelCapAnchor", fuelPos);
             CreateMarker(root.transform, "ExitPoint_L", exitL);
             CreateMarker(root.transform, "ExitPoint_R", exitR);
 
@@ -336,22 +373,144 @@ namespace DeforestTheForest.EditorTools
             LODGroup lodGroup = root.AddComponent<LODGroup>();
             lodGroup.SetLODs(new[]
             {
-                new LOD(0.015f, renderers)
+                new LOD(0.015f, lodRenderers.ToArray())
             });
             lodGroup.RecalculateBounds();
+
+            AttachRuntimeComponents(root, vehicleId, definition, fuelConfig, primarySeat, cargoAnchor, fuelCapAnchor, exitL);
+
+            int interactableLayer = LayerMask.NameToLayer("Interactable");
+            if (interactableLayer >= 0)
+            {
+                SetLayerRecursively(root, interactableLayer);
+            }
 
             string prefabPath = $"{PrefabsRoot}/Vehicle_{vehicleId}.prefab";
             PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
             UnityEngine.Object.DestroyImmediate(root);
         }
 
-        private static void CreateMarker(Transform parent, string name, Vector3 localPos)
+        private static void AttachRuntimeComponents(
+            GameObject root,
+            string vehicleId,
+            VehicleDefinitionSO definition,
+            VehicleFuelConfigSO fuelConfig,
+            Transform seat,
+            Transform cargoAnchor,
+            Transform fuelCapAnchor,
+            Vector3 exitL)
+        {
+            VehicleAgent agent = root.AddComponent<VehicleAgent>();
+            using (SerializedObject so = new SerializedObject(agent))
+            {
+                so.FindProperty("definitionSO").objectReferenceValue = definition;
+                so.FindProperty("seatPoint").objectReferenceValue = seat;
+                so.FindProperty("cargoAnchor").objectReferenceValue = cargoAnchor;
+                so.FindProperty("exitOffset").vector3Value = exitL;
+                so.ApplyModifiedPropertiesWithoutUndo();
+            }
+
+            VehicleUpgradeComponent upgrades = root.AddComponent<VehicleUpgradeComponent>();
+            using (SerializedObject so = new SerializedObject(upgrades))
+            {
+                so.FindProperty("definition").objectReferenceValue = definition;
+                so.ApplyModifiedPropertiesWithoutUndo();
+            }
+
+            VehicleFuelComponent fuel = root.AddComponent<VehicleFuelComponent>();
+            using (SerializedObject so = new SerializedObject(fuel))
+            {
+                so.FindProperty("definition").objectReferenceValue = definition;
+                so.FindProperty("config").objectReferenceValue = fuelConfig;
+                so.FindProperty("fuelCapAnchor").objectReferenceValue = fuelCapAnchor;
+                so.ApplyModifiedPropertiesWithoutUndo();
+            }
+
+            VehicleLiveryController livery = root.AddComponent<VehicleLiveryController>();
+            using (SerializedObject so = new SerializedObject(livery))
+            {
+                so.FindProperty("definition").objectReferenceValue = definition;
+                so.ApplyModifiedPropertiesWithoutUndo();
+            }
+
+            VehicleAnimatorController animator = root.AddComponent<VehicleAnimatorController>();
+            using (SerializedObject so = new SerializedObject(animator))
+            {
+                so.FindProperty("definition").objectReferenceValue = definition;
+                so.ApplyModifiedPropertiesWithoutUndo();
+            }
+
+            VehicleCameraRig cameraRig = root.AddComponent<VehicleCameraRig>();
+            using (SerializedObject so = new SerializedObject(cameraRig))
+            {
+                so.FindProperty("definition").objectReferenceValue = definition;
+                so.ApplyModifiedPropertiesWithoutUndo();
+            }
+
+            AttachFunctionModule(root, vehicleId);
+        }
+
+        private static void AttachFunctionModule(GameObject root, string vehicleId)
+        {
+            switch (vehicleId)
+            {
+                case "LogTruck":
+                case "LongLogTruck":
+                case "HeavyLogTruck":
+                    root.AddComponent<LogHaulerModule>();
+                    break;
+                case "Tractor":
+                case "Pickup":
+                    root.AddComponent<MixedCargoModule>();
+                    break;
+                case "Skidder":
+                    root.AddComponent<SkidderWinchModule>();
+                    break;
+                case "Forwarder":
+                    root.AddComponent<ForwarderCraneModule>();
+                    break;
+                case "Harvester":
+                    root.AddComponent<HarvesterFellModule>();
+                    break;
+                case "ChipperTruck":
+                    root.AddComponent<MobileChipperModule>();
+                    break;
+                case "MobileSawmill":
+                    root.AddComponent<MobileSawmillModule>();
+                    break;
+                case "BiomassTruck":
+                    root.AddComponent<BiomassBulkModule>();
+                    break;
+                case "Skycrane":
+                    root.AddComponent<SkycraneFlightModule>();
+                    break;
+                case "TankerTruck":
+                    root.AddComponent<TankerRefuelModule>();
+                    break;
+                case "ContainerTruck":
+                    root.AddComponent<ContainerLogisticsModule>();
+                    break;
+            }
+        }
+
+        private static void SetLayerRecursively(GameObject go, int layer)
+        {
+            go.layer = layer;
+            Transform t = go.transform;
+            for (int i = 0; i < t.childCount; i++)
+            {
+                SetLayerRecursively(t.GetChild(i).gameObject, layer);
+            }
+        }
+
+        private static Transform CreateMarker(Transform parent, string name, Vector3 localPos)
         {
             var go = new GameObject(name);
             go.transform.SetParent(parent, false);
             go.transform.localPosition = localPos;
             go.transform.localRotation = Quaternion.identity;
             go.transform.localScale = Vector3.one;
+            return go.transform;
         }
 
         private static Vector3 ReadVec3Field(string json, string fieldName, Vector3 fallback)
@@ -373,23 +532,44 @@ namespace DeforestTheForest.EditorTools
             return fallback;
         }
 
-        private static Vector3 ReadFirstSeat(string json, Vector3 fallback)
+        private static void ReadAllSeats(string json, List<Vector3> results)
         {
+            results.Clear();
             int idx = json.IndexOf("\"seats\"", StringComparison.Ordinal);
-            if (idx < 0) return fallback;
+            if (idx < 0) return;
             int outerOpen = json.IndexOf('[', idx);
-            int innerOpen = outerOpen >= 0 ? json.IndexOf('[', outerOpen + 1) : -1;
-            int innerClose = innerOpen >= 0 ? json.IndexOf(']', innerOpen + 1) : -1;
-            if (innerOpen < 0 || innerClose < 0) return fallback;
-            string[] parts = json.Substring(innerOpen + 1, innerClose - innerOpen - 1).Split(',');
-            if (parts.Length < 3) return fallback;
-            if (float.TryParse(parts[0].Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float x) &&
-                float.TryParse(parts[1].Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float y) &&
-                float.TryParse(parts[2].Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float z))
+            if (outerOpen < 0) return;
+
+            int depth = 0;
+            int innerStart = -1;
+            for (int i = outerOpen; i < json.Length; i++)
             {
-                return new Vector3(x, y, z);
+                char c = json[i];
+                if (c == '[')
+                {
+                    depth++;
+                    if (depth == 2) innerStart = i + 1;
+                }
+                else if (c == ']')
+                {
+                    if (depth == 2 && innerStart >= 0)
+                    {
+                        string[] parts = json.Substring(innerStart, i - innerStart).Split(',');
+                        if (parts.Length >= 3 &&
+                            float.TryParse(parts[0].Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float x) &&
+                            float.TryParse(parts[1].Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float y) &&
+                            float.TryParse(parts[2].Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float z))
+                        {
+                            results.Add(new Vector3(x, y, z));
+                        }
+
+                        innerStart = -1;
+                    }
+
+                    depth--;
+                    if (depth <= 0) break;
+                }
             }
-            return fallback;
         }
     }
 }

@@ -21,7 +21,10 @@ namespace DeForest.Factory
         PeatBiomass = 11,
         BranchesBark = 12,
         CharcoalWood = 13,
-        MushroomsMoss = 14
+        MushroomsMoss = 14,
+        WoodPellets = 15,
+        Chipboard = 16,
+        DieselFuel = 17
     }
 
     /// <summary>Stable string ids shared with GameManager resource inventory.</summary>
@@ -41,6 +44,9 @@ namespace DeForest.Factory
         public const string BranchesBark = "branches_bark";
         public const string CharcoalWood = "charcoal_wood";
         public const string MushroomsMoss = "mushrooms_moss";
+        public const string WoodPellets = "wood_pellets";
+        public const string Chipboard = "chipboard";
+        public const string DieselFuel = "diesel_fuel";
 
         public static string ToResourceId(FactoryItemType type)
         {
@@ -60,6 +66,9 @@ namespace DeForest.Factory
                 case FactoryItemType.BranchesBark: return BranchesBark;
                 case FactoryItemType.CharcoalWood: return CharcoalWood;
                 case FactoryItemType.MushroomsMoss: return MushroomsMoss;
+                case FactoryItemType.WoodPellets: return WoodPellets;
+                case FactoryItemType.Chipboard: return Chipboard;
+                case FactoryItemType.DieselFuel: return DieselFuel;
                 default: return string.Empty;
             }
         }
@@ -87,6 +96,9 @@ namespace DeForest.Factory
                 case BranchesBark: return FactoryItemType.BranchesBark;
                 case CharcoalWood: return FactoryItemType.CharcoalWood;
                 case MushroomsMoss: return FactoryItemType.MushroomsMoss;
+                case WoodPellets: return FactoryItemType.WoodPellets;
+                case Chipboard: return FactoryItemType.Chipboard;
+                case DieselFuel: return FactoryItemType.DieselFuel;
                 default: return FactoryItemType.None;
             }
         }
@@ -109,6 +121,9 @@ namespace DeForest.Factory
                 case FactoryItemType.BranchesBark: return "Branches & Bark";
                 case FactoryItemType.CharcoalWood: return "Charcoal Wood";
                 case FactoryItemType.MushroomsMoss: return "Mushrooms & Moss";
+                case FactoryItemType.WoodPellets: return "Wood Pellets";
+                case FactoryItemType.Chipboard: return "Chipboard";
+                case FactoryItemType.DieselFuel: return "Diesel Fuel";
                 default: return "None";
             }
         }

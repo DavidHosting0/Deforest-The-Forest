@@ -141,11 +141,36 @@ namespace DeforestTheForest.Vehicles.Modules
             _yawDegrees = transform.eulerAngles.y;
         }
 
+        private bool _useTestFlightInput;
+        private Vector2 _testMoveInput;
+        private bool _testClimbHeld;
+        private bool _testDescendHeld;
+        private bool _testHoverBrake;
+
+        public void SetTestFlightInput(Vector2 move, bool climb, bool descend, bool hoverBrake = false)
+        {
+            _useTestFlightInput = true;
+            _testMoveInput = move;
+            _testClimbHeld = climb;
+            _testDescendHeld = descend;
+            _testHoverBrake = hoverBrake;
+        }
+
+        public void ClearTestFlightInput()
+        {
+            _useTestFlightInput = false;
+            _testMoveInput = Vector2.zero;
+            _testClimbHeld = false;
+            _testDescendHeld = false;
+            _testHoverBrake = false;
+        }
+
         public override void OnExited()
         {
             base.OnExited();
             // Keep slung cargo safe; if left hovering, smoothly descend on autopilot.
             _winchLowered = false;
+            ClearTestFlightInput();
         }
 
         protected override void OnDisable()
@@ -214,10 +239,12 @@ namespace DeforestTheForest.Vehicles.Modules
             _rotorSpool = Mathf.MoveTowards(_rotorSpool, targetSpool, spoolRate * dt);
 
             // 2. Gather flight controls
-            Vector2 move = IsBoarded ? GameInput.MoveAxis : Vector2.zero;
-            bool climbHeld = IsBoarded && GameInput.GetKey(KeyCode.Space);
-            bool descendHeld = IsBoarded && GameInput.GetKey(KeyCode.LeftControl);
-            bool hoverBrake = IsBoarded && GameInput.GetKey(KeyCode.LeftShift);
+            Vector2 move = IsBoarded
+                ? (_useTestFlightInput ? _testMoveInput : GameInput.MoveAxis)
+                : Vector2.zero;
+            bool climbHeld = IsBoarded && (_useTestFlightInput ? _testClimbHeld : GameInput.GetKey(KeyCode.Space));
+            bool descendHeld = IsBoarded && (_useTestFlightInput ? _testDescendHeld : GameInput.GetKey(KeyCode.LeftControl));
+            bool hoverBrake = IsBoarded && (_useTestFlightInput ? _testHoverBrake : GameInput.GetKey(KeyCode.LeftShift));
 
             // 3. Collective vertical speed
             float requestedVy = 0f;

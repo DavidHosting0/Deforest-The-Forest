@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using DeforestTheForest.Machines;
+using DeforestTheForest.Vehicles.Modules;
 
 namespace DeforestTheForest.Vehicles
 {
@@ -31,7 +32,15 @@ namespace DeforestTheForest.Vehicles
         public const float TipperSeconds = 1.8f;
         public const int HoseSegments = 12;
 
-        private static readonly string[] SpinWheelNames = { "Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR", "Wheel_RL2", "Wheel_RR2", "Wheel_RL3", "Wheel_RR3" };
+        private static readonly string[] SpinWheelNames =
+        {
+            "Wheel_FL", "Wheel_FR",
+            "Wheel_RL", "Wheel_RR",
+            "Wheel_RL2", "Wheel_RR2",
+            "Wheel_RL3", "Wheel_RR3",
+            "Wheel_RL4", "Wheel_RR4",
+            "Wheel_RL5", "Wheel_RR5"
+        };
         private static readonly int ColorId = Shader.PropertyToID("_Color");
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         private static Material _lineMaterial;
@@ -81,16 +90,20 @@ namespace DeforestTheForest.Vehicles
         private Renderer _rotorBlur;
         private Transform _mainRotor;
         private Transform _tailRotor;
+        private Transform _dischargeChute;
+        private Transform _outputChute;
 
         // Rest poses
         private Quaternion _pivotFLBase, _pivotFRBase, _steeringBase, _visualBaseRot, _beaconBase;
         private Quaternion _tipperBase, _tailgateBase, _hatchBase, _needleBase, _clawLBase, _clawRBase;
+        private Quaternion _dischargeChuteBase, _outputChuteBase;
         private Vector3 _visualBasePos;
 
         // Crane
         private Transform _craneBase, _craneBoom, _craneStick, _craneEffector;
         private Quaternion _craneBaseRest, _craneBoomRest, _craneStickRest;
         private float _boomLength, _stickLength, _boomRestElevation, _stickRestElevation;
+        private float _craneForwardSign = 1f;
         private bool _craneValid;
         private bool _craneHasTarget;
         private Vector3 _craneTarget;
@@ -100,6 +113,7 @@ namespace DeforestTheForest.Vehicles
         private VehicleFuelComponent _fuel;
         private VehicleUpgradeComponent _upgrades;
         private VehicleAgent _agent;
+        private SkycraneFlightModule _skycraneModule;
         private IVehicleFunctionModule[] _modules = System.Array.Empty<IVehicleFunctionModule>();
         private bool _hasPrev;
         private Vector3 _prevPos;
@@ -114,7 +128,10 @@ namespace DeforestTheForest.Vehicles
         private float _rollDeg;
         private float _externalSpeed;
         private float _externalSteer;
+        private bool _useSteerOverride;
+        private float _steerOverride;
         private float _vibrationPhase;
+        private float _chutePhase;
         private float _rotorSpool;
         private float _blurAlpha;
         private float _tipperTarget01;
@@ -202,6 +219,7 @@ namespace DeforestTheForest.Vehicles
             _fuel = GetComponent<VehicleFuelComponent>();
             _upgrades = GetComponent<VehicleUpgradeComponent>();
             _agent = GetComponent<VehicleAgent>();
+            _skycraneModule = GetComponent<SkycraneFlightModule>();
             _modules = GetComponents<IVehicleFunctionModule>();
             if (definition == null && _upgrades != null)
             {
@@ -292,10 +310,14 @@ namespace DeforestTheForest.Vehicles
             _pumpNeedle = Get(nodes, "PumpGaugeNeedle");
             if (_pumpNeedle != null) _needleBase = _pumpNeedle.localRotation;
             _containerSlot1 = Get(nodes, "ContainerSlot_1");
-            _clawL = Get(nodes, "GrappleClaw_L");
+            _clawL = Get(nodes, "GrappleClaw_L") ?? Get(nodes, "ClampArm_L");
             if (_clawL != null) _clawLBase = _clawL.localRotation;
-            _clawR = Get(nodes, "GrappleClaw_R");
+            _clawR = Get(nodes, "GrappleClaw_R") ?? Get(nodes, "ClampArm_R");
             if (_clawR != null) _clawRBase = _clawR.localRotation;
+            _dischargeChute = Get(nodes, "DischargeChute");
+            if (_dischargeChute != null) _dischargeChuteBase = _dischargeChute.localRotation;
+            _outputChute = Get(nodes, "OutputChute");
+            if (_outputChute != null) _outputChuteBase = _outputChute.localRotation;
             _hoseNozzle = Get(nodes, "HoseNozzle");
             _bellyOrigin = Get(nodes, "BellyWinchOrigin");
             _winchHook = Get(nodes, "WinchHook");
@@ -377,10 +399,13 @@ namespace DeforestTheForest.Vehicles
                 return;
             }
 
+            Vector3 restHorizontal = _craneBase.InverseTransformDirection(_craneEffector.position - _craneBoom.position);
+            _craneForwardSign = restHorizontal.z < -0.05f ? -1f : 1f;
+
             Vector3 boomVec = _craneBase.InverseTransformDirection(_craneStick.position - _craneBoom.position);
             Vector3 stickVec = _craneBase.InverseTransformDirection(_craneEffector.position - _craneStick.position);
-            _boomRestElevation = Mathf.Atan2(boomVec.y, boomVec.z) * Mathf.Rad2Deg;
-            _stickRestElevation = Mathf.Atan2(stickVec.y, stickVec.z) * Mathf.Rad2Deg;
+            _boomRestElevation = Mathf.Atan2(boomVec.y, boomVec.z * _craneForwardSign) * Mathf.Rad2Deg;
+            _stickRestElevation = Mathf.Atan2(stickVec.y, stickVec.z * _craneForwardSign) * Mathf.Rad2Deg;
         }
 
         private static void Index(Transform root, Dictionary<string, Transform> nodes)
@@ -413,6 +438,19 @@ namespace DeforestTheForest.Vehicles
         }
 
         public void ClearExternalDriveState() => useExternalDriveState = false;
+
+        /// <summary>Overrides steering angle while still deriving speed from transform motion (useful when boarded).</summary>
+        public void SetSteerInput(float steer01)
+        {
+            _useSteerOverride = true;
+            _steerOverride = Mathf.Clamp(steer01, -1f, 1f);
+        }
+
+        public void ClearSteerInput()
+        {
+            _useSteerOverride = false;
+            _steerOverride = 0f;
+        }
 
         public void SetCraneTarget(Vector3 worldPoint)
         {
@@ -512,6 +550,7 @@ namespace DeforestTheForest.Vehicles
             AnimateBeacon(dt);
             AnimateCrane(dt);
             AnimateTipper(dt);
+            AnimateChutes(dt);
             AnimateNeedle();
             AnimateLines();
         }
@@ -581,6 +620,11 @@ namespace DeforestTheForest.Vehicles
                 steerTarget = 0f;
             }
 
+            if (_useSteerOverride)
+            {
+                steerTarget = _steerOverride;
+            }
+
             _steerNorm = Mathf.Lerp(_steerNorm, steerTarget, 1f - Mathf.Exp(-12f * dt));
         }
 
@@ -616,15 +660,18 @@ namespace DeforestTheForest.Vehicles
                 return;
             }
 
-            float targetPitch;
-            float targetRoll;
+            float targetPitch = 0f;
+            float targetRoll = 0f;
             bool aircraft = definition != null && definition.isAircraft;
             if (aircraft)
             {
-                float maxSpeed = Mathf.Max(1f, definition.MaxSpeedMps);
-                float fwd01 = Mathf.Clamp(_signedSpeed / maxSpeed, -1f, 1f);
-                targetPitch = 14f * fwd01;
-                targetRoll = -12f * Mathf.Clamp(_steerNorm, -1f, 1f) * Mathf.Abs(fwd01);
+                if (_skycraneModule == null)
+                {
+                    float maxSpeed = Mathf.Max(1f, definition.MaxSpeedMps);
+                    float fwd01 = Mathf.Clamp(_signedSpeed / maxSpeed, -1f, 1f);
+                    targetPitch = 14f * fwd01;
+                    targetRoll = -12f * Mathf.Clamp(_steerNorm, -1f, 1f) * Mathf.Abs(fwd01);
+                }
             }
             else
             {
@@ -802,7 +849,7 @@ namespace DeforestTheForest.Vehicles
                 Vector3 flat = Vector3.ProjectOnPlane(fromBase, Vector3.up);
                 if (flat.sqrMagnitude > 0.0001f)
                 {
-                    Vector3 restForward = _craneBaseRest * Vector3.forward;
+                    Vector3 restForward = _craneBaseRest * (Vector3.forward * _craneForwardSign);
                     restForward.y = 0f;
                     float yawDelta = Vector3.SignedAngle(restForward, flat, Vector3.up);
                     desiredBase = Quaternion.AngleAxis(yawDelta, Vector3.up) * _craneBaseRest;
@@ -810,9 +857,9 @@ namespace DeforestTheForest.Vehicles
 
                 Vector3 tBase = Quaternion.Inverse(desiredBase) * fromBase;
                 Vector3 pivot = _craneBoom.localPosition;
-                float dz = Mathf.Sqrt(tBase.x * tBase.x + tBase.z * tBase.z) * (tBase.z >= 0f ? 1f : -1f);
+                float dz = Mathf.Sqrt(tBase.x * tBase.x + tBase.z * tBase.z) * ((tBase.z * _craneForwardSign) >= 0f ? 1f : -1f);
                 float dy = tBase.y - pivot.y;
-                dz -= pivot.z;
+                dz -= pivot.z * _craneForwardSign;
                 float dist = Mathf.Sqrt(dz * dz + dy * dy);
                 float minReach = Mathf.Abs(_boomLength - _stickLength) + 0.05f;
                 float maxReach = _boomLength + _stickLength - 0.05f;
@@ -831,8 +878,8 @@ namespace DeforestTheForest.Vehicles
                     float theta2 = Mathf.Atan2(ty - elbowY, tz - elbowZ);
                     float theta1Deg = theta1 * Mathf.Rad2Deg;
                     float theta2Deg = theta2 * Mathf.Rad2Deg;
-                    float boomDelta = -(theta1Deg - _boomRestElevation);
-                    float stickDelta = -((theta2Deg - theta1Deg) - (_stickRestElevation - _boomRestElevation));
+                    float boomDelta = -(theta1Deg - _boomRestElevation) * _craneForwardSign;
+                    float stickDelta = -((theta2Deg - theta1Deg) - (_stickRestElevation - _boomRestElevation)) * _craneForwardSign;
                     desiredBoom = Quaternion.AngleAxis(boomDelta, Vector3.right) * _craneBoomRest;
                     desiredStick = Quaternion.AngleAxis(stickDelta, Vector3.right) * _craneStickRest;
                 }
@@ -855,7 +902,7 @@ namespace DeforestTheForest.Vehicles
                 _tipperCurrent01 = Mathf.MoveTowards(_tipperCurrent01, _tipperTarget01, dt / TipperSeconds);
                 if (_tipperPivot != null)
                 {
-                    _tipperPivot.localRotation = _tipperBase * Quaternion.AngleAxis(_tipperCurrent01 * TipperMaxDegrees, Vector3.right);
+                    _tipperPivot.localRotation = _tipperBase * Quaternion.AngleAxis(-_tipperCurrent01 * TipperMaxDegrees, Vector3.right);
                 }
 
                 if (_tailgatePivot != null)
@@ -868,7 +915,40 @@ namespace DeforestTheForest.Vehicles
             if (_fillHatchPivot != null)
             {
                 _hatchCurrent01 = Mathf.MoveTowards(_hatchCurrent01, _hatchTarget01, dt / 0.6f);
-                _fillHatchPivot.localRotation = _hatchBase * Quaternion.AngleAxis(_hatchCurrent01 * 70f, Vector3.forward);
+                _fillHatchPivot.localRotation = _fillHatchPivot != null
+                    ? _hatchBase * Quaternion.AngleAxis(-_hatchCurrent01 * 70f, Vector3.forward)
+                    : _hatchBase;
+            }
+        }
+
+        private void AnimateChutes(float dt)
+        {
+            if (_dischargeChute == null && _outputChute == null)
+            {
+                return;
+            }
+
+            if (_working)
+            {
+                _chutePhase += dt;
+                if (_chutePhase > 1000f) _chutePhase -= 1000f;
+            }
+
+            float k = 1f - Mathf.Exp(-6f * dt);
+            if (_dischargeChute != null)
+            {
+                Quaternion target = _working
+                    ? _dischargeChuteBase * Quaternion.Euler(-6f, Mathf.Sin(_chutePhase * 1.4f) * 24f, 0f)
+                    : _dischargeChuteBase;
+                _dischargeChute.localRotation = Quaternion.Slerp(_dischargeChute.localRotation, target, k);
+            }
+
+            if (_outputChute != null)
+            {
+                Quaternion target = _working
+                    ? _outputChuteBase * Quaternion.Euler(Mathf.Sin(_chutePhase * 9f) * 2.5f, Mathf.Sin(_chutePhase * 1.2f) * 8f, 0f)
+                    : _outputChuteBase;
+                _outputChute.localRotation = Quaternion.Slerp(_outputChute.localRotation, target, k);
             }
         }
 

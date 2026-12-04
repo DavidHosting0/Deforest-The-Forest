@@ -156,6 +156,11 @@ namespace DeforestTheForest.Player
 
             if (GameInput.GetKeyDown(secondaryInteractKey))
             {
+                if (vehicle != null && vehicle.IsBoarded && vehicle.HasFunctionModule)
+                {
+                    return;
+                }
+
                 if (vehicle != null && carryController != null)
                 {
                     if (isCarrying && vehicle.CanAcceptLogFrom(carryController))

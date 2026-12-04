@@ -16,6 +16,8 @@ using DeforestTheForest.Player;
 using DeforestTheForest.Tools;
 using DeforestTheForest.TreesAndLogs;
 using DeforestTheForest.UI;
+using DeforestTheForest.UI.Vehicle;
+using DeforestTheForest.Vehicles;
 using DeforestTheForest.World;
 using DeForest.Factory;
 
@@ -1440,6 +1442,7 @@ namespace DeforestTheForest.EditorTools
             });
             BuildIndustryShopUi(factoryManager, controller);
             BuildFactoryInventoryUi(factoryManager, controller);
+            BuildVehicleSystems(managers, economy, gameManager, forest, saveSystem, controller, garage);
 
             Apply(saveSystem, so =>
             {
@@ -2976,6 +2979,119 @@ namespace DeforestTheForest.EditorTools
             overlay.gameObject.SetActive(false);
             shopPanel.gameObject.SetActive(false);
             return hud;
+        }
+
+        private static void BuildVehicleSystems(
+            GameObject managers,
+            EconomyManager economy,
+            GameManager gameManager,
+            ForestZoneStreamer forest,
+            SaveSystem saveSystem,
+            FirstPersonController controller,
+            Garage garage)
+        {
+            VehicleDefinitionSO[] catalog = VehicleAssetBuilder.LoadAllDefinitions();
+            VehicleFuelConfigSO fuelConfig = VehicleAssetBuilder.LoadFuelConfig();
+            if (catalog == null || catalog.Length < VehicleAssetBuilder.VehicleIds.Length || fuelConfig == null)
+            {
+                VehicleAssetBuilder.BuildAll();
+                VehicleAssetBuilder.BindAllPrefabsAndLiveries();
+                catalog = VehicleAssetBuilder.LoadAllDefinitions();
+                fuelConfig = VehicleAssetBuilder.LoadFuelConfig();
+            }
+
+            VehicleFleetManager fleetManager = managers.GetComponent<VehicleFleetManager>() ?? managers.AddComponent<VehicleFleetManager>();
+            Apply(fleetManager, so =>
+            {
+                SetArray(so, "catalog", System.Array.ConvertAll(catalog, d => (Object)d));
+                Set(so, "fuelConfig", fuelConfig);
+                Set(so, "saveSystem", saveSystem);
+                Set(so, "economy", economy);
+                Set(so, "gameManager", gameManager);
+                Set(so, "forestZones", forest);
+            });
+
+            GameObject padsRoot = new GameObject("GarageVehiclePads");
+            GameObject spawnPad = new GameObject("VehicleSpawnPad");
+            spawnPad.transform.SetParent(padsRoot.transform, false);
+            spawnPad.transform.position = new Vector3(26f, JungleEnvironmentBuilder.GroundY(26f, -4f) + 0.05f, -4f);
+
+            GameObject servicePad = new GameObject("ServicePad");
+            servicePad.transform.SetParent(padsRoot.transform, false);
+            servicePad.transform.position = new Vector3(22f, JungleEnvironmentBuilder.GroundY(22f, -6f) + 0.05f, -6f);
+
+            GameObject fuelStationGo = new GameObject("FuelStationPad");
+            fuelStationGo.transform.position = new Vector3(24f, JungleEnvironmentBuilder.GroundY(24f, -10f), -10f);
+            BoxCollider fuelBox = fuelStationGo.AddComponent<BoxCollider>();
+            fuelBox.isTrigger = true;
+            fuelBox.center = new Vector3(0f, 1.25f, 0f);
+            fuelBox.size = new Vector3(5f, 2.5f, 6f);
+            FuelStationPad fuelPad = fuelStationGo.AddComponent<FuelStationPad>();
+            Apply(fuelPad, so =>
+            {
+                Set(so, "config", fuelConfig);
+                Set(so, "economy", economy);
+                Set(so, "gameManager", gameManager);
+            });
+
+            GameObject padSlab = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            padSlab.name = "FuelPadSlab";
+            padSlab.transform.SetParent(fuelStationGo.transform, false);
+            padSlab.transform.localPosition = new Vector3(0f, 0.03f, 0f);
+            padSlab.transform.localScale = new Vector3(5f, 0.06f, 6f);
+            Object.DestroyImmediate(padSlab.GetComponent<Collider>());
+            Renderer slabRenderer = padSlab.GetComponent<Renderer>();
+            if (slabRenderer != null)
+            {
+                string padMatPath = VehiclePrefabSetup.MaterialsRoot + "/Mat_FuelStationPad.mat";
+                Material padMat = AssetDatabase.LoadAssetAtPath<Material>(padMatPath);
+                if (padMat == null)
+                {
+                    if (!AssetDatabase.IsValidFolder(VehiclePrefabSetup.MaterialsRoot))
+                    {
+                        if (!AssetDatabase.IsValidFolder("Assets/_Project/Materials"))
+                        {
+                            AssetDatabase.CreateFolder("Assets/_Project", "Materials");
+                        }
+
+                        AssetDatabase.CreateFolder("Assets/_Project/Materials", "Vehicles");
+                    }
+
+                    Shader lit = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+                    padMat = new Material(lit) { name = "Mat_FuelStationPad" };
+                    if (padMat.HasProperty("_BaseColor")) padMat.SetColor("_BaseColor", new Color(0.20f, 0.22f, 0.24f, 1f));
+                    if (padMat.HasProperty("_Color")) padMat.SetColor("_Color", new Color(0.20f, 0.22f, 0.24f, 1f));
+                    AssetDatabase.CreateAsset(padMat, padMatPath);
+                }
+
+                slabRenderer.sharedMaterial = padMat;
+            }
+
+            GameObject canvasObject = GameObject.Find("HUDCanvas");
+            if (canvasObject != null)
+            {
+                RainforestIntro intro = canvasObject.GetComponent<RainforestIntro>() ?? Object.FindAnyObjectByType<RainforestIntro>();
+                GarageVehiclePanelUI garagePanel = canvasObject.GetComponent<GarageVehiclePanelUI>() ?? canvasObject.AddComponent<GarageVehiclePanelUI>();
+                Apply(garagePanel, so =>
+                {
+                    Set(so, "fleetManager", fleetManager);
+                    Set(so, "economyManager", economy);
+                    Set(so, "playerController", controller);
+                    Set(so, "vehicleSpawnPad", spawnPad.transform);
+                    Set(so, "servicePadPoint", servicePad.transform);
+                    Set(so, "rainforestIntro", intro);
+                });
+
+                if (garage != null)
+                {
+                    Apply(garage, so => Set(so, "shopUiBehaviour", garagePanel));
+                }
+
+                if (canvasObject.GetComponent<VehicleHudOverlay>() == null)
+                {
+                    canvasObject.AddComponent<VehicleHudOverlay>();
+                }
+            }
         }
 
         /// <summary>

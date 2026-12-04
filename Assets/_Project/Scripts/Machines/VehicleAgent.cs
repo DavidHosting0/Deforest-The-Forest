@@ -6,6 +6,9 @@ using DeforestTheForest.Core;
 using DeforestTheForest.EconomyAndUpgrades;
 using DeforestTheForest.Player;
 using DeforestTheForest.TreesAndLogs;
+using DeforestTheForest.Vehicles;
+using DeforestTheForest.Vehicles.Modules;
+using DeforestTheForest.World;
 
 namespace DeforestTheForest.Machines
 {
@@ -26,8 +29,10 @@ namespace DeforestTheForest.Machines
     public class VehicleAgent : MonoBehaviour, IInteractable
     {
         [Header("Definition")]
-        [Tooltip("ScriptableObject that drives work/unload durations and cargo capacity.")]
+        [Tooltip("Legacy ScriptableObject (e.g. hand_cart) that drives work/unload durations and cargo capacity.")]
         [SerializeField] private VehicleDefinition definition;
+        [Tooltip("Stream C VehicleDefinitionSO for the 14-vehicle fleet.")]
+        [SerializeField] private VehicleDefinitionSO definitionSO;
 
         [Header("Runtime")]
         [Tooltip("Starting state when the agent enables.")]
@@ -79,6 +84,18 @@ namespace DeforestTheForest.Machines
 
         private readonly List<LogPiece> _cargo = new List<LogPiece>(8);
         private readonly Collider[] _fellHits = new Collider[24];
+        private readonly List<Transform> _seats = new List<Transform>(4);
+        private VehicleUpgradeComponent _upgrades;
+        private VehicleFuelComponent _fuel;
+        private VehicleAnimatorController _animator;
+        private IVehicleFunctionModule[] _modules = Array.Empty<IVehicleFunctionModule>();
+        private SkycraneFlightModule _skycrane;
+        private SkidderWinchModule _skidder;
+        private LogHaulerModule _logHauler;
+        private TankerRefuelModule _tanker;
+        private int _activeSeatIndex;
+        private bool _useTestDriveInput;
+        private Vector2 _testDriveInput;
         private VehicleWorkState _state;
         private float _stateTimer;
         private int _cargoCount;
@@ -104,17 +121,24 @@ namespace DeforestTheForest.Machines
         public static VehicleAgent ActiveDriver => _activeDriver;
 
         public VehicleDefinition Definition => definition;
+        public VehicleDefinitionSO DefinitionSO => definitionSO;
         public VehicleWorkState State => _state;
-        public int CargoCount => _cargo.Count;
-        public int CargoCapacity => definition != null ? Mathf.Max(1, definition.CargoCapacity) : 2;
-        public bool IsPlayerDriven => definition != null && definition.IsPlayerDriven;
-        public bool IsDriveable => definition != null && definition.IsDriveable;
-        public bool IsTowMode => definition != null && definition.IsTowMode;
+        public int CargoCount => HasFunctionModule && _modules[0] != null ? _modules[0].CargoUnits : _cargo.Count;
+        public int CargoCapacity => _upgrades != null && _upgrades.Definition != null
+            ? Mathf.Max(1, _upgrades.CargoCapacity)
+            : (definitionSO != null ? Mathf.Max(1, definitionSO.cargoCapacityUnits) : (definition != null ? Mathf.Max(1, definition.CargoCapacity) : 2));
+        public bool IsPlayerDriven => definitionSO != null || (definition != null && definition.IsPlayerDriven);
+        public bool IsDriveable => definitionSO != null || (definition != null && definition.IsDriveable);
+        public bool IsTowMode => definitionSO == null && definition != null && definition.IsTowMode;
         public bool IsTowing => _towTarget != null;
         public bool IsBoarded => _boarded;
-        public bool HasCargoSpace => _cargo.Count < CargoCapacity;
-        public bool HasCargo => _cargo.Count > 0;
-        public bool IsTreeFell => definition != null && definition.Role == VehicleRole.TreeFell;
+        public bool HasFunctionModule => _modules != null && _modules.Length > 0;
+        public int SeatCount => _seats.Count;
+        public int ActiveSeatIndex => _activeSeatIndex;
+        public bool HasCargoSpace => _logHauler != null ? CargoCount < CargoCapacity : _cargo.Count < CargoCapacity;
+        public bool HasCargo => CargoCount > 0;
+        public bool IsTreeFell => (definitionSO != null && definitionSO.functionType == VehicleFunctionType.HarvesterFell)
+                                  || (definition != null && definition.Role == VehicleRole.TreeFell);
 
         public string InteractionPrompt
         {
@@ -124,16 +148,30 @@ namespace DeforestTheForest.Machines
                 {
                     if (_boarded)
                     {
-                        string cargo = HasCargo
+                        if (HasFunctionModule)
+                        {
+                            string modStatus = _modules[0] != null ? _modules[0].HudStatusText : string.Empty;
+                            string seatHint = _seats.Count > 1 ? $"  |  [1-{_seats.Count}] Seat" : string.Empty;
+                            string moveHint = _skycrane != null ? "WASD/Space/Ctrl Fly" : "WASD Drive";
+                            string statusPart = string.IsNullOrEmpty(modStatus) ? string.Empty : $"  |  {modStatus}";
+                            return $"[E] Exit  |  {moveHint}  |  [V] Cam{seatHint}{statusPart}";
+                        }
+
+                        string cargo = _cargo.Count > 0
                             ? $"  |  [F] Take log ({_cargo.Count}/{CargoCapacity})"
                             : string.Empty;
                         string fell = IsTreeFell ? "  |  Auto-fell ON" : string.Empty;
                         return $"[E] Exit  |  WASD Drive{cargo}{fell}";
                     }
 
-                    if (HasCargo)
+                    if (!HasFunctionModule && _cargo.Count > 0)
                     {
                         return $"[E] Enter {DisplayName}  |  [F] Take log ({_cargo.Count}/{CargoCapacity})";
+                    }
+
+                    if (_fuel != null && _fuel.IsEmpty)
+                    {
+                        return $"[E] Enter {DisplayName} (Empty Tank)";
                     }
 
                     return $"[E] Enter {DisplayName}";
@@ -141,7 +179,7 @@ namespace DeforestTheForest.Machines
 
                 if (IsTowing)
                 {
-                    if (HasCargo)
+                    if (_cargo.Count > 0)
                     {
                         return $"[E] Release cart  |  [F] Take log ({_cargo.Count}/{CargoCapacity})";
                     }
@@ -149,7 +187,7 @@ namespace DeforestTheForest.Machines
                     return "[E] Release cart";
                 }
 
-                if (HasCargo)
+                if (_cargo.Count > 0)
                 {
                     return $"[E] Pull cart  |  [F] Take log ({_cargo.Count}/{CargoCapacity})";
                 }
@@ -158,7 +196,9 @@ namespace DeforestTheForest.Machines
             }
         }
 
-        private string DisplayName => definition != null ? definition.DisplayName : "Vehicle";
+        private string DisplayName => definitionSO != null
+            ? definitionSO.GetDisplayName(true)
+            : (definition != null ? definition.DisplayName : "Vehicle");
 
         public event Action<VehicleWorkState, VehicleWorkState> OnStateChanged;
         public event Action<int> OnCargoChanged;
@@ -166,6 +206,7 @@ namespace DeforestTheForest.Machines
 
         private void Awake()
         {
+            ResolveVehicleComponents();
             EnsurePhysicsSetup();
             EnsureCargoAnchor();
             EnsureSeat();
@@ -173,6 +214,7 @@ namespace DeforestTheForest.Machines
 
         private void OnEnable()
         {
+            ResolveVehicleComponents();
             if (IsPlayerDriven)
             {
                 SetState(VehicleWorkState.PlayerDriven, force: true);
@@ -180,6 +222,33 @@ namespace DeforestTheForest.Machines
             else
             {
                 SetState(initialState, force: true);
+            }
+        }
+
+        public void ResolveVehicleComponents()
+        {
+            _upgrades = GetComponent<VehicleUpgradeComponent>();
+            _fuel = GetComponent<VehicleFuelComponent>();
+            _animator = GetComponent<VehicleAnimatorController>();
+            _modules = GetComponents<IVehicleFunctionModule>();
+            _skycrane = GetComponent<SkycraneFlightModule>();
+            _skidder = GetComponent<SkidderWinchModule>();
+            _logHauler = GetComponent<LogHaulerModule>();
+            _tanker = GetComponent<TankerRefuelModule>();
+
+            if (definitionSO == null && _upgrades != null)
+            {
+                definitionSO = _upgrades.Definition;
+            }
+
+            if (definitionSO == null && _fuel != null)
+            {
+                definitionSO = _fuel.Definition;
+            }
+
+            if (_skycrane != null)
+            {
+                _skycrane.ExternallyTicked = true;
             }
         }
 
@@ -198,15 +267,28 @@ namespace DeforestTheForest.Machines
 
         private void Update()
         {
-            if (definition == null)
+            if (definition == null && definitionSO == null)
             {
+                return;
+            }
+
+            if (_skycrane != null && _skycrane.HandlesOwnMovement)
+            {
+                _skycrane.ExternallyTicked = true;
+                if (_boarded)
+                {
+                    HandleBoardedVehicleInput();
+                }
+
+                _skycrane.TickFlight(Time.deltaTime);
                 return;
             }
 
             if (_boarded && IsDriveable)
             {
+                HandleBoardedVehicleInput();
                 DriveTick();
-                if (IsTreeFell)
+                if (IsTreeFell && !HasFunctionModule)
                 {
                     FellTick();
                 }
@@ -217,6 +299,7 @@ namespace DeforestTheForest.Machines
             // Parked / unoccupied driveables still settle onto terrain and roll downhill.
             if (IsDriveable)
             {
+                _animator?.ClearSteerInput();
                 ParkedPhysicsTick();
                 return;
             }
@@ -279,12 +362,12 @@ namespace DeforestTheForest.Machines
 
         private void OnTriggerStay(Collider other)
         {
-            if ((!IsPlayerDriven && !IsDriveable) || !HasCargo)
+            if ((!IsPlayerDriven && !IsDriveable) || _cargo.Count == 0)
             {
                 return;
             }
 
-            // Dump while towing or while driving through the sell pad.
+            // Dump legacy cart cargo while towing or while driving through the sell pad.
             if (!IsTowing && !_boarded)
             {
                 return;
@@ -301,6 +384,22 @@ namespace DeforestTheForest.Machines
         {
             definition = vehicleDefinition;
             _driveAxisReady = false;
+            ResolveVehicleComponents();
+            if (IsPlayerDriven && isActiveAndEnabled)
+            {
+                SetState(VehicleWorkState.PlayerDriven, force: true);
+            }
+
+            EnsurePhysicsSetup();
+            EnsureCargoAnchor();
+            EnsureSeat();
+        }
+
+        public void SetDefinitionSO(VehicleDefinitionSO vehicleDefinitionSO)
+        {
+            definitionSO = vehicleDefinitionSO;
+            _driveAxisReady = false;
+            ResolveVehicleComponents();
             if (IsPlayerDriven && isActiveAndEnabled)
             {
                 SetState(VehicleWorkState.PlayerDriven, force: true);
@@ -334,7 +433,7 @@ namespace DeforestTheForest.Machines
             }
 
             PlayerCarryController carry = interactor.GetComponentInParent<PlayerCarryController>();
-            if (carry != null && carry.IsCarrying && carry.HeldItem is LogPiece)
+            if (carry != null && carry.IsCarrying && carry.HeldItem is LogPiece && CanAcceptLogFrom(carry))
             {
                 TryLoadFromCarrier(carry);
                 return;
@@ -371,12 +470,7 @@ namespace DeforestTheForest.Machines
 
         public bool TryLoadFromCarrier(PlayerCarryController carry)
         {
-            if (carry == null || !carry.IsCarrying || !(carry.HeldItem is LogPiece log) || !HasCargoSpace)
-            {
-                return false;
-            }
-
-            if (!IsPlayerDriven && !IsDriveable)
+            if (carry == null || !carry.IsCarrying || !(carry.HeldItem is LogPiece log) || !CanAcceptLogFrom(carry))
             {
                 return false;
             }
@@ -387,6 +481,17 @@ namespace DeforestTheForest.Machines
                 return false;
             }
 
+            if (_logHauler != null)
+            {
+                if (_logHauler.TryLoadLog(log))
+                {
+                    PlayCue(loadCue);
+                    return true;
+                }
+
+                return false;
+            }
+
             AdoptLog(log);
             PlayCue(loadCue);
             return true;
@@ -394,7 +499,7 @@ namespace DeforestTheForest.Machines
 
         public bool TryUnloadToCarrier(PlayerCarryController carry)
         {
-            if (carry == null || carry.IsCarrying || !HasCargo)
+            if (carry == null || carry.IsCarrying || _cargo.Count == 0)
             {
                 return false;
             }
@@ -419,7 +524,67 @@ namespace DeforestTheForest.Machines
 
         public bool CanAcceptLogFrom(PlayerCarryController carry)
         {
-            return (IsPlayerDriven || IsDriveable) && HasCargoSpace && carry != null && carry.IsCarrying && carry.HeldItem is LogPiece;
+            if (carry == null || !carry.IsCarrying || !(carry.HeldItem is LogPiece))
+            {
+                return false;
+            }
+
+            if (HasFunctionModule && _logHauler == null)
+            {
+                return false;
+            }
+
+            return (IsPlayerDriven || IsDriveable) && HasCargoSpace;
+        }
+
+        public bool Board(GameObject interactor)
+        {
+            if (_boarded || !IsDriveable || interactor == null)
+            {
+                return false;
+            }
+
+            TryEnterVehicle(interactor);
+            return _boarded;
+        }
+
+        public void Disembark(bool force = false) => ExitVehicle(force);
+
+        public void SetTestDriveInput(Vector2 moveAxis)
+        {
+            _useTestDriveInput = true;
+            _testDriveInput = moveAxis;
+        }
+
+        public void ClearTestDriveInput()
+        {
+            _useTestDriveInput = false;
+            _testDriveInput = Vector2.zero;
+        }
+
+        public bool SwitchSeat(int index)
+        {
+            if (!_boarded || _driverRoot == null || index < 0 || index >= _seats.Count)
+            {
+                return false;
+            }
+
+            Transform seat = _seats[index];
+            if (seat == null)
+            {
+                return false;
+            }
+
+            _activeSeatIndex = index;
+            seatPoint = seat;
+            ApplySeatFacing();
+            float cameraLocalY = ResolveCameraPivotLocalY(_driverRoot);
+            _driverRoot.SetParent(seat, false);
+            _driverRoot.localPosition = new Vector3(0f, -cameraLocalY, 0f);
+            _driverRoot.localRotation = Quaternion.identity;
+            _driverRoot.localScale = _driverLocalScale;
+            _driverController?.SetLookPitch(0f);
+            return true;
         }
 
         private void TryEnterVehicle(GameObject interactor)
@@ -429,6 +594,7 @@ namespace DeforestTheForest.Machines
                 return;
             }
 
+            ResolveVehicleComponents();
             FirstPersonController controller = interactor.GetComponentInParent<FirstPersonController>();
             Transform root = controller != null ? controller.transform : interactor.transform;
             if (root == null)
@@ -462,6 +628,7 @@ namespace DeforestTheForest.Machines
             _activeDriver = this;
             _fellTimer = 0.15f;
             _driveSpeed = 0f;
+            _activeSeatIndex = 0;
 
             // Always re-resolve nose + seat yaw — prefab-wired seatPoint used to skip ApplySeatFacing.
             EnsureSeat();
@@ -487,6 +654,11 @@ namespace DeforestTheForest.Machines
 
             SetState(VehicleWorkState.PlayerDriven, force: true);
             PlayCue(attachCue);
+            for (int i = 0; i < _modules.Length; i++)
+            {
+                _modules[i]?.OnBoarded();
+            }
+
             OnBoardedChanged?.Invoke(true);
         }
 
@@ -497,6 +669,14 @@ namespace DeforestTheForest.Machines
                 return;
             }
 
+            for (int i = 0; i < _modules.Length; i++)
+            {
+                _modules[i]?.OnExited();
+            }
+
+            _animator?.ClearSteerInput();
+            ClearTestDriveInput();
+
             Transform root = _driverRoot;
             FirstPersonController controller = _driverController;
             CharacterController cc = _driverCc;
@@ -506,7 +686,7 @@ namespace DeforestTheForest.Machines
                 // worldPositionStays=true would bake seat lossyScale into localScale — restore cached scale.
                 root.SetParent(_driverOriginalParent, true);
                 root.localScale = _driverLocalScale;
-                Vector3 exitPos = transform.TransformPoint(exitOffset);
+                Vector3 exitPos = ResolveExitWorldPosition();
                 if (Physics.Raycast(exitPos + Vector3.up * 2f, Vector3.down, out RaycastHit hit, 6f, ~0, QueryTriggerInteraction.Ignore))
                 {
                     exitPos.y = hit.point.y + 0.05f;
@@ -535,6 +715,7 @@ namespace DeforestTheForest.Machines
 
             _boarded = false;
             _driveSpeed = 0f;
+            _activeSeatIndex = 0;
             _driverController = null;
             _driverRoot = null;
             _driverOriginalParent = null;
@@ -543,17 +724,98 @@ namespace DeforestTheForest.Machines
             OnBoardedChanged?.Invoke(false);
         }
 
+        private Vector3 ResolveExitWorldPosition()
+        {
+            Transform exitL = transform.Find("ExitPoint_L");
+            if (exitL != null)
+            {
+                Vector3 candidate = exitL.position;
+                if (!Physics.CheckSphere(candidate + Vector3.up * 0.9f, 0.38f, ~0, QueryTriggerInteraction.Ignore))
+                {
+                    return candidate;
+                }
+            }
+
+            Transform exitR = transform.Find("ExitPoint_R");
+            if (exitR != null)
+            {
+                return exitR.position;
+            }
+
+            return exitL != null ? exitL.position : transform.TransformPoint(exitOffset);
+        }
+
+        private void HandleBoardedVehicleInput()
+        {
+            if (_seats.Count > 1)
+            {
+                for (int i = 0; i < _seats.Count && i < 3; i++)
+                {
+                    if (GameInput.GetKeyDown(KeyCode.Alpha1 + i))
+                    {
+                        SwitchSeat(i);
+                        break;
+                    }
+                }
+            }
+
+            if (GameInput.GetKeyDown(KeyCode.G) || (!GameInput.IsInputLocked && GameInput.GetMouseButtonDown(0)))
+            {
+                for (int i = 0; i < _modules.Length; i++)
+                {
+                    _modules[i]?.TryPrimaryAction();
+                }
+            }
+
+            if (GameInput.GetKeyDown(KeyCode.F))
+            {
+                for (int i = 0; i < _modules.Length; i++)
+                {
+                    _modules[i]?.TryUnloadAction();
+                }
+            }
+
+            if (GameInput.GetKeyDown(KeyCode.T) && _tanker != null)
+            {
+                _tanker.TryTransferCargoToDrive();
+            }
+
+            if (GameInput.GetKeyDown(KeyCode.R) && _fuel != null && _fuel.IsEmpty
+                && FuelStationPad.FindNearest(transform.position, 6f) == null)
+            {
+                _fuel.TryEmergencyTow(FindFirstObjectByType<EconomyManager>());
+            }
+        }
+
         private void DriveTick()
         {
             EnsureDriveAxis();
 
-            Vector2 move = GameInput.MoveAxis;
+            Vector2 move = _useTestDriveInput ? _testDriveInput : GameInput.MoveAxis;
             float throttle = move.y;
             float steer = move.x;
+            _animator?.SetSteerInput(steer);
 
-            float surfaceSpeedMult = DeforestTheForest.World.WorldTerrainQuery.GetSurfaceSpeedMultiplier(transform.position, true);
-            float maxSpeed = definition.MoveSpeed * (HasCargo ? loadedMoveSpeedMultiplier : 1f) * surfaceSpeedMult;
-            float reverseMax = maxSpeed * reverseSpeedFraction;
+            float baseMaxSpeed = _upgrades != null && _upgrades.Definition != null
+                ? _upgrades.MaxSpeedMps
+                : (definitionSO != null ? definitionSO.MaxSpeedMps : (definition != null ? definition.MoveSpeed : 8f));
+            float activeAccel = _upgrades != null && _upgrades.Definition != null
+                ? _upgrades.AccelerationMps2
+                : (definitionSO != null ? definitionSO.accelerationMps2 : acceleration);
+            float activeBrake = definitionSO != null ? definitionSO.brakeDecelMps2 : brakeDeceleration;
+            float activeCoast = definitionSO != null ? definitionSO.coastDecelMps2 : coastDeceleration;
+            float activeTurn = definitionSO != null ? definitionSO.turnSpeedDegPerSec : turnSpeedDegrees;
+            float activeRevFrac = definitionSO != null ? definitionSO.reverseSpeedFraction : reverseSpeedFraction;
+
+            float surfaceSpeedMult = _upgrades != null && _upgrades.Definition != null
+                ? _upgrades.SampleEffectiveSurfaceMultiplier(transform.position)
+                : WorldTerrainQuery.GetSurfaceSpeedMultiplier(transform.position, true);
+            float fuelMult = _fuel != null ? _fuel.SpeedLimitMultiplier : 1f;
+            float cargoMult = _logHauler != null
+                ? _logHauler.LoadedSpeedMultiplier
+                : (_skidder != null ? _skidder.DragSpeedMultiplier : (_cargo.Count > 0 ? loadedMoveSpeedMultiplier : 1f));
+            float maxSpeed = Mathf.Max(0.4f, baseMaxSpeed * cargoMult * surfaceSpeedMult * fuelMult);
+            float reverseMax = maxSpeed * activeRevFrac;
             float dt = Time.deltaTime;
 
             SampleGround(transform.position, out _grounded, out _groundNormal, out _);
@@ -562,7 +824,7 @@ namespace DeforestTheForest.Machines
             {
                 float target = maxSpeed * throttle;
                 // Forward throttle while rolling back = engine braking into forward.
-                float rate = _driveSpeed >= -0.15f ? acceleration : brakeDeceleration;
+                float rate = _driveSpeed >= -0.15f ? activeAccel : activeBrake;
                 _driveSpeed = Mathf.MoveTowards(_driveSpeed, target, rate * dt);
             }
             else if (throttle < -0.01f)
@@ -570,18 +832,18 @@ namespace DeforestTheForest.Machines
                 if (_driveSpeed > 0.4f)
                 {
                     // Brake while rolling forward — firm but not teleport-stop.
-                    _driveSpeed = Mathf.MoveTowards(_driveSpeed, 0f, brakeDeceleration * dt);
+                    _driveSpeed = Mathf.MoveTowards(_driveSpeed, 0f, activeBrake * dt);
                 }
                 else
                 {
                     // Reverse builds slower than forward (heavy logging chassis).
                     float target = -reverseMax * Mathf.Abs(throttle);
-                    _driveSpeed = Mathf.MoveTowards(_driveSpeed, target, acceleration * 0.55f * dt);
+                    _driveSpeed = Mathf.MoveTowards(_driveSpeed, target, activeAccel * 0.55f * dt);
                 }
             }
             else
             {
-                _driveSpeed = Mathf.MoveTowards(_driveSpeed, 0f, coastDeceleration * dt);
+                _driveSpeed = Mathf.MoveTowards(_driveSpeed, 0f, activeCoast * dt);
             }
 
             // Gravity along the nose while coasting / light throttle so hills pull the chassis.
@@ -600,7 +862,7 @@ namespace DeforestTheForest.Machines
                 float speed01 = Mathf.Clamp01(absSpeed / Mathf.Max(0.01f, maxSpeed));
                 // Authority ramps in just above the gate, then tightens at cruise (wider radius).
                 float authority = Mathf.InverseLerp(steerGate, Mathf.Max(steerGate + 0.01f, maxSpeed * 0.45f), absSpeed);
-                float turnRate = turnSpeedDegrees
+                float turnRate = activeTurn
                                  * Mathf.Lerp(0.35f, 1f, authority)
                                  * Mathf.Lerp(1f, 0.42f, speed01);
                 float moveSign = _driveSpeed >= 0f ? 1f : -1f;
@@ -1064,36 +1326,65 @@ namespace DeforestTheForest.Machines
 
         private void EnsureSeat()
         {
-            if (seatPoint == null)
+            _seats.Clear();
+            Transform primary = transform.Find("Seat_0")
+                                ?? transform.Find("Seat")
+                                ?? FindChildNamed(transform, "Seat_0")
+                                ?? FindChildNamed(transform, "Seat");
+            if (primary != null)
             {
-                Transform existing = transform.Find("Seat");
-                if (existing == null)
+                if (primary.parent != transform)
                 {
-                    // Blender FBX may nest Seat under the visual root before PromoteMarker runs.
-                    existing = FindChildNamed(transform, "Seat");
+                    primary.SetParent(transform, true);
                 }
 
-                if (existing != null)
+                primary.localScale = Vector3.one;
+                _seats.Add(primary);
+            }
+
+            for (int i = 1; i < 3; i++)
+            {
+                Transform extra = transform.Find("Seat_" + i) ?? FindChildNamed(transform, "Seat_" + i);
+                if (extra != null)
                 {
-                    seatPoint = existing;
+                    if (extra.parent != transform)
+                    {
+                        extra.SetParent(transform, true);
+                    }
+
+                    extra.localScale = Vector3.one;
+                    _seats.Add(extra);
                 }
-                else
+            }
+
+            if (_seats.Count == 0)
+            {
+                if (seatPoint == null)
                 {
                     GameObject seat = new GameObject("Seat");
                     seat.transform.SetParent(transform, false);
                     seat.transform.localPosition = new Vector3(0f, 1.70f, 0.35f);
                     seatPoint = seat.transform;
                 }
-            }
 
-            if (seatPoint.parent != transform)
+                if (seatPoint.parent != transform)
+                {
+                    seatPoint.SetParent(transform, true);
+                }
+
+                seatPoint.localScale = Vector3.one;
+                _seats.Add(seatPoint);
+            }
+            else
             {
-                seatPoint.SetParent(transform, true);
+                if (_activeSeatIndex < 0 || _activeSeatIndex >= _seats.Count)
+                {
+                    _activeSeatIndex = 0;
+                }
+
+                seatPoint = _seats[_activeSeatIndex];
             }
 
-            seatPoint.name = "Seat";
-            // Never keep FitHumanScale baked into localScale.
-            seatPoint.localScale = Vector3.one;
             EnsureDriveAxis();
             ApplySeatFacing();
         }
@@ -1124,11 +1415,15 @@ namespace DeforestTheForest.Machines
         }
 
         /// <summary>
-        /// Blender fleet was authored nose-toward -Z. Primitive fallbacks and rebuilt FBX (yawed 180°)
-        /// use +Z. Detect Hood/Bed/Boom/Bumper (meshes OK) or cargo vs seat so W always drives toward the nose.
+        /// All Stream B/E Tripo vehicles (VehicleDefinitionSO or Model/VisualRoot) are strictly +Z forward.
+        /// Legacy Blender fleet (pre-180° rebuild) used -Z; detect via Hood/Bed/Boom/Seat hints.
         /// </summary>
         private float ResolveDriveForwardSign()
         {
+            if (definitionSO != null || transform.Find("Model/VisualRoot") != null)
+            {
+                return 1f;
+            }
             Transform noseHint = FindPartNamed(transform, "Hood");
             if (noseHint == null)
             {
