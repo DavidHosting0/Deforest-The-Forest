@@ -33,6 +33,7 @@ namespace DeforestTheForest.EditorTools
         private const string TreeHitchReportPath = "Logs/tree-spawn-hitch-smoke-report.txt";
         private const string IndustryUnlockReportPath = "Logs/industry-sell-unlock-smoke-report.txt";
         private const string WalkReportPath = "Logs/walk-locomotion-smoke-report.txt";
+        private const string FactoryInventoryReportPath = "Logs/factory-inventory-place-smoke-report.txt";
 
         [MenuItem("Tools/Deforest/Open Vertical Slice Scene")]
         public static void OpenSliceScene()
@@ -127,6 +128,22 @@ namespace DeforestTheForest.EditorTools
             }
         }
 
+        [MenuItem("Tools/Deforest/Verify Factory Inventory Place")]
+        public static void VerifyFactoryInventoryPlaceMenu()
+        {
+            var report = new StringBuilder();
+            bool ok = VerifyFactoryInventoryPlace(report);
+            WriteFactoryInventoryReport(report);
+            if (ok)
+            {
+                Debug.Log("[Deforest] Factory inventory place smoke PASS\n" + report);
+            }
+            else
+            {
+                Debug.LogError("[Deforest] Factory inventory place smoke FAIL\n" + report);
+            }
+        }
+
         /// <summary>
         /// Batch: unlock after title handoff, prove CharacterController.Move displaces the player, and
         /// FactoryShopUI open/close does not leave input locked.
@@ -151,6 +168,150 @@ namespace DeforestTheForest.EditorTools
                 Debug.LogException(ex);
                 Exit(1);
             }
+        }
+
+        /// <summary>
+        /// Batch: buy Kreissäge → inventory stock → place → ProcessingMachine in world.
+        /// -executeMethod DeforestTheForest.EditorTools.VerticalSliceCli.VerifyFactoryInventoryPlaceBatch
+        /// </summary>
+        public static void VerifyFactoryInventoryPlaceBatch()
+        {
+            var report = new StringBuilder();
+            try
+            {
+                bool ok = VerifyFactoryInventoryPlace(report);
+                WriteFactoryInventoryReport(report);
+                Debug.Log(ok
+                    ? "[Deforest] Factory inventory place smoke PASS\n" + report
+                    : "[Deforest] Factory inventory place smoke FAIL\n" + report);
+                Exit(ok ? 0 : 4);
+            }
+            catch (Exception ex)
+            {
+                report.AppendLine("EXCEPTION: " + ex);
+                WriteFactoryInventoryReport(report);
+                Debug.LogException(ex);
+                Exit(1);
+            }
+        }
+
+        private static void WriteFactoryInventoryReport(StringBuilder report)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(FactoryInventoryReportPath) ?? "Logs");
+            File.WriteAllText(FactoryInventoryReportPath, report.ToString());
+        }
+
+        private static bool VerifyFactoryInventoryPlace(StringBuilder report)
+        {
+            report.AppendLine($"factory-inventory-place verify utc={DateTime.UtcNow:o}");
+
+            if (!File.Exists(ScenePath))
+            {
+                report.AppendLine("FAIL: VerticalSlice scene missing");
+                return false;
+            }
+
+            EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+
+            FactoryManager factory = UnityEngine.Object.FindAnyObjectByType<FactoryManager>();
+            GameManager gm = UnityEngine.Object.FindAnyObjectByType<GameManager>();
+            FirstPersonController fpc = UnityEngine.Object.FindAnyObjectByType<FirstPersonController>();
+            FactoryShopUI shopUi = UnityEngine.Object.FindAnyObjectByType<FactoryShopUI>();
+            if (factory == null || gm == null || fpc == null)
+            {
+                report.AppendLine(
+                    $"FAIL: FactoryManager={(factory != null)} GameManager={(gm != null)} FPC={(fpc != null)}");
+                return false;
+            }
+
+            RainforestIntro intro = UnityEngine.Object.FindAnyObjectByType<RainforestIntro>();
+            if (intro != null)
+            {
+                FieldInfo phaseField = typeof(RainforestIntro).GetField("_phase", BindingFlags.NonPublic | BindingFlags.Instance);
+                phaseField?.SetValue(intro, Enum.ToObject(phaseField.FieldType, 2));
+            }
+
+            FieldInfo unlockedField = typeof(FactoryManager).GetField("_unlocked", BindingFlags.NonPublic | BindingFlags.Instance);
+            unlockedField?.SetValue(factory, true);
+
+            // Ensure B-menu host exists (runtime bootstrap on older scenes).
+            shopUi?.EnsureInventoryUiHost();
+            FactoryInventoryUI inventoryUi = UnityEngine.Object.FindAnyObjectByType<FactoryInventoryUI>();
+
+            report.AppendLine($"inventoryUi={(inventoryUi != null)} shopUi={(shopUi != null)}");
+
+            if (!gm.TryAddCurrency(5000d, "factory-inventory-smoke"))
+            {
+                // Some builds may already be rich; force via economy if needed.
+                report.AppendLine($"WARN: TryAddCurrency returned false; currency={gm.Currency}");
+            }
+
+            const string machineId = "kreissaege_station";
+            int stockBefore = factory.GetInventoryMachineCount(machineId);
+            int placedBefore = factory.Machines.Count;
+            bool bought = factory.TryPurchaseMachine(machineId);
+            int stockAfterBuy = factory.GetInventoryMachineCount(machineId);
+            int placedAfterBuy = factory.Machines.Count;
+            report.AppendLine(
+                $"buy ok={bought} stock {stockBefore}->{stockAfterBuy} placed {placedBefore}->{placedAfterBuy} currency={gm.Currency}");
+
+            if (!bought || stockAfterBuy != stockBefore + 1 || placedAfterBuy != placedBefore)
+            {
+                report.AppendLine("FAIL: purchase did not add unplaced inventory stock (or auto-placed)");
+                return false;
+            }
+
+            if (inventoryUi != null)
+            {
+                shopUi?.Close();
+                inventoryUi.Open();
+                report.AppendLine($"B-menu open locked={fpc.IsInputLocked} isOpen={inventoryUi.IsOpen}");
+                if (!inventoryUi.IsOpen || !fpc.IsInputLocked)
+                {
+                    report.AppendLine("FAIL: FactoryInventoryUI.Open did not unlock cursor / open");
+                    return false;
+                }
+
+                inventoryUi.Close();
+                report.AppendLine($"B-menu close locked={fpc.IsInputLocked} isOpen={inventoryUi.IsOpen}");
+                if (inventoryUi.IsOpen || fpc.IsInputLocked)
+                {
+                    report.AppendLine("FAIL: FactoryInventoryUI.Close left menu open or input locked");
+                    return false;
+                }
+            }
+            else
+            {
+                report.AppendLine("WARN: FactoryInventoryUI missing — skipped B-menu lock check");
+            }
+
+            Vector3 placePos = new Vector3(12f, 0.1f, -6f);
+            bool placed = factory.TryPlaceMachine(machineId, placePos, Quaternion.identity);
+            int stockAfterPlace = factory.GetInventoryMachineCount(machineId);
+            int placedAfterPlace = factory.Machines.Count;
+            ProcessingMachine saw = null;
+            for (int i = 0; i < factory.Machines.Count; i++)
+            {
+                ProcessingMachine m = factory.Machines[i];
+                if (m != null && m.CatalogMachineId == machineId)
+                {
+                    saw = m;
+                    break;
+                }
+            }
+
+            report.AppendLine(
+                $"place ok={placed} stock={stockAfterPlace} placedCount={placedAfterPlace} " +
+                $"saw={(saw != null)} type={(saw != null ? saw.GetType().Name : "null")}");
+
+            if (!placed || stockAfterPlace != stockAfterBuy - 1 || saw == null)
+            {
+                report.AppendLine("FAIL: place did not spawn ProcessingMachine / deduct inventory");
+                return false;
+            }
+
+            report.AppendLine("PASS: buy → B inventory stock → place ProcessingMachine");
+            return true;
         }
 
         private static void WriteWalkReport(StringBuilder report)

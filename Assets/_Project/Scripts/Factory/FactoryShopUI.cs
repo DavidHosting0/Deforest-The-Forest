@@ -18,6 +18,7 @@ namespace DeForest.Factory
         [SerializeField] private FactoryManager factoryManager;
         [SerializeField] private FirstPersonController playerController;
         [SerializeField] private RainforestIntro rainforestIntro;
+        [SerializeField] private FactoryInventoryUI inventoryUi;
 
         [Header("UI Roots")]
         [SerializeField] private GameObject menuRoot;
@@ -58,6 +59,11 @@ namespace DeForest.Factory
             if (playerController == null)
             {
                 playerController = FindAnyObjectByType<FirstPersonController>();
+            }
+
+            if (inventoryUi == null)
+            {
+                inventoryUi = FindAnyObjectByType<FactoryInventoryUI>();
             }
 
             if (closeButton != null)
@@ -107,6 +113,31 @@ namespace DeForest.Factory
             RebuildCards();
             RefreshAll();
             SetOpen(false);
+            EnsureInventoryUiHost();
+        }
+
+        /// <summary>
+        /// Older VerticalSlice scenes may lack the B-menu host; add one at runtime so buy→place works.
+        /// </summary>
+        public void EnsureInventoryUiHost()
+        {
+            if (inventoryUi == null)
+            {
+                inventoryUi = FindAnyObjectByType<FactoryInventoryUI>();
+            }
+
+            if (inventoryUi != null)
+            {
+                return;
+            }
+
+            inventoryUi = gameObject.AddComponent<FactoryInventoryUI>();
+            inventoryUi.SetReferences(
+                factoryManager,
+                FindAnyObjectByType<FactoryPlacementController>(),
+                playerController,
+                this,
+                rainforestIntro);
         }
 
         private void Update()
@@ -152,6 +183,13 @@ namespace DeForest.Factory
                 return;
             }
 
+            if (inventoryUi == null)
+            {
+                inventoryUi = FindAnyObjectByType<FactoryInventoryUI>();
+            }
+
+            inventoryUi?.Close();
+
             // Rebuild every open — cardPrefab is stored inactive in the scene, and Start may
             // have run before FactoryManager.Config was ready.
             RebuildCards();
@@ -193,8 +231,9 @@ namespace DeForest.Factory
                 return;
             }
 
-            // Match CampShopUI / UpgradeMenuUI: title keeps input locked; shop locks only while open in gameplay.
-            playerController.SetInputLocked(shopOpen || !GameplayLive);
+            bool inventoryOpen = inventoryUi != null && inventoryUi.IsOpen;
+            // Match CampShopUI / UpgradeMenuUI: title keeps input locked; menus unlock cursor while open.
+            playerController.SetInputLocked(shopOpen || inventoryOpen || !GameplayLive);
         }
 
         private void BindManager(FactoryManager manager)
@@ -244,8 +283,8 @@ namespace DeForest.Factory
             RefreshBalance();
         }
 
-        private void HandleMachinePurchased(ProcessingMachine _) => RefreshCards();
-        private void HandleBeltPurchased(ConveyorLine _) => RefreshCards();
+        private void HandleMachinePurchased(string _) => RefreshCards();
+        private void HandleBeltPurchased(string _) => RefreshCards();
 
         private void RebuildCards()
         {

@@ -46,6 +46,12 @@ namespace DeforestTheForest.Player
                 return;
             }
 
+            if (DeForest.Factory.FactoryPlacementController.IsAnyPlacing)
+            {
+                ClearTargets();
+                return;
+            }
+
             UpdateFocusRaycast();
             HandleInteractionInput();
         }

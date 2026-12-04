@@ -71,6 +71,11 @@ namespace DeforestTheForest.Tools
                 return;
             }
 
+            if (DeForest.Factory.FactoryPlacementController.IsAnyPlacing)
+            {
+                return;
+            }
+
             HandleToolSwitchInput();
 
             if (carryController != null && carryController.IsCarrying)

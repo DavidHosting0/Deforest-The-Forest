@@ -1230,6 +1230,7 @@ namespace DeforestTheForest.EditorTools
                 Set(so, "saveSystem", saveSystem);
             });
             BuildIndustryShopUi(factoryManager, controller);
+            BuildFactoryInventoryUi(factoryManager, controller);
 
             Apply(saveSystem, so =>
             {
@@ -1831,6 +1832,112 @@ namespace DeforestTheForest.EditorTools
                 Set(so, "factoryManager", factoryManager);
                 Set(so, "shopUi", shopUi);
             });
+
+            rootPanel.gameObject.SetActive(false);
+        }
+
+        /// <summary>
+        /// Factory place/inventory overlay (B). Buy stays on Industry Shop; this menu only places stock.
+        /// </summary>
+        private static void BuildFactoryInventoryUi(FactoryManager factoryManager, FirstPersonController controller)
+        {
+            GameObject canvasObject = GameObject.Find("HUDCanvas");
+            if (canvasObject == null)
+            {
+                canvasObject = new GameObject("FactoryInventoryCanvas", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+                Canvas canvas = canvasObject.GetComponent<Canvas>();
+                canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+                canvas.sortingOrder = 41;
+            }
+
+            Transform gameplay = canvasObject.transform.Find("GameplayGroup");
+            if (gameplay == null)
+            {
+                gameplay = canvasObject.transform;
+            }
+
+            Sprite rounded = UiSkinBuilder.Rounded();
+            Sprite border = UiSkinBuilder.Border();
+
+            Image rootPanel = Box("FactoryInventoryPanel", gameplay, UiTheme.PanelModal, rounded);
+            rootPanel.type = Image.Type.Sliced;
+            rootPanel.raycastTarget = true;
+            UiTheme.AttachSoftShadow(rootPanel.transform, UiSkinBuilder.Shadow(), 22f, -8f);
+            UiTheme.AttachBorder(rootPanel.transform, border, UiTheme.BorderStrong);
+            Place(rootPanel.rectTransform, Mid, Mid, Vector2.zero, new Vector2(720f, 560f));
+
+            TextMeshProUGUI title = Label("Title", rootPanel.transform, "Factory Inventory", 30f, TextAlignmentOptions.Left, UiTheme.TextPrimary);
+            title.fontStyle = FontStyles.Bold;
+            Place(title.rectTransform, TopLeft, TopLeft, new Vector2(24f, -18f), new Vector2(420f, 40f));
+
+            TextMeshProUGUI hint = Label(
+                "Hint",
+                rootPanel.transform,
+                "Select to place · R/Q rotate · Click/E confirm · Esc cancel",
+                14f,
+                TextAlignmentOptions.Left,
+                UiTheme.TextSecondary);
+            Place(hint.rectTransform, TopLeft, TopLeft, new Vector2(24f, -56f), new Vector2(560f, 28f));
+
+            TextMeshProUGUI empty = Label(
+                "Empty",
+                rootPanel.transform,
+                "No factory items in stock.\nBuy from Industry Shop, then place here (B).",
+                18f,
+                TextAlignmentOptions.Center,
+                UiTheme.TextSecondary);
+            Place(empty.rectTransform, Mid, Mid, Vector2.zero, new Vector2(480f, 80f));
+
+            RectTransform rows = MakeRect("RowsContainer", rootPanel.transform);
+            Stretch(rows, 24f, 24f, 24f, 96f);
+            VerticalLayoutGroup layout = rows.gameObject.AddComponent<VerticalLayoutGroup>();
+            layout.spacing = 8f;
+            layout.childControlWidth = true;
+            layout.childControlHeight = true;
+            layout.childForceExpandWidth = true;
+            layout.childForceExpandHeight = false;
+
+            Button close = MakeButton("CloseButton", rootPanel.transform, "X", 22f, out _);
+            UiTheme.StyleButton(close, false, rounded, border);
+            Place((RectTransform)close.transform, TopRight, TopRight, new Vector2(-22f, -28f), new Vector2(52f, 48f));
+
+            RainforestIntro intro = canvasObject.GetComponent<RainforestIntro>()
+                ?? Object.FindAnyObjectByType<RainforestIntro>();
+            FactoryShopUI shopUi = canvasObject.GetComponent<FactoryShopUI>()
+                ?? Object.FindAnyObjectByType<FactoryShopUI>();
+            Camera viewCamera = controller != null ? controller.GetComponentInChildren<Camera>() : Camera.main;
+
+            FactoryPlacementController placement = canvasObject.GetComponent<FactoryPlacementController>()
+                ?? canvasObject.AddComponent<FactoryPlacementController>();
+            Apply(placement, so =>
+            {
+                Set(so, "factoryManager", factoryManager);
+                Set(so, "playerController", controller);
+                Set(so, "viewCamera", viewCamera);
+                Set(so, "rainforestIntro", intro);
+            });
+
+            FactoryInventoryUI inventoryUi = canvasObject.GetComponent<FactoryInventoryUI>()
+                ?? canvasObject.AddComponent<FactoryInventoryUI>();
+            Apply(inventoryUi, so =>
+            {
+                Set(so, "factoryManager", factoryManager);
+                Set(so, "placementController", placement);
+                Set(so, "playerController", controller);
+                Set(so, "factoryShopUi", shopUi);
+                Set(so, "rainforestIntro", intro);
+                Set(so, "menuRoot", rootPanel.gameObject);
+                Set(so, "rowsContainer", rows);
+                Set(so, "closeButton", close);
+                Set(so, "titleText", title);
+                Set(so, "hintText", hint);
+                Set(so, "emptyText", empty);
+            });
+
+            if (shopUi != null)
+            {
+                Apply(shopUi, so => Set(so, "inventoryUi", inventoryUi));
+            }
 
             rootPanel.gameObject.SetActive(false);
         }

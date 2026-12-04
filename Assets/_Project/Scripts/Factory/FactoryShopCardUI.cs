@@ -61,6 +61,9 @@ namespace DeForest.Factory
             double cost = _isMachine
                 ? _manager.GetMachinePurchaseCost(_catalogId)
                 : _manager.GetBeltPurchaseCost(_catalogId);
+            int stock = _isMachine
+                ? _manager.GetInventoryMachineCount(_catalogId)
+                : _manager.GetInventoryBeltCount(_catalogId);
             int owned = _isMachine
                 ? _manager.GetOwnedMachineCount(_catalogId)
                 : _manager.GetOwnedBeltCount(_catalogId);
@@ -72,7 +75,7 @@ namespace DeForest.Factory
 
             if (ownedText != null)
             {
-                ownedText.text = $"Owned {owned}";
+                ownedText.text = stock > 0 ? $"Stock {stock}" : $"Owned {owned}";
             }
 
             bool unlocked = _manager.IsUnlocked;

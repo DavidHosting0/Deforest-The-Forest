@@ -34,8 +34,12 @@ namespace DeForest.Factory
 
         private readonly List<ProcessingMachine> _machines = new List<ProcessingMachine>(16);
         private readonly List<ConveyorLine> _belts = new List<ConveyorLine>(16);
+        /// <summary>Total purchased (placed + unplaced). Drives shop cost scaling.</summary>
         private readonly Dictionary<string, int> _ownedMachineCounts = new Dictionary<string, int>(StringComparer.Ordinal);
         private readonly Dictionary<string, int> _ownedBeltCounts = new Dictionary<string, int>(StringComparer.Ordinal);
+        /// <summary>Owned but not yet placed in the world.</summary>
+        private readonly Dictionary<string, int> _inventoryMachineCounts = new Dictionary<string, int>(StringComparer.Ordinal);
+        private readonly Dictionary<string, int> _inventoryBeltCounts = new Dictionary<string, int>(StringComparer.Ordinal);
 
         private float _tickTimer;
         private float _autoSellTimer;
@@ -62,8 +66,13 @@ namespace DeForest.Factory
         /// <summary>Fired once when the industry shop unlocks.</summary>
         public event Action OnIndustryShopUnlocked;
         public event Action<int, int> OnUnlockProgressChanged;
-        public event Action<ProcessingMachine> OnMachinePurchased;
-        public event Action<ConveyorLine> OnBeltPurchased;
+        /// <summary>Fired when a machine is bought into inventory (not placed yet).</summary>
+        public event Action<string> OnMachinePurchased;
+        /// <summary>Fired when a belt is bought into inventory (not placed yet).</summary>
+        public event Action<string> OnBeltPurchased;
+        public event Action<ProcessingMachine> OnMachinePlaced;
+        public event Action<ConveyorLine> OnBeltPlaced;
+        public event Action OnInventoryChanged;
         public event Action<string, double> OnAutoSold;
         public event Action OnFactoryStateChanged;
 
@@ -190,6 +199,29 @@ namespace DeForest.Factory
             return _ownedBeltCounts.TryGetValue(beltId, out int count) ? count : 0;
         }
 
+        public int GetInventoryMachineCount(string machineId)
+        {
+            if (string.IsNullOrEmpty(machineId))
+            {
+                return 0;
+            }
+
+            return _inventoryMachineCounts.TryGetValue(machineId, out int count) ? count : 0;
+        }
+
+        public int GetInventoryBeltCount(string beltId)
+        {
+            if (string.IsNullOrEmpty(beltId))
+            {
+                return 0;
+            }
+
+            return _inventoryBeltCounts.TryGetValue(beltId, out int count) ? count : 0;
+        }
+
+        public IReadOnlyDictionary<string, int> InventoryMachines => _inventoryMachineCounts;
+        public IReadOnlyDictionary<string, int> InventoryBelts => _inventoryBeltCounts;
+
         public double GetMachinePurchaseCost(string machineId)
         {
             EnsureConfig();
@@ -212,15 +244,20 @@ namespace DeForest.Factory
             return FactoryUpgradeCosts.GetBeltPurchaseCost(entry.basePurchaseCost, GetOwnedBeltCount(beltId));
         }
 
+        /// <summary>
+        /// Buys a machine into factory inventory. Does not place in the world.
+        /// <paramref name="worldPosition"/> is ignored (kept for call-site compat).
+        /// </summary>
         public bool TryPurchaseMachine(string machineId, Vector3? worldPosition = null)
         {
+            _ = worldPosition;
             if (!_unlocked || gameManager == null)
             {
                 return false;
             }
 
             EnsureConfig();
-            if (!config.TryGetMachine(machineId, out FactoryMachineCatalogEntry entry))
+            if (!config.TryGetMachine(machineId, out FactoryMachineCatalogEntry _))
             {
                 return false;
             }
@@ -231,23 +268,29 @@ namespace DeForest.Factory
                 return false;
             }
 
-            Vector3 pos = worldPosition ?? machineRoot.position + Vector3.right * _machines.Count * 3f;
-            ProcessingMachine machine = SpawnMachine(entry, pos);
-            OnMachinePurchased?.Invoke(machine);
+            IncrementOwned(_ownedMachineCounts, machineId);
+            IncrementOwned(_inventoryMachineCounts, machineId);
+            OnMachinePurchased?.Invoke(machineId);
+            OnInventoryChanged?.Invoke();
             OnFactoryStateChanged?.Invoke();
             PersistToSaveSystem();
             return true;
         }
 
+        /// <summary>
+        /// Buys a belt into factory inventory. Does not place in the world.
+        /// <paramref name="worldPosition"/> is ignored (kept for call-site compat).
+        /// </summary>
         public bool TryPurchaseBelt(string beltId, Vector3? worldPosition = null)
         {
+            _ = worldPosition;
             if (!_unlocked || gameManager == null)
             {
                 return false;
             }
 
             EnsureConfig();
-            if (!config.TryGetBelt(beltId, out FactoryBeltCatalogEntry entry))
+            if (!config.TryGetBelt(beltId, out FactoryBeltCatalogEntry _))
             {
                 return false;
             }
@@ -258,9 +301,62 @@ namespace DeForest.Factory
                 return false;
             }
 
-            Vector3 pos = worldPosition ?? beltRoot.position + Vector3.forward * _belts.Count * 2f;
-            ConveyorLine belt = SpawnBelt(entry, pos);
-            OnBeltPurchased?.Invoke(belt);
+            IncrementOwned(_ownedBeltCounts, beltId);
+            IncrementOwned(_inventoryBeltCounts, beltId);
+            OnBeltPurchased?.Invoke(beltId);
+            OnInventoryChanged?.Invoke();
+            OnFactoryStateChanged?.Invoke();
+            PersistToSaveSystem();
+            return true;
+        }
+
+        public bool TryPlaceMachine(string machineId, Vector3 worldPosition, Quaternion rotation)
+        {
+            if (!_unlocked || GetInventoryMachineCount(machineId) <= 0)
+            {
+                return false;
+            }
+
+            EnsureConfig();
+            if (!config.TryGetMachine(machineId, out FactoryMachineCatalogEntry entry))
+            {
+                return false;
+            }
+
+            if (!TryDecrement(_inventoryMachineCounts, machineId))
+            {
+                return false;
+            }
+
+            ProcessingMachine machine = SpawnMachine(entry, worldPosition, rotation, registerOwned: false);
+            OnMachinePlaced?.Invoke(machine);
+            OnInventoryChanged?.Invoke();
+            OnFactoryStateChanged?.Invoke();
+            PersistToSaveSystem();
+            return true;
+        }
+
+        public bool TryPlaceBelt(string beltId, Vector3 worldPosition, Quaternion rotation)
+        {
+            if (!_unlocked || GetInventoryBeltCount(beltId) <= 0)
+            {
+                return false;
+            }
+
+            EnsureConfig();
+            if (!config.TryGetBelt(beltId, out FactoryBeltCatalogEntry entry))
+            {
+                return false;
+            }
+
+            if (!TryDecrement(_inventoryBeltCounts, beltId))
+            {
+                return false;
+            }
+
+            ConveyorLine belt = SpawnBelt(entry, worldPosition, rotation, registerOwned: false);
+            OnBeltPlaced?.Invoke(belt);
+            OnInventoryChanged?.Invoke();
             OnFactoryStateChanged?.Invoke();
             PersistToSaveSystem();
             return true;
@@ -367,10 +463,10 @@ namespace DeForest.Factory
                 return false;
             }
 
-            ProcessingMachine sawmill = SpawnMachine(sawEntry, origin);
-            ProcessingMachine seller = SpawnMachine(sellerEntry, origin + Vector3.right * 8f);
-            ConveyorLine inBelt = SpawnBelt(beltEntry, origin + Vector3.left * 4f);
-            ConveyorLine outBelt = SpawnBelt(beltEntry, origin + Vector3.right * 4f);
+            ProcessingMachine sawmill = SpawnMachine(sawEntry, origin, Quaternion.identity);
+            ProcessingMachine seller = SpawnMachine(sellerEntry, origin + Vector3.right * 8f, Quaternion.identity);
+            ConveyorLine inBelt = SpawnBelt(beltEntry, origin + Vector3.left * 4f, Quaternion.identity);
+            ConveyorLine outBelt = SpawnBelt(beltEntry, origin + Vector3.right * 4f, Quaternion.identity);
 
             inBelt.SetLinks(null, null, null, null, null, sawmill);
             outBelt.SetLinks(null, null, null, null, sawmill, seller);
@@ -419,7 +515,9 @@ namespace DeForest.Factory
                 unlocked = _unlocked,
                 trackedLogs = _trackedLogs,
                 machines = new FactoryMachineSaveData[_machines.Count],
-                belts = new FactoryBeltSaveData[_belts.Count]
+                belts = new FactoryBeltSaveData[_belts.Count],
+                inventoryMachines = CaptureStock(_inventoryMachineCounts),
+                inventoryBelts = CaptureStock(_inventoryBeltCounts)
             };
 
             for (int i = 0; i < _machines.Count; i++)
@@ -454,6 +552,9 @@ namespace DeForest.Factory
             _unlockEventRaised = _unlocked;
 
             EnsureConfig();
+            ApplyStock(data.inventoryMachines, _inventoryMachineCounts);
+            ApplyStock(data.inventoryBelts, _inventoryBeltCounts);
+
             Dictionary<string, ProcessingMachine> machineMap = new Dictionary<string, ProcessingMachine>(StringComparer.Ordinal);
             Dictionary<string, ConveyorLine> beltMap = new Dictionary<string, ConveyorLine>(StringComparer.Ordinal);
 
@@ -470,7 +571,7 @@ namespace DeForest.Factory
                     MachineRecipeSO recipe = config.FindRecipe(machineData.recipeId) ??
                                             config.FindRecipeForMachine(machineData.catalogMachineId);
                     Vector3 pos = new Vector3(machineData.posX, machineData.posY, machineData.posZ);
-                    ProcessingMachine machine = SpawnMachine(entry, pos, registerOwned: false);
+                    ProcessingMachine machine = SpawnMachine(entry, pos, Quaternion.identity, registerOwned: false);
                     machine.ApplySave(machineData, recipe);
                     machineMap[machine.InstanceId] = machine;
                     IncrementOwned(_ownedMachineCounts, machine.CatalogMachineId);
@@ -488,7 +589,7 @@ namespace DeForest.Factory
                     }
 
                     Vector3 pos = new Vector3(beltData.posX, beltData.posY, beltData.posZ);
-                    ConveyorLine belt = SpawnBelt(entry, pos, registerOwned: false);
+                    ConveyorLine belt = SpawnBelt(entry, pos, Quaternion.identity, registerOwned: false);
                     belt.ApplySaveItems(beltData);
                     beltMap[belt.InstanceId] = belt;
                     IncrementOwned(_ownedBeltCounts, belt.CatalogBeltId);
@@ -514,7 +615,19 @@ namespace DeForest.Factory
                 }
             }
 
+            // Owned totals = placed + still in inventory.
+            foreach (KeyValuePair<string, int> pair in _inventoryMachineCounts)
+            {
+                IncrementOwned(_ownedMachineCounts, pair.Key, pair.Value);
+            }
+
+            foreach (KeyValuePair<string, int> pair in _inventoryBeltCounts)
+            {
+                IncrementOwned(_ownedBeltCounts, pair.Key, pair.Value);
+            }
+
             RefreshLogProgress(forceEvent: true);
+            OnInventoryChanged?.Invoke();
             OnFactoryStateChanged?.Invoke();
         }
 
@@ -650,18 +763,22 @@ namespace DeForest.Factory
             return false;
         }
 
-        private ProcessingMachine SpawnMachine(FactoryMachineCatalogEntry entry, Vector3 position, bool registerOwned = true)
+        private ProcessingMachine SpawnMachine(
+            FactoryMachineCatalogEntry entry,
+            Vector3 position,
+            Quaternion rotation,
+            bool registerOwned = true)
         {
             ProcessingMachine machine;
             if (machinePrefab != null)
             {
-                machine = Instantiate(machinePrefab, position, Quaternion.identity, machineRoot);
+                machine = Instantiate(machinePrefab, position, rotation, machineRoot);
             }
             else
             {
                 GameObject go = new GameObject(entry.displayName);
                 go.transform.SetParent(machineRoot, false);
-                go.transform.position = position;
+                go.transform.SetPositionAndRotation(position, rotation);
                 machine = go.AddComponent<ProcessingMachine>();
             }
 
@@ -677,18 +794,22 @@ namespace DeForest.Factory
             return machine;
         }
 
-        private ConveyorLine SpawnBelt(FactoryBeltCatalogEntry entry, Vector3 position, bool registerOwned = true)
+        private ConveyorLine SpawnBelt(
+            FactoryBeltCatalogEntry entry,
+            Vector3 position,
+            Quaternion rotation,
+            bool registerOwned = true)
         {
             ConveyorLine belt;
             if (beltPrefab != null)
             {
-                belt = Instantiate(beltPrefab, position, Quaternion.identity, beltRoot);
+                belt = Instantiate(beltPrefab, position, rotation, beltRoot);
             }
             else
             {
                 GameObject go = new GameObject(entry.displayName);
                 go.transform.SetParent(beltRoot, false);
-                go.transform.position = position;
+                go.transform.SetPositionAndRotation(position, rotation);
                 belt = go.AddComponent<ConveyorLine>();
             }
 
@@ -725,6 +846,8 @@ namespace DeForest.Factory
             _belts.Clear();
             _ownedMachineCounts.Clear();
             _ownedBeltCounts.Clear();
+            _inventoryMachineCounts.Clear();
+            _inventoryBeltCounts.Clear();
         }
 
         private void HandleLogStemDeposited(int totalDeposited)
@@ -802,15 +925,76 @@ namespace DeForest.Factory
             }
         }
 
-        private static void IncrementOwned(Dictionary<string, int> map, string id)
+        private static void IncrementOwned(Dictionary<string, int> map, string id, int amount = 1)
         {
-            if (string.IsNullOrEmpty(id))
+            if (string.IsNullOrEmpty(id) || amount <= 0)
             {
                 return;
             }
 
             map.TryGetValue(id, out int count);
-            map[id] = count + 1;
+            map[id] = count + amount;
+        }
+
+        private static bool TryDecrement(Dictionary<string, int> map, string id)
+        {
+            if (string.IsNullOrEmpty(id) || !map.TryGetValue(id, out int count) || count <= 0)
+            {
+                return false;
+            }
+
+            count--;
+            if (count <= 0)
+            {
+                map.Remove(id);
+            }
+            else
+            {
+                map[id] = count;
+            }
+
+            return true;
+        }
+
+        private static FactoryStockSaveData[] CaptureStock(Dictionary<string, int> map)
+        {
+            if (map == null || map.Count == 0)
+            {
+                return Array.Empty<FactoryStockSaveData>();
+            }
+
+            var list = new List<FactoryStockSaveData>(map.Count);
+            foreach (KeyValuePair<string, int> pair in map)
+            {
+                if (string.IsNullOrEmpty(pair.Key) || pair.Value <= 0)
+                {
+                    continue;
+                }
+
+                list.Add(new FactoryStockSaveData { id = pair.Key, count = pair.Value });
+            }
+
+            return list.ToArray();
+        }
+
+        private static void ApplyStock(FactoryStockSaveData[] entries, Dictionary<string, int> map)
+        {
+            map.Clear();
+            if (entries == null)
+            {
+                return;
+            }
+
+            for (int i = 0; i < entries.Length; i++)
+            {
+                FactoryStockSaveData entry = entries[i];
+                if (entry == null || string.IsNullOrEmpty(entry.id) || entry.count <= 0)
+                {
+                    continue;
+                }
+
+                IncrementOwned(map, entry.id, entry.count);
+            }
         }
     }
 
@@ -821,5 +1005,14 @@ namespace DeForest.Factory
         public int trackedLogs;
         public FactoryMachineSaveData[] machines;
         public FactoryBeltSaveData[] belts;
+        public FactoryStockSaveData[] inventoryMachines;
+        public FactoryStockSaveData[] inventoryBelts;
+    }
+
+    [Serializable]
+    public class FactoryStockSaveData
+    {
+        public string id;
+        public int count;
     }
 }
