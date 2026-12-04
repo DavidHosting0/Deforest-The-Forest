@@ -592,7 +592,7 @@ namespace DeforestTheForest.Machines
                 float speed01 = Mathf.Clamp01(absSpeed / Mathf.Max(0.01f, maxSpeed));
                 float turnRate = turnSpeedDegrees * Mathf.Lerp(1.2f, 0.38f, speed01);
                 float moveSign = _driveSpeed >= 0f ? 1f : -1f;
-                transform.Rotate(0f, steer * moveSign * turnRate * dt, Space.World);
+                transform.Rotate(0f, steer * moveSign * turnRate * dt, 0f, Space.World);
             }
 
             Vector3 next = transform.position;
