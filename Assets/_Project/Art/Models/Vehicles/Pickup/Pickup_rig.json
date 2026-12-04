@@ -1,0 +1,64 @@
+{
+  "vehicleId": "Pickup",
+  "dimensionsUnity": [
+    2.303,
+    2.557,
+    5.0
+  ],
+  "tris": 14232,
+  "wheelRadiusMeters": 0.528,
+  "wheels": [
+    "Wheel_FL",
+    "Wheel_FR",
+    "Wheel_RL",
+    "Wheel_RR"
+  ],
+  "specialNodes": [],
+  "seats": [
+    [
+      -0.42,
+      1.52,
+      0.42
+    ],
+    [
+      0.42,
+      1.52,
+      0.42
+    ],
+    [
+      -0.0,
+      1.52,
+      -0.3
+    ]
+  ],
+  "cargoAnchor": [
+    -0.0,
+    1.25,
+    -1.48
+  ],
+  "fuelCapAnchor": [
+    -0.98,
+    1.05,
+    -1.05
+  ],
+  "exitPointL": [
+    -2.002,
+    0.1,
+    0.42
+  ],
+  "exitPointR": [
+    2.002,
+    0.1,
+    0.42
+  ],
+  "colliderCenter": [
+    0.0,
+    1.279,
+    0.0
+  ],
+  "colliderSize": [
+    2.119,
+    2.302,
+    4.8
+  ]
+}

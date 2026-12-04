@@ -1,0 +1,65 @@
+{
+  "vehicleId": "Forwarder",
+  "dimensionsUnity": [
+    3.151,
+    4.527,
+    8.8
+  ],
+  "tris": 15817,
+  "wheelRadiusMeters": 0.678,
+  "wheels": [
+    "Wheel_FL",
+    "Wheel_FR",
+    "Wheel_RL",
+    "Wheel_RL2",
+    "Wheel_RL3",
+    "Wheel_RR",
+    "Wheel_RR2",
+    "Wheel_RR3"
+  ],
+  "specialNodes": [
+    "CraneBase",
+    "CraneBoom",
+    "CraneStick",
+    "GrapplePivot",
+    "GrappleClaw_L",
+    "GrappleClaw_R"
+  ],
+  "seats": [
+    [
+      -0.0,
+      2.38,
+      2.45
+    ]
+  ],
+  "cargoAnchor": [
+    -0.0,
+    1.75,
+    -2.15
+  ],
+  "fuelCapAnchor": [
+    -1.05,
+    1.25,
+    1.65
+  ],
+  "exitPointL": [
+    -2.426,
+    0.1,
+    2.45
+  ],
+  "exitPointR": [
+    2.426,
+    0.1,
+    2.45
+  ],
+  "colliderCenter": [
+    0.0,
+    2.263,
+    0.0
+  ],
+  "colliderSize": [
+    2.899,
+    4.074,
+    8.448
+  ]
+}

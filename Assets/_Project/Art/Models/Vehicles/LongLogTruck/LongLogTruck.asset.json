@@ -1,0 +1,13 @@
+{
+  "assetName": "LongLogTruck",
+  "source": "tripo",
+  "author": "Tripo Studio (Smart Mesh Nexus-v2.0-20260801)",
+  "created": "2026-12-04",
+  "license": "Project Generated",
+  "notes": "4K-sourced, oriented +Z forward / Y=0 grounded (2.81x3.57x11.20m), rigged into VehicleRigContract nodes, 5 crisp 2048px liveries.",
+  "tripo": {
+    "taskId": "01a24151-57b9-7360-bfdd-841d18eb18a6",
+    "modelId": "01a24151-f0f1-7e83-960c-ecf1e7db1a9d",
+    "prompt": "Image-to-model 08_LongLogTruck (Nexus-v2.0-20260801, 4K texture)"
+  }
+}

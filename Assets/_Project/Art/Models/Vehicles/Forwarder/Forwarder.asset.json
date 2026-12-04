@@ -1,0 +1,13 @@
+{
+  "assetName": "Forwarder",
+  "source": "tripo",
+  "author": "Tripo Studio (Smart Mesh Nexus-v2.0-20260801)",
+  "created": "2026-12-04",
+  "license": "Project Generated",
+  "notes": "4K-sourced, oriented +Z forward / Y=0 grounded (3.15x4.53x8.80m), rigged into VehicleRigContract nodes, 5 crisp 2048px liveries.",
+  "tripo": {
+    "taskId": "01a24150-900f-707e-8bb3-c26f528e9d5e",
+    "modelId": "01a24151-318a-7e65-82ad-6f85ea0eeb00",
+    "prompt": "Image-to-model 05_Forwarder (Nexus-v2.0-20260801, 4K texture)"
+  }
+}

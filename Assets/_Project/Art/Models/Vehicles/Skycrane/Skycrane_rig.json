@@ -1,0 +1,60 @@
+{
+  "vehicleId": "Skycrane",
+  "dimensionsUnity": [
+    10.242,
+    5.401,
+    13.5
+  ],
+  "tris": 15405,
+  "wheelRadiusMeters": 0.55,
+  "wheels": [],
+  "specialNodes": [
+    "MainRotor",
+    "TailRotor",
+    "MainRotorBlurDisc",
+    "BellyWinchOrigin",
+    "WinchHook"
+  ],
+  "seats": [
+    [
+      -0.35,
+      2.65,
+      4.45
+    ],
+    [
+      0.35,
+      2.65,
+      4.45
+    ]
+  ],
+  "cargoAnchor": [
+    -0.0,
+    1.05,
+    0.85
+  ],
+  "fuelCapAnchor": [
+    -0.88,
+    2.55,
+    1.25
+  ],
+  "exitPointL": [
+    -5.971,
+    0.1,
+    4.45
+  ],
+  "exitPointR": [
+    5.971,
+    0.1,
+    4.45
+  ],
+  "colliderCenter": [
+    0.0,
+    2.701,
+    0.0
+  ],
+  "colliderSize": [
+    9.423,
+    4.861,
+    12.96
+  ]
+}

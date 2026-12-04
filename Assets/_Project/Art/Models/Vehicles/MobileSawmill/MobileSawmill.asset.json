@@ -1,0 +1,13 @@
+{
+  "assetName": "MobileSawmill",
+  "source": "tripo",
+  "author": "Tripo Studio (Smart Mesh Nexus-v2.0-20260801)",
+  "created": "2026-12-04",
+  "license": "Project Generated",
+  "notes": "4K-sourced, oriented +Z forward / Y=0 grounded (3.07x3.85x9.80m), rigged into VehicleRigContract nodes, 5 crisp 2048px liveries.",
+  "tripo": {
+    "taskId": "01a24152-e623-7c12-9bf5-b6ccfa0845dd",
+    "modelId": "01a24153-df73-7e54-b239-6ba148c2f660",
+    "prompt": "Image-to-model 10_MobileSawmill (Nexus-v2.0-20260801, 4K texture)"
+  }
+}

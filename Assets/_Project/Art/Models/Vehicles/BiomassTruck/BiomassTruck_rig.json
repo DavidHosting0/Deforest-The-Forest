@@ -1,0 +1,62 @@
+{
+  "vehicleId": "BiomassTruck",
+  "dimensionsUnity": [
+    3.016,
+    3.541,
+    8.4
+  ],
+  "tris": 14215,
+  "wheelRadiusMeters": 0.528,
+  "wheels": [
+    "Wheel_FL",
+    "Wheel_FR",
+    "Wheel_RL",
+    "Wheel_RL2",
+    "Wheel_RL3",
+    "Wheel_RR",
+    "Wheel_RR2",
+    "Wheel_RR3"
+  ],
+  "specialNodes": [
+    "TipperBedPivot",
+    "TailgatePivot",
+    "FillHatchPivot"
+  ],
+  "seats": [
+    [
+      -0.45,
+      2.12,
+      2.85
+    ]
+  ],
+  "cargoAnchor": [
+    -0.0,
+    2.45,
+    -1.1
+  ],
+  "fuelCapAnchor": [
+    -1.15,
+    0.98,
+    1.45
+  ],
+  "exitPointL": [
+    -2.358,
+    0.1,
+    2.85
+  ],
+  "exitPointR": [
+    2.358,
+    0.1,
+    2.85
+  ],
+  "colliderCenter": [
+    0.0,
+    1.771,
+    0.0
+  ],
+  "colliderSize": [
+    2.775,
+    3.187,
+    8.064
+  ]
+}

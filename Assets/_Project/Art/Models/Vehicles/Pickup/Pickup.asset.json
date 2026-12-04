@@ -1,0 +1,13 @@
+{
+  "assetName": "Pickup",
+  "source": "tripo",
+  "author": "Tripo Studio (Smart Mesh Nexus-v2.0-20260801)",
+  "created": "2026-12-04",
+  "license": "Project Generated",
+  "notes": "4K-sourced, oriented +Z forward / Y=0 grounded (2.30x2.56x5.00m), rigged into VehicleRigContract nodes, 5 crisp 2048px liveries.",
+  "tripo": {
+    "taskId": "01a2414c-fc30-794d-9aeb-18f2ea0f85fa",
+    "modelId": "01a2414d-8ef1-7ced-89fe-8ff2446c8e0b",
+    "prompt": "Image-to-model 04_Pickup (Nexus-v2.0-20260801, 4K texture)"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "assetName": "Harvester",
+  "source": "tripo",
+  "author": "Tripo Studio (Smart Mesh Nexus-v2.0-20260801)",
+  "created": "2026-12-04",
+  "license": "Project Generated",
+  "notes": "4K-sourced, oriented +Z forward / Y=0 grounded (3.00x4.53x9.20m), rigged into VehicleRigContract nodes, 5 crisp 2048px liveries.",
+  "tripo": {
+    "taskId": "01a24150-915d-7f32-ad72-eddfda857772",
+    "modelId": "01a24151-2336-7dfe-81f4-e7c2f6af6ab6",
+    "prompt": "Image-to-model 06_Harvester (Nexus-v2.0-20260801, 4K texture)"
+  }
+}

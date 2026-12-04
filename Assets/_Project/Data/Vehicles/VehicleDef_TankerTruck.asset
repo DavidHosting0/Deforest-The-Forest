@@ -1,0 +1,123 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 75841ccde019464abe86aea21a69ecf0, type: 3}
+  m_Name: VehicleDef_TankerTruck
+  m_EditorClassIdentifier: Assembly-CSharp::DeforestTheForest.Vehicles.VehicleDefinitionSO
+  vehicleId: TankerTruck
+  legacyIdAlias: 
+  displayNameDe: Tankwagen
+  displayNameEn: Fuel Tanker
+  description: 'Mobile diesel logistics: 5,000 L tank with radius pump.'
+  tier: 4
+  functionType: 9
+  icon: {fileID: 21300000, guid: d936e76a3d4382243bc37b6a0b8c4748, type: 3}
+  vehiclePrefab: {fileID: 7148366636719339229, guid: 49a1991a1e80d454cbe78e709ab1619d, type: 3}
+  requiredGarageTier: 2
+  requiredPlayerLevel: 4
+  requiredStemsFelled: 100
+  basePurchaseCost: 2800
+  costGrowthFactor: 1.45
+  maxSpeedKmh: 40
+  accelerationMps2: 2.6
+  brakeDecelMps2: 7
+  coastDecelMps2: 1.8
+  turnSpeedDegPerSec: 60
+  seatCount: 1
+  baseOffroadTraction: 0.3
+  trailWearWeight: 1.3
+  wheelRadiusMeters: 0.55
+  isAircraft: 0
+  fuelMode: 0
+  baseFuelConsumption: 16
+  idleFuelLitersPerHour: 2
+  workFuelLitersPerHour: 12
+  driveTankCapacityLiters: 220
+  baseCargoCapacity: 0
+  secondaryCapacity: 5000
+  secondaryCapacityPerCargoAdd: 0
+  workCycleSeconds: 0
+  workRangeMeters: 8
+  toolTier: 0
+  acceptedItems: 
+  upgradeSlots:
+  - slotId: tankgroesse
+    displayNameDe: "Tankgr\xF6\xDFe"
+    displayNameEn: Tank Size
+    primaryStat: 18
+    valuePerLevel: 0.16
+    secondaryStat: -1
+    secondaryPerLevel: 0
+    maxLevel: 5
+    baseCost: 650
+  - slotId: pumpe
+    displayNameDe: Pumpen-Geschwindigkeit
+    displayNameEn: Pump Speed
+    primaryStat: 19
+    valuePerLevel: 0.4
+    secondaryStat: 11
+    secondaryPerLevel: 0.15
+    maxLevel: 5
+    baseCost: 550
+  - slotId: motor
+    displayNameDe: Motor
+    displayNameEn: Engine
+    primaryStat: 0
+    valuePerLevel: 0.06
+    secondaryStat: 4
+    secondaryPerLevel: 0.08
+    maxLevel: 5
+    baseCost: 500
+  - slotId: reichweite
+    displayNameDe: Reichweite
+    displayNameEn: Range
+    primaryStat: 1
+    valuePerLevel: 0.25
+    secondaryStat: 2
+    secondaryPerLevel: -0.07
+    maxLevel: 5
+    baseCost: 480
+  liveries:
+  - liveryId: Default
+    displayNameDe: Werks-Lackierung
+    displayNameEn: Factory Default
+    swatchPrimary: {r: 0.8, g: 0.12, b: 0.1, a: 1}
+    swatchAccent: {r: 0.95, g: 0.95, b: 0.95, a: 1}
+    baseColorTexture: {fileID: 2800000, guid: 62b81d098bec5a0f9409a307e51b8e6d, type: 3}
+    unlockCost: 0
+  - liveryId: ForestryGreen
+    displayNameDe: "Forstgr\xFCn"
+    displayNameEn: Forestry Green
+    swatchPrimary: {r: 0.14902, g: 0.305882, b: 0.211765, a: 1}
+    swatchAccent: {r: 0.788235, g: 0.886275, b: 0.235294, a: 1}
+    baseColorTexture: {fileID: 2800000, guid: 30a5f3dc277050a7a9afc1b04eaa6593, type: 3}
+    unlockCost: 500
+  - liveryId: HazardYellow
+    displayNameDe: Warn-Gelb
+    displayNameEn: Industrial Yellow
+    swatchPrimary: {r: 0.898039, g: 0.662745, b: 0.101961, a: 1}
+    swatchAccent: {r: 0.14902, g: 0.160784, b: 0.180392, a: 1}
+    baseColorTexture: {fileID: 2800000, guid: 37a739df9b445a4ab668999b272021da, type: 3}
+    unlockCost: 550
+  - liveryId: TimberRed
+    displayNameDe: Feuerwehr-Rot
+    displayNameEn: Timber Crimson
+    swatchPrimary: {r: 0.721569, g: 0.160784, b: 0.141176, a: 1}
+    swatchAccent: {r: 0.92549, g: 0.917647, b: 0.886275, a: 1}
+    baseColorTexture: {fileID: 2800000, guid: 81b670a7fa645e809f8337645217d0c3, type: 3}
+    unlockCost: 600
+  - liveryId: SteelSlate
+    displayNameDe: Industriegrau
+    displayNameEn: Heavy Slate
+    swatchPrimary: {r: 0.239216, g: 0.270588, b: 0.309804, a: 1}
+    swatchAccent: {r: 0.94902, g: 0.419608, b: 0.113725, a: 1}
+    baseColorTexture: {fileID: 2800000, guid: 909099bec1385919b7eda23d40769cff, type: 3}
+    unlockCost: 750

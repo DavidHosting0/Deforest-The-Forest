@@ -1,0 +1,13 @@
+{
+  "assetName": "Skycrane",
+  "source": "tripo",
+  "author": "Tripo Studio (Smart Mesh Nexus-v2.0-20260801)",
+  "created": "2026-12-04",
+  "license": "Project Generated",
+  "notes": "4K-sourced, oriented +Z forward / Y=0 grounded (10.24x5.40x13.50m), rigged into VehicleRigContract nodes, 5 crisp 2048px liveries.",
+  "tripo": {
+    "taskId": "01a24154-83ca-7ed8-b0e1-b7f1145a38a5",
+    "modelId": "01a24155-8e24-7bec-925c-a76a0baed8fb",
+    "prompt": "Image-to-model 12_Skycrane (Nexus-v2.0-20260801, 4K texture)"
+  }
+}
