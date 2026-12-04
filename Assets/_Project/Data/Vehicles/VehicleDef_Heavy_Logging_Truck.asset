@@ -12,17 +12,17 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 39e34edbca604774f82721ed6f684b07, type: 3}
   m_Name: VehicleDef_Heavy_Logging_Truck
   m_EditorClassIdentifier: Assembly-CSharp::DeforestTheForest.Machines.VehicleDefinition
-  vehicleId: pickup_truck
-  displayName: Pickup Truck
+  vehicleId: heavy_logging_truck
+  displayName: Heavy Logging Truck
   description: High-capacity trunk hauler.
   icon: {fileID: 0}
   role: 0
   basePurchaseCost: 2000
   costGrowthFactor: 1.45
-  workDurationSeconds: 8
-  unloadDurationSeconds: 2
+  workDurationSeconds: 10
+  unloadDurationSeconds: 2.5
   cargoCapacity: 16
-  moveSpeed: 5.5
+  moveSpeed: 13.5
   playerDriven: 1
   driveable: 1
   fellPower: 0

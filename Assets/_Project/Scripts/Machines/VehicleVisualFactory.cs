@@ -123,6 +123,9 @@ namespace DeforestTheForest.Machines
             StripImportColliders(visual);
             ApplyVehicleLowPolyMaterials(visual);
             FitHumanScale(visual.transform, vehicleId);
+            // Blender fleet is authored nose-toward -Z (Hood -Z, Bed +Z). Unity drive/seat
+            // conventions use +Z forward, so yaw the mesh 180° before promoting markers.
+            visual.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
             PromoteMarker(visual.transform, root, "Seat");
             PromoteMarker(visual.transform, root, "CargoAnchor");
             return true;
@@ -195,6 +198,9 @@ namespace DeforestTheForest.Machines
             marker.position = worldPos;
             // Force vehicle-forward (+Z) so the boarded FPS camera faces the nose, not the bed.
             marker.rotation = vehicleRoot.rotation;
+            // FitHumanScale lives on the visual; never bake that lossyScale into marker localScale
+            // or enter/exit parenting will grow the player every cycle.
+            marker.localScale = Vector3.one;
             marker.name = markerName;
         }
 
@@ -590,6 +596,7 @@ namespace DeforestTheForest.Machines
 
                 existing.name = "Seat";
                 existing.localRotation = Quaternion.identity;
+                existing.localScale = Vector3.one;
                 return;
             }
 
@@ -597,6 +604,7 @@ namespace DeforestTheForest.Machines
             seat.transform.SetParent(root, false);
             seat.transform.localPosition = SeatFallbackLocal(vehicleId);
             seat.transform.localRotation = Quaternion.identity;
+            seat.transform.localScale = Vector3.one;
         }
 
         private static Vector3 SeatFallbackLocal(string vehicleId)
@@ -630,6 +638,7 @@ namespace DeforestTheForest.Machines
                 }
 
                 existing.name = "CargoAnchor";
+                existing.localScale = Vector3.one;
                 return;
             }
 

@@ -19,10 +19,10 @@ MonoBehaviour:
   role: 0
   basePurchaseCost: 100
   costGrowthFactor: 1.45
-  workDurationSeconds: 8
-  unloadDurationSeconds: 2
+  workDurationSeconds: 6
+  unloadDurationSeconds: 1.5
   cargoCapacity: 4
-  moveSpeed: 7
+  moveSpeed: 9
   playerDriven: 1
   driveable: 1
   fellPower: 0

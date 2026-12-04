@@ -12,17 +12,17 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 39e34edbca604774f82721ed6f684b07, type: 3}
   m_Name: VehicleDef_Mega_Saw-Crawler
   m_EditorClassIdentifier: Assembly-CSharp::DeforestTheForest.Machines.VehicleDefinition
-  vehicleId: pickup_truck
-  displayName: Pickup Truck
+  vehicleId: mega_saw_crawler
+  displayName: Mega Saw-Crawler
   description: End-game crawler with onboard saws.
   icon: {fileID: 0}
   role: 1
   basePurchaseCost: 10000
   costGrowthFactor: 1.45
-  workDurationSeconds: 8
-  unloadDurationSeconds: 2
+  workDurationSeconds: 12
+  unloadDurationSeconds: 3
   cargoCapacity: 32
-  moveSpeed: 4.5
+  moveSpeed: 8
   playerDriven: 1
   driveable: 1
   fellPower: 160
