@@ -1702,17 +1702,11 @@ namespace DeforestTheForest.Machines
         }
 
         /// <summary>
-        /// All 14 Tripo vehicles (VehicleDefinitionSO or Model/VisualRoot) and all VehicleVisualFactory
-        /// rotated Blender/primitive rigs face +Z in prefab root space. Only return -1 if explicit
-        /// non-rotated geometric hints prove the nose is -Z.
+        /// Prefer explicit prefab markers (hood/bed, seat back, cargo anchor) over broad prefab-family
+        /// assumptions so rebuilt vehicle prefabs can override the default forward axis when needed.
         /// </summary>
         private float ResolveDriveForwardSign()
         {
-            if (definitionSO != null || transform.Find("Model/VisualRoot") != null || transform.Find("VisualRoot") != null)
-            {
-                return 1f;
-            }
-
             // VehicleVisualFactory already rotates Blender children ~180 deg around Y to face +Z.
             for (int i = 0; i < transform.childCount; i++)
             {
