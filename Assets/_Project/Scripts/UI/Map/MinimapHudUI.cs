@@ -310,7 +310,7 @@ namespace DeforestTheForest.UI.Map
             arrowImg.color = Color.white;
             arrowImg.raycastTarget = false;
 
-            _footerText = GarageUiKit.NewText(_frameRect, "Footer", string.Empty, 11f, FontStyles.SemiBold, GarageUiKit.TextSecondary, TextAlignmentOptions.Center);
+            _footerText = GarageUiKit.NewText(_frameRect, "Footer", string.Empty, 11f, FontStyles.Bold, GarageUiKit.TextSecondary, TextAlignmentOptions.Center);
             RectTransform frt = _footerText.rectTransform;
             frt.anchorMin = new Vector2(0f, 0f);
             frt.anchorMax = new Vector2(1f, 0f);

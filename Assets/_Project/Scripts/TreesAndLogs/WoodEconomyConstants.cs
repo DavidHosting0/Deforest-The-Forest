@@ -41,6 +41,7 @@ namespace DeforestTheForest.TreesAndLogs
 
         public const string MsgTrunkTooMassive = "Stamm zu massiv - Kettensaege Tier 3/4 oder Harvester noetig!";
         public const string MsgNeedStrongerSaw = "Stamm zu massiv - staerkere Kettensaege noetig!";
+        public const string MsgPieceTooHeavy = "Zu schwer - Kran, Forwarder, Skidder oder Skycrane nutzen!";
 
         public const float BarkGlossiness = 0.06f;
         public const float PremiumDebarkedGlossiness = 0.12f;
@@ -105,6 +106,12 @@ namespace DeforestTheForest.TreesAndLogs
         {
             float t = Mathf.Clamp01(weightKg / MaxHandCarryKg);
             return Mathf.Lerp(WalkSpeedFactorLight, WalkSpeedFactorHeavy, t);
+        }
+
+        public static float CylinderVolumeM3(float diameterMeters, float lengthMeters)
+        {
+            float radius = diameterMeters * 0.5f;
+            return Mathf.PI * radius * radius * lengthMeters;
         }
 
         public static bool IsHandCarryable(float weightKg)
