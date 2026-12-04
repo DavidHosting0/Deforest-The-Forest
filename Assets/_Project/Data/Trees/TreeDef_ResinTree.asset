@@ -13,11 +13,11 @@ MonoBehaviour:
   m_Name: TreeDef_ResinTree
   m_EditorClassIdentifier: Assembly-CSharp::DeforestTheForest.TreesAndLogs.TreeDefinition
   treeId: resin_tree
-  displayName: Resin Tree
+  displayName: Resin Pine
   speciesTier: 2
   requiredToolTier: 2
   maxHealth: 550
-  buckingHealthPerCut: 45
+  buckingHealthPerCut: 18
   logSegmentCount: 5
   logLength: 1.9
   referenceHeight: 13
@@ -30,16 +30,29 @@ MonoBehaviour:
   minLogSegments: 4
   maxLogSegments: 10
   xpSizeExponent: 1.25
+  rarity: 2
+  trunkLengthMeters: 9.5
+  trunkDiameterMeters: 0.48
+  woodDensityKgPerM3: 580
+  pieceLengthMeters: 1.9
   debarkWorkRequired: 28
+  wholeTrunkSaleValue: 85
   baseLogValue: 22
-  debarkedValueMultiplier: 1.3636363
+  debarkedValueMultiplier: 1.3636364
   barkScrapValue: 5
-  logPiecePrefab: {fileID: 7427524011449373045, guid: 71d6a933ed234e0449c5329f0c743a52, type: 3}
+  planksPerPiece: 2
+  plankUnitSaleValue: 18
+  chipsPerPiece: 7
+  wholeTrunkPrefab: {fileID: 1027548752900876123, guid: 82e1e32eece3558488d294cf0f5e6f7d, type: 3}
+  logPiecePrefab: {fileID: 7021937846518271474, guid: 2584ed33652f38547a7b062de952d4d7, type: 3}
   barkScrapPrefab: {fileID: 1946060829779080810, guid: ad81479e3e73c4b498cfa11522ab927b, type: 3}
   toppleForce: 8
   toppleTorque: 18
-  barkMaterial: {fileID: 2100000, guid: f1012e894b0ee3147979c6f5a73347e3, type: 2}
-  debarkedWoodMaterial: {fileID: 2100000, guid: 27e7610904c1479489b62c036221136a, type: 2}
+  barkMaterial: {fileID: 2100000, guid: cfeb0313a6a99bf44ab1cb5dc046570a, type: 2}
+  debarkedWoodMaterial: {fileID: 2100000, guid: 3aef6d7c8adfea24381d82ea5c719329, type: 2}
+  cutEndsMaterial: {fileID: 2100000, guid: 083601b9a8135844a8b7e72930c04415, type: 2}
+  barkAccentColor: {r: 0.9098039, g: 0.6509804, b: 0.15686275, a: 1}
+  heartwoodAccentColor: {r: 0.7882353, g: 0.50980395, b: 0.23529412, a: 1}
   woodChipVfxPrefab: {fileID: 0}
   barkPeelVfxPrefab: {fileID: 0}
   chopHitCue: {fileID: 0}

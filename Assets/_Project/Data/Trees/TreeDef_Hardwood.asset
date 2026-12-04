@@ -13,11 +13,11 @@ MonoBehaviour:
   m_Name: TreeDef_Hardwood
   m_EditorClassIdentifier: Assembly-CSharp::DeforestTheForest.TreesAndLogs.TreeDefinition
   treeId: hardwood
-  displayName: Hardwood
+  displayName: Hill Oak
   speciesTier: 2
   requiredToolTier: 2
   maxHealth: 700
-  buckingHealthPerCut: 55
+  buckingHealthPerCut: 22
   logSegmentCount: 5
   logLength: 2
   referenceHeight: 14
@@ -30,16 +30,29 @@ MonoBehaviour:
   minLogSegments: 4
   maxLogSegments: 10
   xpSizeExponent: 1.25
+  rarity: 3
+  trunkLengthMeters: 10
+  trunkDiameterMeters: 0.56
+  woodDensityKgPerM3: 780
+  pieceLengthMeters: 2
   debarkWorkRequired: 30
+  wholeTrunkSaleValue: 125
   baseLogValue: 32
   debarkedValueMultiplier: 1.375
   barkScrapValue: 5
-  logPiecePrefab: {fileID: 7427524011449373045, guid: 71d6a933ed234e0449c5329f0c743a52, type: 3}
+  planksPerPiece: 3
+  plankUnitSaleValue: 18
+  chipsPerPiece: 9
+  wholeTrunkPrefab: {fileID: 162957098842826903, guid: 8f4b8d0f745b7ca47adb60a7d9a946c9, type: 3}
+  logPiecePrefab: {fileID: 737758038829832103, guid: c3b6dd3b2f436d94aaac233a00452e2d, type: 3}
   barkScrapPrefab: {fileID: 1946060829779080810, guid: ad81479e3e73c4b498cfa11522ab927b, type: 3}
   toppleForce: 8
   toppleTorque: 18
-  barkMaterial: {fileID: 2100000, guid: f1012e894b0ee3147979c6f5a73347e3, type: 2}
-  debarkedWoodMaterial: {fileID: 2100000, guid: 27e7610904c1479489b62c036221136a, type: 2}
+  barkMaterial: {fileID: 2100000, guid: 8f95d966cb9079b4682e4c20cd9edaab, type: 2}
+  debarkedWoodMaterial: {fileID: 2100000, guid: e4cf03a766f503d45baff3e2b51d584a, type: 2}
+  cutEndsMaterial: {fileID: 2100000, guid: 2895a59dd3c631842b9845e417bc366a, type: 2}
+  barkAccentColor: {r: 0.45882353, g: 0.3764706, b: 0.30588236, a: 1}
+  heartwoodAccentColor: {r: 0.6117647, g: 0.42745098, b: 0.24705882, a: 1}
   woodChipVfxPrefab: {fileID: 0}
   barkPeelVfxPrefab: {fileID: 0}
   chopHitCue: {fileID: 0}

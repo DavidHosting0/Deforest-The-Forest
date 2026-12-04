@@ -121,6 +121,10 @@ namespace DeforestTheForest.UI
             WorldTerrainQuery.DeepWaterBlocked += ShowNotice;
             LogTrunk.HintRaised += HandleWoodHint;
             LogPiece.TooHeavyHintRaised += HandleWoodPieceTooHeavyHint;
+
+            RefreshProgressLabels();
+            RefreshHolding();
+            EnsureMapUiComponents();
         }
 
         private void OnDisable()
@@ -203,6 +207,7 @@ namespace DeforestTheForest.UI
 
             RefreshProgressLabels();
             RefreshHolding();
+            EnsureMapUiComponents();
         }
 
         private void Update()
@@ -213,6 +218,32 @@ namespace DeforestTheForest.UI
             UpdateNotice();
             UpdateSaveIndicator();
             RefreshHolding();
+        }
+
+        public void SetWorldMapOpen(bool open)
+        {
+            EnsureMapUiComponents();
+            if (WorldMapScreenUI.Instance != null)
+            {
+                WorldMapScreenUI.Instance.SetOpen(open);
+            }
+        }
+
+        private void EnsureMapUiComponents()
+        {
+            Canvas canvas = GetComponentInParent<Canvas>();
+            if (canvas == null) canvas = FindFirstObjectByType<Canvas>();
+            GameObject host = canvas != null ? canvas.gameObject : gameObject;
+
+            if (WorldMapScreenUI.Instance == null && FindFirstObjectByType<WorldMapScreenUI>() == null)
+            {
+                host.AddComponent<WorldMapScreenUI>();
+            }
+
+            if (MinimapHudUI.Instance == null && FindFirstObjectByType<MinimapHudUI>() == null)
+            {
+                host.AddComponent<MinimapHudUI>();
+            }
         }
 
         public void ShowSavingIndicator(bool saving)
