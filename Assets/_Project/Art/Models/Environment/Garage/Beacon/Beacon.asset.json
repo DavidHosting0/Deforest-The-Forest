@@ -1,0 +1,44 @@
+{
+  "assetName": "Beacon",
+  "source": "tripo",
+  "tripo": {
+    "taskId": "01a2427f-3de3-7f22-9b70-ae0f16239574",
+    "modelId": "01a24280-f500-77c3-bcdb-b12fd2c653d8",
+    "prompt": "Low-poly stylized rooftop aviation red warning beacon light with dark steel mounting flange, protective wire cage, and glowing red glass dome",
+    "model_version": "Nexus-v2.0-20260801",
+    "texture_quality": "detailed",
+    "delight": true,
+    "pbr": true,
+    "quad": false
+  },
+  "author": "cursor-agent (garage-models-tripo)",
+  "created": "2026-12-04",
+  "license": "Project Generated",
+  "notes": "Post-processed by tools/blender/prep_garage_assets.py: flat low-poly, 2400 tris (LOD1 859 tris), +Z front Unity-oriented matching GarageLayout.cs.",
+  "prep": {
+    "source_triangles": 26757,
+    "final_triangles": 2400,
+    "lod1_triangles": 859,
+    "size_m_xyz_blender": [
+      0.499,
+      0.513,
+      0.62
+    ],
+    "size_m_xyz_unity": [
+      0.499,
+      0.62,
+      0.513
+    ],
+    "child_nodes": [
+      "Lamp"
+    ],
+    "texture_px": 2048,
+    "details": {
+      "beacon_size": [
+        0.5,
+        0.52,
+        0.62
+      ]
+    }
+  }
+}
