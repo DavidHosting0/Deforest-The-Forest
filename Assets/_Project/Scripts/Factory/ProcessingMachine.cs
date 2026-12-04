@@ -127,12 +127,22 @@ namespace DeForest.Factory
                 return false;
             }
 
-            if (_inputCount > 0 && _inputType != type)
+            if (isAutoSeller)
+            {
+                if (_inputCount > 0 && _inputType != type)
+                {
+                    return false;
+                }
+
+                return _inputCount + amount <= InputCapacity;
+            }
+
+            if (!AcceptsInputType(type, out FactoryItemType normalizedType))
             {
                 return false;
             }
 
-            if (!isAutoSeller && (recipe == null || type != recipe.InputType))
+            if (_inputCount > 0 && _inputType != normalizedType)
             {
                 return false;
             }
@@ -169,12 +179,12 @@ namespace DeForest.Factory
                 return true;
             }
 
-            if (recipe == null || type != recipe.InputType)
+            if (!AcceptsInputType(type, out FactoryItemType normalizedType))
             {
                 return false;
             }
 
-            if (_inputCount > 0 && _inputType != type)
+            if (_inputCount > 0 && _inputType != normalizedType)
             {
                 return false;
             }
@@ -184,10 +194,34 @@ namespace DeForest.Factory
                 return false;
             }
 
-            _inputType = type;
+            _inputType = normalizedType;
             _inputCount += amount;
             RefreshState();
             return true;
+        }
+
+        private bool AcceptsInputType(FactoryItemType type, out FactoryItemType normalizedType)
+        {
+            normalizedType = type;
+            if (type == FactoryItemType.None || recipe == null)
+            {
+                return false;
+            }
+
+            if (type == recipe.InputType)
+            {
+                return true;
+            }
+
+            if (recipe.InputType == FactoryItemType.RawLog &&
+                type == FactoryItemType.DebarkedLog &&
+                !string.Equals(catalogMachineId, "entrinder", StringComparison.OrdinalIgnoreCase))
+            {
+                normalizedType = FactoryItemType.RawLog;
+                return true;
+            }
+
+            return false;
         }
 
         public int TryPullOutput(FactoryItemType expectedType, int maxAmount)

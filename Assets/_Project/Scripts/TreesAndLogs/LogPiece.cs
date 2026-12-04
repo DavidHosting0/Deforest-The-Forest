@@ -7,7 +7,7 @@ using DeforestTheForest.Core;
 namespace DeforestTheForest.TreesAndLogs
 {
     [RequireComponent(typeof(Rigidbody))]
-    public class LogPiece : MonoBehaviour, IHoldable, IDebarkable, ISellable
+    public class LogPiece : MonoBehaviour, IHoldable, IDebarkable, ISellable, IWoodPieceInitializer
     {
         [Header("Definition")]
         [SerializeField] private TreeDefinition treeDefinition;
@@ -36,11 +36,29 @@ namespace DeforestTheForest.TreesAndLogs
         private bool _isDebarked;
         private bool _isHeld;
         private bool _isSold;
+        private float _weightKg;
+        private float _lengthMeters;
+        private float _diameterMeters;
+        private float _radiusScale = 1f;
+        private string _speciesId = string.Empty;
+        private Vector3 _meshBaseScale = Vector3.one;
+        private Vector3 _lod1BaseScale = Vector3.one;
+        private bool _capturedBaseScales;
+
+        public static event Action<LogPiece, string> TooHeavyHintRaised;
 
         public TreeDefinition Definition => treeDefinition;
         public bool IsDebarked => _isDebarked;
         public bool IsHeld => _isHeld;
         public bool IsSold => _isSold;
+        public float WeightKg => _weightKg > 0f ? _weightKg : ResolveCatalogWeightKg();
+        public float LengthMeters => _lengthMeters > 0f ? _lengthMeters : ResolveCatalogLengthMeters();
+        public float DiameterMeters => _diameterMeters > 0f ? _diameterMeters : ResolveCatalogDiameterMeters();
+        public float RadiusScale => _radiusScale > 0f ? _radiusScale : 1f;
+        public string SpeciesId => !string.IsNullOrEmpty(_speciesId)
+            ? _speciesId
+            : (treeDefinition != null ? treeDefinition.TreeId : string.Empty);
+        public bool IsHandCarryable => WoodEconomyConstants.IsHandCarryable(WeightKg);
 
         public Transform HoldTransform => transform;
         public Rigidbody Body => logRigidbody;
@@ -55,7 +73,9 @@ namespace DeforestTheForest.TreesAndLogs
             }
         }
 
-        public string InteractionPrompt => $"Pick up  ·  {DisplayName}";
+        public string InteractionPrompt => IsHandCarryable
+            ? $"Pick up  ·  {DisplayName}"
+            : $"{DisplayName} ({Mathf.RoundToInt(WeightKg)} kg — too heavy, use vehicle)";
         public bool CanBeDebarked => !_isDebarked && !_isHeld && !_isSold && treeDefinition != null;
         public float DebarkProgress => treeDefinition != null && treeDefinition.DebarkWorkRequired > 0f
             ? Mathf.Clamp01(_debarkWorkDone / treeDefinition.DebarkWorkRequired)
@@ -85,6 +105,8 @@ namespace DeforestTheForest.TreesAndLogs
                 logRenderer = GetComponentInChildren<Renderer>();
             }
 
+            CaptureBaseScales();
+            PopulateFallbackSpecsFromDefinition();
             ApplyCurrentMaterial();
         }
 
@@ -99,12 +121,170 @@ namespace DeforestTheForest.TreesAndLogs
             _debarkWorkDone = 0f;
             _isDebarked = false;
             _isSold = false;
+            _radiusScale = Mathf.Clamp(sizeScale, 0.6f, 1.6f);
+            CaptureBaseScales();
+            PopulateFallbackSpecsFromDefinition();
             ApplyVariation(sizeScale);
             ApplyCurrentMaterial();
         }
 
+        public void ApplyWoodPieceData(in WoodPieceData data)
+        {
+            if (data.Definition != null)
+            {
+                treeDefinition = data.Definition;
+            }
+
+            _speciesId = data.SpeciesId ?? string.Empty;
+            _radiusScale = data.RadiusScale > 0f ? Mathf.Clamp(data.RadiusScale, 0.6f, 1.6f) : 1f;
+            _weightKg = data.WeightKg > 0f ? data.WeightKg : ResolveCatalogWeightKg();
+            _lengthMeters = data.LengthMeters > 0f ? data.LengthMeters : ResolveCatalogLengthMeters();
+            _diameterMeters = data.DiameterMeters > 0f ? data.DiameterMeters : ResolveCatalogDiameterMeters();
+            _isDebarked = data.IsDebarked;
+            _debarkWorkDone = _isDebarked && treeDefinition != null ? treeDefinition.DebarkWorkRequired : 0f;
+            _isSold = false;
+
+            carryWeight = Mathf.Clamp(_weightKg / 50f, 1f, 8f);
+            if (logRigidbody != null)
+            {
+                logRigidbody.mass = Mathf.Clamp(_weightKg, WoodEconomyConstants.MinRigidbodyMassKg, WoodEconomyConstants.MaxRigidbodyMassKg);
+            }
+
+            CaptureBaseScales();
+            ApplyWoodPieceGeometry();
+            ApplyCurrentMaterial();
+        }
+
+        private void CaptureBaseScales()
+        {
+            if (_capturedBaseScales)
+            {
+                return;
+            }
+
+            _capturedBaseScales = true;
+            Transform mesh = transform.Find("Mesh");
+            if (mesh != null)
+            {
+                _meshBaseScale = mesh.localScale;
+            }
+
+            Transform lod1 = transform.Find("Mesh_LOD1");
+            if (lod1 != null)
+            {
+                _lod1BaseScale = lod1.localScale;
+            }
+        }
+
+        private void PopulateFallbackSpecsFromDefinition()
+        {
+            if (WoodSpeciesCatalog.TryGet(treeDefinition, out WoodSpeciesSpec spec))
+            {
+                if (string.IsNullOrEmpty(_speciesId)) _speciesId = spec.TreeId;
+                if (_weightKg <= 0f) _weightKg = spec.ComputePieceWeightKg(_radiusScale);
+                if (_lengthMeters <= 0f) _lengthMeters = spec.PieceLengthMeters;
+                if (_diameterMeters <= 0f) _diameterMeters = spec.TrunkDiameterMeters * _radiusScale;
+            }
+            else if (treeDefinition != null)
+            {
+                if (string.IsNullOrEmpty(_speciesId)) _speciesId = treeDefinition.TreeId;
+                if (_lengthMeters <= 0f) _lengthMeters = treeDefinition.PieceLengthMeters;
+                if (_diameterMeters <= 0f) _diameterMeters = treeDefinition.TrunkDiameterMeters * _radiusScale;
+                if (_weightKg <= 0f) _weightKg = ResolveCatalogWeightKg();
+            }
+
+            if (_weightKg > 0f)
+            {
+                carryWeight = Mathf.Clamp(_weightKg / 50f, 1f, 8f);
+                if (logRigidbody != null)
+                {
+                    logRigidbody.mass = Mathf.Clamp(_weightKg, WoodEconomyConstants.MinRigidbodyMassKg, WoodEconomyConstants.MaxRigidbodyMassKg);
+                }
+            }
+        }
+
+        private float ResolveCatalogWeightKg()
+        {
+            if (WoodSpeciesCatalog.TryGet(treeDefinition, out WoodSpeciesSpec spec))
+            {
+                return spec.ComputePieceWeightKg(_radiusScale);
+            }
+
+            if (treeDefinition != null)
+            {
+                float vol = WoodEconomyConstants.CylinderVolumeM3(
+                    treeDefinition.TrunkDiameterMeters * _radiusScale,
+                    treeDefinition.PieceLengthMeters);
+                return Mathf.Max(1f, Mathf.Round(vol * treeDefinition.WoodDensityKgPerM3));
+            }
+
+            return 50f;
+        }
+
+        private float ResolveCatalogLengthMeters()
+        {
+            if (WoodSpeciesCatalog.TryGet(treeDefinition, out WoodSpeciesSpec spec))
+            {
+                return spec.PieceLengthMeters;
+            }
+
+            return treeDefinition != null ? treeDefinition.PieceLengthMeters : 1.8f;
+        }
+
+        private float ResolveCatalogDiameterMeters()
+        {
+            if (WoodSpeciesCatalog.TryGet(treeDefinition, out WoodSpeciesSpec spec))
+            {
+                return spec.TrunkDiameterMeters * _radiusScale;
+            }
+
+            return treeDefinition != null ? treeDefinition.TrunkDiameterMeters * _radiusScale : 0.4f;
+        }
+
+        private void ApplyWoodPieceGeometry()
+        {
+            float nominalLength = ResolveCatalogLengthMeters();
+            float lengthRatio = nominalLength > 0.05f ? LengthMeters / nominalLength : 1f;
+            Vector3 scaleFactor = new Vector3(_radiusScale, _radiusScale, lengthRatio);
+
+            Transform mesh = transform.Find("Mesh");
+            if (mesh != null)
+            {
+                mesh.localScale = Vector3.Scale(_meshBaseScale, scaleFactor);
+            }
+
+            Transform lod1 = transform.Find("Mesh_LOD1");
+            if (lod1 != null)
+            {
+                lod1.localScale = Vector3.Scale(_lod1BaseScale, scaleFactor);
+            }
+
+            if (logColliders == null || logColliders.Length == 0)
+            {
+                logColliders = GetComponentsInChildren<Collider>();
+            }
+
+            float diameter = DiameterMeters;
+            float length = LengthMeters;
+            for (int i = 0; i < logColliders.Length; i++)
+            {
+                if (logColliders[i] is CapsuleCollider capsule && capsule.direction == 2)
+                {
+                    capsule.radius = Mathf.Max(0.05f, diameter * 0.44f);
+                    capsule.height = Mathf.Max(length, diameter);
+                }
+            }
+        }
+
         private void ApplyVariation(float sizeScale)
         {
+            Transform mesh = transform.Find("Mesh");
+            if (mesh != null)
+            {
+                ApplyWoodPieceGeometry();
+                return;
+            }
+
             float clamped = Mathf.Clamp(sizeScale, 0.72f, 1.38f);
             float radiusVar = Mathf.Lerp(0.84f, 1.24f, Mathf.InverseLerp(0.72f, 1.38f, clamped))
                 * UnityEngine.Random.Range(0.93f, 1.07f);
@@ -127,13 +307,35 @@ namespace DeforestTheForest.TreesAndLogs
 
         public bool CanInteract(GameObject interactor)
         {
-            return !_isHeld && !_isSold;
+            return !_isHeld && !_isSold && IsHandCarryable;
+        }
+
+        public void NotifyTooHeavy()
+        {
+            if (IsHandCarryable)
+            {
+                return;
+            }
+
+            string msg = WoodEconomyConstants.MsgPieceTooHeavy;
+            if (WoodSpeciesCatalog.TryGet(treeDefinition, out WoodSpeciesSpec spec))
+            {
+                msg = $"{spec.NameEn} ({Mathf.RoundToInt(WeightKg)} kg) — use Forwarder, Truck or Skycrane!";
+            }
+
+            TooHeavyHintRaised?.Invoke(this, msg);
         }
 
         public void Interact(GameObject interactor)
         {
-            if (!CanInteract(interactor) || interactor == null)
+            if (_isHeld || _isSold || interactor == null)
             {
+                return;
+            }
+
+            if (!IsHandCarryable)
+            {
+                NotifyTooHeavy();
                 return;
             }
 
@@ -278,7 +480,7 @@ namespace DeforestTheForest.TreesAndLogs
 
         private void ApplyCurrentMaterial()
         {
-            if (logRenderer == null || treeDefinition == null)
+            if (treeDefinition == null)
             {
                 return;
             }
@@ -292,12 +494,56 @@ namespace DeforestTheForest.TreesAndLogs
                 return;
             }
 
-            Material[] mats = logRenderer.sharedMaterials;
-            if (barkMaterialIndex >= 0 && barkMaterialIndex < mats.Length)
+            bool appliedAny = false;
+            Transform mesh = transform.Find("Mesh");
+            if (mesh != null)
             {
-                mats[barkMaterialIndex] = targetMaterial;
-                logRenderer.sharedMaterials = mats;
+                appliedAny |= ApplyBarkMaterialRecursive(mesh, targetMaterial);
             }
+
+            Transform lod1 = transform.Find("Mesh_LOD1");
+            if (lod1 != null)
+            {
+                appliedAny |= ApplyBarkMaterialRecursive(lod1, targetMaterial);
+            }
+
+            if (!appliedAny && logRenderer != null)
+            {
+                ApplyBarkMaterialToRenderer(logRenderer, targetMaterial);
+            }
+        }
+
+        private bool ApplyBarkMaterialRecursive(Transform root, Material targetMaterial)
+        {
+            bool applied = false;
+            Renderer[] renderers = root.GetComponentsInChildren<Renderer>(true);
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                if (ApplyBarkMaterialToRenderer(renderers[i], targetMaterial))
+                {
+                    applied = true;
+                }
+            }
+
+            return applied;
+        }
+
+        private bool ApplyBarkMaterialToRenderer(Renderer renderer, Material targetMaterial)
+        {
+            if (renderer == null)
+            {
+                return false;
+            }
+
+            Material[] mats = renderer.sharedMaterials;
+            if (barkMaterialIndex < 0 || barkMaterialIndex >= mats.Length)
+            {
+                return false;
+            }
+
+            mats[barkMaterialIndex] = targetMaterial;
+            renderer.sharedMaterials = mats;
+            return true;
         }
 
         private void SetCollidersEnabled(bool enabledState)

@@ -58,24 +58,43 @@ namespace DeforestTheForest.TreesAndLogs
         [Range(0.25f, 2.5f)]
         [SerializeField] private float logCountSizeExponent = 1.05f;
         [Range(1, 12)]
-        [SerializeField] private int minLogSegments = 1;
+        [SerializeField] private int minLogSegments = WoodEconomyConstants.MinLogSegments;
         [Range(1, 16)]
-        [SerializeField] private int maxLogSegments = 9;
+        [SerializeField] private int maxLogSegments = WoodEconomyConstants.MaxLogSegments;
         [Tooltip("Exponent applied to (height / referenceHeight) when scaling felled XP.")]
         [Range(0.25f, 2.5f)]
         [SerializeField] private float xpSizeExponent = 1.25f;
+
+        [Header("Species Physical & Economy Specs")]
+        [SerializeField] private WoodRarity rarity = WoodRarity.Common;
+        [Min(0.5f)]
+        [SerializeField] private float trunkLengthMeters = 7.2f;
+        [Min(0.1f)]
+        [SerializeField] private float trunkDiameterMeters = 0.40f;
+        [Min(50f)]
+        [SerializeField] private float woodDensityKgPerM3 = 500f;
+        [Min(0.5f)]
+        [SerializeField] private float pieceLengthMeters = 1.8f;
 
         [Header("Debarking & Economy")]
         [Tooltip("Total debark work needed to fully strip a log of this wood type.")]
         [Min(1f)]
         [SerializeField] private float debarkWorkRequired = 30f;
+        [SerializeField] private double wholeTrunkSaleValue = 40d;
         [SerializeField] private double baseLogValue = 15d;
         [Tooltip("Sale multiplier applied when a log has been fully debarked.")]
         [Min(1f)]
         [SerializeField] private float debarkedValueMultiplier = 1.8f;
         [SerializeField] private double barkScrapValue = 4d;
+        [Min(1)]
+        [SerializeField] private int planksPerPiece = 4;
+        [Min(0d)]
+        [SerializeField] private double plankUnitSaleValue = 5d;
+        [Min(1)]
+        [SerializeField] private int chipsPerPiece = 6;
 
         [Header("Physics & Prefabs")]
+        [SerializeField] private GameObject wholeTrunkPrefab;
         [SerializeField] private GameObject logPiecePrefab;
         [Tooltip("Optional physical bark scrap spawned when debarking completes.")]
         [SerializeField] private GameObject barkScrapPrefab;
@@ -85,6 +104,9 @@ namespace DeforestTheForest.TreesAndLogs
         [Header("Visuals")]
         [SerializeField] private Material barkMaterial;
         [SerializeField] private Material debarkedWoodMaterial;
+        [SerializeField] private Material cutEndsMaterial;
+        [SerializeField] private Color barkAccentColor = new Color(0.48f, 0.33f, 0.21f, 1f);
+        [SerializeField] private Color heartwoodAccentColor = new Color(0.78f, 0.62f, 0.42f, 1f);
         [SerializeField] private GameObject woodChipVfxPrefab;
         [SerializeField] private GameObject barkPeelVfxPrefab;
 
@@ -105,15 +127,28 @@ namespace DeforestTheForest.TreesAndLogs
         public int LogSegmentCount => logSegmentCount;
         public float LogLength => logLength;
         public float DebarkWorkRequired => debarkWorkRequired;
+        public WoodRarity Rarity => rarity;
+        public float TrunkLengthMeters => trunkLengthMeters;
+        public float TrunkDiameterMeters => trunkDiameterMeters;
+        public float WoodDensityKgPerM3 => woodDensityKgPerM3;
+        public float PieceLengthMeters => pieceLengthMeters > 0.1f ? pieceLengthMeters : logLength;
+        public double WholeTrunkSaleValue => wholeTrunkSaleValue;
         public double BaseLogValue => baseLogValue;
         public float DebarkedValueMultiplier => debarkedValueMultiplier;
         public double BarkScrapValue => barkScrapValue;
+        public int PlanksPerPiece => planksPerPiece;
+        public double PlankUnitSaleValue => plankUnitSaleValue;
+        public int ChipsPerPiece => chipsPerPiece;
+        public GameObject WholeTrunkPrefab => wholeTrunkPrefab;
         public GameObject LogPiecePrefab => logPiecePrefab;
         public GameObject BarkScrapPrefab => barkScrapPrefab;
         public float ToppleForce => toppleForce;
         public float ToppleTorque => toppleTorque;
         public Material BarkMaterial => barkMaterial;
         public Material DebarkedWoodMaterial => debarkedWoodMaterial;
+        public Material CutEndsMaterial => cutEndsMaterial;
+        public Color BarkAccentColor => barkAccentColor;
+        public Color HeartwoodAccentColor => heartwoodAccentColor;
         public GameObject WoodChipVfxPrefab => woodChipVfxPrefab;
         public GameObject BarkPeelVfxPrefab => barkPeelVfxPrefab;
         public AudioCueDefinition ChopHitCue => chopHitCue;
@@ -218,8 +253,28 @@ namespace DeforestTheForest.TreesAndLogs
         private void OnValidate()
         {
             if (baseLogValue < 1d) baseLogValue = 1d;
+            if (wholeTrunkSaleValue < 1d) wholeTrunkSaleValue = 1d;
+            if (plankUnitSaleValue < 0d) plankUnitSaleValue = 0d;
             if (barkScrapValue < 0d) barkScrapValue = 0d;
             if (speciesTier < 0) speciesTier = 0;
+            if (trunkLengthMeters < 0.5f) trunkLengthMeters = 0.5f;
+            if (trunkDiameterMeters < 0.1f) trunkDiameterMeters = 0.1f;
+            if (woodDensityKgPerM3 < 50f) woodDensityKgPerM3 = 50f;
+            if (pieceLengthMeters < 0.5f) pieceLengthMeters = 0.5f;
+            if (planksPerPiece < 1) planksPerPiece = 1;
+            if (chipsPerPiece < 1) chipsPerPiece = 1;
+            if (WoodSpeciesCatalog.TryGet(treeId, out WoodSpeciesSpec spec))
+            {
+                if (logSegmentCount < WoodEconomyConstants.MinLogSegments)
+                {
+                    logSegmentCount = spec.PieceCount;
+                }
+
+                if (minLogSegments < WoodEconomyConstants.MinLogSegments)
+                {
+                    minLogSegments = WoodEconomyConstants.MinLogSegments;
+                }
+            }
         }
     }
 }

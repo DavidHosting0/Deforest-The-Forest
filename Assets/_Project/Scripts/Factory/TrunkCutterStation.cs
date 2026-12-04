@@ -144,7 +144,17 @@ namespace DeForest.Factory
 
         public static IReadOnlyList<TrunkCutterStation> Stations => Registry;
 
-        public string StationId => string.IsNullOrEmpty(stationId) ? name : stationId;
+        public string StationId => !string.IsNullOrEmpty(stationId)
+            ? stationId
+            : (targetMachine != null && !string.IsNullOrEmpty(targetMachine.InstanceId) ? targetMachine.InstanceId : name);
+
+        public void SetStationId(string id)
+        {
+            if (!string.IsNullOrEmpty(id))
+            {
+                stationId = id;
+            }
+        }
         public float ZoneRadius => zoneRadius;
         public Vector3 ZoneCenter => (feedAnchor != null ? feedAnchor : transform).position;
         public float SecondsPerCut => secondsPerCut / Mathf.Max(0.05f, _speedMultiplier);

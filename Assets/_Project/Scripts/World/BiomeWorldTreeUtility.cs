@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace DeforestTheForest.World
 {
-    /// <summary>The six biome tree groups; each maps to one <c>TreeDef_&lt;Key&gt;</c> TreeDefinition asset.</summary>
+    /// <summary>The eight biome tree groups; each maps to one <c>TreeDef_&lt;Key&gt;</c> TreeDefinition asset.</summary>
     public enum BiomeTreeGroup
     {
         Softwood = 0,
@@ -11,7 +11,9 @@ namespace DeforestTheForest.World
         ResinTree = 2,
         SwampCypress = 3,
         AncientSequoia = 4,
-        CharredDead = 5
+        CharredDead = 5,
+        GoldenMaple = 6,
+        Ironwood = 7
     }
 
     /// <summary>One weighted (tree shape, palette) outcome for a biome.</summary>
@@ -80,12 +82,14 @@ namespace DeforestTheForest.World
 
         private static readonly BiomeTreeSpec[] Specs =
         {
-            new BiomeTreeSpec { Group = BiomeTreeGroup.Softwood, Key = "Softwood", TreeId = "softwood", DisplayName = "Softwood", SpeciesTier = 1, ToolTier = 1, MaxHealth = 45f, LogSegments = 3, BaseLogValue = 12d, BuckingPerCut = 14f, DebarkWork = 20f, DebarkedMultiplier = 1.6f, BarkScrapValue = 2d },
-            new BiomeTreeSpec { Group = BiomeTreeGroup.Hardwood, Key = "Hardwood", TreeId = "hardwood", DisplayName = "Hardwood", SpeciesTier = 2, ToolTier = 2, MaxHealth = 85f, LogSegments = 4, BaseLogValue = 32d, BuckingPerCut = 22f, DebarkWork = 30f, DebarkedMultiplier = 1.7f, BarkScrapValue = 5d },
-            new BiomeTreeSpec { Group = BiomeTreeGroup.ResinTree, Key = "ResinTree", TreeId = "resin_tree", DisplayName = "Resin Tree", SpeciesTier = 2, ToolTier = 2, MaxHealth = 75f, LogSegments = 3, BaseLogValue = 28d, BuckingPerCut = 20f, DebarkWork = 28f, DebarkedMultiplier = 1.7f, BarkScrapValue = 5d },
-            new BiomeTreeSpec { Group = BiomeTreeGroup.SwampCypress, Key = "SwampCypress", TreeId = "swamp_cypress", DisplayName = "Swamp Cypress", SpeciesTier = 2, ToolTier = 2, MaxHealth = 90f, LogSegments = 4, BaseLogValue = 36d, BuckingPerCut = 24f, DebarkWork = 32f, DebarkedMultiplier = 1.7f, BarkScrapValue = 6d },
-            new BiomeTreeSpec { Group = BiomeTreeGroup.AncientSequoia, Key = "AncientSequoia", TreeId = "ancient_sequoia", DisplayName = "Ancient Sequoia", SpeciesTier = 3, ToolTier = 3, MaxHealth = 260f, LogSegments = 8, BaseLogValue = 180d, BuckingPerCut = 48f, DebarkWork = 60f, DebarkedMultiplier = 1.9f, BarkScrapValue = 14d },
-            new BiomeTreeSpec { Group = BiomeTreeGroup.CharredDead, Key = "CharredDead", TreeId = "charred_dead", DisplayName = "Charred Snag", SpeciesTier = 1, ToolTier = 1, MaxHealth = 30f, LogSegments = 2, BaseLogValue = 10d, BuckingPerCut = 10f, DebarkWork = 14f, DebarkedMultiplier = 1.3f, BarkScrapValue = 1d }
+            new BiomeTreeSpec { Group = BiomeTreeGroup.Softwood, Key = "Softwood", TreeId = "softwood", DisplayName = "Softwood", SpeciesTier = 1, ToolTier = 1, MaxHealth = 175f, LogSegments = 4, BaseLogValue = 12d, BuckingPerCut = 14f, DebarkWork = 20f, DebarkedMultiplier = 1.3333333f, BarkScrapValue = 2d },
+            new BiomeTreeSpec { Group = BiomeTreeGroup.Hardwood, Key = "Hardwood", TreeId = "hardwood", DisplayName = "Hill Oak", SpeciesTier = 2, ToolTier = 2, MaxHealth = 700f, LogSegments = 5, BaseLogValue = 32d, BuckingPerCut = 22f, DebarkWork = 30f, DebarkedMultiplier = 1.375f, BarkScrapValue = 5d },
+            new BiomeTreeSpec { Group = BiomeTreeGroup.ResinTree, Key = "ResinTree", TreeId = "resin_tree", DisplayName = "Resin Pine", SpeciesTier = 2, ToolTier = 2, MaxHealth = 550f, LogSegments = 5, BaseLogValue = 22d, BuckingPerCut = 18f, DebarkWork = 28f, DebarkedMultiplier = 1.3636364f, BarkScrapValue = 5d },
+            new BiomeTreeSpec { Group = BiomeTreeGroup.SwampCypress, Key = "SwampCypress", TreeId = "swamp_cypress", DisplayName = "Swamp Cypress", SpeciesTier = 2, ToolTier = 2, MaxHealth = 800f, LogSegments = 5, BaseLogValue = 38d, BuckingPerCut = 25f, DebarkWork = 32f, DebarkedMultiplier = 1.3684211f, BarkScrapValue = 6d },
+            new BiomeTreeSpec { Group = BiomeTreeGroup.AncientSequoia, Key = "AncientSequoia", TreeId = "ancient_sequoia", DisplayName = "Ancient Sequoia", SpeciesTier = 3, ToolTier = 3, MaxHealth = 3200f, LogSegments = 8, BaseLogValue = 115d, BuckingPerCut = 45f, DebarkWork = 60f, DebarkedMultiplier = 1.4f, BarkScrapValue = 14d },
+            new BiomeTreeSpec { Group = BiomeTreeGroup.CharredDead, Key = "CharredDead", TreeId = "charred_dead", DisplayName = "Charred Snag", SpeciesTier = 1, ToolTier = 1, MaxHealth = 125f, LogSegments = 4, BaseLogValue = 7d, BuckingPerCut = 10f, DebarkWork = 14f, DebarkedMultiplier = 1.2857143f, BarkScrapValue = 1d },
+            new BiomeTreeSpec { Group = BiomeTreeGroup.GoldenMaple, Key = "GoldenMaple", TreeId = "golden_maple", DisplayName = "Golden Maple", SpeciesTier = 2, ToolTier = 2, MaxHealth = 900f, LogSegments = 6, BaseLogValue = 56d, BuckingPerCut = 28f, DebarkWork = 30f, DebarkedMultiplier = 1.4107143f, BarkScrapValue = 5d },
+            new BiomeTreeSpec { Group = BiomeTreeGroup.Ironwood, Key = "Ironwood", TreeId = "ironwood", DisplayName = "Ironwood", SpeciesTier = 4, ToolTier = 4, MaxHealth = 5880f, LogSegments = 6, BaseLogValue = 205d, BuckingPerCut = 60f, DebarkWork = 70f, DebarkedMultiplier = 1.4536585f, BarkScrapValue = 18d }
         };
 
         private static readonly List<BiomeTreeChoice>[] ChoicesByBiome;
@@ -391,6 +395,8 @@ namespace DeforestTheForest.World
                 case BiomeTreeGroup.AncientSequoia:
                     return treeId == "sequoia_tall" ? new Vector2(1.0f, 1.35f) : new Vector2(1.15f, 1.5f);
                 case BiomeTreeGroup.CharredDead: return new Vector2(0.75f, 1.05f);
+                case BiomeTreeGroup.GoldenMaple: return new Vector2(0.95f, 1.25f);
+                case BiomeTreeGroup.Ironwood: return new Vector2(1.0f, 1.35f);
                 default: return new Vector2(0.85f, 1.2f);
             }
         }
@@ -412,6 +418,10 @@ namespace DeforestTheForest.World
                     return new[] { new ResourceYield(ResourceNodeItemIds.ResinSap, 2, 2) };
                 case BiomeTreeGroup.SwampCypress:
                     return new[] { new ResourceYield(ResourceNodeItemIds.PeatBiomass, 2, 2) };
+                case BiomeTreeGroup.GoldenMaple:
+                    return new[] { new ResourceYield(ResourceNodeItemIds.ResinSap, 1, 1) };
+                case BiomeTreeGroup.Ironwood:
+                    return new[] { new ResourceYield(ResourceNodeItemIds.ResinSap, 3, 3) };
                 case BiomeTreeGroup.CharredDead:
                     return new[]
                     {
@@ -426,7 +436,7 @@ namespace DeforestTheForest.World
         /// <summary>Number of <c>DebrisBarkPile</c> nodes spawned when a tree of this group falls.</summary>
         public static int GetDebrisPilesOnFell(BiomeTreeGroup group)
         {
-            return group == BiomeTreeGroup.AncientSequoia ? 2 : 0;
+            return (group == BiomeTreeGroup.AncientSequoia || group == BiomeTreeGroup.Ironwood) ? 2 : 0;
         }
 
         private static int ClampBiome(BiomeType biome)

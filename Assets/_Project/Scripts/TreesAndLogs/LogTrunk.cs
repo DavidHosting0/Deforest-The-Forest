@@ -53,7 +53,9 @@ namespace DeforestTheForest.TreesAndLogs
         private Transform _anchor;
         private bool _kinematicDrag;
         private int _dragEnd = 1;
+        private Transform _lod1Root;
         private Vector3 _visualBaseScale = Vector3.one;
+        private Vector3 _lod1BaseScale = Vector3.one;
         private Coroutine _sleepMonitor;
         private Coroutine _guideRoutine;
         private readonly List<Transform> _guides = new List<Transform>();
@@ -137,6 +139,12 @@ namespace DeforestTheForest.TreesAndLogs
             if (visualRoot != null)
             {
                 _visualBaseScale = visualRoot.localScale;
+            }
+
+            _lod1Root = transform.Find("Mesh_LOD1");
+            if (_lod1Root != null)
+            {
+                _lod1BaseScale = _lod1Root.localScale;
             }
 
             _colliders = GetComponentsInChildren<Collider>(true);
@@ -575,12 +583,19 @@ namespace DeforestTheForest.TreesAndLogs
             float diameter = DiameterMeters;
             float nominalLength = _spec.PieceLengthMeters * _spec.PieceCount;
 
+            Vector3 scaleFactor = new Vector3(
+                _radiusScale,
+                _radiusScale,
+                length / nominalLength);
+
             if (visualRoot != null)
             {
-                visualRoot.localScale = new Vector3(
-                    _visualBaseScale.x * _radiusScale,
-                    _visualBaseScale.y * _radiusScale,
-                    _visualBaseScale.z * (length / nominalLength));
+                visualRoot.localScale = Vector3.Scale(_visualBaseScale, scaleFactor);
+            }
+
+            if (_lod1Root != null)
+            {
+                _lod1Root.localScale = Vector3.Scale(_lod1BaseScale, scaleFactor);
             }
 
             if (_colliders == null)

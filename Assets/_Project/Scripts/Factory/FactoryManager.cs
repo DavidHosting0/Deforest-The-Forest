@@ -147,6 +147,8 @@ namespace DeForest.Factory
                 ProcessingMachine machine = port.GetComponent<ProcessingMachine>() ?? port.gameObject.AddComponent<ProcessingMachine>();
                 machine.ConfigureFromCatalog(entry, config.FindRecipe(entry.recipeId) ?? config.FindRecipeForMachine(entry.machineId));
                 machine.SetInstanceId(port.PortId);
+                WoodValueLedger ledger = port.GetComponent<WoodValueLedger>() ?? port.gameObject.AddComponent<WoodValueLedger>();
+                ledger.BindMachine(machine);
                 port.Bind(machine);
                 _fixedMachines.Add(machine);
             }
@@ -503,6 +505,12 @@ namespace DeForest.Factory
                 return 0;
             }
 
+            WoodValueLedger ledger = machine.GetComponent<WoodValueLedger>();
+            if (ledger != null && count > 0)
+            {
+                ledger.TakeOutputValue(count, out _);
+            }
+
             int taken = machine.TryPullOutput(type, count);
             if (taken > 0)
             {
@@ -721,6 +729,9 @@ namespace DeForest.Factory
 
         public string CaptureSaveJson()
         {
+            var ledgerList = new List<WoodValueLedger.SaveData>(_machines.Count + _fixedMachines.Count);
+            var cutterList = new List<TrunkCutterStation.SaveData>();
+
             FactorySaveData data = new FactorySaveData
             {
                 unlocked = _unlocked,
@@ -733,7 +744,34 @@ namespace DeForest.Factory
 
             for (int i = 0; i < _machines.Count; i++)
             {
-                data.machines[i] = _machines[i].CaptureSave();
+                ProcessingMachine machine = _machines[i];
+                data.machines[i] = machine.CaptureSave();
+                WoodValueLedger ledger = machine.GetComponent<WoodValueLedger>();
+                if (ledger != null)
+                {
+                    ledgerList.Add(ledger.Capture());
+                }
+
+                TrunkCutterStation cutter = machine.GetComponent<TrunkCutterStation>();
+                if (cutter != null)
+                {
+                    cutterList.Add(cutter.Capture());
+                }
+            }
+
+            for (int i = 0; i < _fixedMachines.Count; i++)
+            {
+                ProcessingMachine fixedMachine = _fixedMachines[i];
+                if (fixedMachine == null)
+                {
+                    continue;
+                }
+
+                WoodValueLedger ledger = fixedMachine.GetComponent<WoodValueLedger>();
+                if (ledger != null)
+                {
+                    ledgerList.Add(ledger.Capture());
+                }
             }
 
             for (int i = 0; i < _belts.Count; i++)
@@ -741,6 +779,8 @@ namespace DeForest.Factory
                 data.belts[i] = _belts[i].CaptureSave();
             }
 
+            data.ledgers = ledgerList.ToArray();
+            data.trunkCutters = cutterList.ToArray();
             return JsonUtility.ToJson(data);
         }
 
@@ -791,8 +831,56 @@ namespace DeForest.Factory
                     Vector3 pos = new Vector3(machineData.posX, machineData.posY, machineData.posZ);
                     ProcessingMachine machine = SpawnMachine(entry, pos, Quaternion.identity, registerOwned: false);
                     machine.ApplySave(machineData, recipe);
+                    TrunkCutterStation cutter = machine.GetComponent<TrunkCutterStation>();
+                    if (cutter != null)
+                    {
+                        cutter.SetStationId(machine.InstanceId);
+                    }
+
                     machineMap[machine.InstanceId] = machine;
                     IncrementOwned(_ownedMachineCounts, machine.CatalogMachineId);
+                }
+            }
+
+            if (data.ledgers != null)
+            {
+                for (int i = 0; i < data.ledgers.Length; i++)
+                {
+                    WoodValueLedger.SaveData ledgerData = data.ledgers[i];
+                    if (ledgerData == null || string.IsNullOrEmpty(ledgerData.machineInstanceId))
+                    {
+                        continue;
+                    }
+
+                    if (machineMap.TryGetValue(ledgerData.machineInstanceId, out ProcessingMachine machine))
+                    {
+                        WoodValueLedger ledger = machine.GetComponent<WoodValueLedger>();
+                        if (ledger != null)
+                        {
+                            ledger.Restore(ledgerData);
+                        }
+                    }
+                }
+            }
+
+            if (data.trunkCutters != null)
+            {
+                for (int i = 0; i < data.trunkCutters.Length; i++)
+                {
+                    TrunkCutterStation.SaveData cutterData = data.trunkCutters[i];
+                    if (cutterData == null || string.IsNullOrEmpty(cutterData.stationId))
+                    {
+                        continue;
+                    }
+
+                    if (machineMap.TryGetValue(cutterData.stationId, out ProcessingMachine machine))
+                    {
+                        TrunkCutterStation cutter = machine.GetComponent<TrunkCutterStation>();
+                        if (cutter != null)
+                        {
+                            cutter.Restore(cutterData);
+                        }
+                    }
                 }
             }
 
@@ -941,6 +1029,16 @@ namespace DeForest.Factory
                     continue;
                 }
 
+                WoodValueLedger ledger = machine.GetComponent<WoodValueLedger>();
+                double ledgerPayout = 0d;
+                int ledgerUnits = 0;
+                if (ledger != null && ledger.OutputUnits > 0)
+                {
+                    ledger.TakeOutputValue(count, out WoodValueLot takenLot);
+                    ledgerPayout = takenLot.totalValue;
+                    ledgerUnits = takenLot.units;
+                }
+
                 int sold = machine.TryPullOutput(type, count);
                 if (sold <= 0)
                 {
@@ -948,7 +1046,8 @@ namespace DeForest.Factory
                 }
 
                 double unit = config.GetSaleValue(type);
-                double payout = unit * sold;
+                int fallbackUnits = Math.Max(0, sold - ledgerUnits);
+                double payout = ledgerPayout + unit * fallbackUnits;
                 if (payout > 0d)
                 {
                     gameManager.TryAddCurrency(payout, FactoryItemIds.DisplayName(type), machine.transform.position);
@@ -975,7 +1074,18 @@ namespace DeForest.Factory
             }
 
             double unit = config.GetSaleValue(type);
-            double payout = unit * sold;
+            double payout;
+            WoodValueLedger ledger = seller.GetComponent<WoodValueLedger>();
+            if (ledger != null && ledger.TakeInputValue(sold, out WoodValueLot takenLot) && takenLot.units > 0)
+            {
+                int fallbackUnits = Math.Max(0, sold - takenLot.units);
+                payout = takenLot.totalValue + unit * fallbackUnits;
+            }
+            else
+            {
+                payout = unit * sold;
+            }
+
             if (payout > 0d)
             {
                 gameManager.TryAddCurrency(payout, FactoryItemIds.DisplayName(type) + " (Auto-Sell)", seller.transform.position);
@@ -1026,6 +1136,14 @@ namespace DeForest.Factory
             FactoryMachineVisualFactory.BuildInto(machine.gameObject, entry.machineId);
             FactoryMachineVisualFactory.MachineFootprint footprint = FactoryMachineVisualFactory.FootprintFor(entry.machineId);
             EnsurePickupCollider(machine.gameObject, footprint.size, footprint.center);
+            WoodValueLedger ledger = machine.gameObject.GetComponent<WoodValueLedger>();
+            if (ledger == null)
+            {
+                ledger = machine.gameObject.AddComponent<WoodValueLedger>();
+            }
+
+            ledger.BindMachine(machine);
+
             if (!entry.isAutoSeller)
             {
                 FactoryMachineStation station = machine.gameObject.GetComponent<FactoryMachineStation>();
@@ -1035,6 +1153,19 @@ namespace DeForest.Factory
                 }
 
                 station.Bind(this, machine);
+
+                if (string.Equals(entry.machineId, "kreissaege_station", StringComparison.Ordinal))
+                {
+                    TrunkCutterStation cutter = machine.gameObject.GetComponent<TrunkCutterStation>();
+                    if (cutter == null)
+                    {
+                        cutter = machine.gameObject.AddComponent<TrunkCutterStation>();
+                    }
+
+                    cutter.TargetMachine = machine;
+                    cutter.Ledger = ledger;
+                    cutter.SetStationId(machine.InstanceId);
+                }
             }
 
             _machines.Add(machine);
@@ -1308,6 +1439,8 @@ namespace DeForest.Factory
         public FactoryBeltSaveData[] belts;
         public FactoryStockSaveData[] inventoryMachines;
         public FactoryStockSaveData[] inventoryBelts;
+        public WoodValueLedger.SaveData[] ledgers;
+        public TrunkCutterStation.SaveData[] trunkCutters;
     }
 
     [Serializable]
