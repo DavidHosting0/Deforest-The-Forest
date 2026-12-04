@@ -1,0 +1,187 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d05228871639f314984eefc0a1f0eaf6, type: 3}
+  m_Name: IndustryConfig
+  m_EditorClassIdentifier: Assembly-CSharp::DeForest.Factory.IndustryConfigSO
+  unlockRequiredLogs: 50
+  tickIntervalSeconds: 0.1
+  autoSellEnabled: 1
+  autoSellIntervalSeconds: 1
+  recipes:
+  - {fileID: 11400000, guid: 741298bf08e4bae42adb7dc6da9710c7, type: 2}
+  - {fileID: 11400000, guid: 1ee95ae53e3591243ac826eee3d1dccf, type: 2}
+  - {fileID: 11400000, guid: 8c73c1575d4a78c449e6192e52f71758, type: 2}
+  - {fileID: 11400000, guid: e08728cd28cb9e547ba84e40376be90a, type: 2}
+  - {fileID: 11400000, guid: 0326cb26b1ffecf41825d7089f2c82db, type: 2}
+  - {fileID: 11400000, guid: 738f0030d98531241a1cd21b9e9d9963, type: 2}
+  - {fileID: 11400000, guid: 01107b9a064c59e43b44637dc36c82da, type: 2}
+  machines:
+  - machineId: auto_debarker_mk1
+    displayName: Auto-Debarker Mk.1
+    description: Automatically strips bark off raw logs.
+    recipeId: debark
+    basePurchaseCost: 150
+    baseUpgradeCost: 80
+    baseOverclockCost: 120
+    inputBufferCapacity: 4
+    outputBufferCapacity: 4
+    isAutoSeller: 0
+    icon: {fileID: 0}
+  - machineId: wood_chipper
+    displayName: Wood Chipper
+    description: Splits raw logs into firewood (1.5s / 1 log / $3).
+    recipeId: firewood
+    basePurchaseCost: 250
+    baseUpgradeCost: 100
+    baseOverclockCost: 150
+    inputBufferCapacity: 3
+    outputBufferCapacity: 4
+    isAutoSeller: 0
+    icon: {fileID: 0}
+  - machineId: sawmill_mk1
+    displayName: Sawmill Mk.1
+    description: Mills raw logs into planks (2s / 2 logs / $10).
+    recipeId: planks
+    basePurchaseCost: 400
+    baseUpgradeCost: 160
+    baseOverclockCost: 220
+    inputBufferCapacity: 4
+    outputBufferCapacity: 4
+    isAutoSeller: 0
+    icon: {fileID: 0}
+  - machineId: paper_press
+    displayName: Paper Press
+    description: Presses planks into paper (3.5s / 2 planks / $30).
+    recipeId: paper
+    basePurchaseCost: 900
+    baseUpgradeCost: 300
+    baseOverclockCost: 400
+    inputBufferCapacity: 2
+    outputBufferCapacity: 3
+    isAutoSeller: 0
+    icon: {fileID: 0}
+  - machineId: furniture_workshop
+    displayName: Furniture Workshop
+    description: Builds furniture from planks (5s / 3 planks / $95).
+    recipeId: furniture
+    basePurchaseCost: 1800
+    baseUpgradeCost: 500
+    baseOverclockCost: 700
+    inputBufferCapacity: 3
+    outputBufferCapacity: 2
+    isAutoSeller: 0
+    icon: {fileID: 0}
+  - machineId: bio_fuel_refinery
+    displayName: Bio-Fuel Refinery
+    description: Distills raw logs into bio-fuel (6s / 4 logs / $40).
+    recipeId: bio_fuel
+    basePurchaseCost: 2200
+    baseUpgradeCost: 650
+    baseOverclockCost: 900
+    inputBufferCapacity: 4
+    outputBufferCapacity: 3
+    isAutoSeller: 0
+    icon: {fileID: 0}
+  - machineId: overflow_chipper
+    displayName: Overflow Chipper
+    description: Turns jammed overflow logs into wood chips.
+    recipeId: wood_chips
+    basePurchaseCost: 350
+    baseUpgradeCost: 120
+    baseOverclockCost: 180
+    inputBufferCapacity: 6
+    outputBufferCapacity: 8
+    isAutoSeller: 0
+    icon: {fileID: 0}
+  - machineId: auto_seller
+    displayName: Auto-Seller
+    description: Sells buffered factory goods for currency.
+    recipeId: 
+    basePurchaseCost: 500
+    baseUpgradeCost: 200
+    baseOverclockCost: 250
+    inputBufferCapacity: 8
+    outputBufferCapacity: 0
+    isAutoSeller: 1
+    icon: {fileID: 0}
+  belts:
+  - beltId: belt_standard
+    displayName: Standard Belt
+    description: Basic conveyor for factory goods.
+    tier: 0
+    basePurchaseCost: 75
+    speedUnitsPerSecond: 1.5
+    itemSpacing: 0.75
+    maxItemsOnBelt: 8
+    icon: {fileID: 0}
+  - beltId: belt_high_speed
+    displayName: High-Speed Belt
+    description: Faster belt with tighter spacing.
+    tier: 1
+    basePurchaseCost: 220
+    speedUnitsPerSecond: 3.5
+    itemSpacing: 0.45
+    maxItemsOnBelt: 12
+    icon: {fileID: 0}
+  - beltId: belt_splitter
+    displayName: Splitter Belt
+    description: Splits one input line into two outputs.
+    tier: 2
+    basePurchaseCost: 300
+    speedUnitsPerSecond: 1.8
+    itemSpacing: 0.7
+    maxItemsOnBelt: 10
+    icon: {fileID: 0}
+  - beltId: belt_merger
+    displayName: Merger Belt
+    description: Merges two inputs onto one output lane.
+    tier: 3
+    basePurchaseCost: 300
+    speedUnitsPerSecond: 1.8
+    itemSpacing: 0.7
+    maxItemsOnBelt: 10
+    icon: {fileID: 0}
+  - beltId: belt_sorter
+    displayName: Sorter Belt
+    description: Filters a single item type forward; rejects the rest.
+    tier: 4
+    basePurchaseCost: 450
+    speedUnitsPerSecond: 2
+    itemSpacing: 0.65
+    maxItemsOnBelt: 10
+    icon: {fileID: 0}
+  - beltId: belt_overflow
+    displayName: Overflow Belt
+    description: Accepts jammed items when the primary line is full.
+    tier: 5
+    basePurchaseCost: 280
+    speedUnitsPerSecond: 2.2
+    itemSpacing: 0.55
+    maxItemsOnBelt: 14
+    icon: {fileID: 0}
+  itemSaleValues:
+  - itemType: 1
+    saleValue: 5
+  - itemType: 2
+    saleValue: 8
+  - itemType: 3
+    saleValue: 3
+  - itemType: 4
+    saleValue: 10
+  - itemType: 5
+    saleValue: 30
+  - itemType: 6
+    saleValue: 95
+  - itemType: 7
+    saleValue: 40
+  - itemType: 8
+    saleValue: 1.5

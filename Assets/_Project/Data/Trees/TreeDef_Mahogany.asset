@@ -1,0 +1,48 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6015cd62b1075834da71aa8043f2e34a, type: 3}
+  m_Name: TreeDef_Mahogany
+  m_EditorClassIdentifier: Assembly-CSharp::DeforestTheForest.TreesAndLogs.TreeDefinition
+  treeId: jungle_mahogany
+  displayName: Jungle Mahogany
+  speciesTier: 0
+  requiredToolTier: 1
+  maxHealth: 100
+  buckingHealthPerCut: 30
+  logSegmentCount: 4
+  logLength: 2.2
+  referenceHeight: 10
+  healthSizeExponent: 1.35
+  minHealthMultiplier: 0.45
+  maxHealthMultiplier: 4.5
+  logCountSizeExponent: 1.05
+  minLogSegments: 2
+  maxLogSegments: 10
+  xpSizeExponent: 1.25
+  debarkWorkRequired: 45
+  baseLogValue: 40
+  debarkedValueMultiplier: 1.8
+  barkScrapValue: 8
+  logPiecePrefab: {fileID: 7427524011449373045, guid: 71d6a933ed234e0449c5329f0c743a52, type: 3}
+  barkScrapPrefab: {fileID: 1946060829779080810, guid: ad81479e3e73c4b498cfa11522ab927b, type: 3}
+  toppleForce: 10
+  toppleTorque: 22
+  barkMaterial: {fileID: 2100000, guid: 0e3ecbba1d5bf1347b71118e26972e03, type: 2}
+  debarkedWoodMaterial: {fileID: 2100000, guid: c502fb85846a0cc4785c10e059d046dd, type: 2}
+  woodChipVfxPrefab: {fileID: 0}
+  barkPeelVfxPrefab: {fileID: 0}
+  chopHitCue: {fileID: 0}
+  treeCreakCue: {fileID: 0}
+  treeFallCue: {fileID: 0}
+  buckSplitCue: {fileID: 0}
+  debarkScrapeCue: {fileID: 0}
+  debarkCompleteCue: {fileID: 0}
