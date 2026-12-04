@@ -234,11 +234,90 @@ namespace DeforestTheForest.EditorTools
 
             if (factoryShop != null)
             {
+                FactoryManager factoryManager = UnityEngine.Object.FindAnyObjectByType<FactoryManager>();
+                if (factoryManager != null)
+                {
+                    // Unlock for catalog visibility without requiring sell progress.
+                    FieldInfo unlockedField = typeof(FactoryManager).GetField("_unlocked", BindingFlags.NonPublic | BindingFlags.Instance);
+                    unlockedField?.SetValue(factoryManager, true);
+                }
+
                 factoryShop.Open();
                 report.AppendLine($"factory shop open locked={fpc.IsInputLocked} isOpen={factoryShop.IsOpen}");
                 if (!factoryShop.IsOpen || !fpc.IsInputLocked)
                 {
                     report.AppendLine("FAIL: FactoryShopUI.Open did not lock gameplay input");
+                    return false;
+                }
+
+                // Catalog must list the stylized pack (not an empty header-only panel).
+                FieldInfo cardsField = typeof(FactoryShopUI).GetField("_cards", BindingFlags.NonPublic | BindingFlags.Instance);
+                int cardCount = 0;
+                if (cardsField?.GetValue(factoryShop) is System.Collections.IList cardsList)
+                {
+                    cardCount = cardsList.Count;
+                }
+
+                IndustryConfigSO cfg = factoryManager != null ? factoryManager.Config : null;
+                int expectMachines = cfg?.Machines != null ? cfg.Machines.Length : 0;
+                int expectBelts = cfg?.Belts != null ? cfg.Belts.Length : 0;
+                report.AppendLine($"factory catalog cards={cardCount} expectMachines={expectMachines} expectBelts={expectBelts}");
+
+                bool hasKreissaege = false;
+                bool hasHolzspalter = false;
+                bool hasHaecksler = false;
+                bool hasEntrinder = false;
+                bool hasStraight = false;
+                bool hasCurve = false;
+                if (cfg?.Machines != null)
+                {
+                    for (int i = 0; i < cfg.Machines.Length; i++)
+                    {
+                        string id = cfg.Machines[i].machineId;
+                        if (id == "kreissaege_station") hasKreissaege = true;
+                        if (id == "holzspalter") hasHolzspalter = true;
+                        if (id == "haecksler") hasHaecksler = true;
+                        if (id == "entrinder") hasEntrinder = true;
+                    }
+                }
+
+                if (cfg?.Belts != null)
+                {
+                    for (int i = 0; i < cfg.Belts.Length; i++)
+                    {
+                        string id = cfg.Belts[i].beltId;
+                        if (id == "belt_standard") hasStraight = true;
+                        if (id == "belt_curve_90") hasCurve = true;
+                    }
+                }
+
+                report.AppendLine(
+                    $"pack ids kreissaege={hasKreissaege} holzspalter={hasHolzspalter} haecksler={hasHaecksler} " +
+                    $"entrinder={hasEntrinder} straight={hasStraight} curve={hasCurve}");
+
+                if (cardCount < 6 || !hasKreissaege || !hasHolzspalter || !hasHaecksler || !hasEntrinder || !hasStraight || !hasCurve)
+                {
+                    report.AppendLine("FAIL: Industry Shop catalog missing factory pack cards / entries");
+                    return false;
+                }
+
+                // Spawned card roots must be active (inactive prefab template used to leave the list blank).
+                int activeCards = 0;
+                if (cardsField?.GetValue(factoryShop) is System.Collections.IList liveCards)
+                {
+                    for (int i = 0; i < liveCards.Count; i++)
+                    {
+                        if (liveCards[i] is Component c && c != null && c.gameObject.activeSelf)
+                        {
+                            activeCards++;
+                        }
+                    }
+                }
+
+                report.AppendLine($"active catalog cards={activeCards}");
+                if (activeCards < 6)
+                {
+                    report.AppendLine("FAIL: catalog cards instantiated but inactive (empty shop UI)");
                     return false;
                 }
 

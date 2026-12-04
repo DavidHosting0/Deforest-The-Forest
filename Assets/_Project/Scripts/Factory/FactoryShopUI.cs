@@ -152,8 +152,11 @@ namespace DeForest.Factory
                 return;
             }
 
-            SetOpen(true);
+            // Rebuild every open — cardPrefab is stored inactive in the scene, and Start may
+            // have run before FactoryManager.Config was ready.
+            RebuildCards();
             RefreshAll();
+            SetOpen(true);
         }
 
         public void Close()
@@ -222,7 +225,11 @@ namespace DeForest.Factory
             manager.OnBeltPurchased -= HandleBeltPurchased;
         }
 
-        private void HandleUnlocked() => RefreshAll();
+        private void HandleUnlocked()
+        {
+            RebuildCards();
+            RefreshAll();
+        }
 
         private void HandleProgress(int current, int required)
         {
@@ -260,6 +267,7 @@ namespace DeForest.Factory
             IndustryConfigSO config = factoryManager.Config;
             if (config == null)
             {
+                Debug.LogWarning("[FactoryShopUI] RebuildCards: FactoryManager.Config is null");
                 return;
             }
 
@@ -268,6 +276,11 @@ namespace DeForest.Factory
             {
                 for (int i = 0; i < machines.Length; i++)
                 {
+                    if (string.IsNullOrEmpty(machines[i].machineId))
+                    {
+                        continue;
+                    }
+
                     FactoryShopCardUI card = CreateCard();
                     if (card == null) break;
                     card.BindMachine(factoryManager, machines[i]);
@@ -280,12 +293,21 @@ namespace DeForest.Factory
             {
                 for (int i = 0; i < belts.Length; i++)
                 {
+                    if (string.IsNullOrEmpty(belts[i].beltId))
+                    {
+                        continue;
+                    }
+
                     FactoryShopCardUI card = CreateCard();
                     if (card == null) break;
                     card.BindBelt(factoryManager, belts[i]);
                     _cards.Add(card);
                 }
             }
+
+            Debug.Log(
+                $"[FactoryShopUI] RebuildCards machines={(machines != null ? machines.Length : 0)} " +
+                $"belts={(belts != null ? belts.Length : 0)} cards={_cards.Count}");
         }
 
         private FactoryShopCardUI CreateCard()
@@ -297,6 +319,9 @@ namespace DeForest.Factory
                     FactoryShopCardUI spawned = Instantiate(cardPrefab, cardsContainer);
                     if (spawned != null)
                     {
+                        // Scene template is stored inactive so it does not show in the panel —
+                        // Activate clones or the catalog looks empty (header only).
+                        spawned.gameObject.SetActive(true);
                         return spawned;
                     }
                 }
@@ -308,24 +333,84 @@ namespace DeForest.Factory
                 }
             }
 
-            // Runtime fallback card so the panel works before prefabs exist / when prefab scripts are broken.
-            GameObject go = new GameObject("FactoryShopCard", typeof(RectTransform));
+            return CreateRuntimeCard();
+        }
+
+        private FactoryShopCardUI CreateRuntimeCard()
+        {
+            GameObject go = new GameObject("FactoryShopCard", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
             go.transform.SetParent(cardsContainer, false);
+            go.SetActive(true);
+
+            RectTransform rt = go.GetComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0f, 1f);
+            rt.anchorMax = new Vector2(1f, 1f);
+            rt.pivot = new Vector2(0.5f, 1f);
+            rt.sizeDelta = new Vector2(0f, 96f);
+
+            Image bg = go.GetComponent<Image>();
+            bg.color = new Color(0.05f, 0.09f, 0.07f, 0.92f);
+            bg.raycastTarget = true;
+
+            LayoutElement layout = go.GetComponent<LayoutElement>();
+            layout.minHeight = 96f;
+            layout.preferredHeight = 96f;
+            layout.flexibleWidth = 1f;
+
             FactoryShopCardUI card = go.AddComponent<FactoryShopCardUI>();
 
             TMP_Text title = CreateLabel(go.transform, "Title", "Machine", 18f, FontStyles.Bold);
+            PlaceLabel(title.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(16f, -10f), new Vector2(420f, 28f));
             TMP_Text desc = CreateLabel(go.transform, "Description", string.Empty, 14f, FontStyles.Normal);
+            PlaceLabel(desc.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(16f, -40f), new Vector2(520f, 36f));
             TMP_Text cost = CreateLabel(go.transform, "Cost", "$0", 16f, FontStyles.Bold);
+            PlaceLabel(cost.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-140f, -12f), new Vector2(140f, 28f));
             TMP_Text owned = CreateLabel(go.transform, "Owned", "Owned 0", 14f, FontStyles.Normal);
+            PlaceLabel(owned.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-140f, -40f), new Vector2(140f, 24f));
             TMP_Text category = CreateLabel(go.transform, "Category", "Machine", 12f, FontStyles.Italic);
+            PlaceLabel(category.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(16f, 10f), new Vector2(160f, 20f));
 
             GameObject buttonGo = new GameObject("BuyButton", typeof(RectTransform), typeof(Image), typeof(Button));
             buttonGo.transform.SetParent(go.transform, false);
+            RectTransform buyRt = buttonGo.GetComponent<RectTransform>();
+            buyRt.anchorMin = new Vector2(1f, 0f);
+            buyRt.anchorMax = new Vector2(1f, 0f);
+            buyRt.pivot = new Vector2(1f, 0f);
+            buyRt.anchoredPosition = new Vector2(-16f, 12f);
+            buyRt.sizeDelta = new Vector2(110f, 36f);
+            Image buyBg = buttonGo.GetComponent<Image>();
+            buyBg.color = new Color(0.98f, 0.79f, 0.32f, 1f);
             Button button = buttonGo.GetComponent<Button>();
-            CreateLabel(buttonGo.transform, "Label", "Buy", 16f, FontStyles.Bold);
+            TMP_Text buyLabel = CreateLabel(buttonGo.transform, "Label", "Buy", 16f, FontStyles.Bold);
+            PlaceLabel(buyLabel.rectTransform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            buyLabel.alignment = TextAlignmentOptions.Center;
+            buyLabel.color = new Color(0.08f, 0.08f, 0.06f, 1f);
 
             card.RuntimeInject(title, desc, cost, owned, category, null, button);
             return card;
+        }
+
+        private static void PlaceLabel(RectTransform rt, Vector2 anchorMin, Vector2 anchorMax, Vector2 anchoredPos, Vector2 size)
+        {
+            if (rt == null)
+            {
+                return;
+            }
+
+            rt.anchorMin = anchorMin;
+            rt.anchorMax = anchorMax;
+            rt.pivot = new Vector2(anchorMin.x < 0.5f ? 0f : (anchorMax.x > 0.5f ? 1f : 0.5f),
+                anchorMin.y < 0.5f ? 0f : (anchorMax.y > 0.5f ? 1f : 0.5f));
+            if (size == Vector2.zero && anchorMin == Vector2.zero && anchorMax == Vector2.one)
+            {
+                rt.offsetMin = Vector2.zero;
+                rt.offsetMax = Vector2.zero;
+            }
+            else
+            {
+                rt.anchoredPosition = anchoredPos;
+                rt.sizeDelta = size;
+            }
         }
 
         private static TMP_Text CreateLabel(Transform parent, string name, string text, float size, FontStyles style)
