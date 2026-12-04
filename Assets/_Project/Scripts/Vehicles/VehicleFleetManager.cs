@@ -247,11 +247,22 @@ namespace DeforestTheForest.Vehicles
         }
 
         /// <summary>Empty string when the vehicle may be bought, otherwise a lock reason (German).</summary>
+        /// <summary>Refreshes garage UI after F8 toggles the dev vehicle bypass.</summary>
+        public void NotifyDevBypassChanged()
+        {
+            OnFleetChanged?.Invoke();
+        }
+
         public string GetLockReason(VehicleDefinitionSO def)
         {
             if (def == null)
             {
                 return "Unbekanntes Fahrzeug";
+            }
+
+            if (DevCheats.VehicleBypassActive)
+            {
+                return string.Empty;
             }
 
             if (garageTierUnlocked < def.requiredGarageTier)
@@ -278,6 +289,11 @@ namespace DeforestTheForest.Vehicles
 
         public bool CanAfford(VehicleDefinitionSO def)
         {
+            if (DevCheats.VehicleBypassActive && def != null)
+            {
+                return true;
+            }
+
             return economy != null && def != null && economy.CurrentMoney + 0.0001d >= GetNextPurchaseCost(def);
         }
 
@@ -297,14 +313,15 @@ namespace DeforestTheForest.Vehicles
         /// <summary>Gate + pay + spawn. Returns null (with <paramref name="failReason"/>) on failure.</summary>
         public FleetVehicle PurchaseVehicle(VehicleDefinitionSO def, Vector3 position, Quaternion rotation, out string failReason)
         {
+            bool devFree = DevCheats.VehicleBypassActive;
             failReason = GetLockReason(def);
             if (!string.IsNullOrEmpty(failReason))
             {
                 return null;
             }
 
-            double cost = GetNextPurchaseCost(def);
-            if (economy == null || !economy.TrySpend(cost))
+            double cost = devFree ? 0d : GetNextPurchaseCost(def);
+            if (!devFree && (economy == null || !economy.TrySpend(cost)))
             {
                 failReason = "Nicht genug Geld";
                 return null;
@@ -313,10 +330,14 @@ namespace DeforestTheForest.Vehicles
             FleetVehicle vehicle = SpawnVehicle(def, position, rotation, null);
             if (vehicle == null)
             {
-                economy.AddMoney(cost);
+                if (!devFree && economy != null)
+                {
+                    economy.AddMoney(cost);
+                }
+
                 failReason = "Fahrzeug-Prefab fehlt";
             }
-            else
+            else if (!devFree)
             {
                 GarageLedger.Record(GarageLedgerCategory.VehiclePurchase, cost);
             }

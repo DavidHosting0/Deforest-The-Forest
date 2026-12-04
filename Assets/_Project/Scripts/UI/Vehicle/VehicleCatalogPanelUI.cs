@@ -233,6 +233,11 @@ namespace DeforestTheForest.UI.Vehicle
                 _detail.SetAction("Kaufen", false, null);
                 _detail.SetFooter("Dir fehlen " + NumberFormatter.FormatCurrency(cost - money), GarageUiKit.Danger);
             }
+            else if (DevCheats.VehicleBypassActive)
+            {
+                _detail.SetAction("Kaufen", true, () => OnBuyRequested?.Invoke(def));
+                _detail.SetFooter("Dev-Cheat: kostenlos, Stämme/Level/Geld ignoriert", GarageUiKit.Emerald);
+            }
             else
             {
                 _detail.SetAction("Kaufen", true, () => OnBuyRequested?.Invoke(def));
