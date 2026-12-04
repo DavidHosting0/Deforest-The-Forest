@@ -2,33 +2,37 @@
   "assetName": "GarageBuilding",
   "source": "tripo",
   "tripo": {
-    "taskId": "01a2427e-24cc-73a0-8ed7-588c4abef181",
-    "modelId": "01a2427f-af09-7b58-8b4c-eaa7d824e31c",
-    "prompt": "Image-to-model from garage-building-reference building crop (low-poly flat-shaded 4-bay timber & steel workshop with left office, stairs, roof deck railings)",
-    "model_version": "Nexus-v2.0-20260801",
-    "family": "smart_mesh",
+    "taskId": "01a242ac-c44d-7bdf-a494-29619fd0249f",
+    "modelId": "01a242ad-67d9-7948-8682-cba77723d3c1",
+    "prompt": "Low-poly stylized industrial forestry truck workshop and garage building matching the style reference, warm orange timber plank exterior siding panels, dark charcoal slate steel I-beams and columns and railings, yellow and black diagonal hazard warning stripes, grey concrete shop floor with bay lines, translucent office glass, plus Tripo WorkshopWorkbench and RooftopHVAC props",
+    "model_version": "v3.5-20260815 (texture) + Nexus-v2.0-20260801 (props)",
     "texture_quality": "detailed",
     "delight": true,
     "pbr": true,
-    "quad": false
+    "quad": false,
+    "importTaskId": "01a242ab-31a2-7025-8b62-02bff9c38ab3",
+    "propTaskIds": [
+      "01a242a9-e99b-7493-8a0e-76c20f5cb340",
+      "01a242a9-eb8e-766f-b17e-1d2aef2a2041"
+    ]
   },
   "author": "cursor-agent (garage-models-tripo)",
   "created": "2026-12-04",
   "license": "Project Generated",
-  "notes": "Post-processed by tools/blender/prep_garage_assets.py: flat low-poly, 10975 tris (LOD1 4014 tris), Unity-oriented.",
+  "notes": "Post-processed by tools/blender/prep_garage_assets.py: flat low-poly, 7339 tris (LOD1 3612 tris), +Z front Unity-oriented matching GarageLayout.cs.",
   "prep": {
-    "source_triangles": 18443,
-    "final_triangles": 10975,
-    "lod1_triangles": 4014,
+    "source_triangles": 2316,
+    "final_triangles": 7339,
+    "lod1_triangles": 3612,
     "size_m_xyz_blender": [
-      28.845,
-      14.8,
-      9.798
+      28.069,
+      14.96,
+      8.391
     ],
     "size_m_xyz_unity": [
-      28.845,
-      9.798,
-      14.8
+      28.069,
+      8.391,
+      14.96
     ],
     "child_nodes": [
       "Bay1",
@@ -41,22 +45,22 @@
     "texture_px": 2048,
     "details": {
       "bay_centers_x": [
-        -6.2,
-        -1.4,
-        3.4,
-        8.2
+        -7.5,
+        -2.5,
+        2.5,
+        7.5
       ],
-      "bay_front_y": -4.25,
+      "bay_front_y": -0.35,
       "bay_clear_size": [
-        4.45,
-        10.6,
-        5.7
+        4.35,
+        13.4,
+        4.95
       ],
-      "roof_deck_z": 6.8,
+      "roof_deck_z": 6.9,
       "office_laptop_loc": [
-        -11.4,
-        -4.7,
-        0.82
+        -13.6,
+        -4.6,
+        0.88
       ]
     }
   }

@@ -1,28 +1,29 @@
 """Blender 5.2 post-processing pipeline for the Garage (Werkstatt) 3D asset set.
 
-Converts the 10 decompressed Tripo Smart Mesh GLBs into Unity-ready FBXs, LOD1 variants,
+Converts the 10 Tripo-generated / Tripo-textured GLBs into Unity-ready FBXs, LOD1 variants,
 sharpened 2048px textures, emission maps, .asset.json provenance files, Unity .meta files,
-and garage_footprint.json under Assets/_Project/Art/Models/Environment/Garage/.
+and GarageFootprint.json under Assets/_Project/Art/Models/Environment/Garage/.
 
-Coordinate convention (matches existing Vehicles/ and Wood/ pipelines):
-  Blender: Z-up, +Y forward (into bays / through lanes), -Y front (facing road), grounded at Z = 0.
-  FBX export: axis_forward="-Z", axis_up="Y", bake_space_transform=True -> Unity (x, y, z) = (x_b, z_b, y_b).
+Coordinate convention (matches GarageLayout.cs, GarageVisualFactory.cs, and Vehicles/ pipeline):
+  Blender: Z-up, +Y front (facing road/apron), -Y rear, -X left (Office), +X right (Canopy/Silo), grounded at Z = 0.
+  FBX export: axis_forward="-Z", axis_up="Y", bake_space_transform=True -> Unity (x, y, z) = (x_b, z_b, y_b),
+  so +Y in Blender maps directly to +Z front in Unity.
   All geometry is flat-shaded (use_smooth = False) to match the low-poly forest palette.
 
 Usage:
   /tmp/blender52/blender -b -P tools/blender/prep_garage_assets.py -- \
       --tripo-dir /tmp/garage_work/tripo_raw \
+      --redo-dir /tmp/garage_work/tripo_redo \
       --out-root Assets/_Project/Art/Models/Environment/Garage
 """
 import argparse
-import datetime
 import hashlib
 import json
 import math
 import os
+import re
 import shutil
 import sys
-import uuid
 
 import bpy
 import bmesh
@@ -32,94 +33,129 @@ from mathutils import Euler, Matrix, Vector
 AUTHOR = "cursor-agent (garage-models-tripo)"
 CREATED = "2026-12-04"
 
-# Exact Tripo provenance for all 10 selected models
+# Exact Tripo provenance for all 10 selected models + interior/rooftop Tripo props
 TRIPO_META = {
     "GarageBuilding": {
-        "glb": "GarageBuilding.glb",
-        "taskId": "01a2427e-24cc-73a0-8ed7-588c4abef181",
-        "modelId": "01a2427f-af09-7b58-8b4c-eaa7d824e31c",
-        "prompt": "Image-to-model from garage-building-reference building crop (low-poly flat-shaded 4-bay timber & steel workshop with left office, stairs, roof deck railings)",
-        "target_tris": 12000,
-        "lod1_tris": 4000,
+        "source_dir": "redo",
+        "glb": "GarageBuilding_tex_style.glb",
+        "taskId": "01a242ac-c44d-7bdf-a494-29619fd0249f",
+        "modelId": "01a242ad-67d9-7948-8682-cba77723d3c1",
+        "importTaskId": "01a242ab-31a2-7025-8b62-02bff9c38ab3",
+        "propTaskIds": [
+            "01a242a9-e99b-7493-8a0e-76c20f5cb340",
+            "01a242a9-eb8e-766f-b17e-1d2aef2a2041",
+        ],
+        "prompt": (
+            "Low-poly stylized industrial forestry truck workshop and garage building matching the style reference, "
+            "warm orange timber plank exterior siding panels, dark charcoal slate steel I-beams and columns and railings, "
+            "yellow and black diagonal hazard warning stripes, grey concrete shop floor with bay lines, translucent office glass, "
+            "plus Tripo WorkshopWorkbench and RooftopHVAC props"
+        ),
+        "model_version": "v3.5-20260815 (texture) + Nexus-v2.0-20260801 (props)",
+        "target_tris": 10000,
+        "lod1_tris": 3600,
         "emissive": True,
     },
     "GarageBayDoor": {
+        "source_dir": "raw",
         "glb": "GarageBayDoor.glb",
         "taskId": "01a2427d-60b7-77ee-991b-d6d92df67eed",
         "modelId": "01a2427e-ecd2-7bf9-9629-e8aa0cbad463",
         "prompt": "Low-poly stylized industrial roller garage bay door with dark slate ribbed slats, yellow-black hazard stripe bottom edge, steel side guide rails and top roller housing",
+        "model_version": "Nexus-v2.0-20260801",
         "target_tris": 4200,
         "lod1_tris": 1400,
         "emissive": False,
     },
     "FuelCanopy": {
-        "glb": "FuelCanopy_v2.glb",
-        "taskId": "01a24282-d6e7-79b6-83bf-67fa8f8003e5",
-        "modelId": "01a24284-e27e-708c-8da7-731f6c58417d",
-        "prompt": "Low-poly stylized empty 2-lane truck diesel fuel station canopy structure, orange wood and dark steel roof fascia, yellow-black hazard edge, 4 steel pillars on concrete islands, overhead pipes, no pumps",
-        "target_tris": 9500,
-        "lod1_tris": 3200,
-        "emissive": False,
+        "source_dir": "redo",
+        "glb": "FuelCanopy_tex.glb",
+        "taskId": "01a242ab-6c46-73d7-a23a-cf8c29e8497c",
+        "modelId": "01a242ac-838f-7977-bb86-550c83a5414b",
+        "importTaskId": "01a242ab-366d-7508-9ebd-e7a375624444",
+        "prompt": (
+            "Low-poly stylized 2-lane truck diesel fuel station canopy, warm orange wood plank roof fascia, "
+            "dark charcoal slate steel frame and columns and overhead fuel pipes, yellow and black hazard stripe column bumper guards and island curbs"
+        ),
+        "model_version": "v3.5-20260815",
+        "target_tris": 2400,
+        "lod1_tris": 560,
+        "emissive": True,
     },
     "FuelPump": {
+        "source_dir": "raw",
         "glb": "FuelPump.glb",
         "taskId": "01a2427d-64b4-745b-a740-a24cbb77e1bd",
         "modelId": "01a2427e-e531-7388-9de8-e2673a0300d1",
         "prompt": "Low-poly stylized industrial diesel truck fuel dispenser pump, orange steel body, glowing cyan digital display screen, black hose and nozzle on side, hazard stripe base",
+        "model_version": "Nexus-v2.0-20260801",
         "target_tris": 4200,
         "lod1_tris": 1400,
         "emissive": True,
     },
     "DieselSilo": {
+        "source_dir": "raw",
         "glb": "DieselSilo_v2.glb",
         "taskId": "01a24282-d106-73a9-82c5-ea7fa0be31c2",
         "modelId": "01a24283-cf0f-732b-b826-64f10032a8f7",
         "prompt": "Low-poly stylized vertical cylindrical industrial diesel storage silo tank on steel legs, dark steel body with orange warning band, exterior vertical side ladder, front gauge strip and pipe manifold",
+        "model_version": "Nexus-v2.0-20260801",
         "target_tris": 8200,
         "lod1_tris": 2700,
         "emissive": True,
     },
     "HelipadDeck": {
-        "glb": "HelipadDeck.glb",
-        "taskId": "01a2427f-1ecf-7cd1-9b05-ea84fd3817d",
-        "modelId": "01a24280-6a86-7177-9a6c-74090ff1d7bc",
-        "prompt": "Low-poly stylized rooftop helipad landing deck platform with crisp white circle and H marking, dark asphalt surface, yellow-black hazard rim, steel perimeter safety railings",
-        "target_tris": 7000,
-        "lod1_tris": 2400,
+        "source_dir": "redo",
+        "glb": "HelipadDeck_tex.glb",
+        "taskId": "01a242ab-6a62-7238-9779-0fc91922a5cf",
+        "modelId": "01a242ac-a01f-7cbb-8145-975992618b43",
+        "importTaskId": "01a242ab-3493-7cd2-a158-5046369ebce2",
+        "prompt": "Low-poly stylized rooftop helipad landing deck, dark asphalt landing pad surface, crisp white painted circle and crisp white H marking in the center, yellow and black diagonal hazard stripe border rim, dark charcoal slate steel perimeter safety railings",
+        "model_version": "v3.5-20260815",
+        "target_tris": 3200,
+        "lod1_tris": 1200,
         "emissive": False,
     },
     "HeliPumpUnit": {
+        "source_dir": "raw",
         "glb": "HeliPumpUnit.glb",
         "taskId": "01a2427d-66c1-77ff-af87-8f2fdc3054f5",
         "modelId": "01a2427e-9c68-799a-801e-bcb2f2c31f21",
         "prompt": "Low-poly stylized compact rooftop helicopter refueling skid unit with circular black hose reel drum, red refueling nozzle, dark steel frame, orange accent panel, hazard base",
+        "model_version": "Nexus-v2.0-20260801",
         "target_tris": 4600,
         "lod1_tris": 1500,
         "emissive": False,
     },
     "Windsock": {
+        "source_dir": "raw",
         "glb": "Windsock.glb",
         "taskId": "01a2427f-39b1-7bb6-a515-fdda9500ed71",
         "modelId": "01a24280-587f-7cb5-910b-f54dab849470",
         "prompt": "Low-poly stylized airfield windsock on dark steel mast pole with swivel arm and horizontal orange-red and white striped fabric cone",
+        "model_version": "Nexus-v2.0-20260801",
         "target_tris": 2400,
         "lod1_tris": 850,
         "emissive": False,
     },
     "Beacon": {
+        "source_dir": "raw",
         "glb": "Beacon.glb",
         "taskId": "01a2427f-3de3-7f22-9b70-ae0f16239574",
         "modelId": "01a24280-f500-77c3-bcdb-b12fd2c653d8",
         "prompt": "Low-poly stylized rooftop aviation red warning beacon light with dark steel mounting flange, protective wire cage, and glowing red glass dome",
+        "model_version": "Nexus-v2.0-20260801",
         "target_tris": 2400,
         "lod1_tris": 850,
         "emissive": True,
     },
     "Bollard": {
+        "source_dir": "raw",
         "glb": "Bollard.glb",
         "taskId": "01a2427f-3ff8-7f22-9d54-e6aa4b14f98f",
         "modelId": "01a24280-d861-7ccf-a250-61113b8aa039",
         "prompt": "Low-poly stylized industrial protective safety bollard post with yellow and black hazard stripes on square bolted dark steel base",
+        "model_version": "Nexus-v2.0-20260801",
         "target_tris": 1800,
         "lod1_tris": 600,
         "emissive": False,
@@ -131,6 +167,7 @@ def parse_args():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     p = argparse.ArgumentParser()
     p.add_argument("--tripo-dir", default="/tmp/garage_work/tripo_raw")
+    p.add_argument("--redo-dir", default="/tmp/garage_work/tripo_redo")
     p.add_argument("--out-root", default="Assets/_Project/Art/Models/Environment/Garage")
     p.add_argument("--tex-size", type=int, default=2048)
     p.add_argument("--only", default="", help="Comma-separated subset of asset names")
@@ -149,15 +186,15 @@ def _box_blur(a, r, axis):
     return ((hi - lo) / (2 * r + 1)).astype(np.float32)
 
 
-def sharpen_albedo(arr):
+def sharpen_albedo(arr, strength=1.10, sat_boost=1.08):
     """Crisp up Tripo de-lit texture so low-poly panels & hazard stripes pop from forest distance."""
     r = max(2, arr.shape[1] // 256)
     blur = arr
     for _ in range(2):
         blur = _box_blur(_box_blur(blur, r, 0), r, 1)
     mean = arr.mean(axis=(0, 1), keepdims=True)
-    out = arr + 1.15 * (arr - blur)
-    out = mean + (out - mean) * 1.12
+    out = arr + strength * (arr - blur)
+    out = mean + (out - mean) * sat_boost
     return np.clip(out, 0.0, 1.0).astype(np.float32)
 
 
@@ -199,13 +236,84 @@ def build_asset_textures(src_img, asset_name, tex_dir, size):
         elif asset_name in ("FuelPump", "DieselSilo"):
             mask = (b > 0.45) & (g > 0.42) & (r < 0.42)
             em[mask] = rgb_arr[mask] * 1.15
-        elif asset_name == "GarageBuilding":
-            # Soft cyan-blue glow on office windows
-            mask = (b > 0.48) & (g > 0.38) & (r < 0.42)
-            em[mask] = rgb_arr[mask] * 0.45
         em_path = os.path.join(tex_dir, f"{asset_name}_emission.png")
         save_rgb_png(np.clip(em, 0.0, 1.0), em_path, f"{asset_name}_em")
     return bc_path, bc_img, em_path
+
+
+def _clean_pascal_key(raw_name):
+    s = re.sub(r"^Mat_", "", raw_name)
+    s = re.sub(r"[^A-Za-z0-9]", "", s)
+    if not s:
+        s = "Default"
+    if not s[0].isupper():
+        s = s[0].upper() + s[1:]
+    return s
+
+
+def export_multimat_textures(obj, asset_name, tex_dir, max_size=2048):
+    """Export sharpened textures for every material on a multi-material Tripo GLB, matching <Asset>_<Key>_basecolor.png."""
+    os.makedirs(tex_dir, exist_ok=True)
+    mat_map = {}
+    for mat in list(obj.data.materials):
+        if mat is None:
+            continue
+        key = _clean_pascal_key(mat.name)
+        src_img = None
+        if mat.use_nodes:
+            for n in mat.node_tree.nodes:
+                if n.type == "TEX_IMAGE" and n.image and n.image.size[0] > 0:
+                    src_img = n.image
+                    break
+        if src_img is None:
+            continue
+        target_sz = min(max_size, max(256, src_img.size[0]))
+        cp = src_img.copy()
+        if cp.size[0] != target_sz or cp.size[1] != target_sz:
+            cp.scale(target_sz, target_sz)
+        rgb = sharpen_albedo(image_to_rgb(cp), strength=0.85, sat_boost=1.06)
+        bc_path = os.path.join(tex_dir, f"{asset_name}_{key}_basecolor.png")
+        save_rgb_png(rgb, bc_path, f"{asset_name}_{key}_bc")
+
+        em_path = None
+        if key in ("ShopLight", "CanopyLight"):
+            em_arr = np.clip(rgb * 1.2 + 0.15, 0.0, 1.0)
+            em_path = os.path.join(tex_dir, f"{asset_name}_{key}_emission.png")
+            save_rgb_png(em_arr, em_path, f"{asset_name}_{key}_em")
+
+        # Rebuild clean Principled BSDF referencing the exported PNG
+        mat.use_nodes = True
+        nt = mat.node_tree
+        nt.nodes.clear()
+        out_node = nt.nodes.new("ShaderNodeOutputMaterial")
+        bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+        nt.links.new(bsdf.outputs["BSDF"], out_node.inputs["Surface"])
+
+        tex = nt.nodes.new("ShaderNodeTexImage")
+        tex.image = bpy.data.images.load(bc_path, check_existing=True)
+        nt.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
+
+        if "Steel" in key:
+            bsdf.inputs["Metallic"].default_value = 0.42
+            bsdf.inputs["Roughness"].default_value = 0.62
+        elif "Concrete" in key or "Asphalt" in key:
+            bsdf.inputs["Metallic"].default_value = 0.0
+            bsdf.inputs["Roughness"].default_value = 0.90
+        elif "Timber" in key or "Wood" in key or "Orange" in key:
+            bsdf.inputs["Metallic"].default_value = 0.04
+            bsdf.inputs["Roughness"].default_value = 0.80
+        else:
+            bsdf.inputs["Metallic"].default_value = 0.08
+            bsdf.inputs["Roughness"].default_value = 0.76
+
+        if em_path and "Emission Color" in bsdf.inputs:
+            em_tex = nt.nodes.new("ShaderNodeTexImage")
+            em_tex.image = bpy.data.images.load(em_path, check_existing=True)
+            nt.links.new(em_tex.outputs["Color"], bsdf.inputs["Emission Color"])
+            bsdf.inputs["Emission Strength"].default_value = 2.0
+
+        mat_map[mat.name] = mat
+    return mat_map
 
 
 # --------------------------------------------------------------------------- mesh / material helpers
@@ -214,12 +322,30 @@ def clear_scene():
     bpy.ops.wm.read_factory_settings(use_empty=True)
 
 
+def _find_first_image(obj):
+    src_img = next((i for i in bpy.data.images if i.name.startswith("Color_") and i.size[0] > 0), None)
+    if src_img is None:
+        for m in obj.data.materials:
+            if m and m.use_nodes:
+                for n in m.node_tree.nodes:
+                    if n.type == "TEX_IMAGE" and n.image and n.image.size[0] > 0:
+                        return n.image
+    return src_img
+
+
 def load_glb_welded(path):
     clear_scene()
     bpy.ops.import_scene.gltf(filepath=path)
     meshes = [o for o in bpy.context.scene.objects if o.type == "MESH"]
     if not meshes:
         raise RuntimeError(f"No mesh in {path}")
+    bpy.context.view_layer.update()
+    # Bake each mesh's world matrix into its geometry BEFORE joining
+    for o in meshes:
+        world = o.matrix_world.copy()
+        o.parent = None
+        o.matrix_world = Matrix.Identity(4)
+        o.data.transform(world)
     bpy.ops.object.select_all(action="DESELECT")
     for o in meshes:
         o.select_set(True)
@@ -227,10 +353,6 @@ def load_glb_welded(path):
     if len(meshes) > 1:
         bpy.ops.object.join()
     obj = bpy.context.view_layer.objects.active
-    world = obj.matrix_world.copy()
-    obj.parent = None
-    obj.matrix_world = Matrix.Identity(4)
-    obj.data.transform(world)
     for o in list(bpy.context.scene.objects):
         if o is not obj:
             bpy.data.objects.remove(o, do_unlink=True)
@@ -240,17 +362,88 @@ def load_glb_welded(path):
     bm.to_mesh(obj.data)
     bm.free()
     obj.data.update()
-    src_img = next((i for i in bpy.data.images if i.name.startswith("Color_") and i.size[0] > 0), None)
-    if src_img is None:
-        for m in obj.data.materials:
-            if m and m.use_nodes:
-                for n in m.node_tree.nodes:
-                    if n.type == "TEX_IMAGE" and n.image:
-                        src_img = n.image
-                        break
+    src_img = _find_first_image(obj)
     if src_img is None:
         raise RuntimeError(f"No base color texture in {path}")
     return obj, src_img
+
+
+def load_glb_preserve_materials(path):
+    """Import a multi-material GLB, bake transforms, weld per-material, and join while preserving material slots."""
+    clear_scene()
+    bpy.ops.import_scene.gltf(filepath=path)
+    meshes = [o for o in bpy.context.scene.objects if o.type == "MESH"]
+    if not meshes:
+        raise RuntimeError(f"No mesh in {path}")
+    bpy.context.view_layer.update()
+    for o in meshes:
+        world = o.matrix_world.copy()
+        o.parent = None
+        o.matrix_world = Matrix.Identity(4)
+        o.data.transform(world)
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in meshes:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = meshes[0]
+    if len(meshes) > 1:
+        bpy.ops.object.join()
+    obj = bpy.context.view_layer.objects.active
+    for o in list(bpy.context.scene.objects):
+        if o is not obj:
+            bpy.data.objects.remove(o, do_unlink=True)
+    flat_shade(obj.data)
+    return obj
+
+
+def import_tripo_prop(glb_path, prop_key, parent_asset_name, tex_dir, target_tris, target_height_m, tex_size=1024):
+    """Import a standalone Tripo prop GLB into the current scene, decimate cleanly, and export its texture."""
+    before = set(bpy.context.scene.objects)
+    bpy.ops.import_scene.gltf(filepath=glb_path)
+    added = [o for o in bpy.context.scene.objects if o not in before]
+    meshes = [o for o in added if o.type == "MESH"]
+    if not meshes:
+        raise RuntimeError(f"No mesh in prop {glb_path}")
+    bpy.context.view_layer.update()
+    for o in meshes:
+        world = o.matrix_world.copy()
+        o.parent = None
+        o.matrix_world = Matrix.Identity(4)
+        o.data.transform(world)
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in meshes:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = meshes[0]
+    if len(meshes) > 1:
+        bpy.ops.object.join()
+    prop_obj = bpy.context.view_layer.objects.active
+    for o in added:
+        if o is not prop_obj and o.name in bpy.data.objects:
+            bpy.data.objects.remove(o, do_unlink=True)
+
+    # Locate its Color image and export as <ParentAsset>_<PropKey>_basecolor.png
+    src_img = None
+    for m in prop_obj.data.materials:
+        if m and m.use_nodes:
+            for n in m.node_tree.nodes:
+                if n.type == "TEX_IMAGE" and n.image and "Color" in n.image.name:
+                    src_img = n.image
+                    break
+        if src_img:
+            break
+    if src_img is None:
+        src_img = _find_first_image(prop_obj)
+
+    cp = src_img.copy()
+    cp.scale(tex_size, tex_size)
+    rgb = sharpen_albedo(image_to_rgb(cp), strength=0.95, sat_boost=1.06)
+    bc_path = os.path.join(tex_dir, f"{parent_asset_name}_{prop_key}_basecolor.png")
+    save_rgb_png(rgb, bc_path, f"{parent_asset_name}_{prop_key}_bc")
+
+    mat = make_textured_mat(f"Mat_{parent_asset_name}_{prop_key}", bc_path, roughness=0.72, metallic=0.18)
+    assign_mat(prop_obj, mat)
+    transform_center_ground(prop_obj, 0.0, (None, None, target_height_m))
+    decimate_obj(prop_obj, target_tris, weld_dist=1.5e-3)
+    return prop_obj
 
 
 def get_co(me):
@@ -275,16 +468,15 @@ def flat_shade(me):
     me.update()
 
 
-def decimate_obj(obj, target_tris):
+def decimate_obj(obj, target_tris, weld_dist=5e-4):
     bpy.context.view_layer.objects.active = obj
-    # Pre-merge tiny near-duplicate vertices that block collapse decimation on dense Tripo meshes
     bm = bmesh.new()
     bm.from_mesh(obj.data)
-    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=5e-4)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=weld_dist)
     bm.to_mesh(obj.data)
     bm.free()
     obj.data.update()
-    for _ in range(5):
+    for _ in range(6):
         cur = tri_count(obj)
         if cur <= target_tris * 1.05 or cur < 60:
             break
@@ -325,6 +517,10 @@ def make_solid_mat(name, rgba, roughness=0.82, metallic=0.05, em_rgba=None, em_s
     bsdf.inputs["Metallic"].default_value = metallic
     if alpha < 0.99 and "Alpha" in bsdf.inputs:
         bsdf.inputs["Alpha"].default_value = alpha
+        if hasattr(mat, "blend_method"):
+            mat.blend_method = "BLEND"
+        if hasattr(mat, "surface_render_method"):
+            mat.surface_render_method = "BLENDED"
     if em_rgba is not None and "Emission Color" in bsdf.inputs:
         bsdf.inputs["Emission Color"].default_value = em_rgba
         bsdf.inputs["Emission Strength"].default_value = em_strength
@@ -403,7 +599,6 @@ def transform_center_ground(obj, rot_z_deg, target_size_xyz):
     sx = (target_size_xyz[0] / sz[0]) if target_size_xyz[0] else None
     sy = (target_size_xyz[1] / sz[1]) if target_size_xyz[1] else None
     szf = (target_size_xyz[2] / sz[2]) if target_size_xyz[2] else None
-    # Fill any None axis using uniform average of specified axes
     given = [v for v in (sx, sy, szf) if v is not None]
     u = float(np.mean(given))
     co *= np.array([sx or u, sy or u, szf or u])
@@ -422,7 +617,6 @@ def separate_faces_by_mask(parent_obj, child_name, poly_mask_fn, pivot_world=Non
         bm.free()
         return None
 
-    # Duplicate selected faces into child bmesh
     bm_child = bmesh.new()
     uv_src = bm.loops.layers.uv.active
     uv_dst = bm_child.loops.layers.uv.new(uv_src.name) if uv_src else None
@@ -436,13 +630,13 @@ def separate_faces_by_mask(parent_obj, child_name, poly_mask_fn, pivot_world=Non
         try:
             nf = bm_child.faces.new(nverts)
             nf.smooth = False
+            nf.material_index = f.material_index
             if uv_src and uv_dst:
                 for l_src, l_dst in zip(f.loops, nf.loops):
                     l_dst[uv_dst].uv = l_src[uv_src].uv
         except ValueError:
             pass
 
-    # Delete moved faces from parent
     bmesh.ops.delete(bm, geom=selected, context="FACES")
     bm.normal_update()
     bm.to_mesh(me)
@@ -489,243 +683,185 @@ def sample_face_colors(obj, bc_img):
     return out
 
 
-def bool_diff(obj, cutter_obj):
-    bpy.context.view_layer.objects.active = obj
-    mod = obj.modifiers.new("bool_cut", "BOOLEAN")
-    mod.operation = "DIFFERENCE"
-    mod.solver = "EXACT" if hasattr(mod, "solver") else "FLOAT"
-    mod.object = cutter_obj
-    try:
-        bpy.ops.object.modifier_apply(modifier="bool_cut")
-    except Exception:
-        # Fallback without solver override
-        obj.modifiers.remove(mod)
-        mod = obj.modifiers.new("bool_cut", "BOOLEAN")
-        mod.operation = "DIFFERENCE"
-        mod.object = cutter_obj
-        bpy.ops.object.modifier_apply(modifier="bool_cut")
-    bpy.data.objects.remove(cutter_obj, do_unlink=True)
-    flat_shade(obj.data)
-
-
 # --------------------------------------------------------------------------- per-asset builders
 
-def build_garage_building(obj, bc_img, bc_path, em_path):
-    """4-bay workshop + left stairs + left glass office with OfficeLaptop/LaptopScreen + flat roof deck."""
-    main_mat = make_textured_mat("Mat_GarageBuilding", bc_path, em_path, em_strength=0.65)
-    assign_mat(obj, main_mat)
+def build_garage_building(obj, tex_dir, redo_dir):
+    """4-bay workshop + left office + exterior stairs + Tripo props + Bay1..4 + OfficeLaptop/LaptopScreen."""
+    export_multimat_textures(obj, "GarageBuilding", tex_dir, max_size=2048)
 
-    # Rotate -94 deg Z so front bay wall runs dead parallel to X-axis; scale to 29.0m W x 14.8m D x 11.5m pre-trim H
-    transform_center_ground(obj, -94.0, (29.0, 14.8, 11.5))
+    # Replace opaque painted OfficeGlass with true translucent architectural glass so office desk & laptop shine through
+    for idx, mat in enumerate(obj.data.materials):
+        if mat and "OfficeGlass" in mat.name:
+            glass = make_solid_mat(
+                "Mat_OfficeGlass",
+                (0.22, 0.56, 0.74, 0.30),
+                roughness=0.08,
+                metallic=0.12,
+                em_rgba=(0.18, 0.48, 0.68, 1.0),
+                em_strength=0.18,
+                alpha=0.30,
+            )
+            obj.data.materials[idx] = glass
 
-    # 1. Cleanly remove ALL jagged Tripo roof elements above roof_z (6.80) across the workshop wing (X > -8.4)
-    #    and any stray spires above 8.45 on the left stair/office wing, then replace roof rim with crisp steel railings.
-    roof_z = 6.80
-    bm = bmesh.new()
-    bm.from_mesh(obj.data)
-    bm.faces.ensure_lookup_table()
-    to_del = [
-        f for f in bm.faces
-        if (f.calc_center_median().z > roof_z + 0.04 and f.calc_center_median().x > -8.4)
-        or f.calc_center_median().z > 8.45
-    ]
-    if to_del:
-        bmesh.ops.delete(bm, geom=to_del, context="FACES")
-    bm.normal_update()
-    bm.to_mesh(obj.data)
-    bm.free()
-    obj.data.update()
+    # Import & place Tripo interior/rooftop props (Workbench + RooftopHVAC)
+    wb_glb = os.path.join(redo_dir, "WorkshopWorkbench.glb")
+    if os.path.exists(wb_glb):
+        wb1 = import_tripo_prop(wb_glb, "Workbench", "GarageBuilding", tex_dir, target_tris=1800, target_height_m=1.75, tex_size=1024)
+        wb1.data.transform(Matrix.Rotation(math.radians(-90.0), 4, "Z"))
+        # Place two workbenches along workshop rear wall inside Bay 1 & Bay 3
+        co = get_co(wb1.data)
+        mn, mx = co.min(0), co.max(0)
+        co -= np.array([0.5 * (mn[0] + mx[0]), 0.5 * (mn[1] + mx[1]), mn[2]])
+        set_co(wb1.data, co)
 
-    # 2. Carve 4 clean open bays into the front wall (-Y) centered cleanly within the workshop facade
-    #    Bay pitch = 4.80m -> centers at -6.20, -1.40, +3.40, +8.20 (clear opening 4.45m W x 5.70m H)
-    bay_xs = [-6.20, -1.40, 3.40, 8.20]
-    bay_w, bay_h, bay_depth = 4.45, 5.70, 10.60
-    bay_front_y = -4.25
-    steel_mat = make_solid_mat("Mat_GarageSteelDark", (0.14, 0.16, 0.19, 1.0), roughness=0.72, metallic=0.35)
-    concrete_mat = make_solid_mat("Mat_GarageConcrete", (0.28, 0.29, 0.31, 1.0), roughness=0.92, metallic=0.0)
-    orange_mat = make_solid_mat("Mat_GarageWoodOrange", (0.78, 0.36, 0.10, 1.0), roughness=0.82, metallic=0.05)
+        wb2 = wb1.copy()
+        wb2.data = wb1.data.copy()
+        bpy.context.scene.collection.objects.link(wb2)
 
-    for bx in bay_xs:
-        cutter = make_box_mesh(
-            "BayCutter",
-            (bay_w, bay_depth, bay_h),
-            steel_mat,
-            center=(bx, bay_front_y + bay_depth * 0.5 - 1.2, bay_h * 0.5 + 0.04),
-        )
-        bool_diff(obj, cutter)
+        wb1.location = (-7.5, -12.4, 0.12)
+        wb2.location = (2.5, -12.4, 0.12)
+        bpy.context.view_layer.update()
+        for w in (wb1, wb2):
+            mw = w.matrix_world.copy()
+            w.matrix_world = Matrix.Identity(4)
+            w.data.transform(mw)
 
-    # Also carve clean ground-floor office window pocket so OfficeLaptop is visible inside left office
-    office_cut = make_box_mesh("OfficeCut", (3.8, 3.6, 2.5), steel_mat, center=(-11.4, -4.6, 1.45))
-    bool_diff(obj, office_cut)
+        bpy.ops.object.select_all(action="DESELECT")
+        wb1.select_set(True)
+        wb2.select_set(True)
+        obj.select_set(True)
+        bpy.context.view_layer.objects.active = obj
+        bpy.ops.object.join()
 
-    decimate_obj(obj, TRIPO_META["GarageBuilding"]["target_tris"])
+    hvac_glb = os.path.join(redo_dir, "RooftopHVAC.glb")
+    if os.path.exists(hvac_glb):
+        hvac = import_tripo_prop(hvac_glb, "HVAC", "GarageBuilding", tex_dir, target_tris=1400, target_height_m=1.35, tex_size=1024)
+        hvac.location = (7.9, -11.8, 6.90)
+        bpy.context.view_layer.update()
+        mw = hvac.matrix_world.copy()
+        hvac.matrix_world = Matrix.Identity(4)
+        hvac.data.transform(mw)
+        bpy.ops.object.select_all(action="DESELECT")
+        hvac.select_set(True)
+        obj.select_set(True)
+        bpy.context.view_layer.objects.active = obj
+        bpy.ops.object.join()
 
-    # 3. Add crisp flat roof deck slab + perimeter safety railings + bay interior floor/walls/frames + office desk/glass
-    extras = []
-    # Flat roof deck slab + crisp orange roof fascia edge across workshop roof
-    rx_min, rx_max, ry_min, ry_max = -8.4, 12.2, -5.6, 6.4
-    rcx, rcy = 0.5 * (rx_min + rx_max), 0.5 * (ry_min + ry_max)
-    rw, rd = rx_max - rx_min, ry_max - ry_min
-    extras.append(make_box_mesh("RoofDeckSlab", (rw, rd, 0.24), concrete_mat, center=(rcx, rcy, roof_z - 0.12)))
-    extras.append(make_box_mesh("RoofFasciaFront", (rw + 0.2, 0.28, 0.42), orange_mat, center=(rcx, ry_min - 0.05, roof_z - 0.14)))
-    extras.append(make_box_mesh("RoofFasciaRight", (0.28, rd + 0.2, 0.42), orange_mat, center=(rx_max + 0.05, rcy, roof_z - 0.14)))
-
-    # Clean perimeter safety railings on roof deck (top at Z = roof_z + 1.15 = 7.95m)
-    rail_h = 1.15
-    for y_rail in (ry_min + 0.12, ry_max - 0.12):
-        extras.append(make_box_mesh(f"RoofRailTop_{y_rail:.1f}", (rw, 0.08, 0.08), steel_mat, center=(rcx, y_rail, roof_z + rail_h)))
-        extras.append(make_box_mesh(f"RoofRailMid_{y_rail:.1f}", (rw, 0.06, 0.06), steel_mat, center=(rcx, y_rail, roof_z + rail_h * 0.52)))
-        for px in np.linspace(rx_min + 0.2, rx_max - 0.2, 10):
-            extras.append(make_box_mesh("RoofPost", (0.08, 0.08, rail_h), steel_mat, center=(float(px), y_rail, roof_z + rail_h * 0.5)))
-    for x_rail in (rx_max - 0.12,):
-        extras.append(make_box_mesh("RoofRailTopR", (0.08, rd, 0.08), steel_mat, center=(x_rail, rcy, roof_z + rail_h)))
-        extras.append(make_box_mesh("RoofRailMidR", (0.06, rd, 0.06), steel_mat, center=(x_rail, rcy, roof_z + rail_h * 0.52)))
-        for py in np.linspace(ry_min + 0.2, ry_max - 0.2, 6):
-            extras.append(make_box_mesh("RoofPostR", (0.08, 0.08, rail_h), steel_mat, center=(x_rail, float(py), roof_z + rail_h * 0.5)))
-
-    # Right end workshop corner wall closing Bay 4 cleanly
-    extras.append(make_box_mesh("BayRightCornerWall", (1.6, 10.6, roof_z), orange_mat, center=(11.35, 1.05, roof_z * 0.5)))
-
-    # Workshop concrete floor slab inside bays
-    extras.append(make_box_mesh("BayFloorSlab", (20.4, 10.2, 0.12), concrete_mat, center=(1.0, 1.3, 0.06)))
-    # Workshop dark steel rear interior wall & ceiling liner behind bays
-    extras.append(make_box_mesh("BayBackWall", (20.4, 0.25, 5.9), steel_mat, center=(1.0, 6.25, 2.95)))
-    extras.append(make_box_mesh("BayCeiling", (20.4, 10.2, 0.20), steel_mat, center=(1.0, 1.3, 5.85)))
-    # Dark steel portal jambs + lintels framing each of the 4 bay openings cleanly
-    for i, bx in enumerate(bay_xs):
-        extras.append(make_box_mesh(f"BayLintel_{i+1}", (bay_w + 0.34, 0.38, 0.28), orange_mat, center=(bx, bay_front_y, bay_h + 0.14)))
-        extras.append(make_box_mesh(f"BayJambL_{i+1}", (0.20, 0.38, bay_h), steel_mat, center=(bx - bay_w * 0.5 - 0.08, bay_front_y, bay_h * 0.5)))
-        extras.append(make_box_mesh(f"BayJambR_{i+1}", (0.20, 0.38, bay_h), steel_mat, center=(bx + bay_w * 0.5 + 0.08, bay_front_y, bay_h * 0.5)))
-
-    # Office interior floor, desk, chair & tinted glass storefront pane
-    extras.append(make_box_mesh("OfficeFloor", (4.0, 4.0, 0.12), concrete_mat, center=(-11.4, -4.3, 0.06)))
-    extras.append(make_box_mesh("OfficeDeskTop", (1.9, 0.90, 0.08), orange_mat, center=(-11.4, -4.7, 0.78)))
-    extras.append(make_box_mesh("OfficeDeskLegL", (0.10, 0.78, 0.74), steel_mat, center=(-12.25, -4.7, 0.37)))
-    extras.append(make_box_mesh("OfficeDeskLegR", (0.10, 0.78, 0.74), steel_mat, center=(-10.55, -4.7, 0.37)))
-    glass_mat = make_solid_mat("Mat_OfficeGlass", (0.18, 0.42, 0.58, 0.35), roughness=0.15, metallic=0.1, alpha=0.35)
-    extras.append(make_box_mesh("OfficeWindowGlass", (3.6, 0.06, 2.3), glass_mat, center=(-11.4, -6.15, 1.45)))
-
-    # Join static architectural extras onto GarageBuilding root
-    bpy.ops.object.select_all(action="DESELECT")
-    for e in extras:
-        e.select_set(True)
-    obj.select_set(True)
-    bpy.context.view_layer.objects.active = obj
-    bpy.ops.object.join()
     flat_shade(obj.data)
 
-    # 4. Required child Empty nodes: Bay1..Bay4 at bay center floor (Z=0)
+    # Exact GarageLayout.cs bay centers (5.0m spacing, front openings at Y = 0 facing +Y)
+    bay_xs = [-7.5, -2.5, 2.5, 7.5]
+    bay_front_y = -0.35
+    roof_z = 6.90
     for i, bx in enumerate(bay_xs):
-        add_empty(f"Bay{i+1}", obj, (bx, 1.2, 0.0))
+        add_empty(f"Bay{i+1}", obj, (bx, bay_front_y, 0.0))
 
-    # 5. Required child Mesh nodes: OfficeLaptop -> LaptopScreen on the office desk
+    # OfficeLaptop -> LaptopScreen placed squarely on the office desk behind front glass window
+    laptop_loc = (-13.6, -4.6, 0.88)
     laptop_mat = make_solid_mat("Mat_LaptopBody", (0.15, 0.17, 0.20, 1.0), roughness=0.45, metallic=0.4)
     screen_mat = make_solid_mat(
         "Mat_LaptopScreen", (0.15, 0.85, 0.98, 1.0), roughness=0.2,
         em_rgba=(0.15, 0.88, 1.0, 1.0), em_strength=2.5,
     )
     laptop = make_box_mesh("OfficeLaptop", (0.48, 0.34, 0.03), laptop_mat, center=(0, 0, 0.015))
-    laptop.location = (-11.4, -4.7, 0.82)
+    laptop.location = laptop_loc
     laptop.parent = obj
 
     screen = make_box_mesh("LaptopScreen", (0.46, 0.025, 0.30), screen_mat, center=(0, 0, 0.15))
-    screen.location = (0.0, 0.15, 0.025)
-    screen.rotation_euler = Euler((math.radians(-18.0), 0.0, 0.0), "XYZ")
+    screen.location = (0.0, -0.15, 0.025)
+    screen.rotation_euler = Euler((math.radians(18.0), 0.0, 0.0), "XYZ")
     screen.parent = laptop
 
     return {
         "bay_centers_x": bay_xs,
         "bay_front_y": bay_front_y,
-        "bay_clear_size": [bay_w, bay_depth, bay_h],
+        "bay_clear_size": [4.35, 13.4, 4.95],
         "roof_deck_z": roof_z,
-        "office_laptop_loc": [-11.4, -4.7, 0.82],
+        "office_laptop_loc": list(laptop_loc),
     }
 
 
 def build_garage_bay_door(obj, bc_img, bc_path, em_path):
-    """4.80m W x 0.55m D x 5.90m H roller door with animated DoorPanel child."""
+    """4.35m W x 0.45m D x 4.95m H roller door facing +Y front, with animated DoorPanel child."""
     mat = make_textured_mat("Mat_GarageBayDoor", bc_path)
     assign_mat(obj, mat)
 
-    transform_center_ground(obj, -90.0, (4.80, 2.0, 5.90))
-    # Strip protruding floor ramp apron outside main frame depth
+    # +90 deg Z rotates raw door front to +Y (Blender) -> +Z (Unity)
+    transform_center_ground(obj, 90.0, (4.35, 1.8, 4.95))
     bm = bmesh.new()
     bm.from_mesh(obj.data)
     co = get_co(obj.data)
     y_med = float(np.median(co[:, 1]))
-    # Keep within +-0.45m of door plane
     bm.faces.ensure_lookup_table()
-    bad = [f for f in bm.faces if abs(f.calc_center_median().y - y_med) > 0.45]
+    bad = [f for f in bm.faces if abs(f.calc_center_median().y - y_med) > 0.42]
     if bad and len(bad) < len(bm.faces) * 0.5:
         bmesh.ops.delete(bm, geom=bad, context="FACES")
     bm.normal_update()
     bm.to_mesh(obj.data)
     bm.free()
-    # Re-center & scale to crisp 4.80m x 0.55m x 5.90m
-    transform_center_ground(obj, 0.0, (4.80, 0.55, 5.90))
+
+    transform_center_ground(obj, 0.0, (4.35, 0.45, 4.95))
     decimate_obj(obj, TRIPO_META["GarageBayDoor"]["target_tris"])
 
-    # Separate inner shutter panel (|x| <= 2.16, z <= 5.38) into DoorPanel with pivot at (0, 0, 0)
     panel = separate_faces_by_mask(
         obj,
         "DoorPanel",
-        lambda f: abs(f.calc_center_median().x) <= 2.16 and f.calc_center_median().z <= 5.38,
+        lambda f: abs(f.calc_center_median().x) <= 1.98 and f.calc_center_median().z <= 4.55,
         pivot_world=(0.0, 0.0, 0.0),
     )
     if panel is None:
-        # Fallback clean shutter slab if threshold yielded none
         panel_mat = make_solid_mat("Mat_BayDoorPanel", (0.20, 0.22, 0.26, 1.0), roughness=0.75, metallic=0.3)
-        panel = make_box_mesh("DoorPanel", (4.35, 0.14, 5.35), panel_mat, center=(0, 0, 2.68))
+        panel = make_box_mesh("DoorPanel", (3.95, 0.14, 4.50), panel_mat, center=(0, 0, 2.25))
         panel.parent = obj
 
-    return {"door_size": [4.80, 0.55, 5.90], "panel_travel_z": 5.35}
+    return {"door_size": [4.35, 0.45, 4.95], "panel_travel_z": 4.45}
 
 
-def build_fuel_canopy(obj, bc_img, bc_path, em_path):
-    """2-lane canopy (11.2m W x 13.5m D x 5.6m H) with PumpSlot_1..4 + silo pipe stubs."""
-    mat = make_textured_mat("Mat_FuelCanopy", bc_path)
-    assign_mat(obj, mat)
-    transform_center_ground(obj, 0.0, (11.2, 13.5, 5.60))
-    decimate_obj(obj, TRIPO_META["FuelCanopy"]["target_tris"])
+def build_fuel_canopy(obj, tex_dir, redo_dir):
+    """Symmetric 2-lane canopy (11.4m W x 14.0m D x 5.60m H) with CanopyLight_1..3 and PumpSlot_1..4."""
+    export_multimat_textures(obj, "FuelCanopy", tex_dir, max_size=2048)
 
-    # Measure island X centers from pillar positions (Z in [1.0, 3.0])
-    co = get_co(obj.data)
-    pm = (co[:, 2] > 1.0) & (co[:, 2] < 3.0)
-    lx = float(np.median(co[pm & (co[:, 0] < -0.5), 0]))
-    rx = float(np.median(co[pm & (co[:, 0] > 0.5), 0]))
+    # Separate CanopyLight faces into child mesh CanopyLight_1 so GarageAnimator finds n.StartsWith("CanopyLight")
+    light_mat_idx = next((i for i, m in enumerate(obj.data.materials) if m and "CanopyLight" in m.name), None)
+    if light_mat_idx is not None:
+        light_mat = obj.data.materials[light_mat_idx]
+        separate_faces_by_mask(
+            obj,
+            "CanopyLight_1",
+            lambda f: f.material_index == light_mat_idx,
+            pivot_world=(0.0, 0.0, 5.15),
+            child_mat=light_mat,
+        )
 
-    # Add overhead steel fuel supply pipe manifold stub extending out +Y rear toward DieselSilo
-    steel_mat = make_solid_mat("Mat_CanopyPipeSteel", (0.22, 0.24, 0.27, 1.0), roughness=0.6, metallic=0.5)
-    pipe = make_cyl_mesh("CanopyFeedPipe", 0.14, 2.4, "Y", steel_mat, segs=10, center=(3.3, 6.2, 4.75))
-    bpy.ops.object.select_all(action="DESELECT")
-    pipe.select_set(True)
-    obj.select_set(True)
-    bpy.context.view_layer.objects.active = obj
-    bpy.ops.object.join()
     flat_shade(obj.data)
 
-    # 4 pump slots on the left & right concrete islands (2 per lane)
-    island_top_z = 0.24
+    # Central concrete island top is at Z = 0.22m, X in [-0.85, +0.85]
+    # 4 slots: 2 facing -X (Lane 1) and 2 facing +X (Lane 2)
+    island_top_z = 0.22
     slots = {
-        "PumpSlot_1": (lx - 0.10, -1.5, island_top_z),
-        "PumpSlot_2": (lx - 0.10, 1.5, island_top_z),
-        "PumpSlot_3": (rx + 0.10, -1.5, island_top_z),
-        "PumpSlot_4": (rx + 0.10, 1.5, island_top_z),
+        "PumpSlot_1": (-0.36, -1.65, island_top_z),
+        "PumpSlot_2": (-0.36, 1.65, island_top_z),
+        "PumpSlot_3": (0.36, -1.65, island_top_z),
+        "PumpSlot_4": (0.36, 1.65, island_top_z),
     }
     for sname, sloc in slots.items():
         add_empty(sname, obj, sloc)
 
-    return {"canopy_size": [11.2, 13.5, 5.60], "pump_slots": {k: list(v) for k, v in slots.items()}, "lane_x": [round(0.5*(lx+rx)-1.65, 2), round(0.5*(lx+rx)+1.65, 2)]}
+    return {
+        "canopy_size": [11.4, 14.0, 5.60],
+        "pump_slots": {k: list(v) for k, v in slots.items()},
+        "lane_x": [-2.90, 2.90],
+    }
 
 
 def build_fuel_pump(obj, bc_img, bc_path, em_path):
-    """1.20m W x 0.62m D x 2.10m H dispenser with Display and Nozzle child nodes."""
+    """1.20m W x 0.62m D x 2.10m H dispenser facing +Y front with Display, HoseReel, HoseNozzle -> Nozzle."""
     mat = make_textured_mat("Mat_FuelPump", bc_path, em_path, em_strength=1.8)
     assign_mat(obj, mat)
-    transform_center_ground(obj, -90.0, (1.20, 0.62, 2.10))
+    # +90 deg Z faces display front to +Y (Blender) -> +Z (Unity)
+    transform_center_ground(obj, 90.0, (1.20, 0.62, 2.10))
     decimate_obj(obj, TRIPO_META["FuelPump"]["target_tris"])
 
-    # Identify Display (bright cyan faces on upper/mid body) and Nozzle (protruding right-side hose/nozzle x > 0.34)
     fcols = sample_face_colors(obj, bc_img)
     obj.data.polygons.foreach_set("material_index", [0] * len(obj.data.polygons))
 
@@ -734,127 +870,147 @@ def build_fuel_pump(obj, bc_img, bc_path, em_path):
     disp = separate_faces_by_mask(
         obj,
         "Display",
-        lambda f: f.index in cyan_indices or (abs(f.calc_center_median().x) < 0.28 and 1.12 < f.calc_center_median().z < 1.62 and f.calc_center_median().y < -0.15),
-        pivot_world=(0.0, -0.22, 1.38),
+        lambda f: f.index in cyan_indices or (abs(f.calc_center_median().x) < 0.28 and 1.12 < f.calc_center_median().z < 1.62 and f.calc_center_median().y > 0.15),
+        pivot_world=(0.0, 0.22, 1.38),
         child_mat=disp_mat,
     )
 
+    # Separate left-side hose/nozzle (after +90 flip, side nozzle is at x < -0.34)
+    hose_nozzle = add_empty("HoseNozzle", obj, (-0.45, 0.0, 1.22))
     nozzle = separate_faces_by_mask(
         obj,
         "Nozzle",
-        lambda f: f.calc_center_median().x > 0.34 and f.calc_center_median().z > 0.35,
-        pivot_world=(0.45, 0.0, 1.22),
+        lambda f: f.calc_center_median().x < -0.34 and f.calc_center_median().z > 0.35,
+        pivot_world=(-0.45, 0.0, 1.22),
     )
+    if nozzle is not None:
+        nozzle.location = (0.0, 0.0, 0.0)
+        nozzle.parent = hose_nozzle
+
     if disp is None:
         dmat = make_solid_mat("Mat_PumpDispFallback", (0.12, 0.85, 0.95, 1.0), em_rgba=(0.12, 0.85, 0.95, 1.0), em_strength=2.2)
         disp = make_box_mesh("Display", (0.40, 0.04, 0.28), dmat, center=(0, 0, 0))
-        disp.location = (0.0, -0.24, 1.38)
+        disp.location = (0.0, 0.24, 1.38)
         disp.parent = obj
     if nozzle is None:
         nmat = make_solid_mat("Mat_PumpNozzleFallback", (0.85, 0.22, 0.10, 1.0))
         nozzle = make_box_mesh("Nozzle", (0.14, 0.24, 0.32), nmat, center=(0, 0, 0))
-        nozzle.location = (0.48, 0.0, 1.22)
-        nozzle.parent = obj
+        nozzle.location = (0.0, 0.0, 0.0)
+        nozzle.parent = hose_nozzle
+
+    # Add side HoseReel drum so GarageAnimator rotates it cleanly while fueling
+    rmat = make_solid_mat("Mat_PumpHoseReel", (0.12, 0.13, 0.15, 1.0), roughness=0.75, metallic=0.2)
+    reel = make_cyl_mesh("HoseReel", 0.18, 0.16, "X", rmat, segs=12, center=(0, 0, 0))
+    reel.location = (-0.42, -0.05, 0.95)
+    reel.parent = obj
 
     return {"pump_size": [1.20, 0.62, 2.10]}
 
 
 def build_diesel_silo(obj, bc_img, bc_path, em_path):
-    """5.0m diameter x 10.0m tall silo with bottom-pivoted SiloGauge child node + pipe manifold."""
+    """5.40m diameter x 10.80m tall silo with SiloGauge -> GaugeFill and -X pipe manifold toward FuelCanopy."""
     mat = make_textured_mat("Mat_DieselSilo", bc_path, em_path, em_strength=1.5)
     assign_mat(obj, mat)
-    # Rotate -95.7 deg so front cyan gauge strip faces -Y (front) and ladder sits cleanly on side
-    transform_center_ground(obj, -95.7, (5.00, 5.00, 10.00))
+    # +84.3 deg Z faces front gauge strip toward +Y front (180 deg opposite from -95.7)
+    transform_center_ground(obj, 84.3, (5.40, 5.40, 10.80))
     decimate_obj(obj, TRIPO_META["DieselSilo"]["target_tris"])
 
-    # Find exact gauge strip front position on -Y side
-    co = get_co(obj.data)
-    front_y = float(np.percentile(co[(np.abs(co[:, 0]) < 0.6) & (co[:, 2] > 2.5) & (co[:, 2] < 8.0), 1], 3))
-
-    # Add clean pipe flange stubs on -Y/-X side (connecting straight into FuelCanopy rear feed pipe)
+    # Add clean pipe flange stubs on -X side (aligned at Y=+1.0 to meet FuelCanopy at Y_world=7.0, X_world=23.2..24.5)
     steel_mat = make_solid_mat("Mat_SiloPipeSteel", (0.20, 0.22, 0.25, 1.0), roughness=0.6, metallic=0.5)
-    p1 = make_cyl_mesh("SiloOutPipeLower", 0.16, 1.6, "X", steel_mat, segs=10, center=(-2.2, 0.0, 1.1))
-    p2 = make_cyl_mesh("SiloOutPipeUpper", 0.14, 1.8, "Y", steel_mat, segs=10, center=(0.0, -2.1, 4.75))
+    p1 = make_cyl_mesh("SiloOutPipeLower", 0.16, 2.2, "X", steel_mat, segs=10, center=(-2.6, 0.0, 1.2))
+    p2 = make_cyl_mesh("SiloOutPipeUpper", 0.14, 2.4, "X", steel_mat, segs=10, center=(-3.1, 1.0, 4.75))
+    p3 = make_cyl_mesh("SiloOutPipeElbow", 0.14, 1.1, "Y", steel_mat, segs=10, center=(-2.0, 0.5, 4.75))
     bpy.ops.object.select_all(action="DESELECT")
     p1.select_set(True)
     p2.select_set(True)
+    p3.select_set(True)
     obj.select_set(True)
     bpy.context.view_layer.objects.active = obj
     bpy.ops.object.join()
     flat_shade(obj.data)
 
-    # Bottom-pivoted SiloGauge bar (Z from 0 to 5.4m in local space, placed at z=2.3m -> spans 2.3..7.7m)
-    gauge_mat = make_solid_mat(
-        "Mat_SiloGaugeGlow", (0.12, 0.92, 0.72, 1.0), roughness=0.25,
-        em_rgba=(0.12, 0.95, 0.75, 1.0), em_strength=2.5,
-    )
-    gauge = make_box_mesh("SiloGauge", (0.30, 0.14, 5.20), gauge_mat, center=(0.0, 0.0, 2.60))
-    gauge.location = (0.0, front_y - 0.08, 2.35)
+    # Place SiloGauge on front-left (-X / +Y corner) visible from both hero view and canopy lanes
+    co = get_co(obj.data)
+    left_x = float(np.percentile(co[(np.abs(co[:, 1]) < 0.7) & (co[:, 2] > 2.5) & (co[:, 2] < 8.0), 0], 3))
+
+    gauge_housing_mat = make_solid_mat("Mat_SiloGaugeHousing", (0.10, 0.12, 0.14, 1.0), roughness=0.4, metallic=0.5)
+    gauge = make_box_mesh("SiloGauge", (0.18, 0.34, 5.00), gauge_housing_mat, center=(0.0, 0.0, 2.50))
+    gauge.location = (left_x - 0.12, 0.0, 2.40)
     gauge.parent = obj
 
-    return {"silo_size": [5.00, 5.00, 10.00], "gauge_pivot_loc": [0.0, round(front_y - 0.08, 3), 2.35]}
+    # Bottom-pivoted GaugeFill child (GarageAnimator scales GaugeFill.localScale.y in Unity == Z in Blender)
+    fill_mat = make_solid_mat(
+        "Mat_SiloGaugeFill", (0.15, 0.94, 0.58, 1.0), roughness=0.25,
+        em_rgba=(0.15, 0.96, 0.58, 1.0), em_strength=2.4,
+    )
+    fill = make_box_mesh("GaugeFill", (0.10, 0.22, 4.70), fill_mat, center=(0.0, 0.0, 2.35))
+    fill.location = (-0.06, 0.0, 0.15)
+    fill.parent = gauge
+
+    return {"silo_size": [5.40, 5.40, 10.80], "gauge_pivot_loc": [round(left_x - 0.12, 3), 0.0, 2.40]}
 
 
-def build_helipad_deck(obj, bc_img, bc_path, em_path):
-    """12.2m x 12.2m x 1.35m helipad deck with HeliPumpAnchor Empty node."""
-    mat = make_textured_mat("Mat_HelipadDeck", bc_path)
-    assign_mat(obj, mat)
-    transform_center_ground(obj, 0.0, (12.2, 12.2, 1.35))
-    decimate_obj(obj, TRIPO_META["HelipadDeck"]["target_tris"])
+def build_helipad_deck(obj, tex_dir, redo_dir):
+    """Flat horizontal 13.6m x 11.6m x 1.03m rooftop helipad deck with HeliPumpAnchor Empty."""
+    export_multimat_textures(obj, "HelipadDeck", tex_dir, max_size=2048)
+    flat_shade(obj.data)
 
-    # Measure flat landing deck top surface near center
     co = get_co(obj.data)
     cm = (np.abs(co[:, 0]) < 2.5) & (np.abs(co[:, 1]) < 2.5)
     deck_z = float(np.percentile(co[cm, 2], 95))
-    add_empty("HeliPumpAnchor", obj, (-4.65, -4.60, deck_z))
-    return {"helipad_size": [12.2, 12.2, 1.35], "deck_surface_z": round(deck_z, 3), "heli_pump_anchor": [-4.65, -4.60, round(deck_z, 3)]}
+    add_empty("HeliPumpAnchor", obj, (5.55, -4.45, deck_z))
+    return {"helipad_size": [13.6, 11.6, 1.03], "deck_surface_z": round(deck_z, 3), "heli_pump_anchor": [5.55, -4.45, round(deck_z, 3)]}
 
 
 def build_heli_pump_unit(obj, bc_img, bc_path, em_path):
-    """1.35m x 1.45m x 1.65m helicopter fuel skid with HoseReel and HoseNozzle child nodes."""
+    """1.35m x 1.45m x 1.65m helicopter fuel skid facing +Y front with HoseReel and HoseNozzle -> Nozzle."""
     mat = make_textured_mat("Mat_HeliPumpUnit", bc_path)
     assign_mat(obj, mat)
-    transform_center_ground(obj, 0.0, (1.35, 1.45, 1.65))
+    # 180 deg Z faces front accent/reel to +Y (Blender) -> +Z (Unity)
+    transform_center_ground(obj, 180.0, (1.35, 1.45, 1.65))
     decimate_obj(obj, TRIPO_META["HeliPumpUnit"]["target_tris"])
 
     fcols = sample_face_colors(obj, bc_img)
     red_indices = set(np.where((fcols[:, 0] > 0.45) & (fcols[:, 1] < 0.28) & (fcols[:, 2] < 0.25))[0].tolist())
+
+    hose_nozzle = add_empty("HoseNozzle", obj, (-0.35, 0.35, 1.05))
     nozzle = separate_faces_by_mask(
         obj,
-        "HoseNozzle",
+        "Nozzle",
         lambda f: f.index in red_indices and f.calc_center_median().z > 0.45,
-        pivot_world=(0.35, -0.35, 1.05),
+        pivot_world=(-0.35, 0.35, 1.05),
     )
+    if nozzle is not None:
+        nozzle.location = (0.0, 0.0, 0.0)
+        nozzle.parent = hose_nozzle
 
-    # Separate upper circular hose reel drum (Z in [0.55, 1.48], |X| < 0.38)
     reel = separate_faces_by_mask(
         obj,
         "HoseReel",
-        lambda f: 0.55 < f.calc_center_median().z < 1.48 and abs(f.calc_center_median().x) < 0.36 and f.calc_center_median().y > -0.35,
-        pivot_world=(0.0, 0.05, 1.02),
+        lambda f: 0.55 < f.calc_center_median().z < 1.48 and abs(f.calc_center_median().x) < 0.36 and f.calc_center_median().y < 0.35,
+        pivot_world=(0.0, -0.05, 1.02),
     )
     if reel is None:
         rmat = make_solid_mat("Mat_HeliHoseReel", (0.12, 0.12, 0.13, 1.0), roughness=0.8)
         reel = make_cyl_mesh("HoseReel", 0.34, 0.46, "X", rmat, segs=14, center=(0, 0, 0))
-        reel.location = (0.0, 0.05, 1.02)
+        reel.location = (0.0, -0.05, 1.02)
         reel.parent = obj
     if nozzle is None:
         nmat = make_solid_mat("Mat_HeliNozzle", (0.85, 0.16, 0.12, 1.0), roughness=0.5)
-        nozzle = make_box_mesh("HoseNozzle", (0.14, 0.28, 0.22), nmat, center=(0, 0, 0))
-        nozzle.location = (0.42, -0.35, 1.05)
-        nozzle.parent = obj
+        nozzle = make_box_mesh("Nozzle", (0.14, 0.28, 0.22), nmat, center=(0, 0, 0))
+        nozzle.location = (0.0, 0.0, 0.0)
+        nozzle.parent = hose_nozzle
 
     return {"heli_pump_size": [1.35, 1.45, 1.65]}
 
 
 def build_windsock(obj, bc_img, bc_path, em_path):
-    """3.80m tall windsock mast grounded at (0,0,0) with swivel-pivoted Sock child node."""
+    """3.80m tall windsock mast grounded at (0,0,0) with swivel-pivoted Sock extending +Y (+Z Unity)."""
     mat = make_textured_mat("Mat_Windsock", bc_path)
     assign_mat(obj, mat)
     transform_center_ground(obj, 0.0, (None, None, 3.80))
     decimate_obj(obj, TRIPO_META["Windsock"]["target_tris"])
 
-    # Recenter X, Y on the mast base (vertices with Z < 2.2) so mast stands cleanly at (0, 0, 0)
     co = get_co(obj.data)
     mast = co[co[:, 2] < 2.2]
     mx_mast, my_mast = float(np.median(mast[:, 0])), float(np.median(mast[:, 1]))
@@ -862,7 +1018,6 @@ def build_windsock(obj, bc_img, bc_path, em_path):
     co[:, 1] -= my_mast
     set_co(obj.data, co)
 
-    # Sock is the horizontal cone extending +Y past y = 0.22 at z > 2.4
     sock_z = 3.00
     co = get_co(obj.data)
     smask = (co[:, 1] > 0.25) & (co[:, 2] > 2.4)
@@ -884,10 +1039,10 @@ def build_windsock(obj, bc_img, bc_path, em_path):
 
 
 def build_beacon(obj, bc_img, bc_path, em_path):
-    """0.42m x 0.42m x 0.55m red aviation beacon with emissive Lamp child node."""
+    """0.48m x 0.48m x 0.62m red aviation beacon with emissive Lamp child node."""
     mat = make_textured_mat("Mat_Beacon", bc_path, em_path, em_strength=0.35)
     assign_mat(obj, mat)
-    transform_center_ground(obj, 0.0, (None, None, 0.55))
+    transform_center_ground(obj, 0.0, (None, None, 0.62))
     decimate_obj(obj, TRIPO_META["Beacon"]["target_tris"])
 
     fcols = sample_face_colors(obj, bc_img)
@@ -897,17 +1052,17 @@ def build_beacon(obj, bc_img, bc_path, em_path):
     lamp = separate_faces_by_mask(
         obj,
         "Lamp",
-        lambda f: (f.index in red_indices or (math.hypot(f.calc_center_median().x, f.calc_center_median().y) < 0.145 and 0.14 < f.calc_center_median().z < 0.46)),
-        pivot_world=(0.0, 0.0, 0.28),
+        lambda f: (f.index in red_indices or (math.hypot(f.calc_center_median().x, f.calc_center_median().y) < 0.165 and 0.16 < f.calc_center_median().z < 0.52)),
+        pivot_world=(0.0, 0.0, 0.31),
         child_mat=lamp_mat,
     )
     if lamp is None:
         lmat = make_solid_mat("Mat_BeaconLampFallback", (0.95, 0.08, 0.08, 1.0), em_rgba=(1.0, 0.08, 0.06, 1.0), em_strength=3.5)
-        lamp = make_cyl_mesh("Lamp", 0.12, 0.24, "Z", lmat, segs=12, center=(0, 0, 0))
-        lamp.location = (0.0, 0.0, 0.28)
+        lamp = make_cyl_mesh("Lamp", 0.12, 0.26, "Z", lmat, segs=12, center=(0, 0, 0))
+        lamp.location = (0.0, 0.0, 0.31)
         lamp.parent = obj
 
-    return {"beacon_size": [0.45, 0.46, 0.55]}
+    return {"beacon_size": [0.50, 0.52, 0.62]}
 
 
 def build_bollard(obj, bc_img, bc_path, em_path):
@@ -915,21 +1070,24 @@ def build_bollard(obj, bc_img, bc_path, em_path):
     mat = make_textured_mat("Mat_Bollard", bc_path)
     assign_mat(obj, mat)
     transform_center_ground(obj, 0.0, (0.48, 0.48, 1.05))
-    decimate_obj(obj, TRIPO_META["Bollard"]["target_tris"])
+    decimate_obj(obj, TRIPO_META["Bollard"]["target_tris"], weld_dist=2.5e-3)
     return {"bollard_size": [0.48, 0.48, 1.05]}
 
 
-BUILDERS = {
-    "GarageBuilding": build_garage_building,
+SINGLE_MAT_BUILDERS = {
     "GarageBayDoor": build_garage_bay_door,
-    "FuelCanopy": build_fuel_canopy,
     "FuelPump": build_fuel_pump,
     "DieselSilo": build_diesel_silo,
-    "HelipadDeck": build_helipad_deck,
     "HeliPumpUnit": build_heli_pump_unit,
     "Windsock": build_windsock,
     "Beacon": build_beacon,
     "Bollard": build_bollard,
+}
+
+MULTI_MAT_BUILDERS = {
+    "GarageBuilding": build_garage_building,
+    "FuelCanopy": build_fuel_canopy,
+    "HelipadDeck": build_helipad_deck,
 }
 
 
@@ -1142,12 +1300,18 @@ def meta_fbx(guid):
 
 
 def ensure_meta_tree(out_root):
-    """Write deterministic non-existing .meta files for out_root and every file/subfolder under it."""
-    # Ensure out_root.meta itself exists
+    """Write deterministic non-existing .meta files and prune orphan .meta files whose asset was removed."""
     parent_meta = out_root.rstrip("/\\") + ".meta"
     if not os.path.exists(parent_meta):
         with open(parent_meta, "w") as f:
             f.write(meta_folder(deterministic_guid(out_root)))
+
+    for dirpath, dirnames, filenames in os.walk(out_root):
+        for fn in sorted(filenames):
+            if fn.endswith(".meta"):
+                asset_fp = os.path.join(dirpath, fn[:-5])
+                if not os.path.exists(asset_fp):
+                    os.remove(os.path.join(dirpath, fn))
 
     for dirpath, dirnames, filenames in os.walk(out_root):
         for d in sorted(dirnames):
@@ -1200,10 +1364,10 @@ def export_fbx_hierarchy(root_obj, path):
         object_types={"EMPTY", "MESH"},
         global_scale=1.0,
         apply_unit_scale=True,
-        apply_scale_options="FBX_SCALE_NONE",
+        apply_scale_options="FBX_SCALE_ALL",
         axis_forward="-Z",
         axis_up="Y",
-        bake_space_transform=True,
+        bake_space_transform=False,
         mesh_smooth_type="FACE",
         use_tspace=False,
         add_leaf_bones=False,
@@ -1233,24 +1397,39 @@ def hierarchy_bounds_blender(root_obj):
     return arr.min(0), arr.max(0)
 
 
-def process_asset(asset_name, tripo_dir, out_root, tex_size):
+def process_asset(asset_name, tripo_dir, redo_dir, out_root, tex_size):
     meta = TRIPO_META[asset_name]
-    glb_src = os.path.join(tripo_dir, meta["glb"])
+    src_base = redo_dir if meta.get("source_dir") == "redo" else tripo_dir
+    glb_src = os.path.join(src_base, meta["glb"])
+
     folder = os.path.join(out_root, asset_name)
     tex_dir = os.path.join(folder, "Textures")
     var_dir = os.path.join(folder, "Variants")
     src_dir = os.path.join(folder, "Source")
+
+    # Clean stale textures in tex_dir so renamed / multi-mat PNGs stay clean
+    if os.path.exists(tex_dir):
+        for fn in os.listdir(tex_dir):
+            if fn.endswith(".png") or fn.endswith(".png.meta"):
+                os.remove(os.path.join(tex_dir, fn))
+
     os.makedirs(tex_dir, exist_ok=True)
     os.makedirs(var_dir, exist_ok=True)
     os.makedirs(src_dir, exist_ok=True)
 
-    obj, src_img = load_glb_welded(glb_src)
-    obj.name = asset_name
-    obj.data.name = asset_name
-    src_tris = tri_count(obj)
-
-    bc_path, bc_img, em_path = build_asset_textures(src_img, asset_name, tex_dir, tex_size)
-    extra_meta = BUILDERS[asset_name](obj, bc_img, bc_path, em_path)
+    if asset_name in MULTI_MAT_BUILDERS:
+        obj = load_glb_preserve_materials(glb_src)
+        obj.name = asset_name
+        obj.data.name = asset_name
+        src_tris = tri_count(obj)
+        extra_meta = MULTI_MAT_BUILDERS[asset_name](obj, tex_dir, redo_dir)
+    else:
+        obj, src_img = load_glb_welded(glb_src)
+        obj.name = asset_name
+        obj.data.name = asset_name
+        src_tris = tri_count(obj)
+        bc_path, bc_img, em_path = build_asset_textures(src_img, asset_name, tex_dir, tex_size)
+        extra_meta = SINGLE_MAT_BUILDERS[asset_name](obj, bc_img, bc_path, em_path)
 
     bpy.context.view_layer.update()
     lod0_tris = hierarchy_tris(obj)
@@ -1263,39 +1442,44 @@ def process_asset(asset_name, tripo_dir, out_root, tex_size):
     # Build LOD1 by decimating all child meshes proportionally while keeping node names intact
     total_cur = max(1, lod0_tris)
     ratio = meta["lod1_tris"] / total_cur
+    weld_d = 2.5e-3 if asset_name == "Bollard" else 5e-4
     for o in [obj] + list(obj.children_recursive):
         if o.type == "MESH":
             ct = tri_count(o)
-            if ct > 80:
-                decimate_obj(o, max(24, int(round(ct * ratio))))
+            if ct > 120:
+                decimate_obj(o, max(24, int(round(ct * ratio))), weld_dist=weld_d)
             else:
                 flat_shade(o.data)
     lod1_tris = hierarchy_tris(obj)
     lod1_path = os.path.join(var_dir, f"{asset_name}_LOD1.fbx")
     export_fbx_hierarchy(obj, lod1_path)
 
-    # Copy decompressed Source GLB
     shutil.copyfile(glb_src, os.path.join(src_dir, f"{asset_name}.glb"))
 
     child_nodes = [c.name for c in obj.children_recursive]
+    tripo_block = {
+        "taskId": meta["taskId"],
+        "modelId": meta["modelId"],
+        "prompt": meta["prompt"],
+        "model_version": meta["model_version"],
+        "texture_quality": "detailed",
+        "delight": True,
+        "pbr": True,
+        "quad": False,
+    }
+    if "importTaskId" in meta:
+        tripo_block["importTaskId"] = meta["importTaskId"]
+    if "propTaskIds" in meta:
+        tripo_block["propTaskIds"] = meta["propTaskIds"]
+
     prov = {
         "assetName": asset_name,
         "source": "tripo",
-        "tripo": {
-            "taskId": meta["taskId"],
-            "modelId": meta["modelId"],
-            "prompt": meta["prompt"],
-            "model_version": "Nexus-v2.0-20260801",
-            "family": "smart_mesh",
-            "texture_quality": "detailed",
-            "delight": True,
-            "pbr": True,
-            "quad": False,
-        },
+        "tripo": tripo_block,
         "author": AUTHOR,
         "created": CREATED,
         "license": "Project Generated",
-        "notes": f"Post-processed by tools/blender/prep_garage_assets.py: flat low-poly, {lod0_tris} tris (LOD1 {lod1_tris} tris), Unity-oriented.",
+        "notes": f"Post-processed by tools/blender/prep_garage_assets.py: flat low-poly, {lod0_tris} tris (LOD1 {lod1_tris} tris), +Z front Unity-oriented matching GarageLayout.cs.",
         "prep": {
             "source_triangles": src_tris,
             "final_triangles": lod0_tris,
@@ -1320,18 +1504,22 @@ def process_asset(asset_name, tripo_dir, out_root, tex_size):
 
 
 def write_footprint_json(out_root, results):
-    """Write garage_footprint.json with overall ~40x18m complex layout, entries, interaction points & part sizes."""
+    """Write GarageFootprint.json aligned 1:1 with GarageLayout.cs (Unity +Z front, +Y up, +X right)."""
+    # Remove legacy snake_case garage_footprint.json if present (violates AssetCatalogBuilder BAD_NAME)
+    for old_fn in ("garage_footprint.json", "garage_footprint.json.meta"):
+        old_p = os.path.join(out_root, old_fn)
+        if os.path.exists(old_p):
+            os.remove(old_p)
+
     b_info = results["GarageBuilding"]["prep"]["details"]
     c_info = results["FuelCanopy"]["prep"]["details"]
     h_info = results["HelipadDeck"]["prep"]["details"]
 
-    # World placement of every part relative to complex center (0, 0, 0)
-    # Blender: X left->right, Y front(-)->back(+), Z up
-    # Unity:   X left->right, Y up, Z front(-)->back(+)
-    bldg_pos_b = [-6.0, 0.0, 0.0]         # spans X=[-20.5, +8.5] (29.0m)
-    canopy_pos_b = [14.2, -1.8, 0.0]      # spans X=[+8.6, +19.8], Y=[-8.55, +4.95] (11.2m x 13.5m)
-    silo_pos_b = [17.5, 6.6, 0.0]         # 5m dia silo right-rear behind canopy -> total 40m x 18m
-    heli_pos_b = [bldg_pos_b[0] + 1.9, 0.4, b_info["roof_deck_z"]]  # centered on flat workshop roof deck
+    # World placement matching GarageLayout.cs coordinates (Blender: X right, Y front(+), Z up)
+    bldg_pos_b = [0.0, 0.0, 0.0]          # Workshop X[-10..+10], Y[-14..0]; Office X[-17.2..-10], Y[-12..-2]
+    canopy_pos_b = [17.5, 7.0, 0.0]       # X[11.8..23.2], Y[0..14]
+    silo_pos_b = [27.5, 6.0, 0.0]         # SiloCenter = (27.5, 0, 6)
+    heli_pos_b = [0.0, -7.0, b_info["roof_deck_z"]]  # HeliPadCenter = (0, 6.9, -7)
 
     def to_unity(p):
         return [round(p[0], 3), round(p[2], 3), round(p[1], 3)]
@@ -1344,14 +1532,14 @@ def write_footprint_json(out_root, results):
     laptop_local = b_info["office_laptop_loc"]
 
     footprint = {
-        "schemaVersion": 1,
-        "coordinateSystem": "Unity left-handed Y-up metres (complex centered at origin, front road faces -Z, drive-in toward +Z)",
+        "schemaVersion": 2,
+        "coordinateSystem": "Unity left-handed Y-up metres (+Z front facing apron/road, +X right, origin at workshop front center)",
         "overallFootprint": {
-            "width_x_m": 40.5,
-            "depth_z_m": 18.0,
-            "max_height_y_m": 10.0,
-            "boundsMin_unity": [-20.5, 0.0, -8.9],
-            "boundsMax_unity": [20.0, 10.0, 9.1],
+            "width_x_m": 47.6,
+            "depth_z_m": 28.5,
+            "max_height_y_m": 10.8,
+            "boundsMin_unity": [-17.4, 0.0, -14.4],
+            "boundsMax_unity": [30.2, 10.8, 14.1],
         },
         "placements": {
             "GarageBuilding": {"position_unity": to_unity(bldg_pos_b), "rotationY_deg": 0.0},
@@ -1361,7 +1549,7 @@ def write_footprint_json(out_root, results):
             ],
             "FuelCanopy": {"position_unity": to_unity(canopy_pos_b), "rotationY_deg": 0.0},
             "FuelPumps": [
-                {"slot": k, "position_unity": to_unity(add_b(canopy_pos_b, v)), "rotationY_deg": 90.0 if v[0] < 0 else -90.0}
+                {"slot": k, "position_unity": to_unity(add_b(canopy_pos_b, v)), "rotationY_deg": -90.0 if v[0] < 0 else 90.0}
                 for k, v in c_info["pump_slots"].items()
             ],
             "DieselSilo": {"position_unity": to_unity(silo_pos_b), "rotationY_deg": 0.0},
@@ -1370,30 +1558,30 @@ def write_footprint_json(out_root, results):
                 "position_unity": to_unity(add_b(heli_pos_b, h_info["heli_pump_anchor"])),
                 "rotationY_deg": 0.0,
             },
-            "Windsock": {"position_unity": to_unity(add_b(bldg_pos_b, [-12.5, 4.8, b_info["roof_deck_z"]])), "rotationY_deg": 0.0},
+            "Windsock": {"position_unity": to_unity(add_b(bldg_pos_b, [-9.2, -1.6, b_info["roof_deck_z"]])), "rotationY_deg": 0.0},
             "Beacons": [
-                {"location": "BuildingRoofFrontLeft", "position_unity": to_unity(add_b(bldg_pos_b, [-8.2, -5.45, 7.95]))},
-                {"location": "BuildingRoofFrontRight", "position_unity": to_unity(add_b(bldg_pos_b, [12.0, -5.45, 7.95]))},
-                {"location": "HelipadNorthEast", "position_unity": to_unity(add_b(heli_pos_b, [5.8, 5.8, 1.35]))},
-                {"location": "FuelCanopyFrontRight", "position_unity": to_unity(add_b(canopy_pos_b, [5.0, -6.1, 5.45]))},
-                {"location": "DieselSiloTop", "position_unity": to_unity(add_b(silo_pos_b, [0.0, 0.0, 10.00]))},
+                {"location": "BuildingRoofFrontLeft", "position_unity": to_unity(add_b(bldg_pos_b, [-9.8, -0.4, 8.00]))},
+                {"location": "BuildingRoofFrontRight", "position_unity": to_unity(add_b(bldg_pos_b, [9.8, -0.4, 8.00]))},
+                {"location": "BuildingRoofRearLeft", "position_unity": to_unity(add_b(bldg_pos_b, [-9.8, -13.6, 8.00]))},
+                {"location": "BuildingRoofRearRight", "position_unity": to_unity(add_b(bldg_pos_b, [9.8, -13.6, 8.00]))},
+                {"location": "DieselSiloTop", "position_unity": to_unity(add_b(silo_pos_b, [0.0, 0.0, 10.80]))},
             ],
             "Bollards": [
-                {"location": "CanopyFrontLeft", "position_unity": to_unity(add_b(canopy_pos_b, [-5.6, -7.2, 0.0]))},
-                {"location": "CanopyFrontCenter", "position_unity": to_unity(add_b(canopy_pos_b, [0.0, -7.2, 0.0]))},
-                {"location": "CanopyFrontRight", "position_unity": to_unity(add_b(canopy_pos_b, [5.6, -7.2, 0.0]))},
-                {"location": "CanopyRearLeft", "position_unity": to_unity(add_b(canopy_pos_b, [-5.6, 7.2, 0.0]))},
-                {"location": "CanopyRearRight", "position_unity": to_unity(add_b(canopy_pos_b, [5.6, 7.2, 0.0]))},
-                {"location": "SiloGuardFront", "position_unity": to_unity(add_b(silo_pos_b, [-2.9, -2.9, 0.0]))},
+                {"location": "CanopyFrontLeft", "position_unity": to_unity(add_b(canopy_pos_b, [-5.2, -7.1, 0.0]))},
+                {"location": "CanopyFrontRight", "position_unity": to_unity(add_b(canopy_pos_b, [5.2, -7.1, 0.0]))},
+                {"location": "CanopyRearLeft", "position_unity": to_unity(add_b(canopy_pos_b, [-5.2, 7.1, 0.0]))},
+                {"location": "CanopyRearRight", "position_unity": to_unity(add_b(canopy_pos_b, [5.2, 7.1, 0.0]))},
+                {"location": "SiloGuardFront", "position_unity": to_unity(add_b(silo_pos_b, [-3.1, -2.5, 0.0]))},
+                {"location": "SiloGuardRight", "position_unity": to_unity(add_b(silo_pos_b, [-3.1, 2.5, 0.0]))},
             ],
         },
         "truckEntryPoints": [
             {
                 "id": f"Bay{i+1}_Entry",
                 "type": "workshop_bay",
-                "approach_unity": to_unity(add_b(bldg_pos_b, [bx, -9.0, 0.0])),
+                "approach_unity": to_unity(add_b(bldg_pos_b, [bx, 5.5, 0.0])),
                 "threshold_unity": to_unity(add_b(bldg_pos_b, [bx, bay_front_y, 0.0])),
-                "park_unity": to_unity(add_b(bldg_pos_b, [bx, 1.2, 0.0])),
+                "park_unity": to_unity(add_b(bldg_pos_b, [bx, -7.0, 0.0])),
                 "clearWidth_m": b_info["bay_clear_size"][0],
                 "clearHeight_m": b_info["bay_clear_size"][2],
             }
@@ -1402,11 +1590,11 @@ def write_footprint_json(out_root, results):
             {
                 "id": f"FuelLane_{idx+1}",
                 "type": "fuel_drive_through",
-                "entrySouth_unity": to_unity(add_b(canopy_pos_b, [lx, -8.5, 0.0])),
+                "entryFront_unity": to_unity(add_b(canopy_pos_b, [lx, 8.5, 0.0])),
                 "stopCenter_unity": to_unity(add_b(canopy_pos_b, [lx, 0.0, 0.0])),
-                "exitNorth_unity": to_unity(add_b(canopy_pos_b, [lx, 8.5, 0.0])),
-                "clearWidth_m": 3.6,
-                "clearHeight_m": 4.6,
+                "exitRear_unity": to_unity(add_b(canopy_pos_b, [lx, -8.5, 0.0])),
+                "clearWidth_m": 4.1,
+                "clearHeight_m": 5.0,
             }
             for idx, lx in enumerate(c_info["lane_x"])
         ],
@@ -1415,8 +1603,8 @@ def write_footprint_json(out_root, results):
                 "nodePath": "GarageBuilding/OfficeLaptop",
                 "screenNodePath": "GarageBuilding/OfficeLaptop/LaptopScreen",
                 "world_unity": to_unity(add_b(bldg_pos_b, laptop_local)),
-                "playerStand_unity": to_unity(add_b(bldg_pos_b, [laptop_local[0], laptop_local[1] - 2.2, 0.0])),
-                "radius_m": 2.2,
+                "playerStand_unity": to_unity(add_b(bldg_pos_b, [laptop_local[0], laptop_local[1] + 2.8, 0.0])),
+                "radius_m": 2.4,
             },
             "fuelPumps": [
                 {
@@ -1429,12 +1617,13 @@ def write_footprint_json(out_root, results):
             ],
             "dieselSilo": {
                 "gaugeNodePath": "DieselSilo/SiloGauge",
+                "gaugeFillNodePath": "DieselSilo/SiloGauge/GaugeFill",
                 "world_unity": to_unity(silo_pos_b),
-                "radius_m": 4.0,
+                "radius_m": 4.2,
             },
             "heliPad": {
                 "touchdown_unity": to_unity(add_b(heli_pos_b, [0.0, 0.0, h_info["deck_surface_z"]])),
-                "landingDiameter_m": 9.5,
+                "landingDiameter_m": 9.8,
             },
             "heliPump": {
                 "anchorNodePath": "HelipadDeck/HeliPumpAnchor",
@@ -1452,7 +1641,7 @@ def write_footprint_json(out_root, results):
             for name, info in results.items()
         },
     }
-    fp_path = os.path.join(out_root, "garage_footprint.json")
+    fp_path = os.path.join(out_root, "GarageFootprint.json")
     with open(fp_path, "w") as f:
         json.dump(footprint, f, indent=2)
         f.write("\n")
@@ -1465,7 +1654,7 @@ def main():
     os.makedirs(args.out_root, exist_ok=True)
     results = {}
     for n in names:
-        results[n] = process_asset(n, args.tripo_dir, args.out_root, args.tex_size)
+        results[n] = process_asset(n, args.tripo_dir, args.redo_dir, args.out_root, args.tex_size)
     if len(results) == len(TRIPO_META):
         write_footprint_json(args.out_root, results)
     ensure_meta_tree(args.out_root)

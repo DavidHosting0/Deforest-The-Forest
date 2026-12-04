@@ -2,35 +2,36 @@
   "assetName": "FuelCanopy",
   "source": "tripo",
   "tripo": {
-    "taskId": "01a24282-d6e7-79b6-83bf-67fa8f8003e5",
-    "modelId": "01a24284-e27e-708c-8da7-731f6c58417d",
-    "prompt": "Low-poly stylized empty 2-lane truck diesel fuel station canopy structure, orange wood and dark steel roof fascia, yellow-black hazard edge, 4 steel pillars on concrete islands, overhead pipes, no pumps",
-    "model_version": "Nexus-v2.0-20260801",
-    "family": "smart_mesh",
+    "taskId": "01a242ab-6c46-73d7-a23a-cf8c29e8497c",
+    "modelId": "01a242ac-838f-7977-bb86-550c83a5414b",
+    "prompt": "Low-poly stylized 2-lane truck diesel fuel station canopy, warm orange wood plank roof fascia, dark charcoal slate steel frame and columns and overhead fuel pipes, yellow and black hazard stripe column bumper guards and island curbs",
+    "model_version": "v3.5-20260815",
     "texture_quality": "detailed",
     "delight": true,
     "pbr": true,
-    "quad": false
+    "quad": false,
+    "importTaskId": "01a242ab-366d-7508-9ebd-e7a375624444"
   },
   "author": "cursor-agent (garage-models-tripo)",
   "created": "2026-12-04",
   "license": "Project Generated",
-  "notes": "Post-processed by tools/blender/prep_garage_assets.py: flat low-poly, 9535 tris (LOD1 3200 tris), Unity-oriented.",
+  "notes": "Post-processed by tools/blender/prep_garage_assets.py: flat low-poly, 596 tris (LOD1 564 tris), +Z front Unity-oriented matching GarageLayout.cs.",
   "prep": {
-    "source_triangles": 25258,
-    "final_triangles": 9535,
-    "lod1_triangles": 3200,
+    "source_triangles": 596,
+    "final_triangles": 596,
+    "lod1_triangles": 564,
     "size_m_xyz_blender": [
-      11.198,
-      14.15,
-      5.596
+      12.8,
+      14.26,
+      5.853
     ],
     "size_m_xyz_unity": [
-      11.198,
-      5.596,
-      14.15
+      12.8,
+      5.853,
+      14.26
     ],
     "child_nodes": [
+      "CanopyLight_1",
       "PumpSlot_1",
       "PumpSlot_2",
       "PumpSlot_3",
@@ -39,35 +40,35 @@
     "texture_px": 2048,
     "details": {
       "canopy_size": [
-        11.2,
-        13.5,
+        11.4,
+        14.0,
         5.6
       ],
       "pump_slots": {
         "PumpSlot_1": [
-          -2.518817162513733,
-          -1.5,
-          0.24
+          -0.36,
+          -1.65,
+          0.22
         ],
         "PumpSlot_2": [
-          -2.518817162513733,
-          1.5,
-          0.24
+          -0.36,
+          1.65,
+          0.22
         ],
         "PumpSlot_3": [
-          4.102409934997558,
-          -1.5,
-          0.24
+          0.36,
+          -1.65,
+          0.22
         ],
         "PumpSlot_4": [
-          4.102409934997558,
-          1.5,
-          0.24
+          0.36,
+          1.65,
+          0.22
         ]
       },
       "lane_x": [
-        -0.86,
-        2.44
+        -2.9,
+        2.9
       ]
     }
   }

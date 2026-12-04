@@ -2,33 +2,33 @@
   "assetName": "HelipadDeck",
   "source": "tripo",
   "tripo": {
-    "taskId": "01a2427f-1ecf-7cd1-9b05-ea84fd3817d",
-    "modelId": "01a24280-6a86-7177-9a6c-74090ff1d7bc",
-    "prompt": "Low-poly stylized rooftop helipad landing deck platform with crisp white circle and H marking, dark asphalt surface, yellow-black hazard rim, steel perimeter safety railings",
-    "model_version": "Nexus-v2.0-20260801",
-    "family": "smart_mesh",
+    "taskId": "01a242ab-6a62-7238-9779-0fc91922a5cf",
+    "modelId": "01a242ac-a01f-7cbb-8145-975992618b43",
+    "prompt": "Low-poly stylized rooftop helipad landing deck, dark asphalt landing pad surface, crisp white painted circle and crisp white H marking in the center, yellow and black diagonal hazard stripe border rim, dark charcoal slate steel perimeter safety railings",
+    "model_version": "v3.5-20260815",
     "texture_quality": "detailed",
     "delight": true,
     "pbr": true,
-    "quad": false
+    "quad": false,
+    "importTaskId": "01a242ab-3493-7cd2-a158-5046369ebce2"
   },
   "author": "cursor-agent (garage-models-tripo)",
   "created": "2026-12-04",
   "license": "Project Generated",
-  "notes": "Post-processed by tools/blender/prep_garage_assets.py: flat low-poly, 6999 tris (LOD1 2399 tris), Unity-oriented.",
+  "notes": "Post-processed by tools/blender/prep_garage_assets.py: flat low-poly, 1596 tris (LOD1 1200 tris), +Z front Unity-oriented matching GarageLayout.cs.",
   "prep": {
-    "source_triangles": 23365,
-    "final_triangles": 6999,
-    "lod1_triangles": 2399,
+    "source_triangles": 1596,
+    "final_triangles": 1596,
+    "lod1_triangles": 1200,
     "size_m_xyz_blender": [
-      12.204,
-      12.198,
-      1.35
+      13.6,
+      11.6,
+      1.03
     ],
     "size_m_xyz_unity": [
-      12.204,
-      1.35,
-      12.198
+      13.6,
+      1.03,
+      11.6
     ],
     "child_nodes": [
       "HeliPumpAnchor"
@@ -36,15 +36,15 @@
     "texture_px": 2048,
     "details": {
       "helipad_size": [
-        12.2,
-        12.2,
-        1.35
+        13.6,
+        11.6,
+        1.03
       ],
-      "deck_surface_z": 0.61,
+      "deck_surface_z": 0.326,
       "heli_pump_anchor": [
-        -4.65,
-        -4.6,
-        0.61
+        5.55,
+        -4.45,
+        0.326
       ]
     }
   }

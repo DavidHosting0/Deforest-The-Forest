@@ -6,7 +6,6 @@
     "modelId": "01a24283-cf0f-732b-b826-64f10032a8f7",
     "prompt": "Low-poly stylized vertical cylindrical industrial diesel storage silo tank on steel legs, dark steel body with orange warning band, exterior vertical side ladder, front gauge strip and pipe manifold",
     "model_version": "Nexus-v2.0-20260801",
-    "family": "smart_mesh",
     "texture_quality": "detailed",
     "delight": true,
     "pbr": true,
@@ -15,35 +14,36 @@
   "author": "cursor-agent (garage-models-tripo)",
   "created": "2026-12-04",
   "license": "Project Generated",
-  "notes": "Post-processed by tools/blender/prep_garage_assets.py: flat low-poly, 8284 tris (LOD1 2708 tris), Unity-oriented.",
+  "notes": "Post-processed by tools/blender/prep_garage_assets.py: flat low-poly, 8331 tris (LOD1 2716 tris), +Z front Unity-oriented matching GarageLayout.cs.",
   "prep": {
     "source_triangles": 24420,
-    "final_triangles": 8284,
-    "lod1_triangles": 2708,
+    "final_triangles": 8331,
+    "lod1_triangles": 2716,
     "size_m_xyz_blender": [
-      5.496,
-      5.498,
-      10.003
+      6.992,
+      5.399,
+      10.803
     ],
     "size_m_xyz_unity": [
-      5.496,
-      10.003,
-      5.498
+      6.992,
+      10.803,
+      5.399
     ],
     "child_nodes": [
-      "SiloGauge"
+      "SiloGauge",
+      "GaugeFill"
     ],
     "texture_px": 2048,
     "details": {
       "silo_size": [
-        5.0,
-        5.0,
-        10.0
+        5.4,
+        5.4,
+        10.8
       ],
       "gauge_pivot_loc": [
+        -2.709,
         0.0,
-        -2.489,
-        2.35
+        2.4
       ]
     }
   }

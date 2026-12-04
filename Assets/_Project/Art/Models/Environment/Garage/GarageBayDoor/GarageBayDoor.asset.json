@@ -6,7 +6,6 @@
     "modelId": "01a2427e-ecd2-7bf9-9629-e8aa0cbad463",
     "prompt": "Low-poly stylized industrial roller garage bay door with dark slate ribbed slats, yellow-black hazard stripe bottom edge, steel side guide rails and top roller housing",
     "model_version": "Nexus-v2.0-20260801",
-    "family": "smart_mesh",
     "texture_quality": "detailed",
     "delight": true,
     "pbr": true,
@@ -15,20 +14,20 @@
   "author": "cursor-agent (garage-models-tripo)",
   "created": "2026-12-04",
   "license": "Project Generated",
-  "notes": "Post-processed by tools/blender/prep_garage_assets.py: flat low-poly, 4200 tris (LOD1 1400 tris), Unity-oriented.",
+  "notes": "Post-processed by tools/blender/prep_garage_assets.py: flat low-poly, 4200 tris (LOD1 1399 tris), +Z front Unity-oriented matching GarageLayout.cs.",
   "prep": {
     "source_triangles": 24128,
     "final_triangles": 4200,
-    "lod1_triangles": 1400,
+    "lod1_triangles": 1399,
     "size_m_xyz_blender": [
-      4.8,
-      0.55,
-      5.9
+      4.35,
+      0.45,
+      4.95
     ],
     "size_m_xyz_unity": [
-      4.8,
-      5.9,
-      0.55
+      4.35,
+      4.95,
+      0.45
     ],
     "child_nodes": [
       "DoorPanel"
@@ -36,11 +35,11 @@
     "texture_px": 2048,
     "details": {
       "door_size": [
-        4.8,
-        0.55,
-        5.9
+        4.35,
+        0.45,
+        4.95
       ],
-      "panel_travel_z": 5.35
+      "panel_travel_z": 4.45
     }
   }
 }
