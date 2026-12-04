@@ -1,0 +1,33 @@
+{
+  "asset_name": "LogPiece_Hardwood",
+  "coordinate_note": "Unity model space after FBX import: log axis runs along Z, centred at x=0 / z=0 with the axis at y = D/2 (pivot at the bottom of the log). Metres.",
+  "axis_offset": [
+    0.0,
+    0.28,
+    0.0
+  ],
+  "axis": "z",
+  "length_m": 2.0,
+  "diameter_m": 0.56,
+  "final": {
+    "triangle_count": 398,
+    "lod1_triangle_count": 198,
+    "size_m_xyz_blender": [
+      0.591,
+      2.0,
+      0.6252
+    ]
+  },
+  "colliders": [
+    {
+      "type": "capsule",
+      "center": [
+        0.0,
+        0.28,
+        0.0
+      ],
+      "radius": 0.252,
+      "height": 2.0
+    }
+  ]
+}

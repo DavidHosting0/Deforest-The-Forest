@@ -54,7 +54,7 @@ namespace DeforestTheForest.EditorTools
         private static Material _mBarkCedar, _mWoodCedar, _mBarkMahogany, _mWoodMahogany, _mPad, _mMetal, _mHandle;
         private static AudioEventChannel _channel;
         private static TreeDefinition _cedar, _mahogany;
-        private static ToolDefinition _hands, _axe, _ironAxe, _spud;
+        private static ToolDefinition _hands, _axe, _ironAxe, _spud, _chainsawMk1, _chainsawMk2, _chainsawMk3;
         private static VehicleDefinition _handCart;
         private static readonly List<UpgradeDefinition> Upgrades = new List<UpgradeDefinition>();
         private static readonly List<ShopOfferDefinition> ShopOffers = new List<ShopOfferDefinition>();
@@ -104,6 +104,8 @@ namespace DeforestTheForest.EditorTools
 
             CreateMaterials();
             CreateDataAssets();
+            WorldNodeScatterBuilder.EnsureTreeDefinitions();
+            WoodAssetBuilder.BuildAll(true);
             JungleEnvironmentBuilder.Prepare();
             JungleEnvironmentBuilder.RebuildEnvironmentPrefabs();
             JungleEnvironmentBuilder.RefreshTerrainAsset();
@@ -261,6 +263,24 @@ namespace DeforestTheForest.EditorTools
             SerializedObject nodeSo = new SerializedObject(nodeStreamer);
             SerializedProperty catalogProp = nodeSo.FindProperty("catalog");
             if (catalogProp == null || catalogProp.objectReferenceValue == null)
+            {
+                return true;
+            }
+
+            if (Object.FindFirstObjectByType<WoodPersistenceManager>() == null)
+            {
+                return true;
+            }
+
+            ForestZoneStreamer streamer = Object.FindFirstObjectByType<ForestZoneStreamer>();
+            if (streamer == null)
+            {
+                return true;
+            }
+
+            SerializedObject streamerSo = new SerializedObject(streamer);
+            SerializedProperty defsProp = streamerSo.FindProperty("biomeTreeDefinitions");
+            if (defsProp == null || !defsProp.isArray || defsProp.arraySize < WoodSpeciesCatalog.SpeciesCount)
             {
                 return true;
             }
@@ -513,6 +533,51 @@ namespace DeforestTheForest.EditorTools
             });
             Apply(_spud, so => Set(so, "hitRange", 3.0f));
 
+            _chainsawMk1 = GetAsset<ToolDefinition>("Data/Tools/ToolDef_ChainsawMk1", so =>
+            {
+                Set(so, "toolId", "chainsaw_mk1");
+                Set(so, "displayName", "Chainsaw Mk.1");
+                Set(so, "category", (int)ToolCategory.Saw);
+                Set(so, "toolTier", 2);
+                Set(so, "basePower", 13f);
+                Set(so, "baseSwingCooldown", 0.2f);
+                Set(so, "hitDelaySeconds", 0.05f);
+                Set(so, "hitRange", 3.0f);
+                Set(so, "hitSphereRadius", 0.2f);
+                Set(so, "staminaCost", 1.5f);
+                Set(so, "cameraImpulseStrength", 0.02f);
+            });
+
+            _chainsawMk2 = GetAsset<ToolDefinition>("Data/Tools/ToolDef_ChainsawMk2", so =>
+            {
+                Set(so, "toolId", "chainsaw_mk2");
+                Set(so, "displayName", "Pro Chainsaw Mk.2");
+                Set(so, "category", (int)ToolCategory.Saw);
+                Set(so, "toolTier", 3);
+                Set(so, "basePower", 20f);
+                Set(so, "baseSwingCooldown", 0.2f);
+                Set(so, "hitDelaySeconds", 0.05f);
+                Set(so, "hitRange", 3.1f);
+                Set(so, "hitSphereRadius", 0.2f);
+                Set(so, "staminaCost", 2f);
+                Set(so, "cameraImpulseStrength", 0.02f);
+            });
+
+            _chainsawMk3 = GetAsset<ToolDefinition>("Data/Tools/ToolDef_ChainsawMk3", so =>
+            {
+                Set(so, "toolId", "chainsaw_mk3");
+                Set(so, "displayName", "Heavy-Duty Chainsaw Mk.3");
+                Set(so, "category", (int)ToolCategory.Saw);
+                Set(so, "toolTier", 4);
+                Set(so, "basePower", 28f);
+                Set(so, "baseSwingCooldown", 0.2f);
+                Set(so, "hitDelaySeconds", 0.05f);
+                Set(so, "hitRange", 3.2f);
+                Set(so, "hitSphereRadius", 0.2f);
+                Set(so, "staminaCost", 2.5f);
+                Set(so, "cameraImpulseStrength", 0.02f);
+            });
+
             Apply(_cedar, so =>
             {
                 Set(so, "barkMaterial", _mBarkCedar);
@@ -598,6 +663,18 @@ namespace DeforestTheForest.EditorTools
                 "ShopOffer_DebarkingSpud", "debarking_spud", "Debarking Spud",
                 "Strip bark for higher log sale value.",
                 ShopOfferKind.Tool, 25d, 1, _spud, null));
+            ShopOffers.Add(MakeShopOffer(
+                "ShopOffer_ChainsawMk1", "chainsaw_mk1", "Chainsaw Mk.1",
+                "Tier 2 chainsaw for faster felling and bucking.",
+                ShopOfferKind.Tool, 320d, 1, _chainsawMk1, null));
+            ShopOffers.Add(MakeShopOffer(
+                "ShopOffer_ChainsawMk2", "chainsaw_mk2", "Pro Chainsaw Mk.2",
+                "Tier 3 chainsaw required for Hardwood, Ancient Sequoia, and Golden Maple.",
+                ShopOfferKind.Tool, 1200d, 1, _chainsawMk2, null));
+            ShopOffers.Add(MakeShopOffer(
+                "ShopOffer_ChainsawMk3", "chainsaw_mk3", "Heavy-Duty Chainsaw Mk.3",
+                "Tier 4 chainsaw required for Ancient Ironwood and giant timber.",
+                ShopOfferKind.Tool, 4200d, 1, _chainsawMk3, null));
             ShopOffers.Add(MakeShopOffer(
                 "ShopOffer_HandCart", "hand_cart", "Hand Cart",
                 "Basic log transport. Spawns a push cart near the shop.",
@@ -1495,6 +1572,32 @@ namespace DeforestTheForest.EditorTools
                 Set(so, "forestZones", forest);
                 Set(so, "playerController", controller);
                 Set(so, "hudController", hudController);
+            });
+
+            WoodPersistenceManager woodPersistence = managers.AddComponent<WoodPersistenceManager>();
+            Apply(woodPersistence, so =>
+            {
+                Set(so, "saveSystem", saveSystem);
+                Set(so, "priorityOrigin", viewCamera != null ? viewCamera.transform : player.transform);
+                SerializedProperty entriesProp = so.FindProperty("speciesPrefabs");
+                if (entriesProp != null && entriesProp.isArray)
+                {
+                    IReadOnlyList<WoodSpeciesSpec> allSpecs = WoodSpeciesCatalog.All;
+                    entriesProp.arraySize = allSpecs.Count;
+                    for (int i = 0; i < allSpecs.Count; i++)
+                    {
+                        WoodSpeciesSpec spec = allSpecs[i];
+                        string suffix = WoodSpeciesCatalog.AssetSuffix(spec.Id);
+                        TreeDefinition def = AssetDatabase.LoadAssetAtPath<TreeDefinition>(WoodAssetBuilder.TreeDataRoot + "/TreeDef_" + suffix + ".asset");
+                        GameObject trunkPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(WoodAssetBuilder.PrefabRoot + "/LogTrunk_" + suffix + ".prefab");
+                        GameObject piecePrefab = AssetDatabase.LoadAssetAtPath<GameObject>(WoodAssetBuilder.PrefabRoot + "/LogPiece_" + suffix + ".prefab");
+                        SerializedProperty elem = entriesProp.GetArrayElementAtIndex(i);
+                        elem.FindPropertyRelative("species").enumValueIndex = (int)spec.Id;
+                        elem.FindPropertyRelative("definition").objectReferenceValue = def;
+                        elem.FindPropertyRelative("trunkPrefab").objectReferenceValue = trunkPrefab;
+                        elem.FindPropertyRelative("piecePrefab").objectReferenceValue = piecePrefab;
+                    }
+                }
             });
 
             new GameObject("EventSystem", typeof(EventSystem), typeof(UiInputModuleBootstrap));
@@ -2424,6 +2527,7 @@ namespace DeforestTheForest.EditorTools
             {
                 Set(so, "holdAnchor", holdAnchor);
                 Set(so, "cameraTransform", cameraObject.transform);
+                Set(so, "playerController", fpc);
                 Set(so, "toolRig", rig);
                 Set(so, "upgradeManager", upgrades);
                 Set(so, "audioChannel", _channel);

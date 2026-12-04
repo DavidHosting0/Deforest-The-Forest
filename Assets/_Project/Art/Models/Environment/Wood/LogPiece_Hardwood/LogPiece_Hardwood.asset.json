@@ -1,0 +1,29 @@
+{
+  "assetName": "LogPiece_Hardwood",
+  "source": "tripo",
+  "tripo": {
+    "taskId": "01a241ff-7e05-7bf7-a102-35ca9b414466",
+    "modelId": "01a24200-53a6-74dc-b7a9-2291dcfaea95",
+    "prompt": "Recoloured reference image (user reference 02_baumstamm_stueck) for Hardwood: heavy angular 10-sided grey-brown deeply grooved oak bark, broad rich heartwood and dark rings",
+    "referenceImage": "Piece_Hardwood",
+    "model_version": "Nexus-v2.0-20260801",
+    "family": "smart_mesh",
+    "face_limit": 1000,
+    "texture_quality": "detailed",
+    "delight": true,
+    "pbr": false,
+    "quad": false
+  },
+  "author": "cursor-agent (wood-models-tripo)",
+  "created": "2026-12-04",
+  "license": "own (Tripo generated)",
+  "notes": "Tripo Smart Mesh GLB post-processed by tools/blender/prep_wood_asset.py: circular straightened cross-section, exact 2.00 x 0.56 m, stubs preserved, flat end caps, Bark/CutEnds slots, procedural cut-end ring discs.",
+  "prep": {
+    "source_triangles": 1027,
+    "final_triangles": 398,
+    "lod1_triangles": 198,
+    "stretch_factor_between_stubs": 2.344,
+    "stub_windows": 2,
+    "texture_px": 2048
+  }
+}

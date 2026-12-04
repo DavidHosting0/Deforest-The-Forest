@@ -122,6 +122,10 @@ namespace DeforestTheForest.EconomyAndUpgrades
                 : other.bounds.center + Vector3.up * 0.5f;
 
             LogPiece logStem = other.GetComponentInParent<LogPiece>();
+            LogTrunk logTrunk = logStem == null ? other.GetComponentInParent<LogTrunk>() : null;
+            int stemCount = logStem != null
+                ? 1
+                : (logTrunk != null ? Mathf.Max(1, logTrunk.RemainingPieces) : 0);
             sellable.OnSold();
 
             if (earned > 0d)
@@ -129,13 +133,13 @@ namespace DeforestTheForest.EconomyAndUpgrades
                 economyManager.AddMoney(earned, itemName, feedbackPos);
             }
 
-            if (logStem != null)
+            if (stemCount > 0)
             {
-                _logStemsDeposited++;
+                _logStemsDeposited += stemCount;
                 OnLogStemDeposited?.Invoke(_logStemsDeposited);
                 if (countTowards != null && countTowards != this)
                 {
-                    countTowards.RegisterLogStemDeposits(1);
+                    countTowards.RegisterLogStemDeposits(stemCount);
                 }
             }
 

@@ -1,0 +1,29 @@
+{
+  "assetName": "LogPiece_GoldenMaple",
+  "source": "tripo",
+  "tripo": {
+    "taskId": "01a241ff-88fc-7cda-ab36-8d7e27898067",
+    "modelId": "01a24200-875a-7b87-a90a-6b058086d85a",
+    "prompt": "Recoloured reference image (user reference 02_baumstamm_stueck) for GoldenMaple: sleek copper-brown bark with golden crevice highlights, vivid amber-gold flaming concentric rings",
+    "referenceImage": "Piece_GoldenMaple",
+    "model_version": "Nexus-v2.0-20260801",
+    "family": "smart_mesh",
+    "face_limit": 1000,
+    "texture_quality": "detailed",
+    "delight": true,
+    "pbr": false,
+    "quad": false
+  },
+  "author": "cursor-agent (wood-models-tripo)",
+  "created": "2026-12-04",
+  "license": "own (Tripo generated)",
+  "notes": "Tripo Smart Mesh GLB post-processed by tools/blender/prep_wood_asset.py: circular straightened cross-section, exact 2.00 x 0.64 m, stubs preserved, flat end caps, Bark/CutEnds slots, procedural cut-end ring discs.",
+  "prep": {
+    "source_triangles": 1022,
+    "final_triangles": 392,
+    "lod1_triangles": 196,
+    "stretch_factor_between_stubs": 2.713,
+    "stub_windows": 2,
+    "texture_px": 2048
+  }
+}

@@ -16,13 +16,16 @@ MonoBehaviour:
   displayName: Ironwood
   speciesTier: 4
   requiredToolTier: 4
-  maxHealth: 220
-  buckingHealthPerCut: 50
+  maxHealth: 5880
+  buckingHealthPerCut: 150
   logSegmentCount: 6
-  logLength: 2.2
+  logLength: 2.5
+  referenceHeight: 21
+  minLogSegments: 4
+  maxLogSegments: 10
   debarkWorkRequired: 60
-  baseLogValue: 250
-  debarkedValueMultiplier: 2.1
+  baseLogValue: 205
+  debarkedValueMultiplier: 1.4536585
   barkScrapValue: 30
   logPiecePrefab: {fileID: 0}
   barkScrapPrefab: {fileID: 0}

@@ -1,0 +1,33 @@
+{
+  "asset_name": "LogTrunk_GoldenMaple",
+  "coordinate_note": "Unity model space after FBX import: log axis runs along Z, centred at x=0 / z=0 with the axis at y = D/2 (pivot at the bottom of the log). Metres.",
+  "axis_offset": [
+    0.0,
+    0.32,
+    0.0
+  ],
+  "axis": "z",
+  "length_m": 12.0,
+  "diameter_m": 0.64,
+  "final": {
+    "triangle_count": 1168,
+    "lod1_triangle_count": 444,
+    "size_m_xyz_blender": [
+      0.7233,
+      12.0,
+      0.7555
+    ]
+  },
+  "colliders": [
+    {
+      "type": "capsule",
+      "center": [
+        0.0,
+        0.32,
+        0.0
+      ],
+      "radius": 0.2816,
+      "height": 12.0
+    }
+  ]
+}
