@@ -11,7 +11,7 @@ namespace DeforestTheForest.EditorTools
     internal static class JungleEnvironmentBuilder
     {
         public const string TerrainObjectName = "JungleTerrain";
-        public const string SceneStamp = "JungleBuild_v22_WorldMapOverhaul";
+        public const string SceneStamp = "JungleBuild_v23_BlenderOpenWorld6144";
         private const string MeshFolder = VerticalSliceBuilder.Root + "/Prefabs/Environment/Meshes";
 
         private const string ArtRoot = VerticalSliceBuilder.Root + "/Art";
@@ -26,11 +26,11 @@ namespace DeforestTheForest.EditorTools
         private const string TerrainDataPath = VerticalSliceBuilder.Root + "/Data/Terrain/JungleTerrainData.asset";
         private const string SkyboxPath = VerticalSliceBuilder.Root + "/Materials/Mat_RainforestSky.mat";
 
-        private const float TerrainSize = 1400f;
-        private const float TerrainHeight = 160f;
-        private const float BaseOffset = 40f;
-        private const int HeightmapResolution = 513;
-        private const int AlphamapResolution = 1024;
+        private const float TerrainSize = BlenderOpenWorldTerrainBuilder.MapSize;
+        private const float TerrainHeight = BlenderOpenWorldTerrainBuilder.HeightRange;
+        private const float BaseOffset = BlenderOpenWorldTerrainBuilder.BaseOffset;
+        private const int HeightmapResolution = BlenderOpenWorldTerrainBuilder.HeightResolution;
+        private const int AlphamapResolution = BlenderOpenWorldTerrainBuilder.AlphamapResolution;
 
         private const float ClearingFlatRadius = 28f;
         private const float ClearingBlendRadius = 78f;
@@ -542,7 +542,8 @@ namespace DeforestTheForest.EditorTools
 
         private static void WriteTerrainContents(TerrainData data)
         {
-            WorldBiomeTerrainBuilder.WriteTerrain(data, false);
+            // Prefer the Blender 6144 m open-world heightmap over the procedural 1400 m valley bake.
+            BlenderOpenWorldTerrainBuilder.ApplyHeightmap(data, showProgress: true);
 
             ScatterTrees(data);
 

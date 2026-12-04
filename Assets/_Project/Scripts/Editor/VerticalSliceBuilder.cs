@@ -288,8 +288,18 @@ namespace DeforestTheForest.EditorTools
                 return true;
             }
 
+            Terrain terrain = Object.FindFirstObjectByType<Terrain>();
+            bool missingOpenWorld = terrain == null
+                || terrain.terrainData == null
+                || terrain.terrainData.size.x < 4000f
+                || GameObject.Find(WorldLandmarkBuilder.RootName) == null;
+
+            // Enclosing alpine ring is no longer part of the playable open world.
+            bool hasLegacyMountainRing = GameObject.Find("WorldMountainsAndCliffs") != null;
+
             return GameObject.Find("WorldWaterAndCrossings") == null
-                || GameObject.Find("WorldMountainsAndCliffs") == null;
+                || missingOpenWorld
+                || hasLegacyMountainRing;
         }
 
         private static bool TitleMenuRefsMissing()
@@ -1494,12 +1504,14 @@ namespace DeforestTheForest.EditorTools
                 waterInstance.name = "WorldWaterAndCrossings";
             }
 
-            GameObject mountainsPrefab = WorldMountainBuilder.BuildAll();
-            if (mountainsPrefab != null)
+            // Do NOT spawn the enclosing alpine mountain-ring border — open world uses Blender terrain only.
+            GameObject legacyMountains = GameObject.Find("WorldMountainsAndCliffs");
+            if (legacyMountains != null)
             {
-                GameObject mountainsInstance = (GameObject)PrefabUtility.InstantiatePrefab(mountainsPrefab);
-                mountainsInstance.name = "WorldMountainsAndCliffs";
+                Object.DestroyImmediate(legacyMountains);
             }
+
+            WorldLandmarkBuilder.SpawnInActiveScene();
 
             WorldNodeCatalog worldNodeCatalog = AssetDatabase.LoadAssetAtPath<WorldNodeCatalog>(WorldNodeScatterBuilder.CatalogPath);
             if (worldNodeCatalog == null)
@@ -3303,6 +3315,10 @@ namespace DeforestTheForest.EditorTools
                 Set(so, "bakedMinimap512", mini512);
                 Set(so, "bakedContours2048", contours2048);
             });
+
+            // Playable terrain is the Blender 6144 m open world — force map UI onto the matching provider.
+            worldMap.UseBaked6144Provider(true);
+            minimap.UseBaked6144Provider(true);
         }
 
         /// <summary>

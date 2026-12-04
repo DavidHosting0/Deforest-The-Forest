@@ -24,7 +24,7 @@ namespace DeforestTheForest.EditorTools
         public const int Seed = 20260805;
         public const int TargetNodeCount = 4000;
 
-        private const float TerrainSize = 1400f;
+        private const float TerrainSize = BlenderOpenWorldTerrainBuilder.MapSize;
         private const float TerrainBaseOffset = 40f;
         private const float PlayableHalfExtent = 636f;
         private const float WaterSurfaceY = -4.5f;
