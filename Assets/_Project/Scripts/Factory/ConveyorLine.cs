@@ -109,6 +109,34 @@ namespace DeForest.Factory
 
         public void SetFilterType(FactoryItemType type) => filterType = type;
 
+        public Vector3 StartPoint
+        {
+            get
+            {
+                if (_pathPoints.Length == 0) RebuildPathCache();
+                return _pathPoints[0];
+            }
+        }
+
+        public Vector3 EndPoint
+        {
+            get
+            {
+                if (_pathPoints.Length == 0) RebuildPathCache();
+                return _pathPoints[_pathPoints.Length - 1];
+            }
+        }
+
+        public ConveyorLine NextBelt => splitOutputA;
+
+        /// <summary>Fills empty links only (used by placement auto-link); never overwrites an existing link.</summary>
+        public void AutoLink(ProcessingMachine inMachine, ProcessingMachine outMachine, ConveyorLine next)
+        {
+            if (inputMachine == null && inMachine != null) inputMachine = inMachine;
+            if (outputMachine == null && outMachine != null) outputMachine = outMachine;
+            if (splitOutputA == null && next != null && next != this) splitOutputA = next;
+        }
+
         public void ClearMachineLink(ProcessingMachine machine)
         {
             if (machine == null)

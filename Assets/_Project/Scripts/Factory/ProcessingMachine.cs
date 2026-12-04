@@ -82,6 +82,15 @@ namespace DeForest.Factory
             }
         }
 
+        /// <summary>Stable id for scene-authored machines (e.g. the starter-house sell port) so saved belt links resolve.</summary>
+        public void SetInstanceId(string id)
+        {
+            if (!string.IsNullOrEmpty(id))
+            {
+                instanceId = id;
+            }
+        }
+
         public void SetRecipe(MachineRecipeSO next)
         {
             recipe = next;
