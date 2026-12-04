@@ -1,0 +1,68 @@
+{
+  "vehicleId": "Harvester",
+  "dimensionsUnity": [
+    2.998,
+    4.526,
+    9.2
+  ],
+  "tris": 15998,
+  "wheelRadiusMeters": 0.678,
+  "wheels": [
+    "Wheel_FL",
+    "Wheel_FR",
+    "Wheel_RL",
+    "Wheel_RL2",
+    "Wheel_RL3",
+    "Wheel_RR",
+    "Wheel_RR2",
+    "Wheel_RR3"
+  ],
+  "specialNodes": [
+    "CraneBase",
+    "CraneBoom",
+    "CraneStick",
+    "HarvesterHead",
+    "HarvesterSawBlade",
+    "ClampArm_L",
+    "ClampArm_R",
+    "FeedRoller_L",
+    "FeedRoller_R"
+  ],
+  "seats": [
+    [
+      -0.25,
+      2.68,
+      -0.85
+    ]
+  ],
+  "cargoAnchor": [
+    0.58,
+    1.6,
+    3.83
+  ],
+  "fuelCapAnchor": [
+    -1.1,
+    1.4,
+    -1.9
+  ],
+  "exitPointL": [
+    -2.349,
+    0.1,
+    -0.85
+  ],
+  "exitPointR": [
+    2.349,
+    0.1,
+    -0.85
+  ],
+  "colliderCenter": [
+    0.0,
+    2.263,
+    0.0
+  ],
+  "colliderSize": [
+    2.758,
+    4.073,
+    8.832
+  ]
+}

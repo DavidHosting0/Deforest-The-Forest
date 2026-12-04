@@ -1,0 +1,13 @@
+{
+  "assetName": "ContainerTruck",
+  "source": "tripo",
+  "author": "Tripo Studio (Smart Mesh Nexus-v2.0-20260801)",
+  "created": "2026-12-04",
+  "license": "Project Generated",
+  "notes": "4K-sourced, oriented +Z forward / Y=0 grounded (3.61x3.78x9.60m), rigged into VehicleRigContract nodes, 5 crisp 2048px liveries.",
+  "tripo": {
+    "taskId": "01a24156-0c9e-7ee8-b416-85ed9616d4b6",
+    "modelId": "01a24156-a87b-7b41-a75d-53dc062f89ae",
+    "prompt": "Image-to-model 14_ContainerTruck (Nexus-v2.0-20260801, 4K texture)"
+  }
+}

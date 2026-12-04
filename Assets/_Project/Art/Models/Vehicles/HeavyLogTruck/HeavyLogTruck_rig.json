@@ -1,0 +1,67 @@
+{
+  "vehicleId": "HeavyLogTruck",
+  "dimensionsUnity": [
+    2.992,
+    3.718,
+    11.8
+  ],
+  "tris": 15813,
+  "wheelRadiusMeters": 0.586,
+  "wheels": [
+    "Wheel_FL",
+    "Wheel_FR",
+    "Wheel_RL",
+    "Wheel_RL2",
+    "Wheel_RL3",
+    "Wheel_RL4",
+    "Wheel_RL5",
+    "Wheel_RR",
+    "Wheel_RR2",
+    "Wheel_RR3",
+    "Wheel_RR4",
+    "Wheel_RR5"
+  ],
+  "specialNodes": [],
+  "seats": [
+    [
+      -0.48,
+      2.25,
+      4.1
+    ],
+    [
+      0.48,
+      2.25,
+      4.1
+    ]
+  ],
+  "cargoAnchor": [
+    -0.0,
+    2.25,
+    -1.1
+  ],
+  "fuelCapAnchor": [
+    -1.18,
+    0.98,
+    2.6
+  ],
+  "exitPointL": [
+    -2.346,
+    0.1,
+    4.1
+  ],
+  "exitPointR": [
+    2.346,
+    0.1,
+    4.1
+  ],
+  "colliderCenter": [
+    0.0,
+    1.859,
+    0.0
+  ],
+  "colliderSize": [
+    2.752,
+    3.346,
+    11.328
+  ]
+}

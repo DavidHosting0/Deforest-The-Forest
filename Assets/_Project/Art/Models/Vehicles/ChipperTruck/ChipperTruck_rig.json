@@ -1,0 +1,65 @@
+{
+  "vehicleId": "ChipperTruck",
+  "dimensionsUnity": [
+    2.36,
+    3.312,
+    7.8
+  ],
+  "tris": 11706,
+  "wheelRadiusMeters": 0.508,
+  "wheels": [
+    "Wheel_FL",
+    "Wheel_FR",
+    "Wheel_RL",
+    "Wheel_RL2",
+    "Wheel_RR",
+    "Wheel_RR2"
+  ],
+  "specialNodes": [
+    "IntakeHopper",
+    "DischargeChute",
+    "ChipperDrum"
+  ],
+  "seats": [
+    [
+      -0.35,
+      1.98,
+      2.35
+    ],
+    [
+      0.45,
+      1.98,
+      2.35
+    ]
+  ],
+  "cargoAnchor": [
+    0.22,
+    1.95,
+    0.35
+  ],
+  "fuelCapAnchor": [
+    -0.95,
+    0.95,
+    1.05
+  ],
+  "exitPointL": [
+    -2.03,
+    0.1,
+    2.35
+  ],
+  "exitPointR": [
+    2.03,
+    0.1,
+    2.35
+  ],
+  "colliderCenter": [
+    0.0,
+    1.656,
+    0.0
+  ],
+  "colliderSize": [
+    2.172,
+    2.981,
+    7.488
+  ]
+}

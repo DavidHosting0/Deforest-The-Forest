@@ -1,0 +1,61 @@
+{
+  "vehicleId": "LogTruck",
+  "dimensionsUnity": [
+    2.608,
+    3.279,
+    6.8
+  ],
+  "tris": 12303,
+  "wheelRadiusMeters": 0.58,
+  "wheels": [
+    "Wheel_FL",
+    "Wheel_FR",
+    "Wheel_RL",
+    "Wheel_RL2",
+    "Wheel_RR",
+    "Wheel_RR2"
+  ],
+  "specialNodes": [],
+  "seats": [
+    [
+      -0.42,
+      1.95,
+      2.05
+    ],
+    [
+      0.42,
+      1.95,
+      2.05
+    ]
+  ],
+  "cargoAnchor": [
+    -0.0,
+    1.55,
+    -1.65
+  ],
+  "fuelCapAnchor": [
+    -1.12,
+    0.95,
+    0.7
+  ],
+  "exitPointL": [
+    -2.154,
+    0.1,
+    2.05
+  ],
+  "exitPointR": [
+    2.154,
+    0.1,
+    2.05
+  ],
+  "colliderCenter": [
+    0.0,
+    1.639,
+    0.0
+  ],
+  "colliderSize": [
+    2.399,
+    2.951,
+    6.528
+  ]
+}

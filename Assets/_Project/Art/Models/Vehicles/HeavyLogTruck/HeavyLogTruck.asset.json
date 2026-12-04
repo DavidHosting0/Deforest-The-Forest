@@ -1,0 +1,13 @@
+{
+  "assetName": "HeavyLogTruck",
+  "source": "tripo",
+  "author": "Tripo Studio (Smart Mesh Nexus-v2.0-20260801)",
+  "created": "2026-12-04",
+  "license": "Project Generated",
+  "notes": "4K-sourced, oriented +Z forward / Y=0 grounded (2.99x3.72x11.80m), rigged into VehicleRigContract nodes, 5 crisp 2048px liveries.",
+  "tripo": {
+    "taskId": "01a24152-48ac-77d1-9ca8-dc4414a5592e",
+    "modelId": "01a24153-3dc1-76c2-81ec-6acf44ca1bdf",
+    "prompt": "Image-to-model 09_HeavyLogTruck (Nexus-v2.0-20260801, 4K texture)"
+  }
+}

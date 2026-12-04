@@ -1,0 +1,61 @@
+{
+  "vehicleId": "ContainerTruck",
+  "dimensionsUnity": [
+    3.606,
+    3.785,
+    9.6
+  ],
+  "tris": 15091,
+  "wheelRadiusMeters": 0.584,
+  "wheels": [
+    "Wheel_FL",
+    "Wheel_FR",
+    "Wheel_RL",
+    "Wheel_RL2",
+    "Wheel_RL3",
+    "Wheel_RR",
+    "Wheel_RR2",
+    "Wheel_RR3"
+  ],
+  "specialNodes": [
+    "ContainerSlot_0",
+    "ContainerSlot_1"
+  ],
+  "seats": [
+    [
+      -0.45,
+      2.12,
+      3.55
+    ]
+  ],
+  "cargoAnchor": [
+    -0.0,
+    2.45,
+    0.79
+  ],
+  "fuelCapAnchor": [
+    -1.18,
+    0.98,
+    2.1
+  ],
+  "exitPointL": [
+    -2.653,
+    0.1,
+    3.55
+  ],
+  "exitPointR": [
+    2.653,
+    0.1,
+    3.55
+  ],
+  "colliderCenter": [
+    0.0,
+    1.892,
+    0.0
+  ],
+  "colliderSize": [
+    3.318,
+    3.406,
+    9.216
+  ]
+}

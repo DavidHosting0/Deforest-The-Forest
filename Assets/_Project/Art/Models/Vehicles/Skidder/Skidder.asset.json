@@ -1,0 +1,13 @@
+{
+  "assetName": "Skidder",
+  "source": "tripo",
+  "author": "Tripo Studio (Smart Mesh Nexus-v2.0-20260801)",
+  "created": "2026-12-04",
+  "license": "Project Generated",
+  "notes": "4K-sourced, oriented +Z forward / Y=0 grounded (1.88x2.36x6.50m), rigged into VehicleRigContract nodes, 5 crisp 2048px liveries.",
+  "tripo": {
+    "taskId": "01a24149-a5ac-775f-a7ca-442090594846",
+    "modelId": "01a2414a-c6bf-716d-aa83-883e8de8386c",
+    "prompt": "Image-to-model 03_Skidder (Nexus-v2.0-20260801, 4K texture)"
+  }
+}

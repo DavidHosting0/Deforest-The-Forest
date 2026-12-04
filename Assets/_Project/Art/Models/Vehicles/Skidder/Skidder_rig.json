@@ -1,0 +1,57 @@
+{
+  "vehicleId": "Skidder",
+  "dimensionsUnity": [
+    1.883,
+    2.359,
+    6.5
+  ],
+  "tris": 14975,
+  "wheelRadiusMeters": 0.527,
+  "wheels": [
+    "Wheel_FL",
+    "Wheel_FR",
+    "Wheel_RL",
+    "Wheel_RR"
+  ],
+  "specialNodes": [
+    "WinchDrum",
+    "WinchOrigin"
+  ],
+  "seats": [
+    [
+      -0.0,
+      1.68,
+      0.55
+    ]
+  ],
+  "cargoAnchor": [
+    -0.0,
+    1.05,
+    -2.55
+  ],
+  "fuelCapAnchor": [
+    -0.72,
+    1.18,
+    0.25
+  ],
+  "exitPointL": [
+    -1.791,
+    0.1,
+    0.55
+  ],
+  "exitPointR": [
+    1.791,
+    0.1,
+    0.55
+  ],
+  "colliderCenter": [
+    0.0,
+    1.18,
+    0.0
+  ],
+  "colliderSize": [
+    1.732,
+    2.123,
+    6.24
+  ]
+}

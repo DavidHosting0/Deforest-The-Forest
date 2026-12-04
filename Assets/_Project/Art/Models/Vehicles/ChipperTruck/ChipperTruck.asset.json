@@ -1,0 +1,13 @@
+{
+  "assetName": "ChipperTruck",
+  "source": "tripo",
+  "author": "Tripo Studio (Smart Mesh Nexus-v2.0-20260801)",
+  "created": "2026-12-04",
+  "license": "Project Generated",
+  "notes": "4K-sourced, oriented +Z forward / Y=0 grounded (2.36x3.31x7.80m), rigged into VehicleRigContract nodes, 5 crisp 2048px liveries.",
+  "tripo": {
+    "taskId": "01a24151-548e-7c71-ab72-bc6ad4a7c4c6",
+    "modelId": "01a24152-3cdc-715e-bf5f-9a6c812c5e1c",
+    "prompt": "Image-to-model 07_ChipperTruck (Nexus-v2.0-20260801, 4K texture)"
+  }
+}

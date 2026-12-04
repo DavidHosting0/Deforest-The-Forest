@@ -1,0 +1,13 @@
+{
+  "assetName": "TankerTruck",
+  "source": "tripo",
+  "author": "Tripo Studio (Smart Mesh Nexus-v2.0-20260801)",
+  "created": "2026-12-04",
+  "license": "Project Generated",
+  "notes": "4K-sourced, oriented +Z forward / Y=0 grounded (2.83x3.40x8.60m), rigged into VehicleRigContract nodes, 5 crisp 2048px liveries.",
+  "tripo": {
+    "taskId": "01a24155-7c86-7b3a-af1f-b8503fe19350",
+    "modelId": "01a24156-634d-718d-936f-6418f7ea226b",
+    "prompt": "Image-to-model 13_TankerTruck (Nexus-v2.0-20260801, 4K texture)"
+  }
+}

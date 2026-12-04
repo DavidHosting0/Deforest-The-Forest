@@ -1,0 +1,54 @@
+{
+  "vehicleId": "Tractor",
+  "dimensionsUnity": [
+    2.063,
+    2.511,
+    6.2
+  ],
+  "tris": 13584,
+  "wheelRadiusMeters": 0.517,
+  "wheels": [
+    "Wheel_FL",
+    "Wheel_FR",
+    "Wheel_RL",
+    "Wheel_RR"
+  ],
+  "specialNodes": [],
+  "seats": [
+    [
+      -0.0,
+      1.68,
+      1.15
+    ]
+  ],
+  "cargoAnchor": [
+    -0.0,
+    1.05,
+    -1.7
+  ],
+  "fuelCapAnchor": [
+    -0.48,
+    1.12,
+    1.75
+  ],
+  "exitPointL": [
+    -1.881,
+    0.1,
+    1.15
+  ],
+  "exitPointR": [
+    1.881,
+    0.1,
+    1.15
+  ],
+  "colliderCenter": [
+    0.0,
+    1.255,
+    0.0
+  ],
+  "colliderSize": [
+    1.898,
+    2.26,
+    5.952
+  ]
+}

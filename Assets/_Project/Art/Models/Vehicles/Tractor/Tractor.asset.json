@@ -1,0 +1,13 @@
+{
+  "assetName": "Tractor",
+  "source": "tripo",
+  "author": "Tripo Studio (Smart Mesh Nexus-v2.0-20260801)",
+  "created": "2026-12-04",
+  "license": "Project Generated",
+  "notes": "4K-sourced, oriented +Z forward / Y=0 grounded (2.06x2.51x6.20m), rigged into VehicleRigContract nodes, 5 crisp 2048px liveries.",
+  "tripo": {
+    "taskId": "01a2414c-fa24-7845-9dff-961d02b08ca8",
+    "modelId": "01a2414d-8ef2-7212-851d-55b69823af53",
+    "prompt": "Image-to-model 02_Tractor (Nexus-v2.0-20260801, 4K texture)"
+  }
+}

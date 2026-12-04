@@ -1,0 +1,67 @@
+{
+  "vehicleId": "MobileSawmill",
+  "dimensionsUnity": [
+    3.069,
+    3.854,
+    9.8
+  ],
+  "tris": 15277,
+  "wheelRadiusMeters": 0.521,
+  "wheels": [
+    "Wheel_FL",
+    "Wheel_FR",
+    "Wheel_RL",
+    "Wheel_RL2",
+    "Wheel_RL3",
+    "Wheel_RR",
+    "Wheel_RR2",
+    "Wheel_RR3"
+  ],
+  "specialNodes": [
+    "SawBlade",
+    "OutputChute",
+    "IntakeHopper"
+  ],
+  "seats": [
+    [
+      0.77,
+      2.45,
+      1.55
+    ],
+    [
+      -0.35,
+      2.15,
+      1.55
+    ]
+  ],
+  "cargoAnchor": [
+    -0.16,
+    1.85,
+    -1.6
+  ],
+  "fuelCapAnchor": [
+    -1.25,
+    1.15,
+    0.45
+  ],
+  "exitPointL": [
+    -2.384,
+    0.1,
+    1.55
+  ],
+  "exitPointR": [
+    2.384,
+    0.1,
+    1.55
+  ],
+  "colliderCenter": [
+    0.0,
+    1.927,
+    0.0
+  ],
+  "colliderSize": [
+    2.823,
+    3.469,
+    9.408
+  ]
+}

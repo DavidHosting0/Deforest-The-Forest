@@ -1,0 +1,13 @@
+{
+  "assetName": "BiomassTruck",
+  "source": "tripo",
+  "author": "Tripo Studio (Smart Mesh Nexus-v2.0-20260801)",
+  "created": "2026-12-04",
+  "license": "Project Generated",
+  "notes": "4K-sourced, oriented +Z forward / Y=0 grounded (3.02x3.54x8.40m), rigged into VehicleRigContract nodes, 5 crisp 2048px liveries.",
+  "tripo": {
+    "taskId": "01a24153-ec55-7388-a5c3-1a1a9e9d6d81",
+    "modelId": "01a24154-de52-7ed3-b517-475b5bc0737a",
+    "prompt": "Image-to-model 11_BiomassTruck (Nexus-v2.0-20260801, 4K texture)"
+  }
+}
