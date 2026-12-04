@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::DeForest.Factory.MachineRecipeSO
   recipeId: firewood
   displayName: Firewood
-  description: Split logs for quick cash.
+  description: Hydraulic split: thick logs into firewood pieces.
   icon: {fileID: 0}
   inputType: 1
   inputAmount: 1
@@ -22,4 +22,4 @@ MonoBehaviour:
   outputAmount: 1
   processTimeSeconds: 1.5
   saleValuePerOutput: 3
-  preferredMachineId: wood_chipper
+  preferredMachineId: holzspalter

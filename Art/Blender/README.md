@@ -10,6 +10,8 @@ There is **no live Blender↔Cursor plugin sync**. This folder is the handoff po
 | `deforest_ground_lowpoly.blend` | Clearing ground mesh |
 | `deforest_shops_lowpoly.blend` | Camp shop sheds pack |
 | `deforest_vehicles_lowpoly.blend` | Garage fleet (driveable) pack |
+| `deforest_factory_machines_lowpoly.blend` | Industry factory machines pack |
+| `build_factory_machines.py` | Rebuild Kreissäge / Holzspalter / Häcksler / Entrinder FBX |
 | `Export/` | Unity-ready FBX |
 | `Refs/` | Style refs + pack screenshots |
 
@@ -25,6 +27,9 @@ Props: `Stump_LowPoly`, `Rock_LowPoly`
 Ground: `Ground_LowPoly_Clearing`
 Shops: `Shop_Tool_LowPoly`, `Shop_Camp_LowPoly`, `Shop_Industry_LowPoly`, `Shop_Garage_LowPoly` (+ `Gar_Gate` child), `Shop_SellBooth_LowPoly`
 Vehicles: `Vehicle_*_LowPoly` (7 garage driveables) → also mirrored under `Assets/_Project/Art/Vehicles/`
+Factory machines: `Machine_Kreissaege_Station_LowPoly`, `Machine_Holzspalter_LowPoly`, `Machine_Haecksler_LowPoly`, `Machine_Entrinder_LowPoly`
+Conveyors: `Conveyor_Straight_LowPoly`, `Conveyor_Curve90_LowPoly`
+→ `Assets/_Project/Art/FactoryMachines/` (shop: existing FactoryShopUI only — machines + belts)
 
 ## Garage vehicles
 

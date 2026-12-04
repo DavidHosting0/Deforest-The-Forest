@@ -360,7 +360,7 @@ namespace DeForest.Factory
             }
 
             EnsureConfig();
-            if (!config.TryGetMachine("sawmill_mk1", out FactoryMachineCatalogEntry sawEntry) ||
+            if (!config.TryGetMachine("kreissaege_station", out FactoryMachineCatalogEntry sawEntry) ||
                 !config.TryGetMachine("auto_seller", out FactoryMachineCatalogEntry sellerEntry) ||
                 !config.TryGetBelt("belt_standard", out FactoryBeltCatalogEntry beltEntry))
             {
@@ -667,6 +667,7 @@ namespace DeForest.Factory
 
             MachineRecipeSO recipe = config.FindRecipe(entry.recipeId) ?? config.FindRecipeForMachine(entry.machineId);
             machine.ConfigureFromCatalog(entry, recipe);
+            FactoryMachineVisualFactory.BuildInto(machine.gameObject, entry.machineId);
             _machines.Add(machine);
             if (registerOwned)
             {
@@ -692,6 +693,7 @@ namespace DeForest.Factory
             }
 
             belt.ConfigureFromCatalog(entry);
+            FactoryBeltVisualFactory.BuildInto(belt.gameObject, entry.beltId, entry.tier);
             _belts.Add(belt);
             if (registerOwned)
             {

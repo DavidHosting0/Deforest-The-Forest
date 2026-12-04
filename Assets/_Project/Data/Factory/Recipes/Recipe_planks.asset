@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::DeForest.Factory.MachineRecipeSO
   recipeId: planks
   displayName: Planks
-  description: Milled boards from raw logs.
+  description: Circular saw: milled boards from raw logs.
   icon: {fileID: 0}
   inputType: 1
   inputAmount: 2
@@ -22,4 +22,4 @@ MonoBehaviour:
   outputAmount: 1
   processTimeSeconds: 2
   saleValuePerOutput: 10
-  preferredMachineId: sawmill_mk1
+  preferredMachineId: kreissaege_station

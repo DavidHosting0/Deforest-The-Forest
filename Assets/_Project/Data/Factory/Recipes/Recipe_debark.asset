@@ -13,8 +13,8 @@ MonoBehaviour:
   m_Name: Recipe_debark
   m_EditorClassIdentifier: Assembly-CSharp::DeForest.Factory.MachineRecipeSO
   recipeId: debark
-  displayName: Auto-Debark
-  description: Strip bark from raw logs.
+  displayName: Debark
+  description: Strip bark from raw logs (debarked log + bark pile).
   icon: {fileID: 0}
   inputType: 1
   inputAmount: 1
@@ -22,4 +22,4 @@ MonoBehaviour:
   outputAmount: 1
   processTimeSeconds: 4
   saleValuePerOutput: 8
-  preferredMachineId: auto_debarker_mk1
+  preferredMachineId: entrinder

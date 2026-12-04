@@ -8,7 +8,9 @@ namespace DeForest.Factory
         Splitter = 2,
         Merger = 3,
         Sorter = 4,
-        Overflow = 5
+        Overflow = 5,
+        /// <summary>90° modular curve section (FactoryShopUI belt card).</summary>
+        Curve = 6
     }
 
     /// <summary>Runtime processing state for <see cref="ProcessingMachine"/>.</summary>

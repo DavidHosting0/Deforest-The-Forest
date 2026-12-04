@@ -32,8 +32,8 @@ namespace DeForest.Factory
         [SerializeField] private double saleValuePerOutput = 10d;
 
         [Header("Binding")]
-        [Tooltip("Optional machine catalog id that prefers this recipe (e.g. sawmill_mk1).")]
-        [SerializeField] private string preferredMachineId = "sawmill_mk1";
+        [Tooltip("Optional machine catalog id that prefers this recipe (e.g. kreissaege_station).")]
+        [SerializeField] private string preferredMachineId = "kreissaege_station";
 
         public string RecipeId => recipeId;
         public string DisplayName => displayName;

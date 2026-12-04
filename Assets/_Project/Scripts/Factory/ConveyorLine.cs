@@ -109,6 +109,13 @@ namespace DeForest.Factory
 
         public void SetFilterType(FactoryItemType type) => filterType = type;
 
+        /// <summary>Assigns path waypoints used by EvaluatePath (straight = 2, curve = 3+).</summary>
+        public void SetWaypointsRuntime(Transform[] points)
+        {
+            waypoints = points ?? Array.Empty<Transform>();
+            RebuildPathCache();
+        }
+
         private void Awake()
         {
             if (string.IsNullOrEmpty(instanceId))

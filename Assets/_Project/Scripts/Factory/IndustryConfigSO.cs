@@ -281,33 +281,38 @@ namespace DeForest.Factory
 
         public static readonly RecipeSeed[] RecipeSeeds =
         {
-            new RecipeSeed("debark", "Auto-Debark", "Strip bark from raw logs.",
-                FactoryItemType.RawLog, 1, FactoryItemType.DebarkedLog, 1, 4f, 8d, "auto_debarker_mk1"),
-            new RecipeSeed("firewood", "Firewood", "Split logs for quick cash.",
-                FactoryItemType.RawLog, 1, FactoryItemType.Firewood, 1, 1.5f, 3d, "wood_chipper"),
-            new RecipeSeed("planks", "Planks", "Milled boards from raw logs.",
-                FactoryItemType.RawLog, 2, FactoryItemType.Planks, 1, 2f, 10d, "sawmill_mk1"),
+            new RecipeSeed("debark", "Debark", "Strip bark from raw logs (debarked log + bark pile).",
+                FactoryItemType.RawLog, 1, FactoryItemType.DebarkedLog, 1, 4f, 8d, "entrinder"),
+            new RecipeSeed("firewood", "Firewood", "Hydraulic split: thick logs into firewood pieces.",
+                FactoryItemType.RawLog, 1, FactoryItemType.Firewood, 1, 1.5f, 3d, "holzspalter"),
+            new RecipeSeed("planks", "Planks", "Circular saw: milled boards from raw logs.",
+                FactoryItemType.RawLog, 2, FactoryItemType.Planks, 1, 2f, 10d, "kreissaege_station"),
             new RecipeSeed("paper", "Paper", "Pulped planks pressed into paper.",
                 FactoryItemType.Planks, 2, FactoryItemType.Paper, 1, 3.5f, 30d, "paper_press"),
             new RecipeSeed("furniture", "Furniture", "Finished goods from quality planks.",
                 FactoryItemType.Planks, 3, FactoryItemType.Furniture, 1, 5f, 95d, "furniture_workshop"),
             new RecipeSeed("bio_fuel", "Bio-Fuel", "Refined fuel distilled from raw logs.",
                 FactoryItemType.RawLog, 4, FactoryItemType.BioFuel, 1, 6f, 40d, "bio_fuel_refinery"),
-            new RecipeSeed("wood_chips", "Wood Chips", "Chip overflow scrap into chips.",
-                FactoryItemType.RawLog, 1, FactoryItemType.WoodChips, 2, 1.2f, 1.5d, "overflow_chipper")
+            new RecipeSeed("wood_chips", "Wood Chips", "Chip branches and bark scrap into wood chips.",
+                FactoryItemType.RawLog, 1, FactoryItemType.WoodChips, 2, 1.2f, 1.5d, "haecksler")
         };
 
+        /// <summary>
+        /// Industry shop machine catalog (FactoryShopUI). Add new Carlo machines here —
+        /// they appear in the existing Industry shop only (no separate booth).
+        /// </summary>
         public static FactoryMachineCatalogEntry[] BuildMachineEntries()
         {
             return new[]
             {
-                Entry("auto_debarker_mk1", "Auto-Debarker Mk.1", "Automatically strips bark off raw logs.", "debark", 150d, 80d, 120d, 4, 4, false),
-                Entry("wood_chipper", "Wood Chipper", "Splits raw logs into firewood (1.5s / 1 log / $3).", "firewood", 250d, 100d, 150d, 3, 4, false),
-                Entry("sawmill_mk1", "Sawmill Mk.1", "Mills raw logs into planks (2s / 2 logs / $10).", "planks", 400d, 160d, 220d, 4, 4, false),
+                // Stylized factory pack (Blender low-poly) — first in shop.
+                Entry("kreissaege_station", "Kreissäge-Station", "Circular saw station: raw logs → boards/planks (2s / 2 logs / $10).", "planks", 400d, 160d, 220d, 4, 4, false),
+                Entry("holzspalter", "Holzspalter", "Hydraulic wood splitter: thick logs → firewood (1.5s / 1 log / $3).", "firewood", 250d, 100d, 150d, 3, 4, false),
+                Entry("haecksler", "Häcksler", "Wood chipper: branches/bark scrap → wood chips (1.2s / 1 scrap / $1.5).", "wood_chips", 350d, 120d, 180d, 6, 8, false),
+                Entry("entrinder", "Entrinder", "Log debarker: raw log → debarked log + bark pile (4s / 1 log / $8).", "debark", 150d, 80d, 120d, 4, 4, false),
                 Entry("paper_press", "Paper Press", "Presses planks into paper (3.5s / 2 planks / $30).", "paper", 900d, 300d, 400d, 2, 3, false),
                 Entry("furniture_workshop", "Furniture Workshop", "Builds furniture from planks (5s / 3 planks / $95).", "furniture", 1800d, 500d, 700d, 3, 2, false),
                 Entry("bio_fuel_refinery", "Bio-Fuel Refinery", "Distills raw logs into bio-fuel (6s / 4 logs / $40).", "bio_fuel", 2200d, 650d, 900d, 4, 3, false),
-                Entry("overflow_chipper", "Overflow Chipper", "Turns jammed overflow logs into wood chips.", "wood_chips", 350d, 120d, 180d, 6, 8, false),
                 Entry("auto_seller", "Auto-Seller", "Sells buffered factory goods for currency.", string.Empty, 500d, 200d, 250d, 8, 0, true)
             };
         }
@@ -316,7 +321,9 @@ namespace DeForest.Factory
         {
             return new[]
             {
-                Belt("belt_standard", "Standard Belt", "Basic conveyor for factory goods.", ConveyorBeltTier.Standard, 75d, 1.5f, 0.75f, 8),
+                // Stylized modular conveyors (Blender low-poly) — FactoryShopUI belt cards only.
+                Belt("belt_standard", "Conveyor Straight", "Modular straight belt with hazard rails + lamp.", ConveyorBeltTier.Standard, 75d, 1.5f, 0.75f, 8),
+                Belt("belt_curve_90", "Conveyor Curve 90°", "Modular 90° curve belt section.", ConveyorBeltTier.Curve, 95d, 1.4f, 0.75f, 8),
                 Belt("belt_high_speed", "High-Speed Belt", "Faster belt with tighter spacing.", ConveyorBeltTier.HighSpeed, 220d, 3.5f, 0.45f, 12),
                 Belt("belt_splitter", "Splitter Belt", "Splits one input line into two outputs.", ConveyorBeltTier.Splitter, 300d, 1.8f, 0.7f, 10),
                 Belt("belt_merger", "Merger Belt", "Merges two inputs onto one output lane.", ConveyorBeltTier.Merger, 300d, 1.8f, 0.7f, 10),

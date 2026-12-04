@@ -11,8 +11,8 @@ namespace DeForest.Factory
     {
         [Header("Identity")]
         [SerializeField] private string instanceId;
-        [SerializeField] private string catalogMachineId = "sawmill_mk1";
-        [SerializeField] private string displayName = "Sawmill Mk.1";
+        [SerializeField] private string catalogMachineId = "kreissaege_station";
+        [SerializeField] private string displayName = "Kreissäge-Station";
 
         [Header("Recipe & Buffers")]
         [SerializeField] private MachineRecipeSO recipe;

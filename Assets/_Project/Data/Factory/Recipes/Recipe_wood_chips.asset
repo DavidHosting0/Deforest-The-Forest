@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::DeForest.Factory.MachineRecipeSO
   recipeId: wood_chips
   displayName: Wood Chips
-  description: Chip overflow scrap into chips.
+  description: Chip branches and bark scrap into wood chips.
   icon: {fileID: 0}
   inputType: 1
   inputAmount: 1
@@ -22,4 +22,4 @@ MonoBehaviour:
   outputAmount: 2
   processTimeSeconds: 1.2
   saleValuePerOutput: 1.5
-  preferredMachineId: overflow_chipper
+  preferredMachineId: haecksler

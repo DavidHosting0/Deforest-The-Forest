@@ -25,20 +25,20 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 738f0030d98531241a1cd21b9e9d9963, type: 2}
   - {fileID: 11400000, guid: 01107b9a064c59e43b44637dc36c82da, type: 2}
   machines:
-  - machineId: auto_debarker_mk1
-    displayName: Auto-Debarker Mk.1
-    description: Automatically strips bark off raw logs.
-    recipeId: debark
-    basePurchaseCost: 150
-    baseUpgradeCost: 80
-    baseOverclockCost: 120
+  - machineId: kreissaege_station
+    displayName: Kreissäge-Station
+    description: Circular saw station: raw logs -> boards/planks (2s / 2 logs / $10).
+    recipeId: planks
+    basePurchaseCost: 400
+    baseUpgradeCost: 160
+    baseOverclockCost: 220
     inputBufferCapacity: 4
     outputBufferCapacity: 4
     isAutoSeller: 0
     icon: {fileID: 0}
-  - machineId: wood_chipper
-    displayName: Wood Chipper
-    description: Splits raw logs into firewood (1.5s / 1 log / $3).
+  - machineId: holzspalter
+    displayName: Holzspalter
+    description: Hydraulic wood splitter: thick logs -> firewood (1.5s / 1 log / $3).
     recipeId: firewood
     basePurchaseCost: 250
     baseUpgradeCost: 100
@@ -47,13 +47,24 @@ MonoBehaviour:
     outputBufferCapacity: 4
     isAutoSeller: 0
     icon: {fileID: 0}
-  - machineId: sawmill_mk1
-    displayName: Sawmill Mk.1
-    description: Mills raw logs into planks (2s / 2 logs / $10).
-    recipeId: planks
-    basePurchaseCost: 400
-    baseUpgradeCost: 160
-    baseOverclockCost: 220
+  - machineId: haecksler
+    displayName: Häcksler
+    description: Wood chipper: branches/bark scrap -> wood chips (1.2s / 1 scrap / $1.5).
+    recipeId: wood_chips
+    basePurchaseCost: 350
+    baseUpgradeCost: 120
+    baseOverclockCost: 180
+    inputBufferCapacity: 6
+    outputBufferCapacity: 8
+    isAutoSeller: 0
+    icon: {fileID: 0}
+  - machineId: entrinder
+    displayName: Entrinder
+    description: Log debarker: raw log -> debarked log + bark pile (4s / 1 log / $8).
+    recipeId: debark
+    basePurchaseCost: 150
+    baseUpgradeCost: 80
+    baseOverclockCost: 120
     inputBufferCapacity: 4
     outputBufferCapacity: 4
     isAutoSeller: 0
@@ -91,17 +102,6 @@ MonoBehaviour:
     outputBufferCapacity: 3
     isAutoSeller: 0
     icon: {fileID: 0}
-  - machineId: overflow_chipper
-    displayName: Overflow Chipper
-    description: Turns jammed overflow logs into wood chips.
-    recipeId: wood_chips
-    basePurchaseCost: 350
-    baseUpgradeCost: 120
-    baseOverclockCost: 180
-    inputBufferCapacity: 6
-    outputBufferCapacity: 8
-    isAutoSeller: 0
-    icon: {fileID: 0}
   - machineId: auto_seller
     displayName: Auto-Seller
     description: Sells buffered factory goods for currency.
@@ -115,11 +115,20 @@ MonoBehaviour:
     icon: {fileID: 0}
   belts:
   - beltId: belt_standard
-    displayName: Standard Belt
-    description: Basic conveyor for factory goods.
+    displayName: Conveyor Straight
+    description: Modular straight belt with hazard rails + lamp.
     tier: 0
     basePurchaseCost: 75
     speedUnitsPerSecond: 1.5
+    itemSpacing: 0.75
+    maxItemsOnBelt: 8
+    icon: {fileID: 0}
+  - beltId: belt_curve_90
+    displayName: Conveyor Curve 90
+    description: Modular 90 degree curve belt section.
+    tier: 6
+    basePurchaseCost: 95
+    speedUnitsPerSecond: 1.4
     itemSpacing: 0.75
     maxItemsOnBelt: 8
     icon: {fileID: 0}

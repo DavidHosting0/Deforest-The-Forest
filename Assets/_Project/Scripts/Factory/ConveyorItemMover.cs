@@ -32,6 +32,7 @@ namespace DeForest.Factory
             _slotIndex = slotIndex;
             _inUse = true;
             gameObject.SetActive(true);
+            ApplyCargoShape(type);
             ApplyVisualTint(type);
             SnapToPath();
         }
@@ -66,6 +67,36 @@ namespace DeForest.Factory
             if (tangent.sqrMagnitude > 0.0001f)
             {
                 transform.rotation = Quaternion.LookRotation(tangent.normalized, Vector3.up);
+            }
+        }
+
+        /// <summary>
+        /// Cargo silhouette refs: conveyor-with-log / conveyor-with-boards.
+        /// Logs = long cylinder; boards/planks = flat stack; default = compact crate.
+        /// </summary>
+        private void ApplyCargoShape(FactoryItemType type)
+        {
+            Transform root = visualRoot != null ? visualRoot : transform;
+            switch (type)
+            {
+                case FactoryItemType.RawLog:
+                case FactoryItemType.DebarkedLog:
+                    root.localScale = new Vector3(0.35f, 0.35f, 0.85f);
+                    root.localRotation = Quaternion.Euler(0f, 0f, 90f);
+                    break;
+                case FactoryItemType.Planks:
+                case FactoryItemType.Firewood:
+                    root.localScale = new Vector3(0.55f, 0.18f, 0.4f);
+                    root.localRotation = Quaternion.identity;
+                    break;
+                case FactoryItemType.WoodChips:
+                    root.localScale = new Vector3(0.4f, 0.22f, 0.4f);
+                    root.localRotation = Quaternion.identity;
+                    break;
+                default:
+                    root.localScale = new Vector3(0.35f, 0.2f, 0.55f);
+                    root.localRotation = Quaternion.identity;
+                    break;
             }
         }
 

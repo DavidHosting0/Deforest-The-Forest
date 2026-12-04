@@ -1,0 +1,491 @@
+using System;
+using UnityEngine;
+#if UNITY_EDITOR
+using UnityEditor;
+#endif
+
+namespace DeForest.Factory
+{
+    /// <summary>
+    /// Builds factory machine silhouettes for purchased <see cref="ProcessingMachine"/>s.
+    /// Prefers Blender low-poly FBX under Art/FactoryMachines; falls back to chunky primitives.
+    /// Add a new machine: (1) IndustryCatalog entry, (2) FbxAssetNameFor + Build* here,
+    /// (3) Art/Blender/build_factory_machines.py export. Shop cards come from IndustryCatalog only.
+    /// </summary>
+    public static class FactoryMachineVisualFactory
+    {
+        public const string ArtFolder = "Assets/_Project/Art/FactoryMachines/";
+        public const string VisualRootName = "FactoryMachineVisual";
+        public const string InputPortName = "InputPort";
+        public const string OutputPortName = "OutputPort";
+
+        private static Material _metal;
+        private static Material _metalDark;
+        private static Material _hazard;
+        private static Material _accent;
+        private static Material _blade;
+        private static Material _wood;
+        private static Material _woodLight;
+        private static Material _lamp;
+        private static Material _buttonRed;
+        private static Material _buttonGreen;
+        private static Material _buttonBlue;
+        private static Material _hose;
+
+        public static void BuildInto(GameObject root, string machineId)
+        {
+            if (root == null)
+            {
+                return;
+            }
+
+            ClearBuiltVisuals(root.transform);
+
+            string id = string.IsNullOrEmpty(machineId) ? "kreissaege_station" : machineId;
+            bool fromFbx = TryBuildFromBlenderFbx(root.transform, id);
+            if (!fromFbx)
+            {
+                switch (id)
+                {
+                    case "kreissaege_station":
+                        BuildKreissaege(root.transform);
+                        break;
+                    case "holzspalter":
+                        BuildHolzspalter(root.transform);
+                        break;
+                    case "haecksler":
+                        BuildHaecksler(root.transform);
+                        break;
+                    case "entrinder":
+                        BuildEntrinder(root.transform);
+                        break;
+                    case "auto_seller":
+                        BuildAutoSeller(root.transform);
+                        break;
+                    default:
+                        BuildGenericBay(root.transform, id);
+                        break;
+                }
+            }
+
+            EnsurePort(root.transform, InputPortName, new Vector3(-1.35f, 0.55f, 0f));
+            EnsurePort(root.transform, OutputPortName, new Vector3(1.35f, 0.55f, 0f));
+        }
+
+        public static string FbxAssetNameFor(string machineId)
+        {
+            switch (machineId)
+            {
+                case "kreissaege_station": return "Machine_Kreissaege_Station_LowPoly";
+                case "holzspalter": return "Machine_Holzspalter_LowPoly";
+                case "haecksler": return "Machine_Haecksler_LowPoly";
+                case "entrinder": return "Machine_Entrinder_LowPoly";
+                default: return null;
+            }
+        }
+
+        private static bool TryBuildFromBlenderFbx(Transform root, string machineId)
+        {
+#if UNITY_EDITOR
+            string assetName = FbxAssetNameFor(machineId);
+            if (string.IsNullOrEmpty(assetName))
+            {
+                return false;
+            }
+
+            string path = ArtFolder + assetName + ".fbx";
+            EnsureModelReadable(path);
+            GameObject source = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+            if (source == null)
+            {
+                return false;
+            }
+
+            GameObject visual = UnityEngine.Object.Instantiate(source, root);
+            visual.name = VisualRootName;
+            visual.transform.localPosition = Vector3.zero;
+            visual.transform.localRotation = Quaternion.identity;
+            visual.transform.localScale = Vector3.one;
+            StripImportColliders(visual);
+            ApplyFactoryMaterials(visual);
+            return true;
+#else
+            return false;
+#endif
+        }
+
+#if UNITY_EDITOR
+        private static void EnsureModelReadable(string modelPath)
+        {
+            ModelImporter importer = AssetImporter.GetAtPath(modelPath) as ModelImporter;
+            if (importer == null)
+            {
+                return;
+            }
+
+            bool dirty = false;
+            if (!importer.isReadable)
+            {
+                importer.isReadable = true;
+                dirty = true;
+            }
+
+            if (importer.materialImportMode != ModelImporterMaterialImportMode.ImportViaMaterialDescription)
+            {
+                importer.materialImportMode = ModelImporterMaterialImportMode.ImportViaMaterialDescription;
+                dirty = true;
+            }
+
+            if (dirty)
+            {
+                importer.SaveAndReimport();
+            }
+        }
+#endif
+
+        private static void ClearBuiltVisuals(Transform root)
+        {
+            for (int i = root.childCount - 1; i >= 0; i--)
+            {
+                Transform child = root.GetChild(i);
+                if (child == null)
+                {
+                    continue;
+                }
+
+                if (child.name == VisualRootName
+                    || child.name == InputPortName
+                    || child.name == OutputPortName
+                    || child.name.StartsWith("Machine_", StringComparison.Ordinal))
+                {
+                    if (Application.isPlaying)
+                    {
+                        UnityEngine.Object.Destroy(child.gameObject);
+                    }
+                    else
+                    {
+                        UnityEngine.Object.DestroyImmediate(child.gameObject);
+                    }
+                }
+            }
+        }
+
+        private static void StripImportColliders(GameObject visual)
+        {
+            Collider[] cols = visual.GetComponentsInChildren<Collider>(true);
+            for (int i = 0; i < cols.Length; i++)
+            {
+                if (cols[i] == null) continue;
+                if (Application.isPlaying) UnityEngine.Object.Destroy(cols[i]);
+                else UnityEngine.Object.DestroyImmediate(cols[i]);
+            }
+        }
+
+        private static void EnsurePort(Transform root, string name, Vector3 localPos)
+        {
+            Transform existing = root.Find(name);
+            if (existing != null)
+            {
+                return;
+            }
+
+            GameObject port = new GameObject(name);
+            port.transform.SetParent(root, false);
+            port.transform.localPosition = localPos;
+            port.transform.localRotation = Quaternion.identity;
+        }
+
+        // --- Primitive silhouettes (cute industrial, gray + hazard yellow) ---
+
+        private static void BuildKreissaege(Transform root)
+        {
+            Transform v = NewVisualRoot(root);
+            Prim(PrimitiveType.Cube, "Base", v, new Vector3(0f, 0.18f, 0f), new Vector3(2.4f, 0.36f, 1.2f), MetalDark());
+            Prim(PrimitiveType.Cube, "Deck", v, new Vector3(0f, 0.42f, 0f), new Vector3(2.2f, 0.12f, 1.05f), Metal());
+            Prim(PrimitiveType.Cube, "HazardFront", v, new Vector3(0f, 0.28f, 0.58f), new Vector3(2.0f, 0.1f, 0.06f), Hazard());
+            Prim(PrimitiveType.Cube, "Housing", v, new Vector3(0.15f, 0.95f, -0.15f), new Vector3(0.9f, 0.95f, 0.7f), Metal());
+            Prim(PrimitiveType.Cube, "PanelYellow", v, new Vector3(0.15f, 0.95f, 0.22f), new Vector3(0.55f, 0.35f, 0.04f), Accent());
+            Prim(PrimitiveType.Cube, "PipeLow", v, new Vector3(-0.85f, 0.35f, -0.35f), new Vector3(0.9f, 0.12f, 0.12f), MetalDark());
+            Prim(PrimitiveType.Cylinder, "SawBlade", v, new Vector3(-0.15f, 0.95f, 0.15f), new Vector3(0.08f, 0.55f, 0.55f), Blade(),
+                Quaternion.Euler(0f, 0f, 90f));
+            Prim(PrimitiveType.Cube, "SawGuard", v, new Vector3(-0.15f, 1.25f, 0.15f), new Vector3(0.22f, 0.35f, 0.7f), Metal());
+            Prim(PrimitiveType.Cube, "GuardStripe", v, new Vector3(-0.15f, 1.05f, 0.48f), new Vector3(0.24f, 0.12f, 0.05f), Hazard());
+            Prim(PrimitiveType.Cube, "InBelt", v, new Vector3(-1.05f, 0.55f, 0.15f), new Vector3(0.7f, 0.12f, 0.45f), MetalDark());
+            Prim(PrimitiveType.Cylinder, "InLog", v, new Vector3(-1.0f, 0.72f, 0.15f), new Vector3(0.22f, 0.35f, 0.22f), Wood(),
+                Quaternion.Euler(0f, 0f, 90f));
+            Prim(PrimitiveType.Cube, "OutStack", v, new Vector3(0.95f, 0.62f, 0.1f), new Vector3(0.45f, 0.28f, 0.35f), WoodLight());
+            BuildLamp(v, new Vector3(0.55f, 1.55f, 0.35f));
+            BuildControlPanel(v, new Vector3(0.85f, 0.75f, 0.55f));
+        }
+
+        private static void BuildHolzspalter(Transform root)
+        {
+            Transform v = NewVisualRoot(root);
+            Prim(PrimitiveType.Cube, "BaseBeam", v, new Vector3(0f, 0.12f, 0f), new Vector3(2.6f, 0.24f, 0.85f), MetalDark());
+            Prim(PrimitiveType.Cube, "HazardBase", v, new Vector3(0f, 0.12f, 0.42f), new Vector3(2.4f, 0.18f, 0.08f), Hazard());
+            Prim(PrimitiveType.Cube, "LeftPillar", v, new Vector3(-1.05f, 0.7f, 0f), new Vector3(0.22f, 1.15f, 0.22f), Metal());
+            Prim(PrimitiveType.Cube, "RightPillar", v, new Vector3(1.05f, 0.7f, 0f), new Vector3(0.22f, 1.15f, 0.22f), Metal());
+            Prim(PrimitiveType.Cube, "TopBeam", v, new Vector3(0f, 1.28f, 0f), new Vector3(2.3f, 0.16f, 0.2f), Metal());
+            Prim(PrimitiveType.Cube, "HazardTop", v, new Vector3(0f, 1.28f, 0.12f), new Vector3(2.1f, 0.12f, 0.05f), Hazard());
+            Prim(PrimitiveType.Cylinder, "HydCylinder", v, new Vector3(-0.55f, 0.7f, 0f), new Vector3(0.22f, 0.55f, 0.22f), MetalDark(),
+                Quaternion.Euler(0f, 0f, 90f));
+            Prim(PrimitiveType.Cube, "RamHead", v, new Vector3(-0.05f, 0.7f, 0f), new Vector3(0.18f, 0.35f, 0.35f), Metal());
+            Prim(PrimitiveType.Cube, "Wedge", v, new Vector3(0.75f, 0.7f, 0f), new Vector3(0.18f, 0.7f, 0.45f), Blade());
+            Prim(PrimitiveType.Cylinder, "Log", v, new Vector3(0.25f, 0.7f, 0f), new Vector3(0.28f, 0.4f, 0.28f), Wood(),
+                Quaternion.Euler(0f, 0f, 90f));
+            Prim(PrimitiveType.Cube, "FirewoodPile", v, new Vector3(1.15f, 0.28f, 0.35f), new Vector3(0.45f, 0.28f, 0.4f), WoodLight());
+            Prim(PrimitiveType.Cube, "HoseA", v, new Vector3(-0.7f, 1.05f, 0.15f), new Vector3(0.08f, 0.35f, 0.08f), Hose());
+            Prim(PrimitiveType.Cube, "HoseB", v, new Vector3(-0.55f, 1.1f, 0.2f), new Vector3(0.08f, 0.3f, 0.08f), Hose());
+            BuildLamp(v, new Vector3(-1.05f, 1.55f, 0.25f));
+            BuildControlPanel(v, new Vector3(-1.2f, 0.85f, 0.25f));
+        }
+
+        private static void BuildHaecksler(Transform root)
+        {
+            Transform v = NewVisualRoot(root);
+            Prim(PrimitiveType.Cube, "Base", v, new Vector3(0f, 0.16f, 0f), new Vector3(2.0f, 0.32f, 1.15f), MetalDark());
+            Prim(PrimitiveType.Cube, "HazardRail", v, new Vector3(0f, 0.28f, 0.55f), new Vector3(1.8f, 0.1f, 0.06f), Hazard());
+            Prim(PrimitiveType.Cube, "Hopper", v, new Vector3(-0.55f, 0.95f, 0f), new Vector3(0.85f, 0.7f, 0.7f), Metal());
+            Prim(PrimitiveType.Cube, "HopperMouth", v, new Vector3(-0.55f, 1.25f, 0.35f), new Vector3(0.7f, 0.2f, 0.35f), MetalDark());
+            Prim(PrimitiveType.Cube, "Body", v, new Vector3(0.25f, 0.75f, 0f), new Vector3(0.95f, 0.75f, 0.85f), Metal());
+            Prim(PrimitiveType.Cylinder, "ChipDrum", v, new Vector3(0.15f, 0.75f, 0f), new Vector3(0.55f, 0.35f, 0.55f), Blade(),
+                Quaternion.Euler(0f, 0f, 90f));
+            Prim(PrimitiveType.Cube, "OutChute", v, new Vector3(0.95f, 0.85f, 0f), new Vector3(0.55f, 0.2f, 0.35f), Accent());
+            Prim(PrimitiveType.Cube, "ChipBin", v, new Vector3(1.15f, 0.35f, 0f), new Vector3(0.5f, 0.4f, 0.55f), MetalDark());
+            Prim(PrimitiveType.Cube, "Chips", v, new Vector3(1.15f, 0.55f, 0f), new Vector3(0.38f, 0.18f, 0.4f), WoodLight());
+            Prim(PrimitiveType.Cube, "ScrapIn", v, new Vector3(-0.55f, 1.45f, 0f), new Vector3(0.35f, 0.12f, 0.2f), Wood());
+            Prim(PrimitiveType.Cube, "SidePipe", v, new Vector3(0.25f, 0.45f, -0.5f), new Vector3(0.7f, 0.12f, 0.12f), MetalDark());
+            BuildLamp(v, new Vector3(0.35f, 1.45f, 0.45f));
+            BuildControlPanel(v, new Vector3(0.55f, 0.85f, 0.5f));
+        }
+
+        private static void BuildEntrinder(Transform root)
+        {
+            Transform v = NewVisualRoot(root);
+            // In / out conveyor stubs (match modular belt height ~0.42).
+            Prim(PrimitiveType.Cube, "InBeltFrame", v, new Vector3(-1.15f, 0.28f, 0f), new Vector3(0.85f, 0.28f, 0.85f), Metal());
+            Prim(PrimitiveType.Cube, "InBeltDeck", v, new Vector3(-1.15f, 0.42f, 0f), new Vector3(0.65f, 0.06f, 0.65f), MetalDark());
+            Prim(PrimitiveType.Cube, "InHazard", v, new Vector3(-1.15f, 0.28f, 0.42f), new Vector3(0.7f, 0.12f, 0.05f), Hazard());
+            Prim(PrimitiveType.Cube, "OutBeltFrame", v, new Vector3(1.15f, 0.28f, 0f), new Vector3(0.85f, 0.28f, 0.85f), Metal());
+            Prim(PrimitiveType.Cube, "OutBeltDeck", v, new Vector3(1.15f, 0.42f, 0f), new Vector3(0.65f, 0.06f, 0.65f), MetalDark());
+            // Arch housing + yellow claw ring.
+            Prim(PrimitiveType.Cube, "ArchBody", v, new Vector3(0f, 0.85f, 0f), new Vector3(1.1f, 1.1f, 1.0f), Metal());
+            Prim(PrimitiveType.Cylinder, "DebarkRing", v, new Vector3(0f, 0.75f, 0f), new Vector3(0.85f, 0.35f, 0.85f), Blade(),
+                Quaternion.Euler(0f, 0f, 90f));
+            Prim(PrimitiveType.Cube, "ClawA", v, new Vector3(0f, 1.05f, 0.15f), new Vector3(0.12f, 0.22f, 0.08f), Accent());
+            Prim(PrimitiveType.Cube, "ClawB", v, new Vector3(0f, 0.45f, 0.15f), new Vector3(0.12f, 0.22f, 0.08f), Accent());
+            Prim(PrimitiveType.Cube, "ClawC", v, new Vector3(0.25f, 0.75f, 0.15f), new Vector3(0.22f, 0.12f, 0.08f), Accent());
+            Prim(PrimitiveType.Cube, "ClawD", v, new Vector3(-0.25f, 0.75f, 0.15f), new Vector3(0.22f, 0.12f, 0.08f), Accent());
+            Prim(PrimitiveType.Cube, "TopPipe", v, new Vector3(0f, 1.45f, -0.15f), new Vector3(0.7f, 0.12f, 0.12f), MetalDark());
+            Prim(PrimitiveType.Cylinder, "InLogBark", v, new Vector3(-1.1f, 0.62f, 0f), new Vector3(0.28f, 0.45f, 0.28f), Wood(),
+                Quaternion.Euler(0f, 0f, 90f));
+            Prim(PrimitiveType.Cylinder, "OutLogClean", v, new Vector3(1.1f, 0.62f, 0f), new Vector3(0.24f, 0.45f, 0.24f), WoodLight(),
+                Quaternion.Euler(0f, 0f, 90f));
+            // Bark chute + pile (visual byproduct; recipe outputs DebarkedLog).
+            Prim(PrimitiveType.Cube, "BarkChute", v, new Vector3(0.55f, 0.35f, 0.55f), new Vector3(0.45f, 0.12f, 0.35f), Hazard());
+            Prim(PrimitiveType.Cube, "BarkPile", v, new Vector3(0.75f, 0.18f, 0.75f), new Vector3(0.5f, 0.2f, 0.4f), Wood());
+            Prim(PrimitiveType.Cube, "BarkChunkA", v, new Vector3(0.6f, 0.3f, 0.7f), new Vector3(0.16f, 0.1f, 0.18f), Wood());
+            Prim(PrimitiveType.Cube, "BarkChunkB", v, new Vector3(0.9f, 0.28f, 0.85f), new Vector3(0.18f, 0.08f, 0.14f), Wood());
+            BuildLamp(v, new Vector3(0.15f, 1.65f, 0.35f));
+            BuildControlPanel(v, new Vector3(-0.45f, 1.15f, 0.55f));
+        }
+
+        private static void BuildAutoSeller(Transform root)
+        {
+            Transform v = NewVisualRoot(root);
+            Prim(PrimitiveType.Cube, "Booth", v, new Vector3(0f, 0.7f, 0f), new Vector3(1.2f, 1.3f, 0.9f), Metal());
+            Prim(PrimitiveType.Cube, "Counter", v, new Vector3(0f, 0.55f, 0.5f), new Vector3(1.3f, 0.12f, 0.35f), MetalDark());
+            Prim(PrimitiveType.Cube, "Stripe", v, new Vector3(0f, 1.15f, 0.46f), new Vector3(1.0f, 0.12f, 0.05f), Hazard());
+            BuildLamp(v, new Vector3(0f, 1.5f, 0.2f));
+        }
+
+        private static void BuildGenericBay(Transform root, string id)
+        {
+            Transform v = NewVisualRoot(root);
+            Prim(PrimitiveType.Cube, "Bay", v, new Vector3(0f, 0.6f, 0f), new Vector3(1.6f, 1.1f, 1.1f), Metal());
+            Prim(PrimitiveType.Cube, "Stripe", v, new Vector3(0f, 0.35f, 0.56f), new Vector3(1.4f, 0.12f, 0.05f), Hazard());
+            GameObject label = new GameObject("IdLabel");
+            label.transform.SetParent(v, false);
+            // Name encodes catalog id for debugging when no dedicated mesh exists yet.
+            label.name = "Id_" + id;
+        }
+
+        private static void BuildLamp(Transform parent, Vector3 pos)
+        {
+            Prim(PrimitiveType.Cube, "LampArm", parent, pos + new Vector3(-0.15f, 0.05f, 0f), new Vector3(0.35f, 0.06f, 0.06f), MetalDark());
+            Prim(PrimitiveType.Sphere, "Lamp", parent, pos + new Vector3(0.05f, -0.05f, 0f), new Vector3(0.22f, 0.16f, 0.22f), Lamp());
+        }
+
+        private static void BuildControlPanel(Transform parent, Vector3 pos)
+        {
+            Prim(PrimitiveType.Cube, "ControlBox", parent, pos, new Vector3(0.22f, 0.35f, 0.12f), MetalDark());
+            Prim(PrimitiveType.Cylinder, "BtnRed", parent, pos + new Vector3(0f, 0.08f, 0.08f), new Vector3(0.06f, 0.02f, 0.06f), ButtonRed(),
+                Quaternion.Euler(90f, 0f, 0f));
+            Prim(PrimitiveType.Cylinder, "BtnGreen", parent, pos + new Vector3(0f, 0f, 0.08f), new Vector3(0.05f, 0.02f, 0.05f), ButtonGreen(),
+                Quaternion.Euler(90f, 0f, 0f));
+            Prim(PrimitiveType.Cylinder, "BtnBlue", parent, pos + new Vector3(0f, -0.08f, 0.08f), new Vector3(0.05f, 0.02f, 0.05f), ButtonBlue(),
+                Quaternion.Euler(90f, 0f, 0f));
+        }
+
+        private static Transform NewVisualRoot(Transform root)
+        {
+            GameObject go = new GameObject(VisualRootName);
+            go.transform.SetParent(root, false);
+            go.transform.localPosition = Vector3.zero;
+            go.transform.localRotation = Quaternion.identity;
+            go.transform.localScale = Vector3.one;
+            return go.transform;
+        }
+
+        private static void Prim(
+            PrimitiveType type,
+            string name,
+            Transform parent,
+            Vector3 localPos,
+            Vector3 scale,
+            Material mat,
+            Quaternion? localRot = null)
+        {
+            GameObject go = GameObject.CreatePrimitive(type);
+            go.name = name;
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = localPos;
+            go.transform.localRotation = localRot ?? Quaternion.identity;
+            go.transform.localScale = scale;
+            Collider col = go.GetComponent<Collider>();
+            if (col != null)
+            {
+                if (Application.isPlaying) UnityEngine.Object.Destroy(col);
+                else UnityEngine.Object.DestroyImmediate(col);
+            }
+
+            Renderer renderer = go.GetComponent<Renderer>();
+            if (renderer != null)
+            {
+                renderer.sharedMaterial = mat;
+                renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+                renderer.receiveShadows = true;
+            }
+        }
+
+        private static void ApplyFactoryMaterials(GameObject visual)
+        {
+            Renderer[] renderers = visual.GetComponentsInChildren<Renderer>(true);
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                Material[] shared = renderers[i].sharedMaterials;
+                for (int m = 0; m < shared.Length; m++)
+                {
+                    string n = shared[m] != null ? shared[m].name : string.Empty;
+                    string obj = renderers[i].gameObject.name;
+                    if (n.IndexOf("Hazard", StringComparison.OrdinalIgnoreCase) >= 0 || obj.IndexOf("Hazard", StringComparison.OrdinalIgnoreCase) >= 0
+                        || obj.IndexOf("Stripe", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        shared[m] = Hazard();
+                    }
+                    else if (n.IndexOf("Accent", StringComparison.OrdinalIgnoreCase) >= 0 || obj.IndexOf("Yellow", StringComparison.OrdinalIgnoreCase) >= 0
+                             || obj.IndexOf("Chute", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        shared[m] = Accent();
+                    }
+                    else if (n.IndexOf("Blade", StringComparison.OrdinalIgnoreCase) >= 0 || obj.IndexOf("Saw", StringComparison.OrdinalIgnoreCase) >= 0
+                             || obj.IndexOf("Wedge", StringComparison.OrdinalIgnoreCase) >= 0 || obj.IndexOf("Drum", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        shared[m] = Blade();
+                    }
+                    else if (n.IndexOf("WoodLight", StringComparison.OrdinalIgnoreCase) >= 0 || obj.IndexOf("Plank", StringComparison.OrdinalIgnoreCase) >= 0
+                             || obj.IndexOf("Firewood", StringComparison.OrdinalIgnoreCase) >= 0 || obj.IndexOf("Chip", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        shared[m] = WoodLight();
+                    }
+                    else if (n.IndexOf("Wood", StringComparison.OrdinalIgnoreCase) >= 0 || obj.IndexOf("Log", StringComparison.OrdinalIgnoreCase) >= 0
+                             || obj.IndexOf("Scrap", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        shared[m] = Wood();
+                    }
+                    else if (n.IndexOf("Lamp", StringComparison.OrdinalIgnoreCase) >= 0 || obj.IndexOf("Lamp", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        shared[m] = Lamp();
+                    }
+                    else if (n.IndexOf("Hose", StringComparison.OrdinalIgnoreCase) >= 0 || obj.IndexOf("Hose", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        shared[m] = Hose();
+                    }
+                    else if (n.IndexOf("MetalDark", StringComparison.OrdinalIgnoreCase) >= 0 || obj.IndexOf("Dark", StringComparison.OrdinalIgnoreCase) >= 0
+                             || obj.IndexOf("Base", StringComparison.OrdinalIgnoreCase) >= 0 || obj.IndexOf("Bin", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        shared[m] = MetalDark();
+                    }
+                    else
+                    {
+                        shared[m] = Metal();
+                    }
+                }
+
+                renderers[i].sharedMaterials = shared;
+            }
+        }
+
+        private static Material Metal() => _metal ??= Flat("Mat_LP_FacMetal", new Color(0.55f, 0.57f, 0.60f));
+        private static Material MetalDark() => _metalDark ??= Flat("Mat_LP_FacMetalDark", new Color(0.28f, 0.30f, 0.32f));
+        private static Material Hazard() => _hazard ??= Flat("Mat_LP_FacHazard", new Color(0.95f, 0.78f, 0.10f));
+        private static Material Accent() => _accent ??= Flat("Mat_LP_FacAccent", new Color(0.92f, 0.72f, 0.08f));
+        private static Material Blade() => _blade ??= Flat("Mat_LP_FacBlade", new Color(0.78f, 0.80f, 0.84f));
+        private static Material Wood() => _wood ??= Flat("Mat_LP_FacWood", new Color(0.48f, 0.30f, 0.16f));
+        private static Material WoodLight() => _woodLight ??= Flat("Mat_LP_FacWoodLight", new Color(0.72f, 0.55f, 0.32f));
+        private static Material Lamp() => _lamp ??= Flat("Mat_LP_FacLamp", new Color(1f, 0.90f, 0.35f));
+        private static Material Hose() => _hose ??= Flat("Mat_LP_FacHose", new Color(0.08f, 0.08f, 0.09f));
+        private static Material ButtonRed() => _buttonRed ??= Flat("Mat_LP_FacBtnRed", new Color(0.85f, 0.12f, 0.12f));
+        private static Material ButtonGreen() => _buttonGreen ??= Flat("Mat_LP_FacBtnGreen", new Color(0.18f, 0.72f, 0.28f));
+        private static Material ButtonBlue() => _buttonBlue ??= Flat("Mat_LP_FacBtnBlue", new Color(0.18f, 0.42f, 0.88f));
+
+        private static Material Flat(string name, Color color)
+        {
+#if UNITY_EDITOR
+            string folder = "Assets/_Project/Materials";
+            if (!AssetDatabase.IsValidFolder(folder))
+            {
+                AssetDatabase.CreateFolder("Assets/_Project", "Materials");
+            }
+
+            string path = folder + "/" + name + ".mat";
+            Material existing = AssetDatabase.LoadAssetAtPath<Material>(path);
+            Shader shader = Shader.Find("Universal Render Pipeline/Lit")
+                            ?? Shader.Find("Universal Render Pipeline/Simple Lit")
+                            ?? Shader.Find("Standard");
+            if (existing != null)
+            {
+                if (shader != null && existing.shader != shader)
+                {
+                    existing.shader = shader;
+                }
+
+                ApplyColor(existing, color);
+                EditorUtility.SetDirty(existing);
+                return existing;
+            }
+
+            Material mat = shader != null ? new Material(shader) : new Material(Shader.Find("Standard"));
+            mat.name = name;
+            ApplyColor(mat, color);
+            AssetDatabase.CreateAsset(mat, path);
+            return mat;
+#else
+            Shader shader = Shader.Find("Universal Render Pipeline/Lit")
+                            ?? Shader.Find("Universal Render Pipeline/Simple Lit")
+                            ?? Shader.Find("Standard");
+            Material mat = new Material(shader != null ? shader : Shader.Find("Sprites/Default"));
+            mat.name = name;
+            ApplyColor(mat, color);
+            return mat;
+#endif
+        }
+
+        private static void ApplyColor(Material mat, Color color)
+        {
+            if (mat == null) return;
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", color);
+            if (mat.HasProperty("_Color")) mat.color = color;
+        }
+    }
+}
