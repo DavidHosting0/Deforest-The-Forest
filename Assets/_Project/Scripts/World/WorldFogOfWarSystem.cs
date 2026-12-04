@@ -502,14 +502,16 @@ namespace DeforestTheForest.World
 
             int cells = Mathf.Clamp(f.veilGridCells, 16, 128);
             int verts = cells + 1;
-            float step = WorldBiomeMap.TerrainSize / cells;
+            const float veilExtent = 1200f;
+            float veilHalf = veilExtent * 0.5f;
+            float step = veilExtent / cells;
             Vector3[] positions = new Vector3[verts * verts];
             for (int z = 0; z < verts; z++)
             {
                 for (int x = 0; x < verts; x++)
                 {
-                    float wx = -WorldBiomeMap.HalfSize + x * step;
-                    float wz = -WorldBiomeMap.HalfSize + z * step;
+                    float wx = -veilHalf + x * step;
+                    float wz = -veilHalf + z * step;
                     float y = Mathf.Max(WorldBiomeMap.SampleHeightMeters(wx, wz), WorldBiomeMap.WaterY) + f.veilHeightAboveTerrain;
                     positions[z * verts + x] = new Vector3(wx, y, wz);
                 }

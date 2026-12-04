@@ -82,10 +82,10 @@ namespace DeforestTheForest.World
 
         [Header("Veil")]
         public bool buildVeilMesh = true;
-        public float veilHeightAboveTerrain = 22f;
+        public float veilHeightAboveTerrain = 10f;
         [Range(16, 128)] public int veilGridCells = 64;
-        public Color veilColor = new Color(0.64f, 0.7f, 0.66f, 1f);
-        [Range(0f, 1f)] public float veilMaxAlpha = 0.93f;
+        public Color veilColor = new Color(0.14f, 0.19f, 0.23f, 1f);
+        [Range(0f, 1f)] public float veilMaxAlpha = 0.45f;
 
         [Header("Exploration rewards (XP)")]
         public int xpLowlands = 40;

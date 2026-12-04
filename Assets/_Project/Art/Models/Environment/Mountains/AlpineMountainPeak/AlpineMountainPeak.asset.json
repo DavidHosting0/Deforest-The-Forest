@@ -1,0 +1,9 @@
+{
+  "assetName": "AlpineMountainPeak",
+  "source": "blender-procedural",
+  "author": "cursor-agent (world-map-overhaul)",
+  "created": "2026-12-04",
+  "license": "own (procedural Blender flat-shaded low-poly)",
+  "triangles": 336,
+  "notes": "Broad sweeping flat-shaded alpine mountain massif with contiguous snow cap and dark slate cliffs."
+}

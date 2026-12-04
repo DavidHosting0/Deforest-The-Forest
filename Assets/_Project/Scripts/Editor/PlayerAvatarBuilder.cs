@@ -36,17 +36,22 @@ namespace DeforestTheForest.EditorTools
                 return;
             }
 
-            ConfigureModel(ModelPath, importAnimation: false, sourceAvatar: null);
-            Avatar avatar = FindAvatar(ModelPath);
-            ConfigureModel(IdlePath, importAnimation: true, sourceAvatar: avatar);
-            ConfigureModel(WalkPath, importAnimation: true, sourceAvatar: avatar);
-            ConfigureModel(RunPath, importAnimation: true, sourceAvatar: avatar);
+            ConfigureModel(ModelPath, importAnimation: false);
+            ConfigureModel(IdlePath, importAnimation: true);
+            ConfigureModel(WalkPath, importAnimation: true);
+            ConfigureModel(RunPath, importAnimation: true);
 
             GameObject source = AssetDatabase.LoadAssetAtPath<GameObject>(ModelPath);
             if (source == null)
             {
                 Debug.LogError("[Deforest] Could not load the player model.");
                 return;
+            }
+
+            Transform existingBody = player.Find("PlayerBody");
+            if (existingBody != null)
+            {
+                Object.DestroyImmediate(existingBody.gameObject);
             }
 
             GameObject body = (GameObject)PrefabUtility.InstantiatePrefab(source, player);
@@ -215,21 +220,7 @@ namespace DeforestTheForest.EditorTools
             return best;
         }
 
-        private static Avatar FindAvatar(string path)
-        {
-            Object[] assets = AssetDatabase.LoadAllAssetsAtPath(path);
-            for (int i = 0; i < assets.Length; i++)
-            {
-                if (assets[i] is Avatar avatar)
-                {
-                    return avatar;
-                }
-            }
-
-            return null;
-        }
-
-        private static void ConfigureModel(string path, bool importAnimation, Avatar sourceAvatar)
+        private static void ConfigureModel(string path, bool importAnimation)
         {
             ModelImporter importer = AssetImporter.GetAtPath(path) as ModelImporter;
             if (importer == null)
@@ -238,19 +229,22 @@ namespace DeforestTheForest.EditorTools
             }
 
             importer.globalScale = 1f;
-            importer.animationType = ModelImporterAnimationType.Generic;
+            importer.useFileScale = true;
+            importer.animationType = ModelImporterAnimationType.Human;
+            importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
             importer.importAnimation = importAnimation;
             importer.materialImportMode = ModelImporterMaterialImportMode.None;
-            if (importAnimation && sourceAvatar != null)
+            if (importAnimation)
             {
-                importer.avatarSetup = ModelImporterAvatarSetup.CopyFromOther;
-                importer.sourceAvatar = sourceAvatar;
                 List<ModelImporterClipAnimation> clips = new List<ModelImporterClipAnimation>();
                 ModelImporterClipAnimation[] defaults = importer.defaultClipAnimations;
                 for (int i = 0; i < defaults.Length; i++)
                 {
                     ModelImporterClipAnimation clip = defaults[i];
                     clip.loopTime = true;
+                    clip.lockRootRotation = true;
+                    clip.lockRootHeightY = true;
+                    clip.lockRootPositionXZ = true;
                     clips.Add(clip);
                 }
 
@@ -258,10 +252,6 @@ namespace DeforestTheForest.EditorTools
                 {
                     importer.clipAnimations = clips.ToArray();
                 }
-            }
-            else
-            {
-                importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
             }
 
             importer.SaveAndReimport();

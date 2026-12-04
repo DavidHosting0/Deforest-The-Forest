@@ -73,7 +73,7 @@ namespace DeforestTheForest.TreesAndLogs
         [Range(0.1f, 1f)] public float terrainDetailDensity = 0.75f;
 
         [Tooltip("Main camera far clip plane (metres). Keeps distant hills visible through the rainforest mist.")]
-        [Range(400f, 2000f)] public float cameraFarClipPlane = 1200f;
+        [Range(400f, 3000f)] public float cameraFarClipPlane = 2350f;
 
         [Tooltip("Camera per-layer spherical cull distance for Layer 9 (Tree), Layer 10 (Log), Layer 11 (Interactable).")]
         public float treeLayerCullDistance = 260f;
@@ -81,9 +81,12 @@ namespace DeforestTheForest.TreesAndLogs
         public float interactableLayerCullDistance = 160f;
 
         [Header("Atmosphere & Fog Coordination")]
-        [Tooltip("Exp2 fog density (0.012 gives ~99.9% fog at 220m and ~99.99% at 250m so hard cull has no visible pop).")]
-        [Range(0.004f, 0.03f)] public float fogDensity = 0.012f;
-        public Color fogColor = new Color(0.64f, 0.75f, 0.66f);
+        public FogMode fogMode = FogMode.Linear;
+        public float fogStartDistance = 240f;
+        public float fogEndDistance = 1450f;
+        [Tooltip("Exp2 fog density (used when fogMode is Exponential/ExponentialSquared).")]
+        [Range(0.001f, 0.03f)] public float fogDensity = 0.004f;
+        public Color fogColor = new Color(0.68f, 0.81f, 0.90f);
 
         public static ForestRenderSettings CreateRuntimeFallback()
         {

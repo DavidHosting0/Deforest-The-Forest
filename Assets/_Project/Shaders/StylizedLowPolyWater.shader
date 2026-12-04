@@ -14,9 +14,9 @@ Shader "Deforest/StylizedLowPolyWater"
         _WaveFrequency ("Wave Frequency", Range(0.05, 1.5)) = 0.42
         _WaveSpeed ("Wave Speed", Range(0, 4)) = 1.1
         _FlowScroll ("Flow Scroll", Range(0, 4)) = 1.4
-        _FoamCutoff ("Bank Foam Start", Range(0.2, 0.98)) = 0.4
-        _GlintPower ("Glint Power", Range(8, 256)) = 90
-        _GlintStrength ("Glint Strength", Range(0, 2)) = 0.7
+        _FoamCutoff ("Bank Foam Start", Range(0.2, 0.98)) = 0.62
+        _GlintPower ("Glint Power", Range(8, 256)) = 140
+        _GlintStrength ("Glint Strength", Range(0, 2)) = 0.15
         _SwampTint ("Swamp Tint", Color) = (0.30, 0.38, 0.20, 1)
         [Toggle] _SwampMode ("Swamp Mode", Float) = 0
     }
@@ -149,9 +149,9 @@ Shader "Deforest/StylizedLowPolyWater"
                 // Bank foam plus cascade/rapids foam (green channel near 1 marks the waterfall).
                 float shore = smoothstep(_FoamCutoff, 1.0, i.color.r);
                 float ripple = noise2(i.worldPos.xz * 1.1 + _Time.y * 0.4);
-                float foam = shore * (0.55 + 0.45 * ripple);
+                float foam = shore * (0.45 + 0.35 * ripple) * 0.65;
                 float rapids = smoothstep(0.82, 1.0, i.color.g);
-                foam = saturate(foam + rapids * (0.5 + 0.5 * noise2(i.worldPos.xz * float2(2.4, 2.4) - i.flow * _Time.y * 2.5)));
+                foam = saturate(foam + rapids * (0.45 + 0.45 * noise2(i.worldPos.xz * float2(2.4, 2.4) - i.flow * _Time.y * 2.5)));
                 col = lerp(col, _FoamColor.rgb, foam);
 
                 float alpha = lerp(_MinAlpha, _MaxAlpha, depth01);

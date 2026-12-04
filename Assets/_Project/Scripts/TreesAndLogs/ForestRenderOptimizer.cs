@@ -210,7 +210,9 @@ namespace DeforestTheForest.TreesAndLogs
             QualitySettings.enableLODCrossFade = s.lodCrossFadeOnPrefabs;
 
             RenderSettings.fog = true;
-            RenderSettings.fogMode = FogMode.ExponentialSquared;
+            RenderSettings.fogMode = s.fogMode;
+            RenderSettings.fogStartDistance = s.fogStartDistance;
+            RenderSettings.fogEndDistance = s.fogEndDistance;
             RenderSettings.fogDensity = s.fogDensity;
             RenderSettings.fogColor = s.fogColor;
 

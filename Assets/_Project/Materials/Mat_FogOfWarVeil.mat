@@ -27,12 +27,12 @@ Material:
     m_Floats:
     - _EdgeSoftness: 0.22
     - _ExploredAlpha: 0
-    - _MaxAlpha: 0.93
+    - _MaxAlpha: 0.45
     - _NearFadeEnd: 55
     - _NearFadeStart: 18
     - _NoiseScale: 0.012
     - _NoiseSpeed: 0.05
     m_Colors:
-    - _FogColor: {r: 0.64, g: 0.7, b: 0.66, a: 1}
+    - _FogColor: {r: 0.14, g: 0.19, b: 0.23, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

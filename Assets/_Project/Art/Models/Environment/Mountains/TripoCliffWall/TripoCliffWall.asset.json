@@ -1,0 +1,17 @@
+{
+  "assetName": "TripoCliffWall",
+  "source": "tripo+blender-flatshaded",
+  "author": "cursor-agent (world-map-overhaul)",
+  "created": "2026-12-04",
+  "license": "own (Tripo generated + single-island flat-shaded Blender pass)",
+  "triangles": 1236,
+  "islandsBeforePrune": 13,
+  "islandsAfterPrune": 1,
+  "dimensions_m": [
+    48.1,
+    56.4,
+    66.3
+  ],
+  "hasTexture": true,
+  "notes": "Text-to-model Tripo Nexus-v2 dark slate angular cliff massif, single-island flat-shaded pass."
+}

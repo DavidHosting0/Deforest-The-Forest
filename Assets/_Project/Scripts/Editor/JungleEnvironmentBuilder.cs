@@ -284,9 +284,11 @@ namespace DeforestTheForest.EditorTools
 
             RenderSettings.sun = sun;
             RenderSettings.fog = true;
-            RenderSettings.fogMode = FogMode.ExponentialSquared;
-            RenderSettings.fogColor = new Color(0.64f, 0.75f, 0.66f);
-            RenderSettings.fogDensity = 0.012f;
+            RenderSettings.fogMode = FogMode.Linear;
+            RenderSettings.fogColor = new Color(0.58f, 0.72f, 0.84f);
+            RenderSettings.fogStartDistance = 780f;
+            RenderSettings.fogEndDistance = 2650f;
+            RenderSettings.fogDensity = 0.004f;
 
             RenderSettings.ambientMode = AmbientMode.Trilight;
             RenderSettings.ambientSkyColor = new Color(0.42f, 0.52f, 0.44f);
@@ -1646,7 +1648,7 @@ namespace DeforestTheForest.EditorTools
             WriteSolidColorTexture(GroundTextureFolder + "LP_GrassDark.png", new Color(0.22f, 0.48f, 0.20f));
             WriteSolidColorTexture(GroundTextureFolder + "LP_Dirt.png", new Color(0.76f, 0.62f, 0.42f));
             WriteSolidColorTexture(GroundTextureFolder + "LP_Path.png", new Color(0.82f, 0.70f, 0.48f));
-            WriteSolidColorTexture(GroundTextureFolder + "LP_Rock.png", new Color(0.52f, 0.54f, 0.55f));
+            WriteSolidColorTexture(GroundTextureFolder + "LP_Rock.png", new Color(0.41f, 0.45f, 0.50f));
         }
 
         private static void WriteSolidColorTexture(string assetPath, Color color)
