@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using DeforestTheForest.Audio;
 using DeforestTheForest.Core;
+using DeforestTheForest.GarageSystem;
 using DeforestTheForest.Machines;
 using DeforestTheForest.Tools;
 
@@ -87,11 +88,41 @@ namespace DeforestTheForest.EconomyAndUpgrades
             Closed?.Invoke();
         }
 
+        /// <summary>Adds an offer at runtime (no-op when already listed).</summary>
+        public void AddOffer(ShopOfferDefinition offer)
+        {
+            if (offer == null || offers.Contains(offer))
+            {
+                return;
+            }
+
+            offers.Add(offer);
+            _ownedCounts[offer] = 0;
+        }
+
+        public bool HasOfferId(string offerId)
+        {
+            for (int i = 0; i < offers.Count; i++)
+            {
+                if (offers[i] != null && offers[i].OfferId == offerId)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         public int GetOwnedCount(ShopOfferDefinition offer)
         {
             if (offer == null)
             {
                 return 0;
+            }
+
+            if (offer.OfferKind == ShopOfferKind.Building)
+            {
+                return GarageManager.Instance != null ? GarageManager.Instance.PurchasedCount : 0;
             }
 
             return _ownedCounts.TryGetValue(offer, out int count) ? count : 0;
@@ -102,6 +133,11 @@ namespace DeforestTheForest.EconomyAndUpgrades
             if (offer == null)
             {
                 return true;
+            }
+
+            if (offer.OfferKind == ShopOfferKind.Building)
+            {
+                return false;
             }
 
             if (offer.OfferKind == ShopOfferKind.Tool &&
@@ -127,6 +163,11 @@ namespace DeforestTheForest.EconomyAndUpgrades
                 return 0d;
             }
 
+            if (offer.OfferKind == ShopOfferKind.Building)
+            {
+                return GarageManager.Instance != null ? GarageManager.Instance.GetNextGaragePrice() : offer.BaseCost;
+            }
+
             return offer.GetCostForOwnedCount(GetOwnedCount(offer));
         }
 
@@ -135,6 +176,11 @@ namespace DeforestTheForest.EconomyAndUpgrades
             if (offer == null || economyManager == null || IsSoldOut(offer))
             {
                 return false;
+            }
+
+            if (offer.OfferKind == ShopOfferKind.Building)
+            {
+                return GarageManager.Instance != null && GarageManager.Instance.CanPurchaseGarage();
             }
 
             if (offer.OfferKind == ShopOfferKind.Tool)
@@ -166,6 +212,22 @@ namespace DeforestTheForest.EconomyAndUpgrades
                     audioChannel.RaisePlay2D(purchaseFailedCue);
                 }
                 return false;
+            }
+
+            if (offer.OfferKind == ShopOfferKind.Building)
+            {
+                if (!GarageManager.Instance.TryPurchaseGarage(out _))
+                {
+                    return false;
+                }
+
+                if (audioChannel != null && purchaseCue != null)
+                {
+                    audioChannel.RaisePlay2D(purchaseCue);
+                }
+
+                OnOfferPurchased?.Invoke(offer, GarageManager.Instance.PurchasedCount);
+                return true;
             }
 
             double cost = GetNextCost(offer);

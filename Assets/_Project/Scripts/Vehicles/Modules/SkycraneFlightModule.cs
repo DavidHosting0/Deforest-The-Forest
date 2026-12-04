@@ -313,7 +313,7 @@ namespace DeforestTheForest.Vehicles.Modules
 
             // 5. Integrate position & clamp between ground and ceiling (NO river/swamp blocking!)
             Vector3 nextPos = transform.position + new Vector3(_planarVelocity.x, _verticalVelocity, _planarVelocity.z) * dt;
-            float groundY = WorldTerrainQuery.GetGroundHeight(nextPos.x, nextPos.z);
+            float groundY = FlightSurfaceQuery.GetSurfaceHeight(nextPos);
             if (float.IsNaN(groundY))
             {
                 groundY = 0f;
