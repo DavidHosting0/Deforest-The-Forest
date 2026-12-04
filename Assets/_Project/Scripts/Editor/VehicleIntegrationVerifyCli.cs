@@ -96,17 +96,41 @@ namespace DeforestTheForest.EditorTools
         private static Camera _verifyCam;
 
         private static Vector3 _startPos;
-        private static Quaternion _wheelFLStartRot;
-        private static Quaternion _wheelRL5StartRot;
-        private static Quaternion _pivotFLStartRot;
-        private static Quaternion _craneBaseStartRot;
-        private static Quaternion _craneBoomStartRot;
-        private static Quaternion _mainRotorStartRot;
-        private static Quaternion _sawStartRot;
-        private static Quaternion _chipperDrumStartRot;
-        private static Quaternion _winchDrumStartRot;
         private static float _tankerTargetFuelBefore;
         private static bool _containerSlot1HiddenAtLv0;
+        private static float _stepElapsed;
+        private static float _postIntroElapsed;
+        private static bool _frameDidCapture;
+        private static RenderTexture _bench1080Rt;
+
+        private static readonly string[] AllTrackedRigNodes =
+        {
+            "Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR",
+            "Wheel_RL2", "Wheel_RR2", "Wheel_RL3", "Wheel_RR3",
+            "Wheel_RL4", "Wheel_RR4", "Wheel_RL5", "Wheel_RR5",
+            "WheelPivot_FL", "WheelPivot_FR", "SteeringWheel",
+            "CraneBase", "CraneBoom", "CraneStick",
+            "GrappleClaw_L", "GrappleClaw_R", "ClampArm_L", "ClampArm_R",
+            "HarvesterSawBlade", "SawBlade", "ChipperDrum", "WinchDrum", "HoseReel",
+            "FeedRoller_L", "FeedRoller_R", "DischargeChute", "OutputChute",
+            "TipperBedPivot", "TailgatePivot", "FillHatchPivot", "PumpGaugeNeedle",
+            "MainRotor", "TailRotor", "WinchHook"
+        };
+
+        private static readonly string[] AllWheelNames =
+        {
+            "Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR",
+            "Wheel_RL2", "Wheel_RR2", "Wheel_RL3", "Wheel_RR3",
+            "Wheel_RL4", "Wheel_RR4", "Wheel_RL5", "Wheel_RR5"
+        };
+
+        private static readonly List<string> ActiveWheelNames = new List<string>(12);
+        private static readonly Dictionary<string, Transform> TrackedNodes = new Dictionary<string, Transform>(40);
+        private static readonly Dictionary<string, Quaternion> TrackedStartRots = new Dictionary<string, Quaternion>(40);
+        private static readonly Dictionary<string, Vector3> TrackedStartPos = new Dictionary<string, Vector3>(40);
+        private static readonly Dictionary<string, float> TrackedPeakRotDelta = new Dictionary<string, float>(40);
+        private static readonly Dictionary<string, float> TrackedPeakPosDelta = new Dictionary<string, float>(40);
+        private static readonly List<float> VehicleSimDeltaMs = new List<float>(256);
 
         // ------------------------------------------------------------------ CLI Entrypoints
 
@@ -310,69 +334,97 @@ namespace DeforestTheForest.EditorTools
                 return;
             }
 
-            if (Time.unscaledDeltaTime > 0f && Time.unscaledDeltaTime < 0.5f)
+            try
             {
-                FrameDeltaMs.Add(Time.unscaledDeltaTime * 1000f);
-            }
+                bool recordSimFrame = !_frameDidCapture && Time.unscaledDeltaTime > 0f && Time.unscaledDeltaTime < 0.5f;
+                _frameDidCapture = false;
 
-            _frames++;
-
-            switch (_phase)
-            {
-                case Phase.WaitIntro:
-                    if (_frames < 8) return;
-                    _intro = Object.FindAnyObjectByType<RainforestIntro>();
-                    if (_intro != null)
+                if (recordSimFrame)
+                {
+                    float ms = Time.unscaledDeltaTime * 1000f;
+                    FrameDeltaMs.Add(ms);
+                    if (_phase == Phase.VehicleSimulateAndCapture)
                     {
-                        _intro.BeginPlay();
+                        VehicleSimDeltaMs.Add(ms);
                     }
+                }
 
-                    _phase = Phase.WaitPostIntro;
-                    _frames = 0;
-                    return;
+                _frames++;
 
-                case Phase.WaitPostIntro:
-                    if (_frames < 12) return;
-                    BindSceneReferences();
-                    _phase = Phase.SystemsAndGarage;
-                    _frames = 0;
-                    return;
+                switch (_phase)
+                {
+                    case Phase.WaitIntro:
+                        if (_frames < 8) return;
+                        _intro = Object.FindAnyObjectByType<RainforestIntro>();
+                        if (_intro != null)
+                        {
+                            _intro.BeginPlay();
+                        }
 
-                case Phase.SystemsAndGarage:
-                    RunSystemsGarageFuelSaveChecks();
-                    _vehicleIndex = 0;
-                    _phase = Phase.VehicleSetup;
-                    _frames = 0;
-                    return;
-
-                case Phase.VehicleSetup:
-                    if (_vehicleIndex >= VehicleAssetBuilder.VehicleIds.Length)
-                    {
-                        _phase = Phase.Done;
-                        Finish();
+                        _postIntroElapsed = 0f;
+                        _phase = Phase.WaitPostIntro;
+                        _frames = 0;
                         return;
-                    }
 
-                    SetupCurrentVehicleTest(VehicleAssetBuilder.VehicleIds[_vehicleIndex]);
-                    _captureStep = 0;
-                    _subTick = 0;
-                    _phase = Phase.VehicleSimulateAndCapture;
-                    return;
+                    case Phase.WaitPostIntro:
+                        _postIntroElapsed += Time.unscaledDeltaTime;
+                        if (_intro != null && !_intro.HandoffComplete && _postIntroElapsed < 8f)
+                        {
+                            return;
+                        }
 
-                case Phase.VehicleSimulateAndCapture:
-                    TickCurrentVehicleCapture();
-                    return;
+                        BindSceneReferences();
+                        _phase = Phase.SystemsAndGarage;
+                        _frames = 0;
+                        return;
 
-                case Phase.VehicleVerifyAndTeardown:
-                    VerifyAndTeardownCurrentVehicle(VehicleAssetBuilder.VehicleIds[_vehicleIndex]);
-                    _vehicleIndex++;
-                    _phase = Phase.VehicleSetup;
-                    return;
+                    case Phase.SystemsAndGarage:
+                        RunSystemsGarageFuelSaveChecks();
+                        _vehicleIndex = 0;
+                        _phase = Phase.VehicleSetup;
+                        _frames = 0;
+                        return;
+
+                    case Phase.VehicleSetup:
+                        if (_fleet == null || _vehicleIndex >= VehicleAssetBuilder.VehicleIds.Length)
+                        {
+                            _phase = Phase.Done;
+                            Finish();
+                            return;
+                        }
+
+                        SetupCurrentVehicleTest(VehicleAssetBuilder.VehicleIds[_vehicleIndex]);
+                        _captureStep = 0;
+                        _subTick = 0;
+                        _stepElapsed = 0f;
+                        _phase = Phase.VehicleSimulateAndCapture;
+                        return;
+
+                    case Phase.VehicleSimulateAndCapture:
+                        TickCurrentVehicleCapture();
+                        return;
+
+                    case Phase.VehicleVerifyAndTeardown:
+                        VerifyAndTeardownCurrentVehicle(VehicleAssetBuilder.VehicleIds[_vehicleIndex]);
+                        _vehicleIndex++;
+                        _phase = Phase.VehicleSetup;
+                        return;
+                }
+            }
+            catch (Exception ex)
+            {
+                Check(false, $"Fatal exception in Tick({_phase}): {ex}");
+                _phase = Phase.Done;
+                Finish();
             }
         }
 
         private static void BindSceneReferences()
         {
+            QualitySettings.vSyncCount = 0;
+            Application.targetFrameRate = -1;
+            Screen.SetResolution(1920, 1080, FullScreenMode.Windowed);
+
             _fleet = Object.FindAnyObjectByType<VehicleFleetManager>();
             _economy = Object.FindAnyObjectByType<EconomyManager>();
             _gameManager = Object.FindAnyObjectByType<GameManager>();
@@ -380,14 +432,15 @@ namespace DeforestTheForest.EditorTools
             _save = Object.FindAnyObjectByType<SaveSystem>();
             _player = Object.FindAnyObjectByType<FirstPersonController>();
             _garage = Object.FindAnyObjectByType<Garage>();
-            _garageUi = Object.FindAnyObjectByType<GarageVehiclePanelUI>();
-            _hudOverlay = Object.FindAnyObjectByType<VehicleHudOverlay>();
+            _garageUi = Object.FindAnyObjectByType<GarageVehiclePanelUI>(FindObjectsInactive.Include);
+            _hudOverlay = Object.FindAnyObjectByType<VehicleHudOverlay>(FindObjectsInactive.Include);
             _fuelPad = Object.FindAnyObjectByType<FuelStationPad>();
 
             _logPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(LogPrefabPath);
             _treePrefab = AssetDatabase.LoadAssetAtPath<GameObject>(TreePrefabPath);
             _treeDef = AssetDatabase.LoadAssetAtPath<TreeDefinition>(TreeDefPath);
 
+            Report.AppendLine($"resolution={Screen.width}x{Screen.height}");
             Check(_fleet != null && _fleet.Catalog != null && _fleet.Catalog.Count == 14,
                 $"Scene: VehicleFleetManager catalog count={_fleet?.Catalog?.Count ?? 0}");
             Check(_garage != null && _garageUi != null, "Scene: Garage & GarageVehiclePanelUI present");
@@ -406,6 +459,11 @@ namespace DeforestTheForest.EditorTools
                 _gameManager.ApplyLoadedState(20, 0d, 0d, Array.Empty<GameManager.ResourceAmount>());
             }
 
+            if (_forest != null)
+            {
+                _forest.ApplyLoadedState(Array.Empty<int>(), 200, 200);
+            }
+
             if (_fleet != null)
             {
                 _fleet.SetGarageTier(3);
@@ -421,6 +479,12 @@ namespace DeforestTheForest.EditorTools
                 _verifyCam.clearFlags = CameraClearFlags.Skybox;
                 _verifyCam.enabled = false;
             }
+
+            if (_bench1080Rt == null)
+            {
+                _bench1080Rt = new RenderTexture(1920, 1080, 24, RenderTextureFormat.ARGB32);
+                _bench1080Rt.Create();
+            }
         }
 
         // ------------------------------------------------------------------ Systems / Garage / Fuel / Save
@@ -432,10 +496,10 @@ namespace DeforestTheForest.EditorTools
                 return;
             }
 
-            // 1. Garage UI Buy / Upgrades / Paint + Livery showcase
+            // 1. Garage UI Buy / Upgrades / Paint (Live Preview) + 5-Livery showcase
             VehicleDefinitionSO logTruckDef = _fleet.FindDefinition("LogTruck");
-            Vector3 padPos = new Vector3(24f, WorldTerrainQuery.GetGroundHeight(24f, -6f) + 0.1f, -6f);
-            FleetVehicle bought = _fleet.PurchaseVehicle(logTruckDef, padPos, Quaternion.identity, out string buyErr);
+            Vector3 servicePadPos = new Vector3(22f, WorldTerrainQuery.GetGroundHeight(22f, -6f) + 0.05f, -6f);
+            FleetVehicle bought = _fleet.PurchaseVehicle(logTruckDef, servicePadPos, Quaternion.identity, out string buyErr);
             Check(bought != null && string.IsNullOrEmpty(buyErr), $"Garage: Purchase LogTruck ok err='{buyErr}'");
 
             if (bought != null)
@@ -456,15 +520,45 @@ namespace DeforestTheForest.EditorTools
                         CaptureUiCanvasFrame(GarageFrames, 0, _garageUi.GetComponentInParent<Canvas>());
                         _garageUi.SelectTab(GarageVehiclePanelUI.GarageTab.Upgrades);
                         CaptureUiCanvasFrame(GarageFrames, 1, _garageUi.GetComponentInParent<Canvas>());
-                        _garageUi.SelectTab(GarageVehiclePanelUI.GarageTab.Paint);
+                    }
+
+                    _garageUi.SelectTab(GarageVehiclePanelUI.GarageTab.Paint);
+
+                    // Trigger live Paint Preview via clicking Swatch_2 in UI
+                    UnityEngine.UI.Button swatch2 = null;
+                    UnityEngine.UI.Button[] uiButtons = _garageUi.GetComponentsInChildren<UnityEngine.UI.Button>(true);
+                    for (int b = 0; b < uiButtons.Length; b++)
+                    {
+                        if (uiButtons[b] != null && uiButtons[b].gameObject.name == "Swatch_2")
+                        {
+                            swatch2 = uiButtons[b];
+                            break;
+                        }
+                    }
+
+                    bool livePreviewApplied = false;
+                    if (swatch2 != null && bought.Livery != null && logTruckDef != null && logTruckDef.liveries != null && logTruckDef.liveries.Length > 2)
+                    {
+                        swatch2.onClick.Invoke();
+                        Texture expectedTex = logTruckDef.liveries[2].baseColorTexture;
+                        livePreviewApplied = bought.Livery.LiveryIndex == 1 && HasAppliedLiveryTexture(bought.GameObject, expectedTex);
+                    }
+                    Check(livePreviewApplied, "GarageUI: Paint tab Swatch_2 live preview applied on parked vehicle without committing");
+
+                    if (_captureShots)
+                    {
                         CaptureUiCanvasFrame(GarageFrames, 2, _garageUi.GetComponentInParent<Canvas>());
                     }
 
                     _garageUi.CloseMenu();
-                    Check(!_garageUi.IsOpen, "GarageUI: CloseMenu closes modal");
+                    bool revertedOnClose = !_garageUi.IsOpen
+                                           && bought.Livery != null
+                                           && bought.Livery.LiveryIndex == 1
+                                           && HasAppliedLiveryTexture(bought.GameObject, logTruckDef.liveries[1].baseColorTexture);
+                    Check(revertedOnClose, "GarageUI: CloseMenu closes modal & reverts uncommitted paint preview");
                 }
 
-                // Capture all 5 liveries on LogTruck
+                // Capture all 5 liveries on LogTruck (slots 3..7 on 4x2 contact sheet)
                 if (_captureShots && bought.Livery != null)
                 {
                     for (int l = 0; l < VehicleDefinitionSO.LiveryCount; l++)
@@ -514,9 +608,16 @@ namespace DeforestTheForest.EditorTools
         {
             CleanupCurrentVehicleProps();
             ClearTextures(CapturedFrames);
+            VehicleSimDeltaMs.Clear();
             _activeVehicle = null;
             _tankerTargetVehicle = null;
             _activeTestTree = null;
+
+            if (_fleet == null)
+            {
+                Check(false, $"Vehicle[{vehicleId}]: Fleet manager missing");
+                return;
+            }
 
             VehicleDefinitionSO def = _fleet.FindDefinition(vehicleId);
             if (def == null)
@@ -537,16 +638,7 @@ namespace DeforestTheForest.EditorTools
             Transform t = go.transform;
             _startPos = t.position;
 
-            // Record initial transforms for animation delta checks
-            _wheelFLStartRot = GetLocalRotOrIdentity(t, "Wheel_FL");
-            _wheelRL5StartRot = GetLocalRotOrIdentity(t, "Wheel_RL5");
-            _pivotFLStartRot = GetLocalRotOrIdentity(t, "WheelPivot_FL");
-            _craneBaseStartRot = GetLocalRotOrIdentity(t, "CraneBase");
-            _craneBoomStartRot = GetLocalRotOrIdentity(t, "CraneBoom");
-            _mainRotorStartRot = GetLocalRotOrIdentity(t, "MainRotor");
-            _sawStartRot = GetLocalRotOrIdentity(t, vehicleId == "Harvester" ? "HarvesterSawBlade" : "SawBlade");
-            _chipperDrumStartRot = GetLocalRotOrIdentity(t, "ChipperDrum");
-            _winchDrumStartRot = GetLocalRotOrIdentity(t, "WinchDrum");
+            BeginRigTracking(t);
 
             if (vehicleId == "ContainerTruck")
             {
@@ -622,6 +714,8 @@ namespace DeforestTheForest.EditorTools
                 return;
             }
 
+            SampleTrackedNodes();
+
             string vehicleId = _activeVehicle.Definition.vehicleId;
             IVehicleFunctionModule mod = _activeVehicle.GameObject.GetComponent<IVehicleFunctionModule>();
             SkycraneFlightModule sky = _activeVehicle.GameObject.GetComponent<SkycraneFlightModule>();
@@ -664,15 +758,34 @@ namespace DeforestTheForest.EditorTools
             }
 
             _subTick++;
-            if (_subTick < SimTicksPerCapturedFrame)
+            _stepElapsed += Time.unscaledDeltaTime;
+
+            // Render a real 1920x1080 frame to GPU RenderTexture (no CPU readback) so 1080p PlayMode FPS is authentic
+            if (_verifyCam != null && _bench1080Rt != null)
+            {
+                float yaw = 30f + _captureStep * 32f;
+                float dist = vehicleId == "Skycrane" || vehicleId == "HeavyLogTruck" || vehicleId == "LongLogTruck" ? 12.5f : 8.5f;
+                float height = vehicleId == "Skycrane" ? 4.2f : 3.2f;
+                PositionVerifyCamera(_activeVehicle.GameObject.transform, dist, height, yaw);
+                _verifyCam.targetTexture = _bench1080Rt;
+                _verifyCam.Render();
+                _verifyCam.targetTexture = null;
+            }
+
+            float minStepSec = vehicleId == "Skycrane"
+                ? (_captureStep < 6 ? 0.75f : 0.45f)
+                : ((_captureStep >= 6 || _captureStep < 2) ? 0.45f : 0.45f);
+            if (_subTick < SimTicksPerCapturedFrame || _stepElapsed < minStepSec)
             {
                 return;
             }
 
             _subTick = 0;
+            _stepElapsed = 0f;
 
             if (_captureShots)
             {
+                _frameDidCapture = true;
                 float yaw = 30f + _captureStep * 32f;
                 float dist = vehicleId == "Skycrane" || vehicleId == "HeavyLogTruck" || vehicleId == "LongLogTruck" ? 12.5f : 8.5f;
                 float height = vehicleId == "Skycrane" ? 4.2f : 3.2f;
@@ -683,6 +796,28 @@ namespace DeforestTheForest.EditorTools
                 string frameDir = Path.Combine(_mediaDir, "frames", vehicleId);
                 Directory.CreateDirectory(frameDir);
                 File.WriteAllBytes(Path.Combine(frameDir, $"frame_{_captureStep:00}.png"), frameTex.EncodeToPNG());
+
+                // Capture VehicleHudOverlay live while driving LogTruck on step 4
+                if (vehicleId == "LogTruck" && _captureStep == 4 && _hudOverlay != null)
+                {
+                    Canvas hudCanvas = _hudOverlay.GetComponentInParent<Canvas>();
+                    if (hudCanvas != null)
+                    {
+                        RenderMode prevMode = hudCanvas.renderMode;
+                        Camera prevCam = hudCanvas.worldCamera;
+                        float prevPlane = hudCanvas.planeDistance;
+                        hudCanvas.renderMode = RenderMode.ScreenSpaceCamera;
+                        hudCanvas.worldCamera = _verifyCam;
+                        hudCanvas.planeDistance = 2f;
+                        Canvas.ForceUpdateCanvases();
+                        Texture2D hudTex = RenderCamToTexture(_verifyCam);
+                        File.WriteAllBytes(Path.Combine(_mediaDir, "hud_overlay_drive.png"), hudTex.EncodeToPNG());
+                        Object.DestroyImmediate(hudTex);
+                        hudCanvas.renderMode = prevMode;
+                        hudCanvas.worldCamera = prevCam;
+                        hudCanvas.planeDistance = prevPlane;
+                    }
+                }
             }
 
             _captureStep++;
@@ -696,77 +831,141 @@ namespace DeforestTheForest.EditorTools
         {
             if (_activeVehicle != null && _activeVehicle.IsAlive)
             {
+                SampleTrackedNodes();
                 GameObject go = _activeVehicle.GameObject;
                 Transform t = go.transform;
 
+                float vFps = 0f;
+                if (VehicleSimDeltaMs.Count > 0)
+                {
+                    float sum = 0f;
+                    for (int i = 0; i < VehicleSimDeltaMs.Count; i++) sum += VehicleSimDeltaMs[i];
+                    float avgMs = sum / VehicleSimDeltaMs.Count;
+                    vFps = 1000f / Mathf.Max(0.1f, avgMs);
+                }
+
                 bool hudBound = _hudOverlay == null || _hudOverlay.BoundVehicle == _activeVehicle.Agent;
-                Check(hudBound, $"Vehicle[{vehicleId}]: VehicleHudOverlay bound while boarded");
+                Check(hudBound, $"Vehicle[{vehicleId}]: VehicleHudOverlay bound while boarded (sim1080pFps={vFps:0.0})");
 
                 if (vehicleId == "Skycrane")
                 {
                     SkycraneFlightModule sky = go.GetComponent<SkycraneFlightModule>();
                     float horizDist = Vector2.Distance(new Vector2(_startPos.x, _startPos.z), new Vector2(t.position.x, t.position.z));
-                    float mainRotorAngle = Quaternion.Angle(_mainRotorStartRot, GetLocalRotOrIdentity(t, "MainRotor"));
+                    float mainRotorAngle = GetPeakRotDelta("MainRotor");
+                    float tailRotorAngle = GetPeakRotDelta("TailRotor");
+                    float hookPosDelta = GetPeakPosDelta("WinchHook");
+                    float hookRotDelta = GetPeakRotDelta("WinchHook");
                     Transform blur = FindDescendant(t, "MainRotorBlurDisc");
                     Renderer blurRen = blur != null ? blur.GetComponent<Renderer>() : null;
-                    Check(sky != null && sky.AltitudeAgl > 1.5f, $"Vehicle[Skycrane]: Airborne AGL={sky?.AltitudeAgl ?? 0f:0.0}m");
-                    Check(horizDist > 1.0f && mainRotorAngle > 10f && blurRen != null && blurRen.enabled,
-                        $"Vehicle[Skycrane]: moved={horizDist:0.0}m rotorDelta={mainRotorAngle:0.0}deg blur={blurRen?.enabled}");
+
+                    Check(sky != null && sky.AltitudeAboveGround > 1.5f,
+                        $"Vehicle[Skycrane]: Airborne AGL={sky?.AltitudeAboveGround ?? 0f:0.0}m");
+                    Check(horizDist > 1.0f && mainRotorAngle > 10f && tailRotorAngle > 10f && blurRen != null && blurRen.enabled,
+                        $"Vehicle[Skycrane]: moved={horizDist:0.0}m mainRotor={mainRotorAngle:0.0}deg tailRotor={tailRotorAngle:0.0}deg blur={blurRen?.enabled}");
+                    Check(hookPosDelta > 0.2f || hookRotDelta > 1f,
+                        $"Vehicle[Skycrane]: WinchHook moved posDelta={hookPosDelta:0.00}m rotDelta={hookRotDelta:0.0}deg");
                 }
                 else
                 {
                     float dist = Vector3.Distance(_startPos, t.position);
-                    float wheelDelta = Quaternion.Angle(_wheelFLStartRot, GetLocalRotOrIdentity(t, "Wheel_FL"));
-                    float steerDelta = Quaternion.Angle(_pivotFLStartRot, GetLocalRotOrIdentity(t, "WheelPivot_FL"));
-                    Check(dist > 1.2f && wheelDelta > 10f && steerDelta > 5f,
-                        $"Vehicle[{vehicleId}]: moved={dist:0.0}m wheelSpin={wheelDelta:0.0}deg steer={steerDelta:0.0}deg");
+                    Check(dist > 1.2f, $"Vehicle[{vehicleId}]: drove dist={dist:0.0}m");
 
-                    if (vehicleId == "HeavyLogTruck")
+                    // MADAJO check 1: EVERY wheel present on the vehicle must spin
+                    bool allWheelsSpin = ActiveWheelNames.Count > 0;
+                    StringBuilder wheelDetail = new StringBuilder();
+                    for (int w = 0; w < ActiveWheelNames.Count; w++)
                     {
-                        float rl5Delta = Quaternion.Angle(_wheelRL5StartRot, GetLocalRotOrIdentity(t, "Wheel_RL5"));
-                        Check(rl5Delta > 10f, $"Vehicle[HeavyLogTruck]: Wheel_RL5 spins ({rl5Delta:0.0}deg)");
+                        string wName = ActiveWheelNames[w];
+                        float wDelta = GetPeakRotDelta(wName);
+                        if (wDelta <= 10f) allWheelsSpin = false;
+                        if (w > 0) wheelDetail.Append(',');
+                        wheelDetail.Append($"{wName}={wDelta:0.0}");
                     }
-                    else if (vehicleId == "Harvester")
+                    Check(allWheelsSpin, $"Vehicle[{vehicleId}]: AllWheelsSpin({ActiveWheelNames.Count}) [{wheelDetail}]");
+
+                    // MADAJO check 2: BOTH front pivots steer (+ SteeringWheel if present)
+                    float pivotFLDelta = GetPeakRotDelta("WheelPivot_FL");
+                    float pivotFRDelta = GetPeakRotDelta("WheelPivot_FR");
+                    bool hasFR = TrackedNodes.ContainsKey("WheelPivot_FR");
+                    bool steerOk = pivotFLDelta > 5f && (!hasFR || pivotFRDelta > 5f);
+                    Check(steerOk, $"Vehicle[{vehicleId}]: FrontSteer FL={pivotFLDelta:0.0}deg FR={pivotFRDelta:0.0}deg");
+
+                    if (TrackedNodes.ContainsKey("SteeringWheel"))
                     {
-                        float sawDelta = Quaternion.Angle(_sawStartRot, GetLocalRotOrIdentity(t, "HarvesterSawBlade"));
-                        float craneDelta = Quaternion.Angle(_craneBaseStartRot, GetLocalRotOrIdentity(t, "CraneBase"))
-                                           + Quaternion.Angle(_craneBoomStartRot, GetLocalRotOrIdentity(t, "CraneBoom"));
-                        Check(craneDelta > 2f || sawDelta > 10f,
-                            $"Vehicle[Harvester]: craneDelta={craneDelta:0.0}deg sawDelta={sawDelta:0.0}deg");
+                        float swDelta = GetPeakRotDelta("SteeringWheel");
+                        Check(swDelta > 10f, $"Vehicle[{vehicleId}]: SteeringWheel delta={swDelta:0.0}deg");
+                    }
+
+                    // MADAJO check 3: ALL arms, cranes, grapples, saws, drums, chutes, tipper/tailgate/hatch
+                    if (vehicleId == "Harvester")
+                    {
+                        float craneDelta = GetPeakRotDelta("CraneBase") + GetPeakRotDelta("CraneBoom") + GetPeakRotDelta("CraneStick");
+                        float clampL = GetPeakRotDelta("ClampArm_L");
+                        float clampR = GetPeakRotDelta("ClampArm_R");
+                        float sawDelta = GetPeakRotDelta("HarvesterSawBlade");
+                        float rollerL = GetPeakRotDelta("FeedRoller_L");
+                        float rollerR = GetPeakRotDelta("FeedRoller_R");
+                        Check(craneDelta > 2f && clampL > 2f && clampR > 2f && sawDelta > 10f && rollerL > 10f && rollerR > 10f,
+                            $"Vehicle[Harvester]: crane={craneDelta:0.0}deg clampL={clampL:0.0} clampR={clampR:0.0} saw={sawDelta:0.0} rollers={rollerL:0.0}/{rollerR:0.0}");
                     }
                     else if (vehicleId == "Forwarder")
                     {
-                        float craneDelta = Quaternion.Angle(_craneBaseStartRot, GetLocalRotOrIdentity(t, "CraneBase"))
-                                           + Quaternion.Angle(_craneBoomStartRot, GetLocalRotOrIdentity(t, "CraneBoom"));
-                        Check(craneDelta > 2f, $"Vehicle[Forwarder]: craneDelta={craneDelta:0.0}deg");
+                        float cBase = GetPeakRotDelta("CraneBase");
+                        float cBoom = GetPeakRotDelta("CraneBoom");
+                        float cStick = GetPeakRotDelta("CraneStick");
+                        float clawL = GetPeakRotDelta("GrappleClaw_L");
+                        float clawR = GetPeakRotDelta("GrappleClaw_R");
+                        Check((cBase + cBoom + cStick) > 2f && clawL > 2f && clawR > 2f,
+                            $"Vehicle[Forwarder]: crane=({cBase:0.0},{cBoom:0.0},{cStick:0.0}) clawL={clawL:0.0} clawR={clawR:0.0}");
                     }
                     else if (vehicleId == "Skidder")
                     {
-                        float drumDelta = Quaternion.Angle(_winchDrumStartRot, GetLocalRotOrIdentity(t, "WinchDrum"));
+                        float drumDelta = GetPeakRotDelta("WinchDrum");
                         Check(drumDelta > 5f, $"Vehicle[Skidder]: WinchDrum delta={drumDelta:0.0}deg");
                     }
                     else if (vehicleId == "ChipperTruck")
                     {
-                        float drumDelta = Quaternion.Angle(_chipperDrumStartRot, GetLocalRotOrIdentity(t, "ChipperDrum"));
-                        Check(drumDelta > 10f, $"Vehicle[ChipperTruck]: ChipperDrum delta={drumDelta:0.0}deg");
+                        float drumDelta = GetPeakRotDelta("ChipperDrum");
+                        float chuteDelta = GetPeakRotDelta("DischargeChute");
+                        bool hasRollers = TrackedNodes.ContainsKey("FeedRoller_L") || TrackedNodes.ContainsKey("FeedRoller_R");
+                        float rollerDelta = GetPeakRotDelta("FeedRoller_L") + GetPeakRotDelta("FeedRoller_R");
+                        Check(drumDelta > 10f && chuteDelta > 1f && (!hasRollers || rollerDelta > 10f),
+                            $"Vehicle[ChipperTruck]: ChipperDrum={drumDelta:0.0}deg DischargeChute={chuteDelta:0.0}deg Rollers={rollerDelta:0.0}deg");
                     }
                     else if (vehicleId == "MobileSawmill")
                     {
-                        float sawDelta = Quaternion.Angle(_sawStartRot, GetLocalRotOrIdentity(t, "SawBlade"));
-                        Check(sawDelta > 10f, $"Vehicle[MobileSawmill]: SawBlade delta={sawDelta:0.0}deg");
+                        float sawDelta = GetPeakRotDelta("SawBlade");
+                        bool hasChute = TrackedNodes.ContainsKey("OutputChute");
+                        float chuteDelta = GetPeakRotDelta("OutputChute");
+                        Check(sawDelta > 10f && (!hasChute || chuteDelta > 0.5f),
+                            $"Vehicle[MobileSawmill]: SawBlade={sawDelta:0.0}deg OutputChute={chuteDelta:0.0}deg");
                     }
                     else if (vehicleId == "BiomassTruck")
                     {
                         VehicleAnimatorController anim = _activeVehicle.Animator;
-                        Check(anim != null && anim.TipperTilt01 > 0.1f, $"Vehicle[BiomassTruck]: TipperTilt01={anim?.TipperTilt01 ?? 0f:0.00}");
+                        float tipperDelta = GetPeakRotDelta("TipperBedPivot");
+                        float tailgateDelta = GetPeakRotDelta("TailgatePivot");
+                        float hatchDelta = GetPeakRotDelta("FillHatchPivot");
+                        bool hasGate = TrackedNodes.ContainsKey("TailgatePivot");
+                        bool hasHatch = TrackedNodes.ContainsKey("FillHatchPivot");
+                        Check(anim != null && anim.TipperTilt01 > 0.1f && tipperDelta > 5f
+                              && (!hasGate || tailgateDelta > 2f) && (!hasHatch || hatchDelta > 2f),
+                            $"Vehicle[BiomassTruck]: TipperTilt01={anim?.TipperTilt01 ?? 0f:0.00} bed={tipperDelta:0.0}deg gate={tailgateDelta:0.0}deg hatch={hatchDelta:0.0}deg");
                     }
                     else if (vehicleId == "TankerTruck")
                     {
                         float after = _tankerTargetVehicle?.Fuel != null ? _tankerTargetVehicle.Fuel.CurrentFuelLiters : 0f;
                         TankerRefuelModule tanker = go.GetComponent<TankerRefuelModule>();
+                        if (_activeVehicle.Fuel != null)
+                        {
+                            _activeVehicle.Fuel.SetFuelLiters(20f);
+                        }
+
                         bool tTransfer = tanker != null && tanker.TryTransferCargoToDrive();
+                        float needleDelta = GetPeakRotDelta("PumpGaugeNeedle");
+                        float reelDelta = GetPeakRotDelta("HoseReel");
                         Check(after > _tankerTargetFuelBefore + 1f && tTransfer,
-                            $"Vehicle[TankerTruck]: refueled target {_tankerTargetFuelBefore:0.0}L->{after:0.0}L transferToDrive={tTransfer}");
+                            $"Vehicle[TankerTruck]: refueled target {_tankerTargetFuelBefore:0.0}L->{after:0.0}L transferToDrive={tTransfer} needle={needleDelta:0.0}deg reel={reelDelta:0.0}deg");
                     }
                     else if (vehicleId == "ContainerTruck")
                     {
@@ -775,7 +974,7 @@ namespace DeforestTheForest.EditorTools
                     }
                 }
 
-                // Disembark & verify player scale integrity
+                // Disembark & verify player scale integrity + HUD hides
                 _activeVehicle.Agent?.Disembark(force: false);
                 bool disembarked = _activeVehicle.Agent == null || !_activeVehicle.Agent.IsBoarded;
                 bool playerScaleOk = _player == null || Vector3.Distance(_player.transform.localScale, Vector3.one) < 0.01f;
@@ -796,6 +995,13 @@ namespace DeforestTheForest.EditorTools
         private static void Finish()
         {
             EditorApplication.update -= Tick;
+
+            if (_bench1080Rt != null)
+            {
+                _bench1080Rt.Release();
+                Object.DestroyImmediate(_bench1080Rt);
+                _bench1080Rt = null;
+            }
 
             if (FrameDeltaMs.Count > 0)
             {
@@ -858,6 +1064,89 @@ namespace DeforestTheForest.EditorTools
 
             SpawnedProps.Clear();
             _activeTestTree = null;
+        }
+
+        private static void BeginRigTracking(Transform root)
+        {
+            ActiveWheelNames.Clear();
+            TrackedNodes.Clear();
+            TrackedStartRots.Clear();
+            TrackedStartPos.Clear();
+            TrackedPeakRotDelta.Clear();
+            TrackedPeakPosDelta.Clear();
+
+            for (int i = 0; i < AllTrackedRigNodes.Length; i++)
+            {
+                string nodeName = AllTrackedRigNodes[i];
+                Transform node = FindDescendant(root, nodeName);
+                if (node == null) continue;
+
+                TrackedNodes[nodeName] = node;
+                TrackedStartRots[nodeName] = node.localRotation;
+                TrackedStartPos[nodeName] = node.localPosition;
+                TrackedPeakRotDelta[nodeName] = 0f;
+                TrackedPeakPosDelta[nodeName] = 0f;
+            }
+
+            for (int i = 0; i < AllWheelNames.Length; i++)
+            {
+                string wName = AllWheelNames[i];
+                if (TrackedNodes.ContainsKey(wName))
+                {
+                    ActiveWheelNames.Add(wName);
+                }
+            }
+        }
+
+        private static void SampleTrackedNodes()
+        {
+            foreach (var kvp in TrackedNodes)
+            {
+                string name = kvp.Key;
+                Transform node = kvp.Value;
+                if (node == null) continue;
+
+                float rotDelta = Quaternion.Angle(TrackedStartRots[name], node.localRotation);
+                if (rotDelta > TrackedPeakRotDelta[name])
+                {
+                    TrackedPeakRotDelta[name] = rotDelta;
+                }
+
+                float posDelta = Vector3.Distance(TrackedStartPos[name], node.localPosition);
+                if (posDelta > TrackedPeakPosDelta[name])
+                {
+                    TrackedPeakPosDelta[name] = posDelta;
+                }
+            }
+        }
+
+        private static float GetPeakRotDelta(string nodeName)
+        {
+            return TrackedPeakRotDelta.TryGetValue(nodeName, out float val) ? val : 0f;
+        }
+
+        private static float GetPeakPosDelta(string nodeName)
+        {
+            return TrackedPeakPosDelta.TryGetValue(nodeName, out float val) ? val : 0f;
+        }
+
+        private static bool HasAppliedLiveryTexture(GameObject vehicleGo, Texture expectedTex)
+        {
+            if (vehicleGo == null || expectedTex == null) return false;
+            Renderer[] renderers = vehicleGo.GetComponentsInChildren<Renderer>(true);
+            MaterialPropertyBlock mpb = new MaterialPropertyBlock();
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                Renderer r = renderers[i];
+                if (r == null || !r.HasPropertyBlock()) continue;
+                r.GetPropertyBlock(mpb);
+                if (mpb.GetTexture("_BaseMap") == expectedTex || mpb.GetTexture("_MainTex") == expectedTex)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private static Transform FindDescendant(Transform root, string exactName)

@@ -14,13 +14,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::DeforestTheForest.Vehicles.VehicleDefinitionSO
   vehicleId: HeavyLogTruck
   legacyIdAlias: heavy_logging_truck
-  displayNameDe: "Schwerlast-Holztransporter"
-  displayNameEn: "Heavy Log Truck"
-  description: "Heavy-duty log hauler with triple-tier steel cage bunks."
+  displayNameDe: Schwerlast-Holztransporter
+  displayNameEn: Heavy Log Truck
+  description: Heavy-duty log hauler with triple-tier steel cage bunks.
   tier: 3
   functionType: 0
   icon: {fileID: 0}
-  vehiclePrefab: {fileID: 0}
+  vehiclePrefab: {fileID: 5303760008442189677, guid: ad3d0e1288077d949a819e520cd0a73d, type: 3}
   requiredGarageTier: 3
   requiredPlayerLevel: 8
   requiredStemsFelled: 450
@@ -47,13 +47,11 @@ MonoBehaviour:
   workCycleSeconds: 0
   workRangeMeters: 0
   toolTier: 0
-  acceptedItems:
-  - 1
-  - 2
+  acceptedItems: 0100000002000000i
   upgradeSlots:
   - slotId: zwillingsmotor
-    displayNameDe: "Zwillingsmotor"
-    displayNameEn: "Twin Engine"
+    displayNameDe: Zwillingsmotor
+    displayNameEn: Twin Engine
     primaryStat: 0
     valuePerLevel: 0.07
     secondaryStat: -1
@@ -61,8 +59,8 @@ MonoBehaviour:
     maxLevel: 5
     baseCost: 1900
   - slotId: laderaum
-    displayNameDe: "Verstärkter Laderaum"
-    displayNameEn: "Reinforced Bunks"
+    displayNameDe: "Verst\xE4rkter Laderaum"
+    displayNameEn: Reinforced Bunks
     primaryStat: 3
     valuePerLevel: 3
     secondaryStat: -1
@@ -70,8 +68,8 @@ MonoBehaviour:
     maxLevel: 5
     baseCost: 2200
   - slotId: verbrauch
-    displayNameDe: "Verbrauchsoptimierung"
-    displayNameEn: "Fuel Optimizer"
+    displayNameDe: Verbrauchsoptimierung
+    displayNameEn: Fuel Optimizer
     primaryStat: 2
     valuePerLevel: -0.08
     secondaryStat: -1
@@ -79,8 +77,8 @@ MonoBehaviour:
     maxLevel: 5
     baseCost: 1500
   - slotId: allrad
-    displayNameDe: "Allrad / Geländegängigkeit"
-    displayNameEn: "All-Wheel / Terrain"
+    displayNameDe: "Allrad / Gel\xE4ndeg\xE4ngigkeit"
+    displayNameEn: All-Wheel / Terrain
     primaryStat: 4
     valuePerLevel: 0.13
     secondaryStat: -1
@@ -89,37 +87,37 @@ MonoBehaviour:
     baseCost: 1750
   liveries:
   - liveryId: Default
-    displayNameDe: "Werks-Lackierung"
-    displayNameEn: "Factory Default"
+    displayNameDe: Werks-Lackierung
+    displayNameEn: Factory Default
     swatchPrimary: {r: 0.55, g: 0.12, b: 0.1, a: 1}
     swatchAccent: {r: 0.15, g: 0.15, b: 0.15, a: 1}
-    baseColorTexture: {fileID: 0}
+    baseColorTexture: {fileID: 2800000, guid: 6fb7d3c8f7315b069901265554bc05d4, type: 3}
     unlockCost: 0
   - liveryId: ForestryGreen
-    displayNameDe: "Forstgrün"
-    displayNameEn: "Forestry Green"
+    displayNameDe: "Forstgr\xFCn"
+    displayNameEn: Forestry Green
     swatchPrimary: {r: 0.14902, g: 0.305882, b: 0.211765, a: 1}
     swatchAccent: {r: 0.788235, g: 0.886275, b: 0.235294, a: 1}
-    baseColorTexture: {fileID: 0}
+    baseColorTexture: {fileID: 2800000, guid: cc37c04263ec57349e13f8484a0882a7, type: 3}
     unlockCost: 900
   - liveryId: HazardYellow
-    displayNameDe: "Warn-Gelb"
-    displayNameEn: "Industrial Yellow"
+    displayNameDe: Warn-Gelb
+    displayNameEn: Industrial Yellow
     swatchPrimary: {r: 0.898039, g: 0.662745, b: 0.101961, a: 1}
     swatchAccent: {r: 0.14902, g: 0.160784, b: 0.180392, a: 1}
-    baseColorTexture: {fileID: 0}
+    baseColorTexture: {fileID: 2800000, guid: 65ca84a3949d5c8c8bc5f253c1b3f251, type: 3}
     unlockCost: 1000
   - liveryId: TimberRed
-    displayNameDe: "Feuerwehr-Rot"
-    displayNameEn: "Timber Crimson"
+    displayNameDe: Feuerwehr-Rot
+    displayNameEn: Timber Crimson
     swatchPrimary: {r: 0.721569, g: 0.160784, b: 0.141176, a: 1}
     swatchAccent: {r: 0.92549, g: 0.917647, b: 0.886275, a: 1}
-    baseColorTexture: {fileID: 0}
+    baseColorTexture: {fileID: 2800000, guid: 4f429deb1f7f5e9d9d40c151a242061d, type: 3}
     unlockCost: 1100
   - liveryId: SteelSlate
-    displayNameDe: "Industriegrau"
-    displayNameEn: "Heavy Slate"
+    displayNameDe: Industriegrau
+    displayNameEn: Heavy Slate
     swatchPrimary: {r: 0.239216, g: 0.270588, b: 0.309804, a: 1}
     swatchAccent: {r: 0.94902, g: 0.419608, b: 0.113725, a: 1}
-    baseColorTexture: {fileID: 0}
+    baseColorTexture: {fileID: 2800000, guid: 724a7368e62c524088323dfe3dac9815, type: 3}
     unlockCost: 1400

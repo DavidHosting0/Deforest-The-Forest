@@ -123,10 +123,47 @@ namespace DeforestTheForest.Machines
         public VehicleDefinition Definition => definition;
         public VehicleDefinitionSO DefinitionSO => definitionSO;
         public VehicleWorkState State => _state;
-        public int CargoCount => HasFunctionModule && _modules[0] != null ? _modules[0].CargoUnits : _cargo.Count;
+        public int CargoCount
+        {
+            get
+            {
+                if (!HasFunctionModule || _modules[0] == null)
+                {
+                    return _cargo.Count;
+                }
+
+                if (_logHauler != null)
+                {
+                    return _logHauler.LoadedLogCount;
+                }
+
+                if (_modules[0] is ForwarderCraneModule forwarder)
+                {
+                    return forwarder.LoadedCount;
+                }
+
+                if (_modules[0] is MixedCargoModule mixed)
+                {
+                    return mixed.UsedUnits;
+                }
+
+                if (_modules[0] is SkycraneFlightModule skycrane)
+                {
+                    return skycrane.SlingLogCount;
+                }
+
+                if (_modules[0] is SkidderWinchModule skidder)
+                {
+                    return skidder.LatchedCount;
+                }
+
+                return Mathf.RoundToInt(_modules[0].CargoFill01 * CargoCapacity);
+            }
+        }
+
         public int CargoCapacity => _upgrades != null && _upgrades.Definition != null
             ? Mathf.Max(1, _upgrades.CargoCapacity)
-            : (definitionSO != null ? Mathf.Max(1, definitionSO.cargoCapacityUnits) : (definition != null ? Mathf.Max(1, definition.CargoCapacity) : 2));
+            : (definitionSO != null ? Mathf.Max(1, definitionSO.baseCargoCapacity) : (definition != null ? Mathf.Max(1, definition.CargoCapacity) : 2));
         public bool IsPlayerDriven => definitionSO != null || (definition != null && definition.IsPlayerDriven);
         public bool IsDriveable => definitionSO != null || (definition != null && definition.IsDriveable);
         public bool IsTowMode => definitionSO == null && definition != null && definition.IsTowMode;
@@ -759,7 +796,8 @@ namespace DeforestTheForest.Machines
                 }
             }
 
-            if (GameInput.GetKeyDown(KeyCode.G) || (!GameInput.IsInputLocked && GameInput.GetMouseButtonDown(0)))
+            bool inputLocked = _driverController != null && _driverController.IsInputLocked;
+            if (GameInput.GetKeyDown(KeyCode.G) || (!inputLocked && GameInput.GetMouseButtonDown(0)))
             {
                 for (int i = 0; i < _modules.Length; i++)
                 {
@@ -805,7 +843,7 @@ namespace DeforestTheForest.Machines
             float activeBrake = definitionSO != null ? definitionSO.brakeDecelMps2 : brakeDeceleration;
             float activeCoast = definitionSO != null ? definitionSO.coastDecelMps2 : coastDeceleration;
             float activeTurn = definitionSO != null ? definitionSO.turnSpeedDegPerSec : turnSpeedDegrees;
-            float activeRevFrac = definitionSO != null ? definitionSO.reverseSpeedFraction : reverseSpeedFraction;
+            float activeRevFrac = reverseSpeedFraction;
 
             float surfaceSpeedMult = _upgrades != null && _upgrades.Definition != null
                 ? _upgrades.SampleEffectiveSurfaceMultiplier(transform.position)

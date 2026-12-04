@@ -14,13 +14,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::DeforestTheForest.Vehicles.VehicleDefinitionSO
   vehicleId: ContainerTruck
   legacyIdAlias: 
-  displayNameDe: "Container-LKW"
-  displayNameEn: "Container Truck"
-  description: "Container hauler for finished goods; upgrade for a second box."
+  displayNameDe: Container-LKW
+  displayNameEn: Container Truck
+  description: Container hauler for finished goods; upgrade for a second box.
   tier: 4
   functionType: 10
   icon: {fileID: 0}
-  vehiclePrefab: {fileID: 0}
+  vehiclePrefab: {fileID: 4792210955890353050, guid: a9574d395b36a3540a32b6522b7eedbf, type: 3}
   requiredGarageTier: 2
   requiredPlayerLevel: 6
   requiredStemsFelled: 200
@@ -47,19 +47,11 @@ MonoBehaviour:
   workCycleSeconds: 0
   workRangeMeters: 0
   toolTier: 0
-  acceptedItems:
-  - 4
-  - 5
-  - 6
-  - 3
-  - 8
-  - 7
-  - 15
-  - 16
+  acceptedItems: 0400000005000000060000000300000008000000070000000f00000010000000i
   upgradeSlots:
   - slotId: container
-    displayNameDe: "Zweiter Container"
-    displayNameEn: "Second Container"
+    displayNameDe: Zweiter Container
+    displayNameEn: Second Container
     primaryStat: 20
     valuePerLevel: 1
     secondaryStat: 3
@@ -67,8 +59,8 @@ MonoBehaviour:
     maxLevel: 5
     baseCost: 1200
   - slotId: motor
-    displayNameDe: "Motor"
-    displayNameEn: "Engine"
+    displayNameDe: Motor
+    displayNameEn: Engine
     primaryStat: 0
     valuePerLevel: 0.06
     secondaryStat: -1
@@ -76,8 +68,8 @@ MonoBehaviour:
     maxLevel: 5
     baseCost: 850
   - slotId: verbrauch
-    displayNameDe: "Verbrauch-Reduktion"
-    displayNameEn: "Fuel Saver"
+    displayNameDe: Verbrauch-Reduktion
+    displayNameEn: Fuel Saver
     primaryStat: 2
     valuePerLevel: -0.08
     secondaryStat: -1
@@ -85,8 +77,8 @@ MonoBehaviour:
     maxLevel: 5
     baseCost: 720
   - slotId: federung
-    displayNameDe: "Stabilere Federung"
-    displayNameEn: "Reinforced Suspension"
+    displayNameDe: Stabilere Federung
+    displayNameEn: Reinforced Suspension
     primaryStat: 12
     valuePerLevel: 0.15
     secondaryStat: 4
@@ -95,37 +87,37 @@ MonoBehaviour:
     baseCost: 780
   liveries:
   - liveryId: Default
-    displayNameDe: "Werks-Lackierung"
-    displayNameEn: "Factory Default"
+    displayNameDe: Werks-Lackierung
+    displayNameEn: Factory Default
     swatchPrimary: {r: 0.15, g: 0.35, b: 0.6, a: 1}
     swatchAccent: {r: 0.95, g: 0.6, b: 0.1, a: 1}
-    baseColorTexture: {fileID: 0}
+    baseColorTexture: {fileID: 2800000, guid: 354e70ed3eaf5d9fac91dce5abb26f48, type: 3}
     unlockCost: 0
   - liveryId: ForestryGreen
-    displayNameDe: "Forstgrün"
-    displayNameEn: "Forestry Green"
+    displayNameDe: "Forstgr\xFCn"
+    displayNameEn: Forestry Green
     swatchPrimary: {r: 0.14902, g: 0.305882, b: 0.211765, a: 1}
     swatchAccent: {r: 0.788235, g: 0.886275, b: 0.235294, a: 1}
-    baseColorTexture: {fileID: 0}
+    baseColorTexture: {fileID: 2800000, guid: e15e4fef1f24594e899373a572e29fc7, type: 3}
     unlockCost: 500
   - liveryId: HazardYellow
-    displayNameDe: "Warn-Gelb"
-    displayNameEn: "Industrial Yellow"
+    displayNameDe: Warn-Gelb
+    displayNameEn: Industrial Yellow
     swatchPrimary: {r: 0.898039, g: 0.662745, b: 0.101961, a: 1}
     swatchAccent: {r: 0.14902, g: 0.160784, b: 0.180392, a: 1}
-    baseColorTexture: {fileID: 0}
+    baseColorTexture: {fileID: 2800000, guid: f1770f328c7351339f90a94d6b3573b0, type: 3}
     unlockCost: 550
   - liveryId: TimberRed
-    displayNameDe: "Feuerwehr-Rot"
-    displayNameEn: "Timber Crimson"
+    displayNameDe: Feuerwehr-Rot
+    displayNameEn: Timber Crimson
     swatchPrimary: {r: 0.721569, g: 0.160784, b: 0.141176, a: 1}
     swatchAccent: {r: 0.92549, g: 0.917647, b: 0.886275, a: 1}
-    baseColorTexture: {fileID: 0}
+    baseColorTexture: {fileID: 2800000, guid: b3c097990e065224ba395ffcd0ae80fe, type: 3}
     unlockCost: 600
   - liveryId: SteelSlate
-    displayNameDe: "Industriegrau"
-    displayNameEn: "Heavy Slate"
+    displayNameDe: Industriegrau
+    displayNameEn: Heavy Slate
     swatchPrimary: {r: 0.239216, g: 0.270588, b: 0.309804, a: 1}
     swatchAccent: {r: 0.94902, g: 0.419608, b: 0.113725, a: 1}
-    baseColorTexture: {fileID: 0}
+    baseColorTexture: {fileID: 2800000, guid: d4abe7e74bce5f15b185111a6c11383f, type: 3}
     unlockCost: 750

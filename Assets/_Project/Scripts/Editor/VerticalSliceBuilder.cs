@@ -151,13 +151,16 @@ namespace DeforestTheForest.EditorTools
                 bool missingTitleMenu = GameObject.Find(TitleMenuStamp) == null;
                 bool missingTitleRefs = TitleMenuRefsMissing();
                 bool missingRenderOpt = RenderOptimizerOrCellsMissing();
-                if (missingJungle || missingTitleMenu || missingTitleRefs || missingRenderOpt)
+                bool missingVehicleSystems = VehicleSystemsMissing();
+                if (missingJungle || missingTitleMenu || missingTitleRefs || missingRenderOpt || missingVehicleSystems)
                 {
                     string reason = missingJungle
                         ? "the terrain, grounded trees and undergrowth"
                         : missingRenderOpt
                             ? "ForestRenderOptimizer and spatial undergrowth LOD cells"
-                            : "RainforestIntro Continue / New Game / Load button refs";
+                            : missingVehicleSystems
+                                ? "VehicleFleetManager, FuelStationPad, GarageVehiclePanelUI and VehicleHudOverlay"
+                                : "RainforestIntro Continue / New Game / Load button refs";
                     Debug.Log($"[Deforest] Rebuilding VerticalSlice so {reason} match the current builder.");
                     workScene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
                     AssetDatabase.DeleteAsset(ScenePath);
@@ -197,6 +200,32 @@ namespace DeforestTheForest.EditorTools
         /// True when the open VerticalSlice has no RainforestIntro, or Continue / New Game / Load
         /// button refs are unset (legacy PlayButton-era scenes after the multi-slot menu landed).
         /// </summary>
+        private static bool VehicleSystemsMissing()
+        {
+            VehicleFleetManager fleet = Object.FindAnyObjectByType<VehicleFleetManager>();
+            if (fleet == null || fleet.Catalog == null || fleet.Catalog.Count < VehicleAssetBuilder.VehicleIds.Length)
+            {
+                return true;
+            }
+
+            if (Object.FindAnyObjectByType<FuelStationPad>() == null)
+            {
+                return true;
+            }
+
+            if (Object.FindAnyObjectByType<GarageVehiclePanelUI>(FindObjectsInactive.Include) == null)
+            {
+                return true;
+            }
+
+            if (Object.FindAnyObjectByType<VehicleHudOverlay>(FindObjectsInactive.Include) == null)
+            {
+                return true;
+            }
+
+            return false;
+        }
+
         private static bool RenderOptimizerOrCellsMissing()
         {
             ForestRenderOptimizer opt = Object.FindFirstObjectByType<ForestRenderOptimizer>();

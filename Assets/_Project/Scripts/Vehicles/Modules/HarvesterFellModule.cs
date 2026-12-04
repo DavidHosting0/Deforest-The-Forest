@@ -326,7 +326,7 @@ namespace DeforestTheForest.Vehicles.Modules
                 tree.ApplyChopHit(hit);
             }
 
-            TerrainWearSystem.Instance?.NotifyTreeCleared(treePos);
+            TerrainWearSystem.NotifyTreeCleared(treePos);
 
             if (delimbLv >= 2)
             {

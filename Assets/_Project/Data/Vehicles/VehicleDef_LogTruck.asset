@@ -14,13 +14,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::DeforestTheForest.Vehicles.VehicleDefinitionSO
   vehicleId: LogTruck
   legacyIdAlias: flatbed_hauler
-  displayNameDe: "Holztransporter"
-  displayNameEn: "Log Truck"
-  description: "Entry-level flatbed hauler with auto-collecting log bed."
+  displayNameDe: Holztransporter
+  displayNameEn: Log Truck
+  description: Entry-level flatbed hauler with auto-collecting log bed.
   tier: 1
   functionType: 0
   icon: {fileID: 0}
-  vehiclePrefab: {fileID: 0}
+  vehiclePrefab: {fileID: 7563694671827423814, guid: dd7be58a70b6a534196e33d0a21c7d9e, type: 3}
   requiredGarageTier: 1
   requiredPlayerLevel: 1
   requiredStemsFelled: 12
@@ -47,13 +47,11 @@ MonoBehaviour:
   workCycleSeconds: 0
   workRangeMeters: 0
   toolTier: 0
-  acceptedItems:
-  - 1
-  - 2
+  acceptedItems: 0100000002000000i
   upgradeSlots:
   - slotId: motor
-    displayNameDe: "Motor"
-    displayNameEn: "Engine"
+    displayNameDe: Motor
+    displayNameEn: Engine
     primaryStat: 0
     valuePerLevel: 0.07
     secondaryStat: -1
@@ -61,8 +59,8 @@ MonoBehaviour:
     maxLevel: 5
     baseCost: 120
   - slotId: tank
-    displayNameDe: "Tank"
-    displayNameEn: "Fuel Tank"
+    displayNameDe: Tank
+    displayNameEn: Fuel Tank
     primaryStat: 1
     valuePerLevel: 0.25
     secondaryStat: -1
@@ -70,8 +68,8 @@ MonoBehaviour:
     maxLevel: 5
     baseCost: 95
   - slotId: laderaum
-    displayNameDe: "Laderaum"
-    displayNameEn: "Cargo Bed"
+    displayNameDe: Laderaum
+    displayNameEn: Cargo Bed
     primaryStat: 3
     valuePerLevel: 2
     secondaryStat: -1
@@ -79,8 +77,8 @@ MonoBehaviour:
     maxLevel: 5
     baseCost: 160
   - slotId: allrad
-    displayNameDe: "Allrad"
-    displayNameEn: "All-Wheel Drive"
+    displayNameDe: Allrad
+    displayNameEn: All-Wheel Drive
     primaryStat: 4
     valuePerLevel: 0.12
     secondaryStat: -1
@@ -89,37 +87,37 @@ MonoBehaviour:
     baseCost: 140
   liveries:
   - liveryId: Default
-    displayNameDe: "Werks-Lackierung"
-    displayNameEn: "Factory Default"
+    displayNameDe: Werks-Lackierung
+    displayNameEn: Factory Default
     swatchPrimary: {r: 0.1, g: 0.28, b: 0.55, a: 1}
     swatchAccent: {r: 0.95, g: 0.52, b: 0.12, a: 1}
-    baseColorTexture: {fileID: 0}
+    baseColorTexture: {fileID: 2800000, guid: 729e97e617305d6aa6c50209a836df4c, type: 3}
     unlockCost: 0
   - liveryId: ForestryGreen
-    displayNameDe: "Forstgrün"
-    displayNameEn: "Forestry Green"
+    displayNameDe: "Forstgr\xFCn"
+    displayNameEn: Forestry Green
     swatchPrimary: {r: 0.14902, g: 0.305882, b: 0.211765, a: 1}
     swatchAccent: {r: 0.788235, g: 0.886275, b: 0.235294, a: 1}
-    baseColorTexture: {fileID: 0}
+    baseColorTexture: {fileID: 2800000, guid: 198ba10916fb55f3aaa39ab8ca79e2eb, type: 3}
     unlockCost: 150
   - liveryId: HazardYellow
-    displayNameDe: "Warn-Gelb"
-    displayNameEn: "Industrial Yellow"
+    displayNameDe: Warn-Gelb
+    displayNameEn: Industrial Yellow
     swatchPrimary: {r: 0.898039, g: 0.662745, b: 0.101961, a: 1}
     swatchAccent: {r: 0.14902, g: 0.160784, b: 0.180392, a: 1}
-    baseColorTexture: {fileID: 0}
+    baseColorTexture: {fileID: 2800000, guid: 9a75cd44d328512dbffbb84c7a91b40e, type: 3}
     unlockCost: 180
   - liveryId: TimberRed
-    displayNameDe: "Feuerwehr-Rot"
-    displayNameEn: "Timber Crimson"
+    displayNameDe: Feuerwehr-Rot
+    displayNameEn: Timber Crimson
     swatchPrimary: {r: 0.721569, g: 0.160784, b: 0.141176, a: 1}
     swatchAccent: {r: 0.92549, g: 0.917647, b: 0.886275, a: 1}
-    baseColorTexture: {fileID: 0}
+    baseColorTexture: {fileID: 2800000, guid: ba64d269f9235abfabe626b8376bf9ab, type: 3}
     unlockCost: 200
   - liveryId: SteelSlate
-    displayNameDe: "Industriegrau"
-    displayNameEn: "Heavy Slate"
+    displayNameDe: Industriegrau
+    displayNameEn: Heavy Slate
     swatchPrimary: {r: 0.239216, g: 0.270588, b: 0.309804, a: 1}
     swatchAccent: {r: 0.94902, g: 0.419608, b: 0.113725, a: 1}
-    baseColorTexture: {fileID: 0}
+    baseColorTexture: {fileID: 2800000, guid: 21b77a3d8ec051bb8f7c85ec437c6160, type: 3}
     unlockCost: 250

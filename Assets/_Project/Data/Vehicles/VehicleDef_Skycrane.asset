@@ -14,13 +14,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::DeforestTheForest.Vehicles.VehicleDefinitionSO
   vehicleId: Skycrane
   legacyIdAlias: 
-  displayNameDe: "Helikopter / Skycrane"
-  displayNameEn: "Skycrane Helicopter"
-  description: "Heavy-lift helicopter airlifting logs with a belly winch."
+  displayNameDe: Helikopter / Skycrane
+  displayNameEn: Skycrane Helicopter
+  description: Heavy-lift helicopter airlifting logs with a belly winch.
   tier: 3
   functionType: 8
   icon: {fileID: 0}
-  vehiclePrefab: {fileID: 0}
+  vehiclePrefab: {fileID: 107947047335266551, guid: e8abfa3fab41c234db36387d7ea49ade, type: 3}
   requiredGarageTier: 3
   requiredPlayerLevel: 10
   requiredStemsFelled: 700
@@ -47,13 +47,11 @@ MonoBehaviour:
   workCycleSeconds: 0
   workRangeMeters: 28
   toolTier: 0
-  acceptedItems:
-  - 1
-  - 2
+  acceptedItems: 0100000002000000i
   upgradeSlots:
   - slotId: rotor
-    displayNameDe: "Rotor-Leistung"
-    displayNameEn: "Rotor Power"
+    displayNameDe: Rotor-Leistung
+    displayNameEn: Rotor Power
     primaryStat: 16
     valuePerLevel: 0.75
     secondaryStat: -1
@@ -61,8 +59,8 @@ MonoBehaviour:
     maxLevel: 5
     baseCost: 4800
   - slotId: tank
-    displayNameDe: "Tank"
-    displayNameEn: "Fuel Tank"
+    displayNameDe: Tank
+    displayNameEn: Fuel Tank
     primaryStat: 1
     valuePerLevel: 0.25
     secondaryStat: -1
@@ -70,8 +68,8 @@ MonoBehaviour:
     maxLevel: 5
     baseCost: 3600
   - slotId: winde
-    displayNameDe: "Präzisions-Winde"
-    displayNameEn: "Precision Winch"
+    displayNameDe: "Pr\xE4zisions-Winde"
+    displayNameEn: Precision Winch
     primaryStat: 17
     valuePerLevel: 0.18
     secondaryStat: 6
@@ -79,8 +77,8 @@ MonoBehaviour:
     maxLevel: 5
     baseCost: 3900
   - slotId: geschwindigkeit
-    displayNameDe: "Geschwindigkeit"
-    displayNameEn: "Airspeed"
+    displayNameDe: Geschwindigkeit
+    displayNameEn: Airspeed
     primaryStat: 0
     valuePerLevel: 0.06
     secondaryStat: 2
@@ -89,37 +87,37 @@ MonoBehaviour:
     baseCost: 4200
   liveries:
   - liveryId: Default
-    displayNameDe: "Werks-Lackierung"
-    displayNameEn: "Factory Default"
+    displayNameDe: Werks-Lackierung
+    displayNameEn: Factory Default
     swatchPrimary: {r: 0.85, g: 0.15, b: 0.1, a: 1}
     swatchAccent: {r: 0.95, g: 0.95, b: 0.95, a: 1}
-    baseColorTexture: {fileID: 0}
+    baseColorTexture: {fileID: 2800000, guid: 4a017282d79b5dee951815889811de0b, type: 3}
     unlockCost: 0
   - liveryId: ForestryGreen
-    displayNameDe: "Forstgrün"
-    displayNameEn: "Forestry Green"
+    displayNameDe: "Forstgr\xFCn"
+    displayNameEn: Forestry Green
     swatchPrimary: {r: 0.14902, g: 0.305882, b: 0.211765, a: 1}
     swatchAccent: {r: 0.788235, g: 0.886275, b: 0.235294, a: 1}
-    baseColorTexture: {fileID: 0}
+    baseColorTexture: {fileID: 2800000, guid: aad45ae4905d5ae2a20d045005d63c21, type: 3}
     unlockCost: 900
   - liveryId: HazardYellow
-    displayNameDe: "Warn-Gelb"
-    displayNameEn: "Industrial Yellow"
+    displayNameDe: Warn-Gelb
+    displayNameEn: Industrial Yellow
     swatchPrimary: {r: 0.898039, g: 0.662745, b: 0.101961, a: 1}
     swatchAccent: {r: 0.14902, g: 0.160784, b: 0.180392, a: 1}
-    baseColorTexture: {fileID: 0}
+    baseColorTexture: {fileID: 2800000, guid: 4f136e0fbba65684985aad0b2a033041, type: 3}
     unlockCost: 1000
   - liveryId: TimberRed
-    displayNameDe: "Feuerwehr-Rot"
-    displayNameEn: "Timber Crimson"
+    displayNameDe: Feuerwehr-Rot
+    displayNameEn: Timber Crimson
     swatchPrimary: {r: 0.721569, g: 0.160784, b: 0.141176, a: 1}
     swatchAccent: {r: 0.92549, g: 0.917647, b: 0.886275, a: 1}
-    baseColorTexture: {fileID: 0}
+    baseColorTexture: {fileID: 2800000, guid: 33aef2031e11540fafe940ec4c7d2409, type: 3}
     unlockCost: 1100
   - liveryId: SteelSlate
-    displayNameDe: "Industriegrau"
-    displayNameEn: "Heavy Slate"
+    displayNameDe: Industriegrau
+    displayNameEn: Heavy Slate
     swatchPrimary: {r: 0.239216, g: 0.270588, b: 0.309804, a: 1}
     swatchAccent: {r: 0.94902, g: 0.419608, b: 0.113725, a: 1}
-    baseColorTexture: {fileID: 0}
+    baseColorTexture: {fileID: 2800000, guid: ff5750168334545f834a093112720706, type: 3}
     unlockCost: 1400

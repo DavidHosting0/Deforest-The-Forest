@@ -14,13 +14,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::DeforestTheForest.Vehicles.VehicleDefinitionSO
   vehicleId: Pickup
   legacyIdAlias: pickup_truck
-  displayNameDe: "Pickup"
-  displayNameEn: "Off-Road Pickup"
-  description: "Fast three-seat pickup: two logs or four small units."
+  displayNameDe: Pickup
+  displayNameEn: Off-Road Pickup
+  description: 'Fast three-seat pickup: two logs or four small units.'
   tier: 1
   functionType: 1
   icon: {fileID: 0}
-  vehiclePrefab: {fileID: 0}
+  vehiclePrefab: {fileID: 1007204526746954311, guid: db6d1094f5aa9864d87edf78e5409ab0, type: 3}
   requiredGarageTier: 1
   requiredPlayerLevel: 1
   requiredStemsFelled: 12
@@ -47,21 +47,11 @@ MonoBehaviour:
   workCycleSeconds: 0
   workRangeMeters: 0
   toolTier: 0
-  acceptedItems:
-  - 1
-  - 2
-  - 3
-  - 4
-  - 8
-  - 9
-  - 12
-  - 11
-  - 14
-  - 13
+  acceptedItems: 0100000002000000030000000400000008000000090000000c0000000b0000000e0000000d000000i
   upgradeSlots:
   - slotId: motor
-    displayNameDe: "Motor"
-    displayNameEn: "Engine"
+    displayNameDe: Motor
+    displayNameEn: Engine
     primaryStat: 0
     valuePerLevel: 0.07
     secondaryStat: -1
@@ -69,8 +59,8 @@ MonoBehaviour:
     maxLevel: 5
     baseCost: 110
   - slotId: allrad
-    displayNameDe: "Allrad-Paket"
-    displayNameEn: "All-Wheel Package"
+    displayNameDe: Allrad-Paket
+    displayNameEn: All-Wheel Package
     primaryStat: 4
     valuePerLevel: 0.13
     secondaryStat: -1
@@ -78,8 +68,8 @@ MonoBehaviour:
     maxLevel: 5
     baseCost: 130
   - slotId: laderaum
-    displayNameDe: "Laderaum-Erweiterung"
-    displayNameEn: "Bed Extension"
+    displayNameDe: Laderaum-Erweiterung
+    displayNameEn: Bed Extension
     primaryStat: 3
     valuePerLevel: 0.6
     secondaryStat: -1
@@ -87,8 +77,8 @@ MonoBehaviour:
     maxLevel: 5
     baseCost: 100
   - slotId: verbrauch
-    displayNameDe: "Verbrauchsoptimierung"
-    displayNameEn: "Fuel Optimizer"
+    displayNameDe: Verbrauchsoptimierung
+    displayNameEn: Fuel Optimizer
     primaryStat: 2
     valuePerLevel: -0.08
     secondaryStat: 1
@@ -97,37 +87,37 @@ MonoBehaviour:
     baseCost: 85
   liveries:
   - liveryId: Default
-    displayNameDe: "Werks-Lackierung"
-    displayNameEn: "Factory Default"
+    displayNameDe: Werks-Lackierung
+    displayNameEn: Factory Default
     swatchPrimary: {r: 0.85, g: 0.85, b: 0.82, a: 1}
     swatchAccent: {r: 0.55, g: 0.12, b: 0.1, a: 1}
-    baseColorTexture: {fileID: 0}
+    baseColorTexture: {fileID: 2800000, guid: 13a2eba779295bad9f098627fbff3184, type: 3}
     unlockCost: 0
   - liveryId: ForestryGreen
-    displayNameDe: "Forstgrün"
-    displayNameEn: "Forestry Green"
+    displayNameDe: "Forstgr\xFCn"
+    displayNameEn: Forestry Green
     swatchPrimary: {r: 0.14902, g: 0.305882, b: 0.211765, a: 1}
     swatchAccent: {r: 0.788235, g: 0.886275, b: 0.235294, a: 1}
-    baseColorTexture: {fileID: 0}
+    baseColorTexture: {fileID: 2800000, guid: df24886428d154149b8d1506fa8b08e3, type: 3}
     unlockCost: 150
   - liveryId: HazardYellow
-    displayNameDe: "Warn-Gelb"
-    displayNameEn: "Industrial Yellow"
+    displayNameDe: Warn-Gelb
+    displayNameEn: Industrial Yellow
     swatchPrimary: {r: 0.898039, g: 0.662745, b: 0.101961, a: 1}
     swatchAccent: {r: 0.14902, g: 0.160784, b: 0.180392, a: 1}
-    baseColorTexture: {fileID: 0}
+    baseColorTexture: {fileID: 2800000, guid: 9fe3826fcc885652a331f7c7c18170c1, type: 3}
     unlockCost: 180
   - liveryId: TimberRed
-    displayNameDe: "Feuerwehr-Rot"
-    displayNameEn: "Timber Crimson"
+    displayNameDe: Feuerwehr-Rot
+    displayNameEn: Timber Crimson
     swatchPrimary: {r: 0.721569, g: 0.160784, b: 0.141176, a: 1}
     swatchAccent: {r: 0.92549, g: 0.917647, b: 0.886275, a: 1}
-    baseColorTexture: {fileID: 0}
+    baseColorTexture: {fileID: 2800000, guid: f6384238d7ed5bd7b080cd0f0ad70356, type: 3}
     unlockCost: 200
   - liveryId: SteelSlate
-    displayNameDe: "Industriegrau"
-    displayNameEn: "Heavy Slate"
+    displayNameDe: Industriegrau
+    displayNameEn: Heavy Slate
     swatchPrimary: {r: 0.239216, g: 0.270588, b: 0.309804, a: 1}
     swatchAccent: {r: 0.94902, g: 0.419608, b: 0.113725, a: 1}
-    baseColorTexture: {fileID: 0}
+    baseColorTexture: {fileID: 2800000, guid: 92199956635851f7880a5fea2155004d, type: 3}
     unlockCost: 250
