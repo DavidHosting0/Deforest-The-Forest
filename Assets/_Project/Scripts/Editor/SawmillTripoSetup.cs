@@ -15,6 +15,8 @@ namespace DeforestTheForest.EditorTools
     {
         public const string ModelFolder = "Assets/_Project/Art/Models/Machines/Sawmill";
         public const string ModelPath = ModelFolder + "/Sawmill_Kreissaege.fbx";
+        public const string BodyModelPath = ModelFolder + "/Sawmill_Kreissaege_Body.fbx";
+        public const string BladeModelPath = ModelFolder + "/Sawmill_Kreissaege_Blade.fbx";
         public const string TextureFolder = ModelFolder + "/Textures";
         public const string MaterialPath = "Assets/_Project/Materials/Mat_Sawmill_Kreissaege.mat";
         public const string ResourcesFolder = "Assets/_Project/Resources/Machines";
@@ -28,7 +30,9 @@ namespace DeforestTheForest.EditorTools
         {
             AssetDatabase.Refresh();
             ConfigureTextures();
-            ConfigureModel();
+            ConfigureModel(ModelPath);
+            ConfigureModel(BodyModelPath);
+            ConfigureModel(BladeModelPath);
             Material material = BuildMaterial();
             BuildPrefab(material);
             AssetDatabase.SaveAssets();
@@ -219,12 +223,12 @@ namespace DeforestTheForest.EditorTools
             return dst;
         }
 
-        private static void ConfigureModel()
+        private static void ConfigureModel(string path)
         {
-            ModelImporter importer = AssetImporter.GetAtPath(ModelPath) as ModelImporter;
+            ModelImporter importer = AssetImporter.GetAtPath(path) as ModelImporter;
             if (importer == null)
             {
-                Debug.LogError("[Deforest] Missing model importer " + ModelPath);
+                Debug.LogWarning("[Deforest] No model importer for " + path);
                 return;
             }
 
@@ -323,11 +327,13 @@ namespace DeforestTheForest.EditorTools
             }
 
             var root = new GameObject("Machine_Kreissaege_Station");
-            var model = (GameObject)PrefabUtility.InstantiatePrefab(fbx, root.transform);
-            model.name = "Model";
+            var model = new GameObject("Model");
+            model.transform.SetParent(root.transform, false);
+            var reference = (GameObject)PrefabUtility.InstantiatePrefab(fbx, model.transform);
+            reference.name = "Reference";
             model.transform.localPosition = Vector3.zero;
             // Belts run along X, so the saw shaft must point along Z (log passes under the blade edge).
-            model.transform.localRotation = Quaternion.Euler(0f, 90f, 0f) * model.transform.localRotation;
+            model.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
 
             Bounds raw = ComputeBounds(model);
             float longest = Mathf.Max(raw.size.x, raw.size.z);
@@ -338,6 +344,25 @@ namespace DeforestTheForest.EditorTools
             Bounds scaled = ComputeBounds(model);
             model.transform.localPosition = new Vector3(-scaled.center.x, -scaled.min.y, -scaled.center.z);
             scaled = ComputeBounds(model);
+
+            // Body and blade FBX share the pivot of the single-mesh FBX, so the footprint above still applies to both.
+            GameObject bodyFbx = AssetDatabase.LoadAssetAtPath<GameObject>(BodyModelPath);
+            GameObject bladeFbx = AssetDatabase.LoadAssetAtPath<GameObject>(BladeModelPath);
+            Transform bladeInstance = null;
+            if (bodyFbx != null && bladeFbx != null)
+            {
+                Object.DestroyImmediate(reference);
+                var body = (GameObject)PrefabUtility.InstantiatePrefab(bodyFbx, model.transform);
+                body.name = "Body";
+                var blade = (GameObject)PrefabUtility.InstantiatePrefab(bladeFbx, model.transform);
+                blade.name = "Blade";
+                bladeInstance = blade.transform;
+            }
+            else
+            {
+                reference.name = "Body";
+                Debug.LogWarning("[Deforest] Body/Blade FBX missing: using the single-mesh FBX with the procedural blade fallback.");
+            }
 
             foreach (Renderer r in model.GetComponentsInChildren<Renderer>(true))
             {
@@ -357,7 +382,7 @@ namespace DeforestTheForest.EditorTools
             box.center = localCenter;
             box.size = scaled.size;
 
-            ConfigureAnimator(root, model, scaled, BuildBladeMaterial());
+            ConfigureAnimator(root, model, scaled, BuildBladeMaterial(), bladeInstance);
 
             PrefabUtility.SaveAsPrefabAsset(root, PrefabPath);
             Object.DestroyImmediate(root);
@@ -418,7 +443,7 @@ namespace DeforestTheForest.EditorTools
             return null;
         }
 
-        private static void ConfigureAnimator(GameObject root, GameObject model, Bounds scaled, Material bladeMaterial)
+        private static void ConfigureAnimator(GameObject root, GameObject model, Bounds scaled, Material bladeMaterial, Transform bladeInstance)
         {
             SawmillAnimator animator = root.AddComponent<SawmillAnimator>();
             var so = new SerializedObject(animator);
@@ -438,8 +463,16 @@ namespace DeforestTheForest.EditorTools
             so.FindProperty("lampLocalPosition").vector3Value = Frac(LampFraction);
             so.FindProperty("dustLocalPosition").vector3Value = Frac(DustFraction);
 
-            Transform bladeNode = FindBladeNode(model);
-            if (bladeNode != null)
+            Transform bladeNode = bladeInstance != null ? bladeInstance : FindBladeNode(model);
+            if (bladeInstance != null)
+            {
+                // The blade FBX has its origin at the hub and spins around its local X; that is the root Z shaft axis after the Y 90 turn.
+                so.FindProperty("bladeMode").enumValueIndex = (int)SawmillBladeMode.SeparatePart;
+                so.FindProperty("bladePart").objectReferenceValue = bladeInstance;
+                so.FindProperty("bladePivotLocal").vector3Value = Vector3.zero;
+                Debug.Log("[Deforest] Sawmill blade: separate Blade FBX spins around its hub; procedural disc stays as fallback only.");
+            }
+            else if (bladeNode != null)
             {
                 Bounds partBounds = bladeNode.GetComponentInChildren<Renderer>(true).bounds;
                 so.FindProperty("bladeMode").enumValueIndex = (int)SawmillBladeMode.SeparatePart;
