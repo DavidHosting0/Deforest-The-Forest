@@ -59,7 +59,7 @@ namespace DeforestTheForest.EconomyAndUpgrades
         public IReadOnlyList<ShopOfferDefinition> Offers => offers;
         public int UnlockLogStemThreshold => unlockLogStemThreshold;
         public int DepositedLogStems => sellZone != null ? sellZone.LogStemsDeposited : 0;
-        public bool IsUnlocked => DepositedLogStems >= unlockLogStemThreshold;
+        public bool IsUnlocked => DevCheats.VehicleBypassActive || DepositedLogStems >= unlockLogStemThreshold;
 
         public string InteractionPrompt
         {
@@ -199,7 +199,10 @@ namespace DeforestTheForest.EconomyAndUpgrades
 
         public bool CanPurchase(ShopOfferDefinition offer)
         {
-            if (!IsUnlocked || offer == null || economyManager == null || IsSoldOut(offer))
+            bool devVehicle = DevCheats.VehicleBypassActive
+                && offer != null
+                && offer.OfferKind == ShopOfferKind.Vehicle;
+            if (offer == null || IsSoldOut(offer) || (!devVehicle && (!IsUnlocked || economyManager == null)))
             {
                 return false;
             }
@@ -221,6 +224,11 @@ namespace DeforestTheForest.EconomyAndUpgrades
                 return false;
             }
 
+            if (devVehicle)
+            {
+                return true;
+            }
+
             return economyManager.CanAfford(GetNextCost(offer));
         }
 
@@ -235,8 +243,9 @@ namespace DeforestTheForest.EconomyAndUpgrades
                 return false;
             }
 
+            bool devVehicle = DevCheats.VehicleBypassActive && offer.OfferKind == ShopOfferKind.Vehicle;
             double cost = GetNextCost(offer);
-            if (!economyManager.TrySpend(cost))
+            if (!devVehicle && !economyManager.TrySpend(cost))
             {
                 return false;
             }
