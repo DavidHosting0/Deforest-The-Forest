@@ -1,0 +1,20 @@
+{
+  "assetName": "RockBoulderCluster",
+  "source": "tripo",
+  "tripo": {
+    "taskId": "01a2411c-fd90-733f-8ded-f3b8a0026bc6",
+    "modelId": "01a2411d-8bba-7143-935f-df178624c09e",
+    "prompt": "Faceted low-poly granite boulder cluster with jagged rocky planes, flat shaded, clean silhouette, no base plate",
+    "exportTaskId": "01a2411e-163f-7a38-a67f-129a4527fd93",
+    "exportId": "01a2411e-2cde-751f-97cf-11216a658bd7",
+    "model_version": "Nexus-v2.0-20260801",
+    "face_limit": 3500,
+    "texture_quality": "standard",
+    "pbr": false,
+    "quad": false
+  },
+  "author": "cursor-agent (world-props-tripo)",
+  "created": "2026-12-04",
+  "license": "own (Tripo generated)",
+  "notes": "Non-uniform placement (3.2 x 2.2 x 3.05 m) applied by WorldPropBuilder. Variants: GreyGranite, MossyForest, CharredBasalt (local PIL recolors, 0 Tripo credits)."
+}

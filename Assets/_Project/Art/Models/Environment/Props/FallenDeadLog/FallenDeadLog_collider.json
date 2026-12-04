@@ -1,0 +1,52 @@
+{
+  "asset_name": "FallenDeadLog",
+  "coordinate_note": "Colliders are in prefab space: Y up, pivot bottom-centre (y=0), metres, after the builder rotates the Tripo FBX (-90 deg X, Z-up export) and applies placement.",
+  "source_triangle_count": 4598,
+  "placement": {
+    "rotate_z_deg": -90,
+    "cull_above_normalized_height": 0,
+    "target_size_m": [
+      4.5,
+      1.5,
+      1.6
+    ]
+  },
+  "final": {
+    "triangle_count": 4598,
+    "size_m": [
+      4.5,
+      1.5,
+      1.6
+    ],
+    "scale_xyz_vs_source": [
+      4.502,
+      2.074,
+      1.641
+    ]
+  },
+  "lod1_triangles": 1500,
+  "blocks_player": true,
+  "variants": [
+    "WeatheredBrown",
+    "MossySwamp",
+    "CharredBlack"
+  ],
+  "colliders": [
+    {
+      "type": "capsule",
+      "center": [
+        0.0,
+        0.55,
+        0.0
+      ],
+      "size": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "radius": 0.5,
+      "height": 4.0,
+      "direction": 0
+    }
+  ]
+}

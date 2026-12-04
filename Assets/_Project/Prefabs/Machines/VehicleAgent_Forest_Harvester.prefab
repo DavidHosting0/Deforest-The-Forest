@@ -1645,7 +1645,7 @@ Transform:
   m_GameObject: {fileID: 5785190950069594592}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 0, y: 1.174096, z: 0.82186717}
+  m_LocalPosition: {x: -0.00000007184991, y: 1.174096, z: -0.82186717}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -2968,8 +2968,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 2.2564723, y: 1.9979591, z: 5.336001}
-  m_Center: {x: -0.00000047683716, y: 1.1752701, z: -1.2562659}
+  m_Size: {x: 2.2564726, y: 1.9979591, z: 5.336001}
+  m_Center: {x: 0.00000047683716, y: 1.1752701, z: 1.2562659}
 --- !u!65 &1992587155924612056
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -2989,8 +2989,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 2.5064723, y: 2.1479592, z: 5.636001}
-  m_Center: {x: -0.00000047683716, y: 1.1752701, z: -1.2562659}
+  m_Size: {x: 2.5064726, y: 2.1479592, z: 5.636001}
+  m_Center: {x: 0.00000047683716, y: 1.1752701, z: 1.2562659}
 --- !u!54 &8839298242885675443
 Rigidbody:
   m_ObjectHideFlags: 0
@@ -3046,6 +3046,9 @@ MonoBehaviour:
   minSteerSpeedFraction: 0.2
   groundProbeHeight: 2.5
   groundOffset: 0.05
+  groundAlignSpeed: 10
+  slopeFriction: 6
+  slopeRollThreshold: 0.06
   exitOffset: {x: 1.6, y: 0, z: 0}
   cargoAnchor: {fileID: 7180443455041796417}
   cargoSlotSpacing: {x: 0, y: 0.28, z: 0.55}
@@ -3077,7 +3080,7 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 8926576133337023712}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalRotation: {x: 0, y: 1, z: 0, w: -0.00000004371139}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1.174096, y: 1.174096, z: 1.174096}
   m_ConstrainProportionsScale: 0
@@ -3232,7 +3235,7 @@ Transform:
   m_GameObject: {fileID: 9217573081314646420}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 2.2307823, z: -0.17611441}
+  m_LocalPosition: {x: 0.000000015396411, y: 2.2307823, z: 0.17611441}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []

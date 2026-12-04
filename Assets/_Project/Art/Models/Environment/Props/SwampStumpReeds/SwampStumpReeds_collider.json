@@ -1,0 +1,51 @@
+{
+  "asset_name": "SwampStumpReeds",
+  "coordinate_note": "Colliders are in prefab space: Y up, pivot bottom-centre (y=0), metres, after the builder rotates the Tripo FBX (-90 deg X, Z-up export) and applies placement.",
+  "source_triangle_count": 2459,
+  "placement": {
+    "rotate_z_deg": 0,
+    "cull_above_normalized_height": 0,
+    "target_size_m": [
+      2.0,
+      1.8,
+      2.0
+    ]
+  },
+  "final": {
+    "triangle_count": 2459,
+    "size_m": [
+      2.0,
+      1.8,
+      2.0
+    ],
+    "scale_xyz_vs_source": [
+      2.025,
+      2.562,
+      2.001
+    ]
+  },
+  "lod1_triangles": 1200,
+  "blocks_player": true,
+  "variants": [
+    "MoorGreen",
+    "DryReed"
+  ],
+  "colliders": [
+    {
+      "type": "capsule",
+      "center": [
+        0.0,
+        0.42,
+        0.0
+      ],
+      "size": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "radius": 0.42,
+      "height": 0.84,
+      "direction": 1
+    }
+  ]
+}

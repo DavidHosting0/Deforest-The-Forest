@@ -48,6 +48,12 @@ namespace DeforestTheForest.TreesAndLogs
         [SerializeField] private float minHealthMultiplier = 0.40f;
         [Min(1f)]
         [SerializeField] private float maxHealthMultiplier = 4.50f;
+        [Tooltip("Trunk radius (metres) of a reference-height tree. Thicker trunks than this add hit points.")]
+        [Min(0.1f)]
+        [SerializeField] private float referenceTrunkRadius = 1.0f;
+        [Tooltip("Exponent applied to (trunk radius / referenceTrunkRadius) on top of the height-based hit points.")]
+        [Range(0f, 2f)]
+        [SerializeField] private float girthHealthExponent = 0.6f;
         [Tooltip("Exponent applied to (height / referenceHeight) when scaling bucked log count.")]
         [Range(0.25f, 2.5f)]
         [SerializeField] private float logCountSizeExponent = 1.05f;
@@ -130,11 +136,28 @@ namespace DeforestTheForest.TreesAndLogs
 
         public float EvaluateStandingHealth(float worldHeight)
         {
+            return EvaluateStandingHealth(worldHeight, 0f);
+        }
+
+        /// <summary>
+        /// Hit points from tree height and (when known) trunk radius: taller and thicker trees take more chops.
+        /// A radius of 0 means "unknown" and leaves the height-only result untouched.
+        /// </summary>
+        public float EvaluateStandingHealth(float worldHeight, float trunkRadius)
+        {
             float size = EvaluateSizeFactor(worldHeight);
             float exp = healthSizeExponent > 0.05f ? healthSizeExponent : 1.35f;
             float minMult = minHealthMultiplier > 0.05f ? minHealthMultiplier : 0.40f;
             float maxMult = maxHealthMultiplier >= minMult ? maxHealthMultiplier : 4.50f;
             float mult = Mathf.Clamp(Mathf.Pow(size, exp), minMult, maxMult);
+
+            if (trunkRadius > 0.01f)
+            {
+                float refRadius = referenceTrunkRadius > 0.05f ? referenceTrunkRadius : 1.0f;
+                float girth = Mathf.Pow(Mathf.Clamp(trunkRadius / refRadius, 0.35f, 3.5f), girthHealthExponent);
+                mult = Mathf.Clamp(mult * girth, minMult, maxMult * 1.6f);
+            }
+
             return Mathf.Max(10f, Mathf.Round(maxHealth * mult));
         }
 

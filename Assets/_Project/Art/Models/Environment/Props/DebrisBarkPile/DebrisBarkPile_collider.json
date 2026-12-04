@@ -1,0 +1,35 @@
+{
+  "asset_name": "DebrisBarkPile",
+  "coordinate_note": "Colliders are in prefab space: Y up, pivot bottom-centre (y=0), metres, after the builder rotates the Tripo FBX (-90 deg X, Z-up export) and applies placement.",
+  "source_triangle_count": 2685,
+  "placement": {
+    "rotate_z_deg": 0,
+    "cull_above_normalized_height": 0,
+    "target_size_m": [
+      1.8,
+      0.9,
+      1.8
+    ]
+  },
+  "final": {
+    "triangle_count": 2685,
+    "size_m": [
+      1.8,
+      0.9,
+      1.8
+    ],
+    "scale_xyz_vs_source": [
+      1.801,
+      2.29,
+      1.801
+    ]
+  },
+  "lod1_triangles": 1100,
+  "blocks_player": false,
+  "variants": [
+    "FreshChips",
+    "BurntAsh",
+    "PeatMulch"
+  ],
+  "colliders": []
+}

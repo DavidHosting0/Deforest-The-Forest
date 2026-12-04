@@ -1,0 +1,20 @@
+{
+  "assetName": "TimberRiverBridge",
+  "source": "tripo",
+  "tripo": {
+    "taskId": "01a2411f-0fcf-7eb2-9a0b-1d5b49826dd5",
+    "modelId": "01a24120-8e0f-73d9-a55c-84f4634658df",
+    "prompt": "Modular rustic low-poly heavy timber log bridge section with wide plank deck, log guardrails, stone end piers, flat shaded, clean silhouette, no base plate",
+    "exportTaskId": "01a24120-e70d-7db5-9a88-b41dec9559de",
+    "exportId": "01a24120-f641-7d98-8cb1-dd137c94fe62",
+    "model_version": "Nexus-v2.0-20260801",
+    "face_limit": 5000,
+    "texture_quality": "standard",
+    "pbr": false,
+    "quad": false
+  },
+  "author": "cursor-agent (world-props-tripo)",
+  "created": "2026-12-04",
+  "license": "own (Tripo generated)",
+  "notes": "Tripo returned a roofed timber pavilion on stone piers instead of an open bridge; WorldPropBuilder culls triangles above 65 percent of the height (roof) leaving deck, guardrails and posts, scaled to 12 x 1.2 x 5.2 m. Colliders are approximate (deck + two rails). Variants: FreshTimber, WeatheredPlank (local PIL recolors, 0 Tripo credits)."
+}

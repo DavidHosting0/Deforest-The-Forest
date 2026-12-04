@@ -8,6 +8,8 @@ namespace DeforestTheForest.TreesAndLogs
     /// </summary>
     public static class TreeSwingAim
     {
+        private static readonly System.Collections.Generic.List<ChopableTree.TrunkCapsule> CapsuleScratch = new System.Collections.Generic.List<ChopableTree.TrunkCapsule>(4);
+
         public static bool TryFind(Ray ray, float range, out ChopableTree tree, out float distance)
         {
             tree = null;
@@ -42,6 +44,29 @@ namespace DeforestTheForest.TreesAndLogs
         {
             distance = 0f;
             Transform pivot = tree.TrunkPivot;
+
+            // Tripo variants carry real trunk capsules: aim assist follows those, never the canopy bounds.
+            if (tree.TrunkRadius > 0f && tree.GetTrunkCapsules(CapsuleScratch) > 0)
+            {
+                float best = float.MaxValue;
+                for (int i = 0; i < CapsuleScratch.Count; i++)
+                {
+                    ChopableTree.TrunkCapsule c = CapsuleScratch[i];
+                    if (RayCapsule(ray, c.A, c.B, c.Radius + 0.12f, range, out float d) && d < best)
+                    {
+                        best = d;
+                    }
+                }
+
+                if (best < float.MaxValue)
+                {
+                    distance = best;
+                    return true;
+                }
+
+                return false;
+            }
+
             float height = Mathf.Max(3f, tree.WorldHeight);
             float trunkRadius = Mathf.Clamp(height * 0.055f, 0.38f, 1.05f);
 

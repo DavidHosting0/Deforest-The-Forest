@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using UnityEngine;
 using DeforestTheForest.EconomyAndUpgrades;
+using DeforestTheForest.World;
 
 namespace DeforestTheForest.TreesAndLogs
 {
@@ -45,12 +46,18 @@ namespace DeforestTheForest.TreesAndLogs
         [SerializeField] private GameObject mahoganyPrefab;
         [Tooltip("Optional chop-tree prefabs aligned with TerrainData.treePrototypes order (low-poly pack).")]
         [SerializeField] private GameObject[] chopTreePrefabs;
+        [Tooltip("Optional 6 TreeDefinition assets ordered by BiomeTreeGroup (Softwood, Hardwood, ResinTree, SwampCypress, AncientSequoia, CharredDead).")]
+        [SerializeField] private TreeDefinition[] biomeTreeDefinitions;
+        [SerializeField] private ResourceNodeStreamer resourceNodeStreamer;
         [SerializeField] private Terrain terrain;
         [SerializeField] private GameManager gameManager;
         [SerializeField] private Transform player;
         [SerializeField] private double xpPerFelledTree = 18d;
 
-        public const int ClearGoal = 100000;
+        public const int DefaultClearGoal = 61000;
+        public static int ClearGoal => Instance != null && Instance._instances != null && Instance._instances.Length > 0
+            ? Instance._instances.Length
+            : DefaultClearGoal;
 
         private readonly List<LiveChop> _live = new List<LiveChop>();
         private readonly HashSet<int> _liveIds = new HashSet<int>();
@@ -261,6 +268,9 @@ namespace DeforestTheForest.TreesAndLogs
 
             if (_instances != null && felledIndices != null)
             {
+                ForestRenderOptimizer optimizer = ForestRenderOptimizer.Instance;
+                optimizer?.ResetAllHidden();
+
                 for (int i = 0; i < felledIndices.Length; i++)
                 {
                     int idx = felledIndices[i];
@@ -274,9 +284,14 @@ namespace DeforestTheForest.TreesAndLogs
                     inst.widthScale = 0f;
                     inst.heightScale = 0f;
                     _instances[idx] = inst;
+                    optimizer?.SetTreeHidden(idx, true);
                 }
 
-                terrain.terrainData.SetTreeInstances(_instances, false);
+                if (optimizer == null || !optimizer.Settings.useZoneInstancedTreeRenderer)
+                {
+                    terrain.terrainData.SetTreeInstances(_instances, false);
+                }
+
                 _terrainDirty = false;
             }
 
@@ -349,15 +364,44 @@ namespace DeforestTheForest.TreesAndLogs
 
             if (tree != null)
             {
+                int matchedProto = -1;
                 for (int i = 0; i < _live.Count; i++)
                 {
                     LiveChop live = _live[i];
                     if (live.Object == tree.gameObject)
                     {
                         live.Felled = true;
+                        matchedProto = live.PrototypeIndex;
                         _live[i] = live;
                         _felledTerrainIndices.Add(live.Index);
                         break;
+                    }
+                }
+
+                Vector3 treePos = tree.transform.position;
+                TerrainWearSystem.NotifyTreeCleared(treePos);
+
+                if (matchedProto >= 0)
+                {
+                    BiomeTreeGroup group = ResolveBiomeTreeGroup(matchedProto, treePos.x, treePos.z);
+                    if (gameManager != null)
+                    {
+                        ResourceYield[] bonuses = BiomeWorldTreeUtility.GetFellBonusYields(group);
+                        for (int b = 0; b < bonuses.Length; b++)
+                        {
+                            int amount = Mathf.Max(1, bonuses[b].minAmount);
+                            gameManager.AddResource(bonuses[b].itemId, amount);
+                        }
+                    }
+
+                    int debrisCount = BiomeWorldTreeUtility.GetDebrisPilesOnFell(group);
+                    if (debrisCount > 0)
+                    {
+                        ResourceNodeStreamer streamer = resourceNodeStreamer != null ? resourceNodeStreamer : ResourceNodeStreamer.Instance;
+                        if (streamer != null)
+                        {
+                            streamer.SpawnRuntimeDebrisPiles(treePos, debrisCount);
+                        }
                     }
                 }
             }
@@ -487,6 +531,13 @@ namespace DeforestTheForest.TreesAndLogs
                 return;
             }
 
+            ForestRenderOptimizer optimizer = ForestRenderOptimizer.Instance;
+            if (optimizer != null && optimizer.Settings.useZoneInstancedTreeRenderer)
+            {
+                _terrainDirty = false;
+                return;
+            }
+
             terrain.terrainData.SetTreeInstances(_instances, false);
             _terrainDirty = false;
         }
@@ -544,6 +595,7 @@ namespace DeforestTheForest.TreesAndLogs
                     inst.widthScale = live.Width;
                     inst.heightScale = live.Height;
                     _instances[live.Index] = inst;
+                    ForestRenderOptimizer.Instance?.SetTreeHidden(live.Index, false);
                     dirty = true;
                     _terrainDirty = true;
                 }
@@ -578,6 +630,7 @@ namespace DeforestTheForest.TreesAndLogs
                     inst.widthScale = live.Width;
                     inst.heightScale = live.Height;
                     _instances[live.Index] = inst;
+                    ForestRenderOptimizer.Instance?.SetTreeHidden(live.Index, false);
                     _terrainDirty = true;
                 }
 
@@ -630,7 +683,7 @@ namespace DeforestTheForest.TreesAndLogs
                 root.transform.SetParent(_folder, false);
                 root.transform.SetPositionAndRotation(new Vector3(x, y, z), worldRot);
                 root.SetActive(true);
-                ApplyInstanceScale(root, inst.widthScale, inst.heightScale);
+                ApplyInstanceScale(root, inst.widthScale, inst.heightScale, visualPrefab.GetComponent<TreeVariantInfo>() != null);
                 Transform pivotVisual = root.transform.Find("TrunkPivot");
                 if (pivotVisual != null && pivotVisual.childCount > 0)
                 {
@@ -649,7 +702,9 @@ namespace DeforestTheForest.TreesAndLogs
                     Transform stumpT = root.transform.Find("Stump");
                     GameObject stump = stumpT != null ? stumpT.gameObject : null;
                     ChopableTree template = ResolveTemplate(visualPrefab, prototypeIndex);
-                    chop.Bind(template, pivot, body, stump, inst.heightScale);
+                    TreeDefinition biomeDef = ResolveBiomeDefinition(prototypeIndex, x, z);
+                    ResolveInstanceMetrics(visualPrefab, inst, out float worldHeight, out float trunkRadius);
+                    chop.Bind(template, pivot, body, stump, worldHeight, trunkRadius, biomeDef);
                     chop.SetPhysicsEnabled(false);
                 }
             }
@@ -668,6 +723,7 @@ namespace DeforestTheForest.TreesAndLogs
             inst.widthScale = 0f;
             inst.heightScale = 0f;
             _instances[index] = inst;
+            ForestRenderOptimizer.Instance?.SetTreeHidden(index, true);
             _terrainDirty = true;
 
             _live.Add(new LiveChop
@@ -705,7 +761,7 @@ namespace DeforestTheForest.TreesAndLogs
                 {
                     stump = Instantiate(stumpSource.gameObject, root.transform);
                     stump.name = "Stump";
-                    float stumpScale = Mathf.Clamp(inst.widthScale / 11f, 0.65f, 1.8f);
+                    float stumpScale = StumpScaleFor(visualPrefab.GetComponent<TreeVariantInfo>() != null, inst.widthScale);
                     stump.transform.localScale = Vector3.Scale(stumpSource.localScale, new Vector3(stumpScale, stumpScale, stumpScale));
                     stump.SetActive(false);
                 }
@@ -727,9 +783,73 @@ namespace DeforestTheForest.TreesAndLogs
             SnapVisualFootToGround(visual);
 
             chop = root.AddComponent<ChopableTree>();
-            chop.Bind(template, pivot.transform, body, stump, inst.heightScale);
+            TreeDefinition biomeDef = ResolveBiomeDefinition(prototypeIndex, x, z);
+            ResolveInstanceMetrics(visualPrefab, inst, out float worldHeight, out float trunkRadius);
+            chop.Bind(template, pivot.transform, body, stump, worldHeight, trunkRadius, biomeDef);
             chop.SetPhysicsEnabled(false);
             return root;
+        }
+
+        private TreeDefinition ResolveBiomeDefinition(int prototypeIndex, float wx, float wz)
+        {
+            if (biomeTreeDefinitions == null || biomeTreeDefinitions.Length == 0)
+            {
+                return null;
+            }
+
+            BiomeTreeGroup group = ResolveBiomeTreeGroup(prototypeIndex, wx, wz);
+            int idx = (int)group;
+            return idx >= 0 && idx < biomeTreeDefinitions.Length ? biomeTreeDefinitions[idx] : null;
+        }
+
+        private static BiomeTreeGroup ResolveBiomeTreeGroup(int prototypeIndex, float wx, float wz)
+        {
+            if (prototypeIndex >= 36)
+            {
+                return BiomeTreeGroup.CharredDead;
+            }
+
+            int treeIdx = prototypeIndex >= 0 ? prototypeIndex / 4 : 0;
+            BiomeType biome = WorldBiomeMap.SamplePrimaryBiome(wx, wz);
+            switch (biome)
+            {
+                case BiomeType.BurntForest:
+                    return BiomeTreeGroup.CharredDead;
+                case BiomeType.SwampMoor:
+                    return BiomeTreeGroup.SwampCypress;
+                case BiomeType.AncientForest:
+                    return BiomeTreeGroup.AncientSequoia;
+                case BiomeType.HillyHardwood:
+                    // layered_cloud (4) and windswept_lean (7) yield resin in hilly hardwood
+                    return (treeIdx == 4 || treeIdx == 7) ? BiomeTreeGroup.ResinTree : BiomeTreeGroup.Hardwood;
+                case BiomeType.StonyRocky:
+                    return treeIdx == 7 ? BiomeTreeGroup.ResinTree : BiomeTreeGroup.Softwood;
+                default:
+                    return BiomeTreeGroup.Softwood;
+            }
+        }
+
+        /// <summary>
+        /// Legacy prototypes encode world height in heightScale; Tripo variants are authored in metres, so
+        /// their height/trunk radius come from TreeVariantInfo times the instance scale.
+        /// </summary>
+        private static void ResolveInstanceMetrics(GameObject visualPrefab, TreeInstance inst, out float worldHeight, out float trunkRadius)
+        {
+            TreeVariantInfo info = visualPrefab != null ? visualPrefab.GetComponent<TreeVariantInfo>() : null;
+            if (info == null)
+            {
+                worldHeight = inst.heightScale;
+                trunkRadius = 0f;
+                return;
+            }
+
+            worldHeight = info.HeightMeters * inst.heightScale;
+            trunkRadius = info.TrunkRadiusMeters * inst.widthScale;
+        }
+
+        private static float StumpScaleFor(bool variant, float widthScale)
+        {
+            return variant ? Mathf.Max(0.3f, widthScale) : Mathf.Clamp(widthScale / 11f, 0.65f, 1.8f);
         }
 
         /// <summary>
@@ -960,7 +1080,7 @@ namespace DeforestTheForest.TreesAndLogs
             return templateObject != null ? templateObject.GetComponent<ChopableTree>() : null;
         }
 
-        private static void ApplyInstanceScale(GameObject root, float widthScale, float heightScale)
+        private static void ApplyInstanceScale(GameObject root, float widthScale, float heightScale, bool variant)
         {
             Transform pivot = root.transform.Find("TrunkPivot");
             if (pivot != null && pivot.childCount > 0)
@@ -971,7 +1091,7 @@ namespace DeforestTheForest.TreesAndLogs
             Transform stump = root.transform.Find("Stump");
             if (stump != null)
             {
-                float stumpScale = Mathf.Clamp(widthScale / 11f, 0.65f, 1.8f);
+                float stumpScale = StumpScaleFor(variant, widthScale);
                 stump.localScale = new Vector3(stumpScale, stumpScale, stumpScale);
             }
         }
@@ -1089,12 +1209,10 @@ namespace DeforestTheForest.TreesAndLogs
                 return;
             }
 
-            TerrainData runtimeData = Instantiate(terrain.terrainData);
-            terrain.terrainData = runtimeData;
-            TerrainCollider tc = terrain.GetComponent<TerrainCollider>();
-            if (tc != null)
+            TerrainData runtimeData = RuntimeTerrainProvider.GetOrCreate(terrain);
+            if (runtimeData == null)
             {
-                tc.terrainData = runtimeData;
+                return;
             }
 
             _instances = runtimeData.treeInstances;

@@ -24,6 +24,8 @@ MonoBehaviour:
   healthSizeExponent: 1.35
   minHealthMultiplier: 0.45
   maxHealthMultiplier: 4.5
+  referenceTrunkRadius: 1
+  girthHealthExponent: 0.6
   logCountSizeExponent: 1.05
   minLogSegments: 2
   maxLogSegments: 10

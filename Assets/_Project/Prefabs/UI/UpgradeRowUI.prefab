@@ -30,7 +30,7 @@ RectTransform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 1494099947592406632}
+  m_Father: {fileID: 5636163569679543850}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 1, y: 1}
@@ -58,7 +58,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 0.94, b: 0.72, a: 0.55}
+  m_Color: {r: 0.62, g: 0.88, b: 0.72, a: 0.18}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -212,7 +212,7 @@ MonoBehaviour:
   m_hasFontAssetChanged: 0
   m_baseMaterial: {fileID: 0}
   m_maskOffset: {x: 0, y: 0, z: 0, w: 0}
---- !u!1 &2209491677186750300
+--- !u!1 &2796470594739828633
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -220,9 +220,9 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 3609820220898681362}
-  - component: {fileID: 5966535743951419063}
-  - component: {fileID: 5929050577964638463}
+  - component: {fileID: 2194784206393753262}
+  - component: {fileID: 3086242855253792122}
+  - component: {fileID: 4627733351206325649}
   m_Layer: 0
   m_Name: RimBorder
   m_TagString: Untagged
@@ -230,47 +230,47 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!224 &3609820220898681362
+--- !u!224 &2194784206393753262
 RectTransform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2209491677186750300}
+  m_GameObject: {fileID: 2796470594739828633}
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 5636163569679543850}
+  m_Father: {fileID: 1494099947592406632}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 1, y: 1}
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
---- !u!222 &5966535743951419063
+--- !u!222 &3086242855253792122
 CanvasRenderer:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2209491677186750300}
+  m_GameObject: {fileID: 2796470594739828633}
   m_CullTransparentMesh: 1
---- !u!114 &5929050577964638463
+--- !u!114 &4627733351206325649
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2209491677186750300}
+  m_GameObject: {fileID: 2796470594739828633}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 0.62, g: 0.88, b: 0.72, a: 0.18}
+  m_Color: {r: 1, g: 0.94, b: 0.72, a: 0.55}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -532,7 +532,7 @@ RectTransform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 3609820220898681362}
+  - {fileID: 3172559482742122832}
   - {fileID: 636810835995133735}
   - {fileID: 431605254411061480}
   - {fileID: 4430843441462561671}
@@ -622,7 +622,7 @@ MonoBehaviour:
   costText: {fileID: 8893668045750998162}
   iconImage: {fileID: 0}
   cardBackground: {fileID: 5495280193987576292}
-  borderImage: {fileID: 5929050577964638463}
+  borderImage: {fileID: 4057784633335117164}
   buyButton: {fileID: 3317396862293140601}
 --- !u!1 &7096726536908723614
 GameObject:
@@ -931,7 +931,7 @@ RectTransform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 6814227188245168513}
-  - {fileID: 3172559482742122832}
+  - {fileID: 2194784206393753262}
   m_Father: {fileID: 5636163569679543850}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 0.5}

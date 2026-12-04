@@ -1,0 +1,20 @@
+{
+  "assetName": "UndergrowthBush",
+  "source": "tripo",
+  "tripo": {
+    "taskId": "01a2411e-f92e-783a-9e25-c3dbc2cec598",
+    "modelId": "01a24121-6f76-75d1-8a8e-c51507e1e520",
+    "prompt": "Chunky low-poly woodland shrub with faceted leaf clusters and visible woody twig branches underneath, flat shaded, clean silhouette, no base plate",
+    "exportTaskId": "01a24121-ad2b-7e71-97ac-b0890a95b191",
+    "exportId": "01a24121-c76e-7322-9459-7c1332eff80d",
+    "model_version": "Nexus-v2.0-20260801",
+    "face_limit": 3000,
+    "texture_quality": "standard",
+    "pbr": false,
+    "quad": false
+  },
+  "author": "cursor-agent (world-props-tripo)",
+  "created": "2026-12-04",
+  "license": "own (Tripo generated)",
+  "notes": "Tripo returned a small broadleaf tree-like shrub; builder squashes it to 1.8 x 1.4 x 1.8 m so it reads as a bush. Variants: SummerGreen, AutumnDry, SwampDark (local PIL recolors, 0 Tripo credits)."
+}

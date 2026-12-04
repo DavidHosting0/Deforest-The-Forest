@@ -1,0 +1,131 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 75841ccde019464abe86aea21a69ecf0, type: 3}
+  m_Name: VehicleDef_ContainerTruck
+  m_EditorClassIdentifier: Assembly-CSharp::DeforestTheForest.Vehicles.VehicleDefinitionSO
+  vehicleId: ContainerTruck
+  legacyIdAlias: 
+  displayNameDe: "Container-LKW"
+  displayNameEn: "Container Truck"
+  description: "Container hauler for finished goods; upgrade for a second box."
+  tier: 4
+  functionType: 10
+  icon: {fileID: 0}
+  vehiclePrefab: {fileID: 0}
+  requiredGarageTier: 2
+  requiredPlayerLevel: 6
+  requiredStemsFelled: 200
+  basePurchaseCost: 4600
+  costGrowthFactor: 1.45
+  maxSpeedKmh: 48
+  accelerationMps2: 2.8
+  brakeDecelMps2: 7
+  coastDecelMps2: 1.8
+  turnSpeedDegPerSec: 55
+  seatCount: 1
+  baseOffroadTraction: 0.35
+  trailWearWeight: 1.6
+  wheelRadiusMeters: 0.6
+  isAircraft: 0
+  fuelMode: 0
+  baseFuelConsumption: 19
+  idleFuelLitersPerHour: 2.6
+  workFuelLitersPerHour: 4
+  driveTankCapacityLiters: 260
+  baseCargoCapacity: 40
+  secondaryCapacity: 0
+  secondaryCapacityPerCargoAdd: 0
+  workCycleSeconds: 0
+  workRangeMeters: 0
+  toolTier: 0
+  acceptedItems:
+  - 4
+  - 5
+  - 6
+  - 3
+  - 8
+  - 7
+  - 15
+  - 16
+  upgradeSlots:
+  - slotId: container
+    displayNameDe: "Zweiter Container"
+    displayNameEn: "Second Container"
+    primaryStat: 20
+    valuePerLevel: 1
+    secondaryStat: 3
+    secondaryPerLevel: 10
+    maxLevel: 5
+    baseCost: 1200
+  - slotId: motor
+    displayNameDe: "Motor"
+    displayNameEn: "Engine"
+    primaryStat: 0
+    valuePerLevel: 0.06
+    secondaryStat: -1
+    secondaryPerLevel: 0
+    maxLevel: 5
+    baseCost: 850
+  - slotId: verbrauch
+    displayNameDe: "Verbrauch-Reduktion"
+    displayNameEn: "Fuel Saver"
+    primaryStat: 2
+    valuePerLevel: -0.08
+    secondaryStat: -1
+    secondaryPerLevel: 0
+    maxLevel: 5
+    baseCost: 720
+  - slotId: federung
+    displayNameDe: "Stabilere Federung"
+    displayNameEn: "Reinforced Suspension"
+    primaryStat: 12
+    valuePerLevel: 0.15
+    secondaryStat: 4
+    secondaryPerLevel: 0.1
+    maxLevel: 5
+    baseCost: 780
+  liveries:
+  - liveryId: Default
+    displayNameDe: "Werks-Lackierung"
+    displayNameEn: "Factory Default"
+    swatchPrimary: {r: 0.15, g: 0.35, b: 0.6, a: 1}
+    swatchAccent: {r: 0.95, g: 0.6, b: 0.1, a: 1}
+    baseColorTexture: {fileID: 0}
+    unlockCost: 0
+  - liveryId: ForestryGreen
+    displayNameDe: "Forstgrün"
+    displayNameEn: "Forestry Green"
+    swatchPrimary: {r: 0.14902, g: 0.305882, b: 0.211765, a: 1}
+    swatchAccent: {r: 0.788235, g: 0.886275, b: 0.235294, a: 1}
+    baseColorTexture: {fileID: 0}
+    unlockCost: 500
+  - liveryId: HazardYellow
+    displayNameDe: "Warn-Gelb"
+    displayNameEn: "Industrial Yellow"
+    swatchPrimary: {r: 0.898039, g: 0.662745, b: 0.101961, a: 1}
+    swatchAccent: {r: 0.14902, g: 0.160784, b: 0.180392, a: 1}
+    baseColorTexture: {fileID: 0}
+    unlockCost: 550
+  - liveryId: TimberRed
+    displayNameDe: "Feuerwehr-Rot"
+    displayNameEn: "Timber Crimson"
+    swatchPrimary: {r: 0.721569, g: 0.160784, b: 0.141176, a: 1}
+    swatchAccent: {r: 0.92549, g: 0.917647, b: 0.886275, a: 1}
+    baseColorTexture: {fileID: 0}
+    unlockCost: 600
+  - liveryId: SteelSlate
+    displayNameDe: "Industriegrau"
+    displayNameEn: "Heavy Slate"
+    swatchPrimary: {r: 0.239216, g: 0.270588, b: 0.309804, a: 1}
+    swatchAccent: {r: 0.94902, g: 0.419608, b: 0.113725, a: 1}
+    baseColorTexture: {fileID: 0}
+    unlockCost: 750

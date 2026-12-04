@@ -551,7 +551,8 @@ namespace DeforestTheForest.Machines
             float throttle = move.y;
             float steer = move.x;
 
-            float maxSpeed = definition.MoveSpeed * (HasCargo ? loadedMoveSpeedMultiplier : 1f);
+            float surfaceSpeedMult = DeforestTheForest.World.WorldTerrainQuery.GetSurfaceSpeedMultiplier(transform.position, true);
+            float maxSpeed = definition.MoveSpeed * (HasCargo ? loadedMoveSpeedMultiplier : 1f) * surfaceSpeedMult;
             float reverseMax = maxSpeed * reverseSpeedFraction;
             float dt = Time.deltaTime;
 
@@ -612,6 +613,14 @@ namespace DeforestTheForest.Machines
                 next += DriveForwardOnGround() * (_driveSpeed * dt);
             }
 
+            if (DeforestTheForest.World.WorldTerrainQuery.IsDeepWaterBlockedWithHint(next))
+            {
+                Vector3 bankPush = DeforestTheForest.World.WorldTerrainQuery.GetBankPushDirection(next);
+                Vector3 pushed = transform.position + bankPush * (Mathf.Max(1.5f, absSpeed) * dt);
+                next = DeforestTheForest.World.WorldTerrainQuery.IsDeepWaterBlocked(pushed) ? transform.position : pushed;
+                _driveSpeed = 0f;
+            }
+
             ApplyGroundPose(ref next, dt, align: true);
             transform.position = next;
             _worldVelocity = DriveForwardOnGround() * _driveSpeed;
@@ -653,6 +662,13 @@ namespace DeforestTheForest.Machines
             _driveSpeed = Vector3.Dot(_worldVelocity, nose);
 
             Vector3 next = transform.position + _worldVelocity * dt;
+            if (DeforestTheForest.World.WorldTerrainQuery.IsDeepWaterBlocked(next))
+            {
+                _worldVelocity = Vector3.zero;
+                _driveSpeed = 0f;
+                next = transform.position;
+            }
+
             ApplyGroundPose(ref next, dt, align: true);
             transform.position = next;
             RefreshCargoLayout();

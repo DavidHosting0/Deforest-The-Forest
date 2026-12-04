@@ -1,0 +1,53 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a16fb8306bde47378d8883407139c718, type: 3}
+  m_Name: NodeDef_StoneBoulder
+  m_EditorClassIdentifier: Assembly-CSharp::DeforestTheForest.World.ResourceNodeDefinition
+  nodeType: 0
+  nodeId: stone_boulder
+  displayName: Stone Boulder
+  harvestMode: 0
+  requiredToolTier: 1
+  maxHealth: 60
+  allowHands: 0
+  tierPowerBonus: 0.5
+  healthScaleExponent: 1.1
+  xpReward: 6
+  yields:
+  - itemId: stone
+    minAmount: 3
+    maxAmount: 6
+    dropMode: 0
+  variantBonuses: []
+  logPiecePrefab: {fileID: 0}
+  logTreeDefinition: {fileID: 0}
+  logPieceScale: 0.9
+  propAssetName: RockBoulderCluster
+  variants:
+  - variantKey: GreyGranite
+    prefab: {fileID: 3105432331440450929, guid: f666b53472abb14448c34485d15c4e97, type: 3}
+    fallbackColor: {r: 0.55, g: 0.56, b: 0.58, a: 1}
+  - variantKey: MossyForest
+    prefab: {fileID: 8773115586967199067, guid: c7e10ad5e4abbd248bc95def03341ae2, type: 3}
+    fallbackColor: {r: 0.42, g: 0.5, b: 0.36, a: 1}
+  - variantKey: CharredBasalt
+    prefab: {fileID: 9008780582206532332, guid: 7154bc485fa27e34f9e7f068ce834f79, type: 3}
+    fallbackColor: {r: 0.2, g: 0.2, b: 0.22, a: 1}
+  visualHeight: 2.2
+  visualRadius: 1.6
+  fallbackShape: 1
+  cullRadiusMultiplier: 1.3
+  shakeAngle: 4
+  shakeDuration: 0.18
+  hitSquash: 0.07
+  depleteDuration: 0.22
+  clearedGroundRadius: 3.2

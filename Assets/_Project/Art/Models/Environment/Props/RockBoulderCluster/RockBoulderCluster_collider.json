@@ -1,0 +1,52 @@
+{
+  "asset_name": "RockBoulderCluster",
+  "coordinate_note": "Colliders are in prefab space: Y up, pivot bottom-centre (y=0), metres, after the builder rotates the Tripo FBX (-90 deg X, Z-up export) and applies placement.",
+  "source_triangle_count": 3796,
+  "placement": {
+    "rotate_z_deg": 0,
+    "cull_above_normalized_height": 0,
+    "target_size_m": [
+      3.2,
+      2.2,
+      3.05
+    ]
+  },
+  "final": {
+    "triangle_count": 3796,
+    "size_m": [
+      3.2,
+      2.2,
+      3.05
+    ],
+    "scale_xyz_vs_source": [
+      3.214,
+      2.201,
+      3.198
+    ]
+  },
+  "lod1_triangles": 1300,
+  "blocks_player": true,
+  "variants": [
+    "GreyGranite",
+    "MossyForest",
+    "CharredBasalt"
+  ],
+  "colliders": [
+    {
+      "type": "box",
+      "center": [
+        0.0,
+        0.935,
+        0.0
+      ],
+      "size": [
+        2.56,
+        1.87,
+        2.44
+      ],
+      "radius": 0,
+      "height": 0,
+      "direction": 0
+    }
+  ]
+}
