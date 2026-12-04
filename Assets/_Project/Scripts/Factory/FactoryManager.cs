@@ -34,6 +34,7 @@ namespace DeForest.Factory
 
         private readonly List<ProcessingMachine> _machines = new List<ProcessingMachine>(16);
         private readonly List<ConveyorLine> _belts = new List<ConveyorLine>(16);
+        private readonly List<ProcessingMachine> _fixedMachines = new List<ProcessingMachine>(2);
         /// <summary>Total purchased (placed + unplaced). Drives shop cost scaling.</summary>
         private readonly Dictionary<string, int> _ownedMachineCounts = new Dictionary<string, int>(StringComparer.Ordinal);
         private readonly Dictionary<string, int> _ownedBeltCounts = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -114,8 +115,107 @@ namespace DeForest.Factory
         {
             // SellZone may enable after FactoryManager — re-resolve and bind before first progress refresh.
             BindSellZoneListener();
+            RegisterSellPorts();
             RefreshLogProgress(forceEvent: true);
             TryLoadFromSaveSystem();
+        }
+
+        public IReadOnlyList<ProcessingMachine> FixedMachines => _fixedMachines;
+
+        /// <summary>
+        /// Scene-authored sell ports (starter house conveyor rails) become permanent auto-sellers:
+        /// ticked and cashed out like placed auto-sellers, but never saved, cleared or picked up.
+        /// </summary>
+        public void RegisterSellPorts()
+        {
+            EnsureConfig();
+            FactorySellPort[] ports = FindObjectsByType<FactorySellPort>(FindObjectsSortMode.None);
+            for (int i = 0; i < ports.Length; i++)
+            {
+                FactorySellPort port = ports[i];
+                if (port == null || port.Machine != null)
+                {
+                    continue;
+                }
+
+                if (!config.TryGetMachine(port.CatalogMachineId, out FactoryMachineCatalogEntry entry))
+                {
+                    Debug.LogWarning($"[Deforest] Sell port catalog machine '{port.CatalogMachineId}' not found; port inactive.", port);
+                    continue;
+                }
+
+                ProcessingMachine machine = port.GetComponent<ProcessingMachine>() ?? port.gameObject.AddComponent<ProcessingMachine>();
+                machine.ConfigureFromCatalog(entry, config.FindRecipe(entry.recipeId) ?? config.FindRecipeForMachine(entry.machineId));
+                machine.SetInstanceId(port.PortId);
+                port.Bind(machine);
+                _fixedMachines.Add(machine);
+            }
+        }
+
+        private ProcessingMachine FindMachineNear(Vector3 point, float radius, bool requireOutput, ProcessingMachine exclude = null)
+        {
+            ProcessingMachine best = null;
+            float bestSqr = radius * radius;
+            for (int pass = 0; pass < 2; pass++)
+            {
+                List<ProcessingMachine> list = pass == 0 ? _machines : _fixedMachines;
+                for (int i = 0; i < list.Count; i++)
+                {
+                    ProcessingMachine machine = list[i];
+                    if (machine == null || machine == exclude || (requireOutput && machine.IsAutoSeller))
+                    {
+                        continue;
+                    }
+
+                    Vector3 delta = machine.transform.position - point;
+                    delta.y = 0f;
+                    float sqr = delta.sqrMagnitude;
+                    if (sqr <= bestSqr)
+                    {
+                        bestSqr = sqr;
+                        best = machine;
+                    }
+                }
+            }
+
+            return best;
+        }
+
+        /// <summary>Placement auto-link: belt end next to a machine/port feeds it, belt start next to a machine pulls from it, belt end next to another belt start chains.</summary>
+        private void AutoLinkPlacements()
+        {
+            const float machineRadius = 2.6f;
+            const float beltRadius = 1.1f;
+            for (int i = 0; i < _belts.Count; i++)
+            {
+                ConveyorLine belt = _belts[i];
+                if (belt == null)
+                {
+                    continue;
+                }
+
+                ProcessingMachine source = FindMachineNear(belt.StartPoint, machineRadius, requireOutput: true);
+                ProcessingMachine target = FindMachineNear(belt.EndPoint, machineRadius, requireOutput: false, exclude: source);
+                ConveyorLine next = null;
+                float bestSqr = beltRadius * beltRadius;
+                for (int j = 0; j < _belts.Count; j++)
+                {
+                    ConveyorLine other = _belts[j];
+                    if (other == null || other == belt)
+                    {
+                        continue;
+                    }
+
+                    float sqr = (other.StartPoint - belt.EndPoint).sqrMagnitude;
+                    if (sqr <= bestSqr)
+                    {
+                        bestSqr = sqr;
+                        next = other;
+                    }
+                }
+
+                belt.AutoLink(source, target, next);
+            }
         }
 
         private void HandleSaveLoaded()
@@ -330,6 +430,7 @@ namespace DeForest.Factory
 
             ProcessingMachine machine = SpawnMachine(entry, worldPosition, rotation, registerOwned: false);
             AutoLinkPlacedObjects();
+            AutoLinkPlacements();
             OnMachinePlaced?.Invoke(machine);
             OnInventoryChanged?.Invoke();
             OnFactoryStateChanged?.Invoke();
@@ -357,6 +458,7 @@ namespace DeForest.Factory
 
             ConveyorLine belt = SpawnBelt(entry, worldPosition, rotation, registerOwned: false);
             AutoLinkPlacedObjects();
+            AutoLinkPlacements();
             OnBeltPlaced?.Invoke(belt);
             OnInventoryChanged?.Invoke();
             OnFactoryStateChanged?.Invoke();
@@ -666,6 +768,13 @@ namespace DeForest.Factory
 
             Dictionary<string, ProcessingMachine> machineMap = new Dictionary<string, ProcessingMachine>(StringComparer.Ordinal);
             Dictionary<string, ConveyorLine> beltMap = new Dictionary<string, ConveyorLine>(StringComparer.Ordinal);
+            for (int i = 0; i < _fixedMachines.Count; i++)
+            {
+                if (_fixedMachines[i] != null)
+                {
+                    machineMap[_fixedMachines[i].InstanceId] = _fixedMachines[i];
+                }
+            }
 
             if (data.machines != null)
             {
@@ -774,6 +883,14 @@ namespace DeForest.Factory
                 }
             }
 
+            for (int i = 0; i < _fixedMachines.Count; i++)
+            {
+                if (_fixedMachines[i] != null)
+                {
+                    _fixedMachines[i].Tick(dt);
+                }
+            }
+
             for (int i = 0; i < _belts.Count; i++)
             {
                 if (_belts[i] != null)
@@ -791,6 +908,14 @@ namespace DeForest.Factory
             }
 
             EnsureConfig();
+            for (int i = 0; i < _fixedMachines.Count; i++)
+            {
+                if (_fixedMachines[i] != null)
+                {
+                    SellAutoSellerBuffer(_fixedMachines[i]);
+                }
+            }
+
             for (int i = 0; i < _machines.Count; i++)
             {
                 ProcessingMachine machine = _machines[i];
@@ -854,6 +979,11 @@ namespace DeForest.Factory
             if (payout > 0d)
             {
                 gameManager.TryAddCurrency(payout, FactoryItemIds.DisplayName(type) + " (Auto-Sell)", seller.transform.position);
+                if (type == FactoryItemType.RawLog && _fixedMachines.Contains(seller) && sellZone != null)
+                {
+                    sellZone.RegisterLogStemDeposits(sold);
+                }
+
                 OnAutoSold?.Invoke(FactoryItemIds.ToResourceId(type), payout);
             }
         }

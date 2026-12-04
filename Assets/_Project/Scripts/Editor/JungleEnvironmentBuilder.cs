@@ -11,7 +11,7 @@ namespace DeforestTheForest.EditorTools
     internal static class JungleEnvironmentBuilder
     {
         public const string TerrainObjectName = "JungleTerrain";
-        public const string SceneStamp = "JungleBuild_v19_NoClearingPlate";
+        public const string SceneStamp = "JungleBuild_v21_StarterHouseHub";
         private const string MeshFolder = VerticalSliceBuilder.Root + "/Prefabs/Environment/Meshes";
 
         private const string ArtRoot = VerticalSliceBuilder.Root + "/Art";
@@ -36,7 +36,21 @@ namespace DeforestTheForest.EditorTools
         private const float ClearingBlendRadius = 78f;
         private static readonly Vector2 ClearingCenter = new Vector2(3f, -6f);
 
-        // Generous start-area shop ring around spawn (~0, -8) / clearing center.
+        // Starter house hub (Tripo "Trade & Supply"): prefab origin = footprint centre, yaw 0 (open front faces -Z).
+        public static readonly Vector3 StarterHouseXz = new Vector3(-6f, 0f, 4f);
+        public const float StarterHouseFloorPad = 1.0f;
+        private const float HouseLocalMinX = -12.4f;
+        private const float HouseLocalMaxX = 7.4f;
+        private const float HouseLocalMinZ = -10f;
+        private const float HouseLocalMaxZ = 10.5f;
+
+        private static readonly Vector2[] ForestRoad =
+        {
+            new Vector2(-4.5f, -3f), new Vector2(-8f, -12f), new Vector2(-16f, -26f), new Vector2(-28f, -44f),
+            new Vector2(-44f, -66f), new Vector2(-70f, -100f), new Vector2(-100f, -140f)
+        };
+
+        // Legacy ring kept for undergrowth clearance only; tool/upgrade shops now live inside the starter house.
         public static readonly Vector3 ShopToolXz = new Vector3(-16f, 0f, -4f);
         public static readonly Vector3 ShopCampXz = new Vector3(-10f, 0f, 8f);
         public static readonly Vector3 ShopIndustryXz = new Vector3(6f, 0f, 14f);
@@ -303,9 +317,7 @@ namespace DeforestTheForest.EditorTools
                 }
 
                 // Keep clean pads around spawn and spaced shop ring.
-                if (Vector2.Distance(new Vector2(x, z), new Vector2(0f, -8f)) < 8f ||
-                    Vector2.Distance(new Vector2(x, z), new Vector2(ShopToolXz.x, ShopToolXz.z)) < 6f ||
-                    Vector2.Distance(new Vector2(x, z), new Vector2(ShopCampXz.x, ShopCampXz.z)) < 6f ||
+                if (InStarterHouseArea(x, z, 5f) || ForestRoadDistance(x, z) < 4.5f ||
                     Vector2.Distance(new Vector2(x, z), new Vector2(ShopIndustryXz.x, ShopIndustryXz.z)) < 7f ||
                     Vector2.Distance(new Vector2(x, z), new Vector2(ShopGarageXz.x, ShopGarageXz.z)) < 7f ||
                     Vector2.Distance(new Vector2(x, z), new Vector2(ShopSellWagonXz.x, ShopSellWagonXz.z)) < 7f ||
@@ -511,11 +523,16 @@ namespace DeforestTheForest.EditorTools
                     float w4 = rock * 3.8f;
                     float sum = w0 + w1 + w2 + w3 + w4;
 
-                    alpha[zi, xi, 0] = w0 / sum;
-                    alpha[zi, xi, 1] = w1 / sum;
-                    alpha[zi, xi, 2] = w2 / sum;
-                    alpha[zi, xi, 3] = w3 / sum;
-                    alpha[zi, xi, 4] = w4 / sum;
+                    float road = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(1.9f + micro * 0.8f, 3.6f + micro * 0.8f, ForestRoadDistance(wx, wz)));
+                    float apron = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.3f, 0.85f, StarterHousePadWeight(wx, wz)));
+                    float pathMix = Mathf.Clamp01(Mathf.Max(road * 0.92f, apron * 0.95f));
+                    float keep = (1f - pathMix) / sum;
+
+                    alpha[zi, xi, 0] = w0 * keep;
+                    alpha[zi, xi, 1] = w1 * keep;
+                    alpha[zi, xi, 2] = w2 * keep;
+                    alpha[zi, xi, 3] = w3 * keep + pathMix;
+                    alpha[zi, xi, 4] = w4 * keep;
                 }
             }
 
@@ -679,7 +696,7 @@ namespace DeforestTheForest.EditorTools
             }
 
             float distance = Vector2.Distance(new Vector2(wx, wz), ClearingCenter);
-            if (distance < ClearingFlatRadius + 6f)
+            if (distance < ClearingFlatRadius + 6f || ForestRoadDistance(wx, wz) < 5f)
             {
                 return;
             }
@@ -1504,7 +1521,8 @@ namespace DeforestTheForest.EditorTools
                         {
                             // Soft grass tufts feathering into the outer clearing and sunlit patches.
                             if (Vector2.Distance(new Vector2(wx, wz), new Vector2(0f, -8f)) < 5.5f ||
-                                Vector2.Distance(new Vector2(wx, wz), new Vector2(7f, -5f)) < 6.0f)
+                                Vector2.Distance(new Vector2(wx, wz), new Vector2(7f, -5f)) < 6.0f ||
+                                InStarterHouseArea(wx, wz, 4f) || ForestRoadDistance(wx, wz) < 3.2f)
                             {
                                 continue;
                             }
@@ -2611,6 +2629,42 @@ namespace DeforestTheForest.EditorTools
             GameObjectUtility.SetStaticEditorFlags(go, StaticEditorFlags.BatchingStatic);
         }
 
+        /// <summary>1 inside the raised house pad, feathering to 0 outside (short on the rail side so the rails stay above grade).</summary>
+        private static float StarterHousePadWeight(float wx, float wz)
+        {
+            float lx = wx - StarterHouseXz.x;
+            float lz = wz - StarterHouseXz.z;
+            float dxWest = Mathf.Max(HouseLocalMinX - lx, 0f);
+            float dxEast = Mathf.Max(lx - HouseLocalMaxX, 0f);
+            float dz = Mathf.Max(Mathf.Max(HouseLocalMinZ - lz, 0f), Mathf.Max(lz - HouseLocalMaxZ, 0f));
+            float tx = dxWest / 12f + dxEast / 5f;
+            float tz = dz / 12f;
+            float t = Mathf.Sqrt(tx * tx + tz * tz);
+            return 1f - Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t));
+        }
+
+        public static bool InStarterHouseArea(float wx, float wz, float margin)
+        {
+            float lx = wx - StarterHouseXz.x;
+            float lz = wz - StarterHouseXz.z;
+            return lx > HouseLocalMinX - margin && lx < HouseLocalMaxX + 6f + margin && lz > HouseLocalMinZ - margin && lz < HouseLocalMaxZ + margin;
+        }
+
+        public static float ForestRoadDistance(float wx, float wz)
+        {
+            Vector2 p = new Vector2(wx, wz);
+            float best = float.MaxValue;
+            for (int i = 0; i < ForestRoad.Length - 1; i++)
+            {
+                Vector2 a = ForestRoad[i];
+                Vector2 ab = ForestRoad[i + 1] - a;
+                float t = Mathf.Clamp01(Vector2.Dot(p - a, ab) / ab.sqrMagnitude);
+                best = Mathf.Min(best, Vector2.Distance(p, a + ab * t));
+            }
+
+            return best;
+        }
+
         private static float HeightMeters(float wx, float wz)
         {
             float broad = Noise(wx, wz, 1f / 320f, 4, 11f);
@@ -2621,6 +2675,7 @@ namespace DeforestTheForest.EditorTools
             float distance = Vector2.Distance(new Vector2(wx, wz), ClearingCenter);
             float blend = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(ClearingFlatRadius, ClearingBlendRadius, distance));
             height *= blend;
+            height = Mathf.Lerp(height, StarterHouseFloorPad, StarterHousePadWeight(wx, wz));
 
             float edge = Mathf.Max(Mathf.Abs(wx), Mathf.Abs(wz));
             float rim = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(TerrainSize * 0.46f, TerrainSize * 0.5f - 6f, edge));

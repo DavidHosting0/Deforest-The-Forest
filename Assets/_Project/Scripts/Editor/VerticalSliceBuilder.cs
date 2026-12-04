@@ -104,6 +104,7 @@ namespace DeforestTheForest.EditorTools
             JungleEnvironmentBuilder.Prepare();
             JungleEnvironmentBuilder.RebuildEnvironmentPrefabs();
             JungleEnvironmentBuilder.RefreshTerrainAsset();
+            StarterHouseSetup.EnsureImported();
 
             GameObject axeModel = GetPrefab("Tools/VM_StarterAxe", BuildAxeModel);
             GameObject ironAxeModel = GetPrefab("Tools/VM_IronAxe", BuildIronAxeModel);
@@ -1183,6 +1184,7 @@ namespace DeforestTheForest.EditorTools
             });
 
             SellZone sellZone = BuildSellZone(economy, upgrades);
+            BuildStarterHouse(economy, upgrades, sellZone);
 
             GameObject player = BuildPlayer(upgrades, out FirstPersonController controller, out PlayerInteractionController interaction,
                 out PlayerCarryController carry, out ToolController tools, out Camera viewCamera, out Transform cameraRest);
@@ -1257,6 +1259,11 @@ namespace DeforestTheForest.EditorTools
 
             for (int i = 0; i < treeSpots.Length; i++)
             {
+                if (JungleEnvironmentBuilder.InStarterHouseArea(treeSpots[i].x, treeSpots[i].z, 3f))
+                {
+                    continue;
+                }
+
                 GameObject prefab;
                 if (lowPolyChopTrees != null && lowPolyChopTrees.Length > 0)
                 {
@@ -1274,20 +1281,119 @@ namespace DeforestTheForest.EditorTools
                 tree.transform.localScale = Vector3.one * jitter;
             }
 
-            player.transform.position = new Vector3(0f, JungleEnvironmentBuilder.GroundY(0f, -8f) + 0.2f, -8f);
+            if (_houseRoot != null)
+            {
+                Transform spawnAnchor = _houseRoot.Find("Anchors/Spawn");
+                player.transform.SetPositionAndRotation(spawnAnchor.position + Vector3.up * 0.2f, Quaternion.identity);
+            }
+            else
+            {
+                player.transform.position = new Vector3(0f, JungleEnvironmentBuilder.GroundY(0f, -8f) + 0.2f, -8f);
+            }
 
             JungleEnvironmentBuilder.ScatterUndergrowth();
             // Clearing plate removed — it z-fought / collided with Terrain. Terrain + SampleHeight stay walkable.
             // Upgrade Shop is spawned in BuildUpgradeStations (Shop_Camp_LowPoly) — no unused Camp landmark.
         }
 
+        private static Transform _houseRoot;
+
+        /// <summary>
+        /// Places the Tripo starter house (spawn hub): walk-in mesh collider, vehicle log delivery zone in the front bay
+        /// and a conveyor sell port at the rails. Shops are wired onto the counter by BuildCampShop / BuildUpgradeStations.
+        /// </summary>
+        private static void BuildStarterHouse(EconomyManager economy, UpgradeManager upgrades, SellZone primarySellZone)
+        {
+            _houseRoot = null;
+            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(StarterHouseSetup.PrefabPath);
+            if (prefab == null)
+            {
+                Debug.LogError("[Deforest] StarterHouse prefab missing; falling back to the legacy shop buildings.");
+                return;
+            }
+
+            Vector3 xz = JungleEnvironmentBuilder.StarterHouseXz;
+            float baseY = JungleEnvironmentBuilder.GroundY(xz.x, xz.z) - JungleEnvironmentBuilder.StarterHouseFloorPad;
+            GameObject house = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+            house.name = "StarterHouse";
+            house.transform.SetPositionAndRotation(new Vector3(xz.x, baseY, xz.z), Quaternion.identity);
+            _houseRoot = house.transform;
+
+            GameObject delivery = new GameObject("HouseDeliveryZone");
+            delivery.transform.SetParent(_houseRoot, false);
+            delivery.transform.position = _houseRoot.Find("Anchors/DeliveryZone").position;
+            BoxCollider deliveryTrigger = delivery.AddComponent<BoxCollider>();
+            deliveryTrigger.isTrigger = true;
+            deliveryTrigger.size = new Vector3(8f, 3.2f, 5.5f);
+            Transform deliveryFx = Child("FeedbackPoint", delivery.transform, new Vector3(0f, -0.4f, 0f));
+            SellZone deliveryZone = delivery.AddComponent<SellZone>();
+            Apply(deliveryZone, so =>
+            {
+                Set(so, "economyManager", economy);
+                Set(so, "upgradeManager", upgrades);
+                Set(so, "sellHeldItems", false);
+                Set(so, "audioChannel", _channel);
+                Set(so, "feedbackSpawnPoint", deliveryFx);
+                Set(so, "countTowards", primarySellZone);
+            });
+            SetLayer(delivery, _layerSellZone);
+
+            Material markMat = GetMaterial("Mat_DeliveryMarking", new Color(0.95f, 0.72f, 0.12f));
+            Vector3 dc = _houseRoot.InverseTransformPoint(delivery.transform.position);
+            float markY = 1.13f;
+            Prim(PrimitiveType.Cube, "DeliveryMark_N", _houseRoot, new Vector3(dc.x, markY, dc.z + 2.6f), new Vector3(7.6f, 0.03f, 0.14f), markMat, false);
+            Prim(PrimitiveType.Cube, "DeliveryMark_S", _houseRoot, new Vector3(dc.x, markY, dc.z - 2.6f), new Vector3(7.6f, 0.03f, 0.14f), markMat, false);
+            Prim(PrimitiveType.Cube, "DeliveryMark_W", _houseRoot, new Vector3(dc.x - 3.8f, markY, dc.z), new Vector3(0.14f, 0.03f, 5.2f), markMat, false);
+            Prim(PrimitiveType.Cube, "DeliveryMark_E", _houseRoot, new Vector3(dc.x + 3.8f, markY, dc.z), new Vector3(0.14f, 0.03f, 5.2f), markMat, false);
+
+            GameObject port = new GameObject("ConveyorSellPort");
+            port.transform.SetParent(_houseRoot, false);
+            port.transform.position = _houseRoot.Find("Anchors/ConveyorPort").position;
+            port.AddComponent<DeForest.Factory.FactorySellPort>();
+            Material hopperMat = GetMaterial("Mat_SellPortMetal", new Color(0.22f, 0.24f, 0.27f));
+            Prim(PrimitiveType.Cube, "PortBase", port.transform, new Vector3(0f, 0.05f, 0f), new Vector3(1.4f, 0.28f, 2.6f), hopperMat, false);
+            Prim(PrimitiveType.Cube, "PortStripe", port.transform, new Vector3(0f, 0.2f, 0f), new Vector3(1.0f, 0.04f, 2.2f), markMat, false);
+
+            GameObject railZone = new GameObject("RailSellZone");
+            railZone.transform.SetParent(port.transform, false);
+            railZone.transform.localPosition = new Vector3(0f, 0.7f, 0f);
+            BoxCollider railTrigger = railZone.AddComponent<BoxCollider>();
+            railTrigger.isTrigger = true;
+            railTrigger.size = new Vector3(3.2f, 1.8f, 4.6f);
+            SellZone railSell = railZone.AddComponent<SellZone>();
+            Apply(railSell, so =>
+            {
+                Set(so, "economyManager", economy);
+                Set(so, "upgradeManager", upgrades);
+                Set(so, "sellHeldItems", false);
+                Set(so, "audioChannel", _channel);
+                Set(so, "countTowards", primarySellZone);
+            });
+            SetLayer(railZone, _layerSellZone);
+        }
+
+        private static GameObject CreateCounterInteractable(string objectName, string anchorPath)
+        {
+            Transform anchor = _houseRoot.Find(anchorPath);
+            GameObject go = new GameObject(objectName);
+            go.transform.SetParent(_houseRoot, false);
+            go.transform.position = anchor.position;
+            BoxCollider box = go.AddComponent<BoxCollider>();
+            box.isTrigger = true;
+            // Thin slab on the counter face: the focus ray starts outside it and reaches it before the counter mesh collider.
+            box.center = new Vector3(0f, 0.25f, 0.225f);
+            box.size = new Vector3(2.6f, 1.4f, 0.65f);
+            return go;
+        }
         private static CampShop BuildCampShop(EconomyManager economy, ToolController tools, GameObject handCartPrefab)
         {
             // Tool Shop functions remapped onto Blender Shop_Tool_LowPoly (object still named CampShop for script/UI wiring).
-            GameObject shop = JungleEnvironmentBuilder.SpawnShopBuilding(
-                "Shop_Tool_LowPoly",
-                "CampShop",
-                JungleEnvironmentBuilder.ShopToolXz);
+            GameObject shop = _houseRoot != null
+                ? CreateCounterInteractable("CampShop", "Anchors/ToolShop")
+                : JungleEnvironmentBuilder.SpawnShopBuilding(
+                    "Shop_Tool_LowPoly",
+                    "CampShop",
+                    JungleEnvironmentBuilder.ShopToolXz);
             if (shop == null)
             {
                 shop = new GameObject("CampShop");
@@ -1297,19 +1403,26 @@ namespace DeforestTheForest.EditorTools
                     JungleEnvironmentBuilder.ShopToolXz.z);
             }
 
-            BoxCollider hitbox = shop.GetComponent<BoxCollider>();
-            if (hitbox == null)
-            {
-                hitbox = shop.AddComponent<BoxCollider>();
-            }
-
-            hitbox.size = new Vector3(3.4f, 2.8f, 3.2f);
-            hitbox.center = new Vector3(0f, 1.3f, 0f);
-            hitbox.isTrigger = false;
-
             GameObject spawn = new GameObject("VehicleSpawnPoint");
             spawn.transform.SetParent(shop.transform, false);
-            spawn.transform.localPosition = new Vector3(0f, 0.05f, 3.2f);
+            if (_houseRoot != null)
+            {
+                Transform spawnAnchor = _houseRoot.Find("Anchors/VehicleSpawn");
+                spawn.transform.SetPositionAndRotation(spawnAnchor.position, Quaternion.Euler(0f, 180f, 0f));
+            }
+            else
+            {
+                BoxCollider hitbox = shop.GetComponent<BoxCollider>();
+                if (hitbox == null)
+                {
+                    hitbox = shop.AddComponent<BoxCollider>();
+                }
+
+                hitbox.size = new Vector3(3.4f, 2.8f, 3.2f);
+                hitbox.center = new Vector3(0f, 1.3f, 0f);
+                hitbox.isTrigger = false;
+                spawn.transform.localPosition = new Vector3(0f, 0.05f, 3.2f);
+            }
 
             CampShop campShop = shop.GetComponent<CampShop>() ?? shop.AddComponent<CampShop>();
             Apply(campShop, so =>
@@ -1334,10 +1447,12 @@ namespace DeforestTheForest.EditorTools
         /// </summary>
         private static UpgradeStation[] BuildUpgradeStations(UpgradeManager upgrades)
         {
-            GameObject root = JungleEnvironmentBuilder.SpawnShopBuilding(
-                "Shop_Camp_LowPoly",
-                "UpgradeShop",
-                JungleEnvironmentBuilder.ShopCampXz);
+            GameObject root = _houseRoot != null
+                ? CreateCounterInteractable("UpgradeShop", "Anchors/UpgradeShop")
+                : JungleEnvironmentBuilder.SpawnShopBuilding(
+                    "Shop_Camp_LowPoly",
+                    "UpgradeShop",
+                    JungleEnvironmentBuilder.ShopCampXz);
             if (root == null)
             {
                 root = new GameObject("UpgradeShop");
@@ -1346,15 +1461,18 @@ namespace DeforestTheForest.EditorTools
                 root.transform.position = new Vector3(x, JungleEnvironmentBuilder.GroundY(x, z), z);
             }
 
-            BoxCollider hitbox = root.GetComponent<BoxCollider>();
-            if (hitbox == null)
+            if (_houseRoot == null)
             {
-                hitbox = root.AddComponent<BoxCollider>();
-            }
+                BoxCollider hitbox = root.GetComponent<BoxCollider>();
+                if (hitbox == null)
+                {
+                    hitbox = root.AddComponent<BoxCollider>();
+                }
 
-            hitbox.size = new Vector3(3.8f, 3.0f, 3.2f);
-            hitbox.center = new Vector3(0f, 1.4f, 0f);
-            hitbox.isTrigger = false;
+                hitbox.size = new Vector3(3.8f, 3.0f, 3.2f);
+                hitbox.center = new Vector3(0f, 1.4f, 0f);
+                hitbox.isTrigger = false;
+            }
 
             // All existing upgrade defs (chop / debark / swing / log value).
             UpgradeDefinition[] allUpgrades = Upgrades.ToArray();
