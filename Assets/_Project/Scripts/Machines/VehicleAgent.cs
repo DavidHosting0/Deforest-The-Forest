@@ -784,6 +784,12 @@ namespace DeforestTheForest.Machines
 
         private void HandleBoardedVehicleInput()
         {
+            bool inputLocked = !_useTestDriveInput && _driverController != null && _driverController.IsInputLocked;
+            if (inputLocked)
+            {
+                return;
+            }
+
             if (_seats.Count > 1)
             {
                 for (int i = 0; i < _seats.Count && i < 3; i++)
@@ -796,8 +802,7 @@ namespace DeforestTheForest.Machines
                 }
             }
 
-            bool inputLocked = _driverController != null && _driverController.IsInputLocked;
-            if (GameInput.GetKeyDown(KeyCode.G) || (!inputLocked && GameInput.GetMouseButtonDown(0)))
+            if (GameInput.GetKeyDown(KeyCode.G) || GameInput.GetMouseButtonDown(0))
             {
                 for (int i = 0; i < _modules.Length; i++)
                 {
@@ -829,7 +834,8 @@ namespace DeforestTheForest.Machines
         {
             EnsureDriveAxis();
 
-            Vector2 move = _useTestDriveInput ? _testDriveInput : GameInput.MoveAxis;
+            bool inputLocked = !_useTestDriveInput && _driverController != null && _driverController.IsInputLocked;
+            Vector2 move = _useTestDriveInput ? _testDriveInput : (inputLocked ? Vector2.zero : GameInput.MoveAxis);
             float throttle = move.y;
             float steer = move.x;
             _animator?.SetSteerInput(steer);
