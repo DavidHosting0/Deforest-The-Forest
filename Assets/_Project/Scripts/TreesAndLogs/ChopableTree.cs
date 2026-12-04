@@ -50,6 +50,7 @@ namespace DeforestTheForest.TreesAndLogs
 
         private TreeState _state = TreeState.Standing;
         private float _worldHeight = 10f;
+        private float _trunkRadius;
         private float _sizeFactor = 1f;
         private float _scaledMaxHealth = 60f;
         private int _scaledLogCount = 3;
@@ -65,6 +66,8 @@ namespace DeforestTheForest.TreesAndLogs
         public TreeState CurrentState => _state;
         public Transform TrunkPivot => trunkPivot != null ? trunkPivot : transform;
         public float WorldHeight => _worldHeight;
+        /// <summary>World-space trunk radius in metres (0 when the tree has no trunk data).</summary>
+        public float TrunkRadius => _trunkRadius;
         public float SizeFactor => _sizeFactor;
         public float ScaledMaxHealth => _scaledMaxHealth;
         public int ScaledLogCount => _scaledLogCount;
@@ -115,7 +118,7 @@ namespace DeforestTheForest.TreesAndLogs
             }
         }
 
-        public void Bind(ChopableTree template, Transform pivot, Rigidbody body, GameObject stump, float worldHeightOverride = 0f)
+        public void Bind(ChopableTree template, Transform pivot, Rigidbody body, GameObject stump, float worldHeightOverride = 0f, float trunkRadiusOverride = 0f)
         {
             if (template != null)
             {
@@ -129,7 +132,7 @@ namespace DeforestTheForest.TreesAndLogs
             _initialTrunkLocalRotation = trunkPivot.localRotation;
             _state = TreeState.Standing;
 
-            ConfigureSizeAndStats(worldHeightOverride);
+            ConfigureSizeAndStats(worldHeightOverride, trunkRadiusOverride);
 
             if (trunkRigidbody != null)
             {
@@ -187,8 +190,74 @@ namespace DeforestTheForest.TreesAndLogs
                 buckReadyIndicator.SetActive(false);
             }
 
-            ConfigureSizeAndStats(_worldHeight);
+            ConfigureSizeAndStats(_worldHeight, _trunkRadius);
             SetPhysicsEnabled(true);
+        }
+
+        /// <summary>
+        /// World-space trunk capsules (one per CapsuleCollider under the trunk pivot). Works while the
+        /// colliders are disabled for distant streamed trees, so chop aim assist never depends on physics state.
+        /// </summary>
+        public int GetTrunkCapsules(List<TrunkCapsule> results)
+        {
+            results.Clear();
+            Transform root = trunkPivot != null ? trunkPivot : transform;
+            CapsuleCollider[] capsules = root.GetComponentsInChildren<CapsuleCollider>(true);
+            for (int i = 0; i < capsules.Length; i++)
+            {
+                CapsuleCollider cc = capsules[i];
+                if (cc == null || cc.isTrigger)
+                {
+                    continue;
+                }
+
+                Transform t = cc.transform;
+                Vector3 s = t.lossyScale;
+                Vector3 axisLocal;
+                float radiusScale;
+                float heightScale;
+                switch (cc.direction)
+                {
+                    case 0:
+                        axisLocal = Vector3.right;
+                        radiusScale = Mathf.Max(Mathf.Abs(s.y), Mathf.Abs(s.z));
+                        heightScale = Mathf.Abs(s.x);
+                        break;
+                    case 2:
+                        axisLocal = Vector3.forward;
+                        radiusScale = Mathf.Max(Mathf.Abs(s.x), Mathf.Abs(s.y));
+                        heightScale = Mathf.Abs(s.z);
+                        break;
+                    default:
+                        axisLocal = Vector3.up;
+                        radiusScale = Mathf.Max(Mathf.Abs(s.x), Mathf.Abs(s.z));
+                        heightScale = Mathf.Abs(s.y);
+                        break;
+                }
+
+                float r = cc.radius * radiusScale;
+                float h = Mathf.Max(cc.height * heightScale, r * 2f);
+                float half = Mathf.Max(0f, h * 0.5f - r);
+                Vector3 center = t.TransformPoint(cc.center);
+                Vector3 dir = t.TransformDirection(axisLocal).normalized;
+                results.Add(new TrunkCapsule { A = center - dir * half, B = center + dir * half, Radius = r });
+            }
+
+            return results.Count;
+        }
+
+        public struct TrunkCapsule
+        {
+            public Vector3 A;
+            public Vector3 B;
+            public float Radius;
+        }
+
+        private float MeasureTrunkRadius()
+        {
+            Transform root = trunkPivot != null ? trunkPivot : transform;
+            TreeVariantInfo info = root.GetComponentInChildren<TreeVariantInfo>(true);
+            return info != null ? info.TrunkRadiusMeters * Mathf.Abs(info.transform.lossyScale.x) : 0f;
         }
 
         /// <summary>
@@ -219,9 +288,10 @@ namespace DeforestTheForest.TreesAndLogs
             }
         }
 
-        private void ConfigureSizeAndStats(float worldHeightOverride)
+        private void ConfigureSizeAndStats(float worldHeightOverride, float trunkRadiusOverride = 0f)
         {
             _worldHeight = worldHeightOverride > 0.5f ? worldHeightOverride : MeasureWorldHeight();
+            _trunkRadius = trunkRadiusOverride > 0.01f ? trunkRadiusOverride : MeasureTrunkRadius();
             if (treeDefinition == null)
             {
                 _sizeFactor = 1f;
@@ -235,7 +305,7 @@ namespace DeforestTheForest.TreesAndLogs
             }
 
             _sizeFactor = treeDefinition.EvaluateSizeFactor(_worldHeight);
-            _scaledMaxHealth = treeDefinition.EvaluateStandingHealth(_worldHeight);
+            _scaledMaxHealth = treeDefinition.EvaluateStandingHealth(_worldHeight, _trunkRadius);
             _scaledLogCount = treeDefinition.EvaluateLogCount(_worldHeight);
             _xpMultiplier = treeDefinition.EvaluateXpMultiplier(_worldHeight);
 
