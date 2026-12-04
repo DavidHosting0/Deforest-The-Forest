@@ -132,12 +132,18 @@ namespace DeforestTheForest.EditorTools
         private static void VerifyStaticBakedAssets()
         {
             TextAsset cfg = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/_Project/Resources/Map/world_map_config.json");
+            TextAsset reliefBytes = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/_Project/Resources/Map/world_relief_257.bytes");
+            TextAsset treeBytes = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/_Project/Resources/Map/world_tree_clusters.bytes");
+            Shader reliefShader = Shader.Find("Deforest/MapReliefVertexColor");
             Texture2D t4096 = AssetDatabase.LoadAssetAtPath<Texture2D>(WorldMapConfigLoader.Baked4096AssetPath);
             Texture2D t2048 = AssetDatabase.LoadAssetAtPath<Texture2D>(WorldMapConfigLoader.Baked2048AssetPath);
             Texture2D tMini = AssetDatabase.LoadAssetAtPath<Texture2D>(WorldMapConfigLoader.BakedMinimapAssetPath);
             Texture2D tCont = AssetDatabase.LoadAssetAtPath<Texture2D>(WorldMapConfigLoader.BakedContoursAssetPath);
 
             Check(cfg != null && !string.IsNullOrEmpty(cfg.text), "Static: world_map_config.json present");
+            Check(reliefBytes != null && reliefBytes.bytes.Length == 257 * 257 * 2, $"Static: world_relief_257.bytes ({reliefBytes?.bytes.Length} bytes)");
+            Check(treeBytes != null && treeBytes.bytes.Length > 8, $"Static: world_tree_clusters.bytes ({treeBytes?.bytes.Length} bytes)");
+            Check(reliefShader != null, "Static: Deforest/MapReliefVertexColor shader compiled");
             Check(t4096 != null && t4096.width == 4096 && t4096.height == 4096, $"Static: WorldMap_4096 ({t4096?.width}x{t4096?.height})");
             Check(t2048 != null && t2048.width == 2048 && t2048.height == 2048, $"Static: WorldMap_2048 ({t2048?.width}x{t2048?.height})");
             Check(tMini != null && tMini.width == 512 && tMini.height == 512, $"Static: WorldMap_Minimap_512 ({tMini?.width}x{tMini?.height})");
@@ -287,18 +293,48 @@ namespace DeforestTheForest.EditorTools
             Canvas.ForceUpdateCanvases();
             string badge = _worldMap.GetMoneyBadgeText();
             Check(!string.IsNullOrEmpty(badge) && badge.Contains("$"), $"WorldMap: money badge renders currency ({badge})");
-            CaptureUiShot("world_map_screen");
+            Check(_worldMap.Use3DRelief && _worldMap.ReliefRenderer != null, "WorldMap: 3D Relief renderer active by default");
+            if (_worldMap.ReliefRenderer != null)
+            {
+                Check(_worldMap.ReliefRenderer.TargetTexture != null, "WorldMap: 3D Relief RenderTexture created");
+                Check(_worldMap.ReliefRenderer.TotalMeshVertices > 10000, $"WorldMap: 3D Relief mesh built ({_worldMap.ReliefRenderer.TotalMeshVertices} verts)");
+                Check(!_worldMap.IsTopDown && _worldMap.ReliefRenderer.TiltDegrees >= 45f && _worldMap.ReliefRenderer.TiltDegrees <= 68f,
+                    $"WorldMap: tilted 3D diorama camera ({_worldMap.ReliefRenderer.TiltDegrees:0.0} deg)");
+            }
 
-            // 4. Pan, zoom, contour toggle
+            CaptureUiShot("world_map_screen");
+            CaptureUiShot("world_map_3d_tilted");
+
+            // 4. Pan, zoom, orbit, and top-down toggle in 3D relief mode
             float zoomBefore = _worldMap.Zoom;
             _worldMap.SetZoom(3.2f);
             _worldMap.PanByPixels(new Vector2(60f, -40f));
-            Check(Mathf.Abs(_worldMap.Zoom - 3.2f) < 0.01f && _worldMap.Zoom > zoomBefore, $"WorldMap: zoom updated ({_worldMap.Zoom:0.0}x)");
+            Check(Mathf.Abs(_worldMap.Zoom - 3.2f) < 0.01f && _worldMap.Zoom > zoomBefore, $"WorldMap: 3D zoom updated ({_worldMap.Zoom:0.0}x)");
+
+            if (_worldMap.ReliefRenderer != null)
+            {
+                float yawBefore = _worldMap.ReliefRenderer.YawDegrees;
+                _worldMap.ReliefRenderer.OrbitByDelta(28f, -6f);
+                Check(Mathf.Abs(_worldMap.ReliefRenderer.YawDegrees - yawBefore) > 10f,
+                    $"WorldMap: 3D orbit updated (yaw={_worldMap.ReliefRenderer.YawDegrees:0.0} deg)");
+            }
+
+            _worldMap.SetTopDown(true);
+            Check(_worldMap.IsTopDown, "WorldMap: Top-Down mode toggled ON");
+            Canvas.ForceUpdateCanvases();
+            CaptureUiShot("world_map_3d_topdown");
+
+            _worldMap.SetTopDown(false);
+            Check(!_worldMap.IsTopDown, "WorldMap: Top-Down mode toggled OFF (back to 3D tilted)");
+
+            // 5. Fallback 2D baked mode + contour toggle
+            _worldMap.SetUse3DRelief(false);
+            Check(!_worldMap.Use3DRelief, "WorldMap: 2D baked fallback mode active");
             _worldMap.SetShowContours(false);
             Check(!_worldMap.ShowContours, "WorldMap: contours toggle OFF");
             _worldMap.SetShowContours(true);
 
-            // 5. Switch to 6144m Baked Map Provider & verify real baked WorldMap_4096.png + landmarks
+            // 6. Switch to 6144m Baked Map Provider & verify real baked WorldMap_4096.png + 3D relief rebuild
             _worldMap.UseBaked6144Provider(true);
             _worldMap.SetZoom(1.4f);
             _worldMap.CenterOnWorld(0f, 0f, 1.4f);
@@ -307,7 +343,10 @@ namespace DeforestTheForest.EditorTools
             Canvas.ForceUpdateCanvases();
             CaptureUiShot("world_map_6144_baked");
 
-            // 6. Close & verify input unlock
+            _worldMap.SetUse3DRelief(true);
+            Check(_worldMap.Use3DRelief, "WorldMap: 3D Relief restored for baked_6144");
+
+            // 7. Close & verify input unlock
             _hud.SetWorldMapOpen(false);
             Check(!_worldMap.IsOpen, "WorldMap: closed cleanly");
             Check(_player == null || !_player.IsInputLocked, "WorldMap: unlocked FirstPersonController input on close");

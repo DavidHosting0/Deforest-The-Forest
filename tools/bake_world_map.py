@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 """
-Offline world map texture baker for Deforest The Forest.
+Offline world map texture baker & 3D relief data exporter for Deforest The Forest.
 
 Reads the v3 6144m terrain exports (WorldHeightmap16.bytes, world_terrain_meta.json,
 world_landmarks.json, world_forest_species.json) from a local directory or a git ref
-(default: origin/cursor/world-terrain-heightmap) and bakes stylized topographic +
-hillshaded + biome-forested PNG maps under Assets/_Project/Art/UI/Map/ plus
-world_map_config.json under Assets/_Project/Resources/Map/.
+(default: origin/cursor/world-terrain-heightmap) and generates:
+  1. Stylized diorama-matched top-down PNG maps under Assets/_Project/Art/UI/Map/
+     (WorldMap_4096.png, WorldMap_2048.png, WorldMap_Minimap_512.png, WorldMap_Contours_2048.png)
+  2. Compact runtime 3D relief assets under Assets/_Project/Resources/Map/
+     (world_map_config.json, world_relief_257.bytes, world_tree_clusters.bytes)
+  3. Top-down minimap relief preview in media/map-ui/minimap-relief.png
 
 Dependencies: Python 3.10+ and numpy (no Pillow required).
 """
@@ -27,7 +30,7 @@ DEFAULT_MEDIA_DIR = "/cursor/stores/bc-ac40aeae-6584-4e92-9ac3-8548fcc5d254/medi
 
 
 # ---------------------------------------------------------------------------
-# Pure-NumPy PNG reader / writer (RGBA / RGB, fast vectorized Sub filter)
+# Pure-NumPy PNG writer (RGBA / RGB, fast vectorized Sub filter)
 # ---------------------------------------------------------------------------
 
 def _png_chunk(tag: bytes, data: bytes) -> bytes:
@@ -41,25 +44,17 @@ def write_png(path: str, img: np.ndarray) -> None:
     if img.dtype != np.uint8:
         img = np.clip(img, 0, 255).astype(np.uint8)
     h, w, c = img.shape
-    if c == 3:
-        color_type = 2
-    elif c == 4:
-        color_type = 6
-    else:
-        raise ValueError(f"Unsupported channel count {c}")
+    color_type = 2 if c == 3 else 6
 
-    # Vectorized PNG Filter Type 1 (Sub) for fast compression & compact files
     sub = np.empty_like(img)
     sub[:, 0, :] = img[:, 0, :]
     sub[:, 1:, :] = (img[:, 1:, :].astype(np.int16) - img[:, :-1, :].astype(np.int16)) & 0xFF
 
     rows = np.empty((h, 1 + w * c), dtype=np.uint8)
-    rows[:, 0] = 1  # filter type = Sub
+    rows[:, 0] = 1
     rows[:, 1:] = sub.reshape(h, w * c)
 
-    raw = rows.tobytes()
-    compressed = zlib.compress(raw, level=6)
-
+    compressed = zlib.compress(rows.tobytes(), level=6)
     ihdr = struct.pack(">IIBBBBB", w, h, 8, color_type, 0, 0, 0)
     with open(path, "wb") as f:
         f.write(b"\x89PNG\r\n\x1a\n")
@@ -121,33 +116,33 @@ def bilinear_resize(arr: np.ndarray, out_h: int, out_w: int) -> np.ndarray:
             + v10 * wy * (1.0 - wx)
             + v11 * wy * wx
         )
-    else:
-        wy = wy[..., None]
-        wx = wx[..., None]
-        v00 = arr[y0[:, None], x0[None, :], :]
-        v01 = arr[y0[:, None], x1[None, :], :]
-        v10 = arr[y1[:, None], x0[None, :], :]
-        v11 = arr[y1[:, None], x1[None, :], :]
-        return (
-            v00 * (1.0 - wy) * (1.0 - wx)
-            + v01 * (1.0 - wy) * wx
-            + v10 * wy * (1.0 - wx)
-            + v11 * wy * (1.0 - wx)
-        )
+    wy = wy[..., None]
+    wx = wx[..., None]
+    v00 = arr[y0[:, None], x0[None, :], :]
+    v01 = arr[y0[:, None], x1[None, :], :]
+    v10 = arr[y1[:, None], x0[None, :], :]
+    v11 = arr[y1[:, None], x1[None, :], :]
+    return (
+        v00 * (1.0 - wy) * (1.0 - wx)
+        + v01 * (1.0 - wy) * wx
+        + v10 * wy * (1.0 - wx)
+        + v11 * wy * wx
+    )
 
 
 def box_blur(arr: np.ndarray, radius: int, passes: int = 2) -> np.ndarray:
     """Separable box blur approximating Gaussian smoothing in pure NumPy."""
+    if radius <= 0:
+        return arr.astype(np.float32, copy=True)
     out = arr.astype(np.float32, copy=True)
     k = 2 * radius + 1
     for _ in range(passes):
-        # Horizontal
         pad_x = np.pad(out, ((0, 0), (radius, radius)) + (() if out.ndim == 2 else ((0, 0),)), mode="edge")
         csum = np.cumsum(pad_x, axis=1, dtype=np.float64)
         zeros = np.zeros((out.shape[0], 1) + out.shape[2:], dtype=np.float64)
         csum = np.concatenate([zeros, csum], axis=1)
         out = ((csum[:, k:] - csum[:, :-k]) / k).astype(np.float32)
-        # Vertical
+
         pad_y = np.pad(out, ((radius, radius), (0, 0)) + (() if out.ndim == 2 else ((0, 0),)), mode="edge")
         csum = np.cumsum(pad_y, axis=0, dtype=np.float64)
         zeros = np.zeros((1, out.shape[1]) + out.shape[2:], dtype=np.float64)
@@ -176,7 +171,6 @@ def world_to_px(wx: float, wz: float, half_size: float, size_m: float, px_size: 
 
 
 def paint_capsule(dist_field: np.ndarray, x0: float, y0: float, x1: float, y1: float, radius_px: float) -> None:
-    """Update min signed-distance field to segment (x0,y0)-(x1,y1) minus radius_px."""
     h, w = dist_field.shape
     pad = int(math.ceil(radius_px + 3))
     min_x = max(0, int(math.floor(min(x0, x1))) - pad)
@@ -228,7 +222,6 @@ def paint_ellipse_sdf(sdf: np.ndarray, cx: float, cy: float, rx: float, rz: floa
     ca, sa = math.cos(ang), math.sin(ang)
     lx = dx * ca - dy * sa
     ly = dx * sa + dy * ca
-    # Approximate SDF in pixels
     norm = np.sqrt((lx / max(rx, 1.0)) ** 2 + (ly / max(rz, 1.0)) ** 2)
     sd = (norm - 1.0) * math.sqrt(max(rx * rz, 1.0))
     sub = sdf[min_y : max_y + 1, min_x : max_x + 1]
@@ -236,21 +229,121 @@ def paint_ellipse_sdf(sdf: np.ndarray, cx: float, cy: float, rx: float, rz: floa
 
 
 # ---------------------------------------------------------------------------
-# Stylized cartographic terrain + forest baker
+# Stylized Diorama Relief + Cast Shadow Top-Down Baker
 # ---------------------------------------------------------------------------
 
-def compute_hillshade(h: np.ndarray, step_m: float, azimuth_deg: float, altitude_deg: float) -> tuple[np.ndarray, np.ndarray]:
-    dz, dx = np.gradient(h, step_m, step_m)
-    # Note: image row 0 is North (+Z), so dz points South (-Z); flip sign for +Z north
+def compute_hillshade(h: np.ndarray, step_m: float, azimuth_deg: float, altitude_deg: float, vert_exag: float = 1.0) -> tuple[np.ndarray, np.ndarray]:
+    dz, dx = np.gradient(h * vert_exag, step_m, step_m)
     slope = np.arctan(np.sqrt(dx * dx + dz * dz))
     aspect = np.arctan2(dz, dx)
     az = np.radians(azimuth_deg)
     alt = np.radians(altitude_deg)
     hs = np.sin(alt) * np.cos(slope) + np.cos(alt) * np.sin(slope) * np.cos(az - aspect)
-    return hs.astype(np.float32), np.degrees(slope).astype(np.float32)
+
+    # True un-exaggerated terrain slope in degrees for rock/snow masks
+    dz0, dx0 = np.gradient(h, step_m, step_m)
+    slope_true_deg = np.degrees(np.arctan(np.sqrt(dx0 * dx0 + dz0 * dz0)))
+    return np.clip(hs, 0.0, 1.0).astype(np.float32), slope_true_deg.astype(np.float32)
 
 
-def bake_maps(meta: dict, landmarks: dict, species_data: dict, h_raw: np.ndarray, out_size: int = 4096) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+def compute_cast_shadow(h: np.ndarray, step_m: float, azimuth_deg: float, sun_elev_deg: float, vert_exag: float) -> np.ndarray:
+    """
+    Fast vectorized directional ray-marched heightfield cast shadow.
+    Returns visibility in [0.0 (deep cast shadow) .. 1.0 (fully lit)].
+    """
+    # Work on a 1024x1024 grid for crisp yet super-fast shadow casting, then upsample smoothly
+    target = 1024
+    factor = max(1, h.shape[0] // target)
+    h_sub = downsample_block(h, factor) if factor > 1 else h
+    sub_step = step_m * factor
+    sh, sw = h_sub.shape
+
+    az = math.radians(azimuth_deg)
+    # Direction TOWARD the sun in image space (col=+X east, row=-Z south -> North is row=0)
+    # Azimuth 310 deg = NW: toward sun is dx < 0 (West), dy < 0 (North)
+    dir_x = math.sin(az)
+    dir_y = -math.cos(az)
+    tan_elev = math.tan(math.radians(sun_elev_deg))
+
+    yy, xx = np.mgrid[0:sh, 0:sw].astype(np.float32)
+    h_scaled = h_sub * vert_exag
+
+    max_horizon = np.zeros_like(h_scaled)
+    steps = 48
+    max_dist_px = int(sh * 0.18)
+    dists = np.linspace(1.5, float(max_dist_px), steps, dtype=np.float32)
+
+    for d_px in dists:
+        sx = np.clip(np.round(xx + dir_x * d_px).astype(np.int32), 0, sw - 1)
+        sy = np.clip(np.round(yy + dir_y * d_px).astype(np.int32), 0, sh - 1)
+        ray_h = h_scaled + (d_px * sub_step) * tan_elev
+        blocker = h_scaled[sy, sx] - ray_h
+        max_horizon = np.maximum(max_horizon, blocker)
+
+    # Soft penumbra ramp in meters
+    shadow_sub = 1.0 - np.clip(max_horizon / 26.0, 0.0, 1.0)
+    shadow_sub = box_blur(shadow_sub, radius=2, passes=2)
+    if factor > 1:
+        return bilinear_resize(shadow_sub, h.shape[0], h.shape[1])
+    return shadow_sub
+
+
+def build_tree_clusters(species_data: dict, meta: dict, max_clusters: int = 4800) -> list[tuple[float, float, float, float, int]]:
+    """
+    Downsample the 100,000 trees into ~4,800 representative clustered canopy cones/dots
+    using spatial grid binning so every forest zone keeps accurate species & density.
+    Returns list of (x, z, y, crown_radius_m, species_id).
+    """
+    trees = species_data["trees"]
+    tx = np.asarray(trees["x"], dtype=np.float32)
+    tz = np.asarray(trees["z"], dtype=np.float32)
+    ty = np.asarray(trees["y"], dtype=np.float32)
+    ts = np.asarray(trees["species_id"], dtype=np.int32)
+    tc = np.asarray(trees["crown_radius_m"], dtype=np.float32)
+
+    half_m = float(meta["half_size_m"])
+    size_m = float(meta["map_size_m"])
+    grid = 96
+    gx = np.clip(((tx + half_m) / size_m * grid).astype(np.int32), 0, grid - 1)
+    gz = np.clip(((tz + half_m) / size_m * grid).astype(np.int32), 0, grid - 1)
+    cell_id = gz * grid + gx
+
+    # Sort deterministically by cell_id and crown radius (largest trees represent canopy clusters)
+    order = np.lexsort((-tc, cell_id))
+    cell_sorted = cell_id[order]
+
+    # Pick up to 2..3 largest/well-spaced trees per populated cell
+    clusters = []
+    unique_cells, start_idx, counts = np.unique(cell_sorted, return_index=True, return_counts=True)
+    # Target budget per cell proportional to tree count
+    total = float(len(tx))
+    for ci, st, cnt in zip(unique_cells, start_idx, counts):
+        k = max(1, min(4, int(round((cnt / total) * max_clusters * 1.15))))
+        pick_indices = np.linspace(0, cnt - 1, min(k, cnt), dtype=np.int32)
+        for p in pick_indices:
+            idx = order[st + p]
+            # Cluster radius slightly broader than single tree crown so dots read crisply on map
+            rad = float(np.clip(tc[idx] * 2.15, 7.0, 20.0))
+            clusters.append((float(tx[idx]), float(tz[idx]), float(ty[idx]), rad, int(ts[idx])))
+
+    return clusters
+
+
+def bake_maps(
+    meta: dict,
+    landmarks: dict,
+    species_data: dict,
+    h_raw: np.ndarray,
+    tree_clusters: list[tuple[float, float, float, float, int]],
+    out_size: int = 4096,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """
+    Bake stylized diorama-matched top-down maps:
+      - Bright sunlit warm lime-olive grass so dark green tree clusters & cast shadows pop
+      - Faceted low-poly 256-cell relief feel blended with crisp high-res ridge detail
+      - Cool blue-grey slate mountain slopes & bright white-blue snow caps
+      - Deep cerulean water with light turquoise coastal/river shoreline rims
+    """
     size_m = float(meta["map_size_m"])
     half_m = float(meta["half_size_m"])
     water_y = float(meta["water_y_m"])
@@ -262,18 +355,18 @@ def bake_maps(meta: dict, landmarks: dict, species_data: dict, h_raw: np.ndarray
     px_per_m = (out_size - 1) / size_m
     step_m = size_m / (out_size - 1)
 
-    # Multi-scale hillshade + slope + valley ambient occlusion
-    hs_fine, slope_deg = compute_hillshade(h, step_m, 315.0, 40.0)
-    h_med = box_blur(h, radius=4, passes=2)
-    hs_med, _ = compute_hillshade(h_med, step_m, 312.0, 34.0)
-    h_broad = box_blur(h, radius=14, passes=2)
-    hs_broad, _ = compute_hillshade(h_broad, step_m, 308.0, 30.0)
+    # Blend subtle 256-cell faceted relief shading with high-res slope detail so top-down
+    # minimap & fallback match the chunky low-poly 3D relief diorama aesthetic
+    h_coarse = bilinear_resize(downsample_block(h, 16), out_size, out_size)
+    h_faceted = 0.65 * h + 0.35 * h_coarse
 
-    hs = np.clip(0.50 * hs_fine + 0.34 * hs_med + 0.16 * hs_broad, 0.0, 1.0)
-    # Crevice ambient occlusion (darken concave valleys/cliff bases gently)
-    local_diff = np.clip((h - h_med) / 14.0, -1.0, 1.0)
-    ao = np.clip(1.0 + 0.14 * local_diff, 0.80, 1.10)
-    shade = np.clip((0.52 + 0.66 * hs) * ao, 0.38, 1.20)
+    hs_fine, slope_deg = compute_hillshade(h_faceted, step_m, 310.0, 38.0, vert_exag=2.6)
+    h_broad = box_blur(h, radius=10, passes=2)
+    hs_broad, _ = compute_hillshade(h_broad, step_m, 308.0, 34.0, vert_exag=2.4)
+    hs = np.clip(0.62 * hs_fine + 0.38 * hs_broad, 0.0, 1.0)
+
+    print("Computing directional cast height shadows (2.6x relief exaggeration)...")
+    cast_vis = compute_cast_shadow(h, step_m, azimuth_deg=310.0, sun_elev_deg=36.0, vert_exag=2.6)
 
     # Coordinate grids in world meters (row 0 = +half_m, col 0 = -half_m)
     xs = np.linspace(-half_m, half_m, out_size, dtype=np.float32)
@@ -281,16 +374,14 @@ def bake_maps(meta: dict, landmarks: dict, species_data: dict, h_raw: np.ndarray
     wx_grid = xs[None, :]
     wz_grid = zs[:, None]
 
-    # Biome / zone masks from terrain metadata + cell grid (rows of digit strings)
+    # Biome masks
     cell_grid = species_data["cell_grid"]
-    biome_rows = np.array([[int(ch) for ch in row] for row in cell_grid["biome_id_rows"]], dtype=np.int32)  # row 0 = south (-3072)
-    biome_top = np.flipud(biome_rows)  # row 0 = north
-    # Nearest/smooth lookup on out_size
+    biome_rows = np.array([[int(ch) for ch in row] for row in cell_grid["biome_id_rows"]], dtype=np.int32)
+    biome_top = np.flipud(biome_rows)
     by = np.clip(((half_m - wz_grid) / size_m * 95.999).astype(np.int32), 0, 95)
     bx = np.clip(((wx_grid + half_m) / size_m * 95.999).astype(np.int32), 0, 95)
     biome_id = biome_top[by, bx]
 
-    # Smooth burnt patch weights & old-growth ellipse weight for organic ground transitions
     burnt_w = np.zeros((out_size, out_size), dtype=np.float32)
     for bp in species_data.get("burnt_patches", []):
         dist = np.sqrt((wx_grid - bp["x"]) ** 2 + (wz_grid - bp["z"]) ** 2)
@@ -300,23 +391,21 @@ def bake_maps(meta: dict, landmarks: dict, species_data: dict, h_raw: np.ndarray
     og = species_data.get("old_growth_ellipse", {"cx": -800.0, "cz": -1100.0, "rx": 950.0, "rz": 900.0})
     og_r = np.sqrt(((wx_grid - og["cx"]) / og["rx"]) ** 2 + ((wz_grid - og["cz"]) / og["rz"]) ** 2)
     old_growth_w = np.clip(1.0 - (og_r - 0.80) / 0.35, 0.0, 1.0)
+    moor_w = box_blur((biome_id == 3).astype(np.float32), radius=22, passes=2)
 
-    moor_w = box_blur((biome_id == 3).astype(np.float32), radius=24, passes=2)
-
-    # Base elevation ground ramp (rich forest palette inspired by reference style)
-    # 0m..26m lowlands -> 26m..90m hills -> 90m..135m plateaus -> 135m..222m alpine rock/snow
-    elev_stops = np.array([-4.5, -1.5, 4.0, 22.0, 48.0, 82.0, 108.0, 134.0, 165.0, 222.0], dtype=np.float32)
+    # Diorama-matched ground ramp (bright sunlit warm lime-olive grass -> blue-grey rock)
+    elev_stops = np.array([-4.5, -1.5, 4.0, 28.0, 62.0, 96.0, 118.0, 145.0, 180.0, 222.0], dtype=np.float32)
     elev_cols = np.array([
-        [96, 92, 68],     # -4.5 wet shore silt
-        [72, 82, 52],     # -1.5 coastal grass
-        [44, 76, 40],     # 4.0 lowland moss
-        [54, 86, 44],     # 22.0 upper lowland
-        [66, 90, 46],     # 48.0 hill country
-        [76, 88, 52],     # 82.0 upper hills
-        [84, 92, 60],     # 108.0 plateau moss
-        [78, 82, 74],     # 134.0 alpine scree
-        [94, 98, 104],    # 165.0 high ridge stone
-        [118, 124, 132],  # 222.0 summit rock
+        [184, 166, 120],  # -4.5 sandy-tan shore
+        [134, 162, 92],   # -1.5 coastal grass
+        [114, 164, 72],   # 4.0 sunlit lime-olive lowland
+        [124, 172, 76],   # 28.0 bright meadow-grass
+        [116, 158, 72],   # 62.0 hill grass
+        [108, 144, 76],   # 96.0 upland meadow
+        [102, 124, 108],  # 118.0 transition to slate
+        [98, 120, 138],   # 145.0 blue-grey rock
+        [122, 144, 162],  # 180.0 high blue-grey ridge
+        [146, 166, 184],  # 222.0 summit stone
     ], dtype=np.float32)
 
     rgb = np.stack([
@@ -325,208 +414,215 @@ def bake_maps(meta: dict, landmarks: dict, species_data: dict, h_raw: np.ndarray
         np.interp(h, elev_stops, elev_cols[:, 2]),
     ], axis=-1)
 
-    # Camp clearing warm meadow highlight
+    # Camp clearing warm meadow / sandy pad
     cx, cz = meta["clearing_center"]
     clearing_d = np.sqrt((wx_grid - cx) ** 2 + (wz_grid - cz) ** 2)
-    clearing_w = np.clip(1.0 - (clearing_d - 32.0) / 38.0, 0.0, 1.0)[..., None]
-    rgb = rgb * (1.0 - clearing_w * 0.65) + np.array([96, 114, 62], dtype=np.float32) * (clearing_w * 0.65)
+    clearing_w = np.clip(1.0 - (clearing_d - 34.0) / 42.0, 0.0, 1.0)[..., None]
+    rgb = rgb * (1.0 - clearing_w * 0.72) + np.array([196, 168, 114], dtype=np.float32) * (clearing_w * 0.72)
 
-    # Moor / swamp dark peat soil tint
+    # Moor / swamp muted sage floor (distinct, yet bright enough for dark trees to contrast)
     mw = moor_w[..., None]
-    rgb = rgb * (1.0 - mw * 0.55) + np.array([42, 60, 44], dtype=np.float32) * (mw * 0.55)
+    rgb = rgb * (1.0 - mw * 0.48) + np.array([86, 126, 78], dtype=np.float32) * (mw * 0.48)
 
-    # Old-growth deep emerald floor
+    # Old-growth rich cool moss floor
     ogw = old_growth_w[..., None]
-    rgb = rgb * (1.0 - ogw * 0.50) + np.array([26, 62, 48], dtype=np.float32) * (ogw * 0.50)
+    rgb = rgb * (1.0 - ogw * 0.42) + np.array([76, 128, 76], dtype=np.float32) * (ogw * 0.42)
 
-    # Burnt ash scars (dark soot + warm cinder rim)
+    # Burnt ash scars
     bw = burnt_w[..., None]
     burnt_rim = np.clip(burnt_w * (1.0 - burnt_w) * 4.0, 0.0, 1.0)[..., None]
-    rgb = rgb * (1.0 - bw * 0.85) + np.array([34, 30, 30], dtype=np.float32) * (bw * 0.85)
-    rgb = rgb * (1.0 - burnt_rim * 0.35) + np.array([72, 48, 34], dtype=np.float32) * (burnt_rim * 0.35)
+    rgb = rgb * (1.0 - bw * 0.80) + np.array([62, 58, 56], dtype=np.float32) * (bw * 0.80)
+    rgb = rgb * (1.0 - burnt_rim * 0.35) + np.array([124, 90, 62], dtype=np.float32) * (burnt_rim * 0.35)
 
-    # Steep rock cliffs & ridges
+    # Crisp blue-grey rock on steep cliffs & high ridges (just like reference!)
     rock = np.maximum(
-        np.clip((slope_deg - 21.0) / 13.0, 0.0, 1.0),
-        np.clip((h - 126.0) / 26.0, 0.0, 1.0) * 0.88,
+        np.clip((slope_deg - 19.0) / 11.0, 0.0, 1.0),
+        np.clip((h - 112.0) / 22.0, 0.0, 1.0) * 0.90,
     )[..., None]
-    rock_col = np.array([68, 73, 82], dtype=np.float32) + np.clip((h - 120.0) / 100.0, 0.0, 1.0)[..., None] * 24.0
+    rock_col = np.array([96, 118, 138], dtype=np.float32) + np.clip((h - 110.0) / 110.0, 0.0, 1.0)[..., None] * 28.0
     rgb = rgb * (1.0 - rock) + rock_col * rock
 
-    # Splat the 100,000 actual forest trees into a lush canopy buffer
-    print("Splatting 100,000 forest trees by species & crown radius...")
-    trees = species_data["trees"]
-    tx = np.asarray(trees["x"], dtype=np.float32)
-    tz = np.asarray(trees["z"], dtype=np.float32)
-    tspec = np.asarray(trees["species_id"], dtype=np.int32)
-    tcr = np.asarray(trees["crown_radius_m"], dtype=np.float32)
-
-    # Species canopy palette (harmonized dark-forest cartographic tones)
-    species_palette = np.array([
-        [0, 0, 0],        # 0 unused
-        [44, 42, 45],     # 1 charred_dead (ashy charcoal)
-        [25, 68, 31],     # 2 softwood (spruce green)
-        [44, 72, 30],     # 3 resin_tree (warm pine-olive)
-        [52, 82, 34],     # 4 hardwood (oak green)
-        [42, 66, 40],     # 5 swamp_cypress (moor sage)
-        [124, 102, 36],   # 6 golden_maple (warm autumn gold-ochre)
-        [15, 56, 46],     # 7 ancient_sequoia (deep emerald-teal)
-        [24, 64, 48],     # 8 ironwood (rich deep teal-green)
-    ], dtype=np.float32)
-
-    canopy_col = np.zeros((out_size, out_size, 3), dtype=np.float32)
-    canopy_cov = np.zeros((out_size, out_size), dtype=np.float32)
-
-    # Rasterize tree crowns using sub-pixel offsets within [-4..+4] px around each tree center
-    px_f = ((tx + half_m) / size_m) * (out_size - 1)
-    py_f = ((half_m - tz) / size_m) * (out_size - 1)
-    px_i = np.round(px_f).astype(np.int32)
-    py_i = np.round(py_f).astype(np.int32)
-    rad_px = np.clip(tcr * px_per_m * 1.15, 1.8, 7.0)
-
-    # Pre-tint slightly by crown radius / height so canopy has organic micro-variation
-    t_col = species_palette[np.clip(tspec, 0, 8)]
-    jitter = (((tx * 13.7 + tz * 7.3) % 1.0) - 0.5) * 14.0
-    t_col = np.clip(t_col + jitter[:, None], 8, 220)
-
-    for dy in range(-4, 5):
-        for dx in range(-4, 5):
-            d = math.sqrt(dx * dx + dy * dy)
-            if d > 4.6:
-                continue
-            w = np.clip(1.0 - d / rad_px, 0.0, 1.0)
-            # Micro NW sunlit highlight / SE canopy shadow
-            sun_bias = (-dx - dy) * 0.045
-            valid = w > 0.02
-            ix = np.clip(px_i[valid] + dx, 0, out_size - 1)
-            iy = np.clip(py_i[valid] + dy, 0, out_size - 1)
-            wv = w[valid]
-            cv = np.clip(t_col[valid] * (1.0 + sun_bias), 6, 235)
-            # Soft maximum blend for lush continuous forest clusters
-            cur = canopy_cov[iy, ix]
-            take = wv > cur
-            if np.any(take):
-                iy_t = iy[take]
-                ix_t = ix[take]
-                canopy_cov[iy_t, ix_t] = wv[take]
-                canopy_col[iy_t, ix_t] = cv[take]
-
-    # Blend canopy only onto dry non-cliff ground
-    land_mask = (h > water_y + 0.3) & (slope_deg < 36.0)
-    cov = (np.clip(canopy_cov * 0.88, 0.0, 0.88) * land_mask)[..., None]
-    rgb = rgb * (1.0 - cov) + canopy_col * cov
-
-    # Alpine snow caps (applied AFTER trees so high peaks remain crisp snow-dusted)
+    # Snow caps on high peaks (cool shadow blue-grey -> bright crisp white lit)
     snow = (
-        np.clip((h - 144.0) / 22.0, 0.0, 1.0)
-        * (1.0 - np.clip((slope_deg - 43.0) / 14.0, 0.0, 1.0))
+        np.clip((h - 138.0) / 18.0, 0.0, 1.0)
+        * (1.0 - np.clip((slope_deg - 45.0) / 12.0, 0.0, 1.0))
     )[..., None]
-    # Add subtle blue-slate tint in snow shadows, crisp white on sunlit faces
-    snow_lit = np.array([244, 250, 255], dtype=np.float32)
-    snow_shd = np.array([148, 174, 198], dtype=np.float32)
-    hs_norm = np.clip((hs - 0.18) / 0.62, 0.0, 1.0)[..., None]
-    snow_col = snow_shd * (1.0 - hs_norm) + snow_lit * hs_norm
+    snow_lit = np.array([242, 248, 255], dtype=np.float32)
+    snow_shd = np.array([156, 182, 206], dtype=np.float32)
+    lit_factor = np.clip(hs * 0.72 + cast_vis * 0.28, 0.0, 1.0)[..., None]
+    snow_col = snow_shd * (1.0 - lit_factor) + snow_lit * lit_factor
     rgb = rgb * (1.0 - snow) + snow_col * snow
 
-    # Apply multi-scale hillshade to land before water/road overlays
-    rgb = np.clip(rgb * shade[..., None], 0.0, 255.0)
+    # Apply directional lighting + cast terrain shadows to land BEFORE tree dots & water
+    # Cool navy-slate ambient in shadows so shaded mountain faces look blue-grey like the reference
+    sun_light = np.clip(0.32 + 0.88 * hs * (0.35 + 0.65 * cast_vis), 0.24, 1.18)[..., None]
+    shadow_tint = np.array([0.74, 0.84, 0.98], dtype=np.float32)
+    sun_tint = np.array([1.03, 1.00, 0.94], dtype=np.float32)
+    light_rgb = shadow_tint * (1.0 - lit_factor) + sun_tint * lit_factor
+    rgb = np.clip(rgb * sun_light * light_rgb, 0.0, 255.0)
 
     # -----------------------------------------------------------------------
-    # Forest road (warm ochre dirt trail)
+    # Forest road (warm golden-tan trail on lit grass)
     # -----------------------------------------------------------------------
     road_pts = [world_to_px(x, z, half_m, size_m, out_size) for x, z in meta.get("forest_road", [])]
     if len(road_pts) >= 2:
-        road_w = max(2.2, 5.5 * px_per_m)
+        road_w = max(2.8, 6.5 * px_per_m)
         road_sdf = paint_polyline_sdf((out_size, out_size), road_pts, [road_w] * len(road_pts))
         road_edge = np.clip(1.0 - np.abs(road_sdf) / 1.8, 0.0, 1.0)[..., None]
-        road_fill = np.clip(1.0 - road_sdf / 1.1, 0.0, 1.0)[..., None]
-        rgb = rgb * (1.0 - road_edge * 0.55) + np.array([46, 38, 24], dtype=np.float32) * (road_edge * 0.55)
-        rgb = rgb * (1.0 - road_fill * 0.80) + np.array([142, 114, 72], dtype=np.float32) * (road_fill * 0.80)
+        road_fill = np.clip(1.0 - road_sdf / 1.2, 0.0, 1.0)[..., None]
+        rgb = rgb * (1.0 - road_edge * 0.45) + np.array([112, 92, 62], dtype=np.float32) * (road_edge * 0.45)
+        rgb = rgb * (1.0 - road_fill * 0.86) + np.array([202, 172, 118], dtype=np.float32) * (road_fill * 0.86)
 
     # -----------------------------------------------------------------------
-    # Sea, Lakes, Rivers & Waterfalls
+    # Clustered dark green tree dots with soft SE drop shadows (reference look!)
+    # -----------------------------------------------------------------------
+    print(f"Splatting {len(tree_clusters)} clustered tree canopies + soft directional shadows...")
+    # Also draw subtle background density from all 100k trees + bold crisp cluster cones on top
+    species_palette = np.array([
+        [0, 0, 0],        # 0 unused
+        [44, 42, 44],     # 1 charred_dead
+        [24, 68, 32],     # 2 softwood (deep forest spruce)
+        [34, 82, 36],     # 3 resin_tree
+        [38, 86, 40],     # 4 hardwood
+        [30, 72, 44],     # 5 swamp_cypress
+        [136, 112, 38],   # 6 golden_maple
+        [18, 58, 44],     # 7 ancient_sequoia
+        [22, 66, 46],     # 8 ironwood
+    ], dtype=np.float32)
+
+    cx_arr = np.array([c[0] for c in tree_clusters], dtype=np.float32)
+    cz_arr = np.array([c[1] for c in tree_clusters], dtype=np.float32)
+    cr_arr = np.array([c[3] for c in tree_clusters], dtype=np.float32)
+    cs_arr = np.array([c[4] for c in tree_clusters], dtype=np.int32)
+
+    t_px = ((cx_arr + half_m) / size_m) * (out_size - 1)
+    t_py = ((half_m - cz_arr) / size_m) * (out_size - 1)
+    rad_px = np.clip(cr_arr * px_per_m * 1.05, 5.0, 14.0)
+    t_col = species_palette[np.clip(cs_arr, 0, 8)]
+
+    # 1) Soft directional SE shadow offset (+5px, +5px at 4096)
+    sh_ox, sh_oy = 5, 5
+    shadow_cov = np.zeros((out_size, out_size), dtype=np.float32)
+    max_r = 14
+    for dy in range(-max_r, max_r + 1, 2):
+        for dx in range(-max_r, max_r + 1, 2):
+            d = math.sqrt(dx * dx + dy * dy)
+            if d > max_r:
+                continue
+            w = np.clip(1.0 - d / (rad_px * 1.05), 0.0, 1.0)
+            valid = w > 0.05
+            ix = np.clip(np.round(t_px[valid]).astype(np.int32) + dx + sh_ox, 0, out_size - 1)
+            iy = np.clip(np.round(t_py[valid]).astype(np.int32) + dy + sh_oy, 0, out_size - 1)
+            np.maximum.at(shadow_cov, (iy, ix), w[valid] * 0.45)
+
+    # Fill 2px step gaps cleanly via small blur on shadow
+    shadow_cov = box_blur(shadow_cov, radius=2, passes=1) * (h > water_y + 0.4)
+    rgb = rgb * (1.0 - shadow_cov[..., None] * 0.52)
+
+    # 2) Crisp dark green canopy cones/dots with NW highlight
+    canopy_col = np.zeros((out_size, out_size, 3), dtype=np.float32)
+    canopy_cov = np.zeros((out_size, out_size), dtype=np.float32)
+
+    px_i = np.round(t_px).astype(np.int32)
+    py_i = np.round(t_py).astype(np.int32)
+    for dy in range(-12, 13):
+        for dx in range(-12, 13):
+            d = math.sqrt(dx * dx + dy * dy)
+            if d > 12.2:
+                continue
+            w = np.clip((1.0 - d / rad_px) * 1.35, 0.0, 1.0)
+            valid = w > 0.04
+            ix = np.clip(px_i[valid] + dx, 0, out_size - 1)
+            iy = np.clip(py_i[valid] + dy, 0, out_size - 1)
+            # Subtle conical highlight toward NW (-dx, -dy)
+            cone_lit = np.clip(0.92 + (-dx - dy) / np.maximum(rad_px[valid], 1.0) * 0.24, 0.65, 1.25)
+            cv = np.clip(t_col[valid] * cone_lit[:, None], 8, 230)
+            cur = canopy_cov[iy, ix]
+            take = w[valid] > cur
+            if np.any(take):
+                iy_t = iy[take]
+                ix_t = ix[take]
+                canopy_cov[iy_t, ix_t] = w[valid][take]
+                canopy_col[iy_t, ix_t] = cv[take]
+
+    dry_ok = (h > water_y + 0.5) & (slope_deg < 36.0) & (h < 138.0)
+    cov = (np.clip(canopy_cov, 0.0, 0.96) * dry_ok)[..., None]
+    rgb = rgb * (1.0 - cov) + canopy_col * cov
+
+    # -----------------------------------------------------------------------
+    # Sea, Lakes, Rivers & Waterfalls (cerulean water + turquoise shoreline rim)
     # -----------------------------------------------------------------------
     print("Rendering sea, lakes, rivers, and waterfalls...")
     sea_mask = h <= water_y
-    sea_depth = np.clip((water_y - h) / 15.0, 0.0, 1.0)[..., None]
-    sea_shallow = np.array([34, 108, 134], dtype=np.float32)
-    sea_deep = np.array([11, 28, 42], dtype=np.float32)
+    sea_depth = np.clip((water_y - h) / 14.0, 0.0, 1.0)[..., None]
+    sea_shallow = np.array([78, 168, 194], dtype=np.float32)  # crisp turquoise coastal rim
+    sea_deep = np.array([34, 88, 132], dtype=np.float32)      # calm cerulean sea
     sea_col = sea_shallow * (1.0 - sea_depth) + sea_deep * sea_depth
 
-    # Coastal shoreline rim around sea
     sea_f = sea_mask.astype(np.float32)
-    sea_blur = box_blur(sea_f, radius=3, passes=1)
+    sea_blur = box_blur(sea_f, radius=4, passes=1)
     coast_rim = np.clip((0.55 - np.abs(sea_blur - 0.5)) * 2.2, 0.0, 1.0)
     rgb = np.where(sea_mask[..., None], sea_col, rgb)
-    # Crisp shoreline highlight + dark outer shore edge
     shore_inner = coast_rim * sea_f
     shore_outer = coast_rim * (1.0 - sea_f)
-    rgb = rgb * (1.0 - shore_inner[..., None] * 0.55) + np.array([58, 152, 178], dtype=np.float32) * (shore_inner[..., None] * 0.55)
-    rgb = rgb * (1.0 - shore_outer[..., None] * 0.50) + np.array([18, 36, 44], dtype=np.float32) * (shore_outer[..., None] * 0.50)
+    rgb = rgb * (1.0 - shore_inner[..., None] * 0.62) + np.array([116, 208, 224], dtype=np.float32) * (shore_inner[..., None] * 0.62)
+    rgb = rgb * (1.0 - shore_outer[..., None] * 0.40) + np.array([196, 182, 134], dtype=np.float32) * (shore_outer[..., None] * 0.40)
 
-    # Vector lakes from world_terrain_meta.json
     lake_sdf = np.full((out_size, out_size), 1e6, dtype=np.float32)
     for lk in meta.get("lakes", []):
-        # [name, cx, cz, rx, rz, angle_deg, bed_y, surface_y]
         _, lcx, lcz, rx, rz, ang, _, _ = lk
         px, py = world_to_px(lcx, lcz, half_m, size_m, out_size)
         paint_ellipse_sdf(lake_sdf, px, py, rx * px_per_m, rz * px_per_m, -ang)
 
-    # Vector rivers from world_terrain_meta.json
     river_sdf = np.full((out_size, out_size), 1e6, dtype=np.float32)
     upper_sdf = np.full((out_size, out_size), 1e6, dtype=np.float32)
-    for rname, rv in meta.get("rivers", {}).items():
+    for _, rv in meta.get("rivers", {}).items():
         pts = [world_to_px(x, z, half_m, size_m, out_size) for x, z in rv["pts"]]
         n = len(pts)
         w0 = float(rv.get("w0", 10.0))
         w1 = float(rv.get("w1", 18.0))
-        # Ensure minimum 2.5px width at 4096 so streams stay razor-crisp
-        widths = [max(2.6, (w0 + (w1 - w0) * (i / max(1, n - 1))) * px_per_m * 0.85) for i in range(n)]
+        widths = [max(3.0, (w0 + (w1 - w0) * (i / max(1, n - 1))) * px_per_m * 0.90) for i in range(n)]
         rsdf = paint_polyline_sdf((out_size, out_size), pts, widths)
         np.minimum(river_sdf, rsdf, out=river_sdf)
         if rv.get("kind") == "upper":
             np.minimum(upper_sdf, rsdf, out=upper_sdf)
 
     water_sdf = np.minimum(lake_sdf, river_sdf)
-    bank_alpha = np.clip(1.0 - np.abs(water_sdf) / 2.2, 0.0, 1.0) * (1.0 - sea_f)
-    water_alpha = np.clip(1.0 - water_sdf / 1.2, 0.0, 1.0) * (1.0 - sea_f)
-    upper_highlight = np.clip(1.0 - upper_sdf / 0.8, 0.0, 1.0) * (1.0 - sea_f)
+    bank_alpha = np.clip(1.0 - np.abs(water_sdf) / 2.6, 0.0, 1.0) * (1.0 - sea_f)
+    water_alpha = np.clip(1.0 - water_sdf / 1.3, 0.0, 1.0) * (1.0 - sea_f)
+    upper_highlight = np.clip(1.0 - upper_sdf / 0.9, 0.0, 1.0) * (1.0 - sea_f)
 
-    # Dark crisp bank rim, rich cerulean-teal river/lake fill, bright cyan highlight for upper cascade streams
-    rgb = rgb * (1.0 - bank_alpha[..., None] * 0.65) + np.array([12, 32, 42], dtype=np.float32) * (bank_alpha[..., None] * 0.65)
-    river_fill_col = np.array([34, 118, 152], dtype=np.float32)
-    rgb = rgb * (1.0 - water_alpha[..., None] * 0.92) + river_fill_col * (water_alpha[..., None] * 0.92)
-    rgb = rgb * (1.0 - upper_highlight[..., None] * 0.45) + np.array([94, 198, 224], dtype=np.float32) * (upper_highlight[..., None] * 0.45)
+    rgb = rgb * (1.0 - bank_alpha[..., None] * 0.55) + np.array([108, 198, 214], dtype=np.float32) * (bank_alpha[..., None] * 0.55)
+    river_fill_col = np.array([44, 128, 174], dtype=np.float32)
+    rgb = rgb * (1.0 - water_alpha[..., None] * 0.94) + river_fill_col * (water_alpha[..., None] * 0.94)
+    rgb = rgb * (1.0 - upper_highlight[..., None] * 0.45) + np.array([124, 216, 236], dtype=np.float32) * (upper_highlight[..., None] * 0.45)
 
-    # Waterfalls (lip -> pool white-cyan foam chute)
     wf_sdf = np.full((out_size, out_size), 1e6, dtype=np.float32)
     for wf in meta.get("waterfalls", []):
         p0 = world_to_px(wf["lip"][0], wf["lip"][1], half_m, size_m, out_size)
         p1 = world_to_px(wf["pool"][0], wf["pool"][1], half_m, size_m, out_size)
-        paint_capsule(wf_sdf, p0[0], p0[1], p1[0], p1[1], max(3.5, 9.0 * px_per_m))
-    wf_alpha = np.clip(1.0 - wf_sdf / 1.5, 0.0, 1.0)[..., None]
-    rgb = rgb * (1.0 - wf_alpha * 0.88) + np.array([180, 242, 255], dtype=np.float32) * (wf_alpha * 0.88)
+        paint_capsule(wf_sdf, p0[0], p0[1], p1[0], p1[1], max(4.0, 9.5 * px_per_m))
+    wf_alpha = np.clip(1.0 - wf_sdf / 1.6, 0.0, 1.0)[..., None]
+    rgb = rgb * (1.0 - wf_alpha * 0.90) + np.array([218, 248, 255], dtype=np.float32) * (wf_alpha * 0.90)
 
-    # Subtle outer border vignette so map sits harmoniously inside dark UI frame
+    # Subtle outer diorama frame vignette matching dark navy void
     u = np.linspace(-1.0, 1.0, out_size, dtype=np.float32)
     edge_r = np.maximum(np.abs(u[None, :]), np.abs(u[:, None]))
-    vignette = 1.0 - np.clip((edge_r - 0.88) / 0.12, 0.0, 1.0) * 0.28
+    vignette = 1.0 - np.clip((edge_r - 0.91) / 0.09, 0.0, 1.0) * 0.34
     rgb = rgb * vignette[..., None]
 
     img_4096 = np.clip(rgb, 0, 255).astype(np.uint8)
-
-    # 2048x2048 clean downsample
     img_2048 = np.clip(downsample_block(rgb, 2), 0, 255).astype(np.uint8)
 
-    # 512x512 minimap-friendly version (slightly brighter water & road for small-viewport legibility)
+    # 512x512 minimap-friendly version (crisper contrast & slightly bolder road/water)
     mini_rgb = rgb.copy()
-    mini_rgb = mini_rgb * (1.0 - water_alpha[..., None] * 0.20) + np.array([62, 168, 206], dtype=np.float32) * (water_alpha[..., None] * 0.20)
+    mini_rgb = mini_rgb * (1.0 - water_alpha[..., None] * 0.22) + np.array([76, 178, 212], dtype=np.float32) * (water_alpha[..., None] * 0.22)
     if len(road_pts) >= 2:
-        road_bold = np.clip(1.0 - (road_sdf - 2.0) / 2.0, 0.0, 1.0)[..., None]
-        mini_rgb = mini_rgb * (1.0 - road_bold * 0.45) + np.array([175, 142, 92], dtype=np.float32) * (road_bold * 0.45)
+        road_bold = np.clip(1.0 - (road_sdf - 2.4) / 2.2, 0.0, 1.0)[..., None]
+        mini_rgb = mini_rgb * (1.0 - road_bold * 0.45) + np.array([216, 186, 128], dtype=np.float32) * (road_bold * 0.45)
     img_512 = np.clip(downsample_block(mini_rgb, 8), 0, 255).astype(np.uint8)
 
-    # 2048x2048 transparent topographic contour overlay (20m minor, 100m major)
+    # 2048x2048 transparent topographic contour overlay
     print("Generating 2048x2048 transparent contour overlay...")
     h_2048 = downsample_block(h, 2)
     h_smooth = box_blur(h_2048, radius=3, passes=2)
@@ -542,18 +638,57 @@ def bake_maps(meta: dict, landmarks: dict, species_data: dict, h_raw: np.ndarray
         (np.abs(np.diff(fl_major, axis=0, prepend=fl_major[:1, :])) > 0)
         | (np.abs(np.diff(fl_major, axis=1, prepend=fl_major[:, :1])) > 0)
     )
-    # Thicken major contour by 1px for crisp readability
     c_major_thick = c_major | np.roll(c_major, 1, axis=0) | np.roll(c_major, 1, axis=1)
 
     contours = np.zeros((out_size // 2, out_size // 2, 4), dtype=np.uint8)
-    contours[c_minor] = np.array([12, 22, 18, 120], dtype=np.uint8)
-    contours[c_major_thick] = np.array([228, 200, 124, 180], dtype=np.uint8)
+    contours[c_minor] = np.array([16, 28, 24, 105], dtype=np.uint8)
+    contours[c_major_thick] = np.array([240, 212, 134, 185], dtype=np.uint8)
 
     return img_4096, img_2048, img_512, contours
 
 
 # ---------------------------------------------------------------------------
-# Unity .meta helpers (preserve existing GUIDs, generate valid metas for new files)
+# Compact Runtime 3D Relief + Tree Cluster Binary Exports
+# ---------------------------------------------------------------------------
+
+def export_relief_heightmap_bytes(out_path: str, h_raw: np.ndarray, meta: dict, res: int = 257) -> None:
+    """
+    Resample 2049x2049 float heights to 257x257 (256x256 quads) and write little-endian uint16
+    using the exact WorldHeightmap16 encoding (row 0 = south -3072m, height_range=320, base_offset=40).
+    """
+    h_257 = bilinear_resize(h_raw.astype(np.float32), res, res)
+    height_range = float(meta["height_range_m"])
+    base_offset = float(meta["base_offset_m"])
+    u16 = np.clip(np.round(((h_257 + base_offset) / height_range) * 65535.0), 0, 65535).astype("<u2")
+    os.makedirs(os.path.dirname(out_path), exist_ok=True)
+    with open(out_path, "wb") as f:
+        f.write(u16.tobytes())
+    ensure_text_meta(out_path)
+
+
+def export_tree_clusters_bytes(out_path: str, clusters: list[tuple[float, float, float, float, int]], meta: dict) -> None:
+    """
+    Write compact binary tree cluster list:
+      Header: b"WTCL" (4B) + uint32 version=1 + uint32 count
+      Per cluster (8B): int16 x_m, int16 z_m, uint16 y_u16, uint8 radius_dm, uint8 species_id
+    """
+    height_range = float(meta["height_range_m"])
+    base_offset = float(meta["base_offset_m"])
+    os.makedirs(os.path.dirname(out_path), exist_ok=True)
+    with open(out_path, "wb") as f:
+        f.write(struct.pack("<4sII", b"WTCL", 1, len(clusters)))
+        for x, z, y, rad, spec in clusters:
+            xi = max(-32767, min(32767, int(round(x))))
+            zi = max(-32767, min(32767, int(round(z))))
+            yu = max(0, min(65535, int(round(((y + base_offset) / height_range) * 65535.0))))
+            rdm = max(10, min(255, int(round(rad * 10.0))))
+            sp = max(0, min(255, int(spec)))
+            f.write(struct.pack("<hhHBB", xi, zi, yu, rdm, sp))
+    ensure_text_meta(out_path)
+
+
+# ---------------------------------------------------------------------------
+# Unity .meta helpers (preserve existing GUIDs)
 # ---------------------------------------------------------------------------
 
 def deterministic_guid(key: str) -> str:
@@ -583,7 +718,11 @@ def ensure_text_meta(asset_path: str) -> None:
     meta_path = asset_path + ".meta"
     if os.path.exists(meta_path):
         return
-    guid = deterministic_guid(asset_path)
+    # Normalize relative path key if absolute was passed
+    key = asset_path.replace("\\", "/")
+    if "Assets/" in key:
+        key = "Assets/" + key.split("Assets/", 1)[1]
+    guid = deterministic_guid(key)
     content = (
         "fileFormatVersion: 2\n"
         f"guid: {guid}\n"
@@ -729,196 +868,7 @@ def ensure_texture_meta(asset_path: str, max_size: int, alpha_is_transparency: b
 
 
 # ---------------------------------------------------------------------------
-# Python mockup previews (so we can inspect baked map & UI layout visually)
-# ---------------------------------------------------------------------------
-
-def _draw_rect(img: np.ndarray, x0: int, y0: int, x1: int, y1: int, col, alpha: float = 1.0) -> None:
-    h, w = img.shape[:2]
-    xa, xb = max(0, x0), min(w, x1)
-    ya, yb = max(0, y0), min(h, y1)
-    if xb <= xa or yb <= ya:
-        return
-    c = np.array(col, dtype=np.float32)
-    if alpha >= 0.999:
-        img[ya:yb, xa:xb] = c
-    else:
-        img[ya:yb, xa:xb] = img[ya:yb, xa:xb] * (1.0 - alpha) + c * alpha
-
-
-def _draw_border(img: np.ndarray, x0: int, y0: int, x1: int, y1: int, t: int, col) -> None:
-    _draw_rect(img, x0, y0, x1, y0 + t, col)
-    _draw_rect(img, x0, y1 - t, x1, y1, col)
-    _draw_rect(img, x0, y0, x0 + t, y1, col)
-    _draw_rect(img, x1 - t, y0, x1, y1, col)
-
-
-def _draw_circle(img: np.ndarray, cx: float, cy: float, r: float, col, outline=None) -> None:
-    h, w = img.shape[:2]
-    min_x, max_x = max(0, int(cx - r - 2)), min(w - 1, int(cx + r + 2))
-    min_y, max_y = max(0, int(cy - r - 2)), min(h - 1, int(cy + r + 2))
-    if max_x < min_x or max_y < min_y:
-        return
-    yy, xx = np.mgrid[min_y : max_y + 1, min_x : max_x + 1]
-    d = np.sqrt((xx - cx) ** 2 + (yy - cy) ** 2)
-    if outline is not None:
-        m_out = (d <= r + 1.5) & (d > r - 0.5)
-        img[min_y : max_y + 1, min_x : max_x + 1][m_out] = outline
-    m_in = d <= r
-    img[min_y : max_y + 1, min_x : max_x + 1][m_in] = col
-
-
-def _draw_cone(img: np.ndarray, cx: float, cy: float, angle_deg: float, fov_deg: float, length: float, col, alpha: float) -> None:
-    h, w = img.shape[:2]
-    min_x, max_x = max(0, int(cx - length - 2)), min(w - 1, int(cx + length + 2))
-    min_y, max_y = max(0, int(cy - length - 2)), min(h - 1, int(cy + length + 2))
-    if max_x < min_x or max_y < min_y:
-        return
-    yy, xx = np.mgrid[min_y : max_y + 1, min_x : max_x + 1]
-    dx = xx - cx
-    dy = yy - cy
-    dist = np.sqrt(dx * dx + dy * dy)
-    ang = np.degrees(np.arctan2(dx, -dy))  # 0 = North (-y), 90 = East (+x)
-    diff = ((ang - angle_deg + 180.0) % 360.0) - 180.0
-    in_cone = (dist <= length) & (dist >= 4.0) & (np.abs(diff) <= fov_deg * 0.5)
-    fade = np.clip(1.0 - dist / length, 0.0, 1.0) * alpha * in_cone
-    sub = img[min_y : max_y + 1, min_x : max_x + 1].astype(np.float32)
-    c = np.array(col, dtype=np.float32)
-    sub = sub * (1.0 - fade[..., None]) + c * fade[..., None]
-    img[min_y : max_y + 1, min_x : max_x + 1] = np.clip(sub, 0, 255).astype(np.uint8)
-
-
-def _draw_arrow(img: np.ndarray, cx: float, cy: float, angle_deg: float, size: float, fill, outline) -> None:
-    rad = math.radians(angle_deg)
-    fx, fy = math.sin(rad), -math.cos(rad)
-    rx, ry = math.cos(rad), math.sin(rad)
-    tip = (cx + fx * size, cy + fy * size)
-    left = (cx - fx * size * 0.65 - rx * size * 0.6, cy - fy * size * 0.65 - ry * size * 0.6)
-    right = (cx - fx * size * 0.65 + rx * size * 0.6, cy - fy * size * 0.65 + ry * size * 0.6)
-    h, w = img.shape[:2]
-    min_x, max_x = max(0, int(cx - size - 3)), min(w - 1, int(cx + size + 3))
-    min_y, max_y = max(0, int(cy - size - 3)), min(h - 1, int(cy + size + 3))
-    yy, xx = np.mgrid[min_y : max_y + 1, min_x : max_x + 1]
-
-    def edge(a, b):
-        return (b[0] - a[0]) * (yy - a[1]) - (b[1] - a[1]) * (xx - a[0])
-
-    e0 = edge(tip, right)
-    e1 = edge(right, left)
-    e2 = edge(left, tip)
-    inside = (e0 >= 0) & (e1 >= 0) & (e2 >= 0)
-    border = (e0 >= -1.8) & (e1 >= -1.8) & (e2 >= -1.8) & (~inside)
-    sub = img[min_y : max_y + 1, min_x : max_x + 1]
-    sub[border] = outline
-    sub[inside] = fill
-
-
-def generate_mockups(media_dir: str, img_4096: np.ndarray, contours: np.ndarray, meta: dict, landmarks: dict) -> None:
-    os.makedirs(media_dir, exist_ok=True)
-    # 1. Clean 1024 preview of baked 4096 map
-    p1024 = np.clip(downsample_block(img_4096.astype(np.float32), 4), 0, 255).astype(np.uint8)
-    write_png(os.path.join(media_dir, "map-bake-preview.png"), p1024)
-
-    # 2. Preview with contours composited
-    c1024 = downsample_block(contours.astype(np.float32), 2)
-    alpha = c1024[..., 3:4] / 255.0
-    comp = np.clip(p1024.astype(np.float32) * (1.0 - alpha) + c1024[..., :3] * alpha, 0, 255).astype(np.uint8)
-    write_png(os.path.join(media_dir, "map-bake-contours-preview.png"), comp)
-
-    # 3. 1920x1080 Map Screen UI mockup (GarageUiKit palette)
-    screen = np.full((1080, 1920, 3), np.array([10, 16, 12], dtype=np.uint8), dtype=np.uint8)
-    # Outer GarageUiKit frame
-    _draw_rect(screen, 80, 44, 1840, 1036, (18, 30, 21))
-    _draw_border(screen, 80, 44, 1840, 1036, 3, (120, 96, 52))
-    # Header bar
-    _draw_rect(screen, 92, 56, 1828, 124, (24, 42, 28))
-    _draw_rect(screen, 92, 122, 1828, 125, (148, 120, 62))
-    # Money pill in header
-    _draw_rect(screen, 1460, 68, 1680, 112, (16, 28, 19))
-    _draw_border(screen, 1460, 68, 1680, 112, 2, (216, 172, 66))
-    # Close button
-    _draw_rect(screen, 1700, 68, 1812, 112, (98, 42, 34))
-    _draw_border(screen, 1700, 68, 1812, 112, 2, (168, 92, 68))
-
-    # Map viewport (880x880 centered-left, plus side legend panel on right)
-    vx0, vy0, vw, vh = 104, 140, 880, 880
-    # Crop/scale 1024 preview to 880x880
-    map_view = np.clip(bilinear_resize(comp.astype(np.float32), vh, vw), 0, 255).astype(np.uint8)
-    screen[vy0 : vy0 + vh, vx0 : vx0 + vw] = map_view
-    _draw_border(screen, vx0 - 2, vy0 - 2, vx0 + vw + 2, vy0 + vh + 2, 2, (132, 106, 58))
-
-    # Sidebar legend/controls panel
-    _draw_rect(screen, 1004, 140, 1824, 1020, (14, 24, 17))
-    _draw_border(screen, 1004, 140, 1824, 1020, 2, (62, 92, 66))
-
-    # Plot landmarks, waterfalls, vehicles, garage, and player cone on map viewport
-    half_m = float(meta["half_size_m"])
-    size_m = float(meta["map_size_m"])
-
-    def m2s(wx, wz):
-        return vx0 + ((wx + half_m) / size_m) * (vw - 1), vy0 + ((half_m - wz) / size_m) * (vh - 1)
-
-    type_colors = {
-        "lookout_tower": (245, 206, 86),
-        "hunter_cabin": (212, 142, 74),
-        "ruined_watchtower": (182, 164, 128),
-        "charcoal_kiln_shed": (232, 118, 62),
-        "stone_cairn": (186, 198, 212),
-        "wooden_footbridge": (196, 152, 96),
-        "stone_bridge": (176, 188, 200),
-    }
-    for lm in landmarks.get("landmarks", []):
-        sx, sy = m2s(lm["x"], lm["z"])
-        _draw_circle(screen, sx, sy, 6.0, type_colors.get(lm["type"], (240, 240, 240)), outline=(14, 20, 16))
-    for wf in meta.get("waterfalls", []):
-        sx, sy = m2s(wf["lip"][0], wf["lip"][1])
-        _draw_circle(screen, sx, sy, 6.5, (72, 224, 250), outline=(10, 32, 46))
-    # Garage at (22, -4)
-    gx, gy = m2s(22, -4)
-    _draw_rect(screen, int(gx - 6), int(gy - 6), int(gx + 6), int(gy + 6), (86, 208, 128))
-    _draw_border(screen, int(gx - 7), int(gy - 7), int(gx + 7), int(gy + 7), 1, (14, 24, 18))
-    # Sample vehicle
-    vpx, vpy = m2s(180, -120)
-    _draw_circle(screen, vpx, vpy, 5.5, (238, 178, 64), outline=(22, 18, 10))
-    # Player at clearing with view cone
-    plx, ply = m2s(3, -6)
-    _draw_cone(screen, plx, ply, 35.0, 72.0, 56.0, (124, 236, 168), 0.36)
-    _draw_arrow(screen, plx, ply, 35.0, 10.0, (242, 250, 244), (16, 28, 20))
-
-    write_png(os.path.join(media_dir, "map-ui-screen-mockup.png"), screen)
-
-    # 4. 1920x1080 Minimap HUD placement mockup (verifying no collision with CashCard)
-    hud = np.full((1080, 1920, 3), np.array([34, 52, 36], dtype=np.uint8), dtype=np.uint8)
-    # Existing CashCard at TopLeft (24, -20) size (416, 188) -> y: 20..208
-    _draw_rect(hud, 24, 20, 440, 208, (20, 34, 24), 0.92)
-    _draw_border(hud, 24, 20, 440, 208, 2, (132, 108, 60))
-    # Existing ForestProgress at TopMid (x: 680..1240, y: 20..84)
-    _draw_rect(hud, 680, 20, 1240, 84, (20, 34, 24), 0.92)
-    # Existing SaveIndicator at TopRight (x: 1748..1896, y: 22..60)
-    _draw_rect(hud, 1748, 22, 1896, 60, (20, 34, 24), 0.92)
-    # Existing StaminaCard at BottomCenter (x: 740..1180, y: 988..1046)
-    _draw_rect(hud, 740, 988, 1180, 1046, (20, 34, 24), 0.92)
-    # Existing ToolCard at BottomRight (x: 1576..1896, y: 970..1052)
-    _draw_rect(hud, 1576, 970, 1896, 1052, (20, 34, 24), 0.92)
-
-    # New Minimap at TopLeft below CashCard: x: 24..260, y: 222..486 (236x264)
-    _draw_rect(hud, 24, 222, 260, 486, (18, 30, 21))
-    _draw_border(hud, 24, 222, 260, 486, 2, (132, 108, 60))
-    # Minimap crop centered near camp clearing
-    mini_src = np.clip(bilinear_resize(img_4096[1536:2560, 1536:2560].astype(np.float32), 216, 220), 0, 255).astype(np.uint8)
-    hud[230:446, 32:252] = mini_src
-    _draw_border(hud, 31, 229, 253, 447, 1, (76, 108, 80))
-    _draw_cone(hud, 142, 338, 35.0, 72.0, 34.0, (124, 236, 168), 0.35)
-    _draw_arrow(hud, 142, 338, 35.0, 8.0, (242, 250, 244), (16, 28, 20))
-    # Footer bar inside minimap frame (N-UP toggle + coords)
-    _draw_rect(hud, 32, 452, 252, 478, (14, 24, 17))
-    _draw_rect(hud, 208, 454, 250, 476, (44, 78, 52))
-
-    write_png(os.path.join(media_dir, "map-ui-minimap-mockup.png"), hud)
-    print(f"Saved preview and UI mockups to {media_dir}")
-
-
-# ---------------------------------------------------------------------------
-# Config JSON output
+# Config JSON output (includes road/lakes/rivers for 3D relief shading)
 # ---------------------------------------------------------------------------
 
 def build_world_map_config(meta: dict, landmarks: dict, species_data: dict) -> dict:
@@ -956,15 +906,52 @@ def build_world_map_config(meta: dict, landmarks: dict, species_data: dict) -> d
             "peakM": pk["peak_m"],
         })
 
-    biomes_list = []
-    for b in species_data.get("biomes", []):
-        biomes_list.append({
-            "id": b["id"],
-            "name": b["name"],
+    biomes_list = [{"id": b["id"], "name": b["name"]} for b in species_data.get("biomes", [])]
+
+    lakes_list = []
+    for lk in meta.get("lakes", []):
+        lakes_list.append({
+            "name": lk[0],
+            "cx": lk[1],
+            "cz": lk[2],
+            "rx": lk[3],
+            "rz": lk[4],
+            "angleDeg": lk[5],
+            "surfaceY": lk[7],
         })
 
+    rivers_list = []
+    for rname, rv in meta.get("rivers", {}).items():
+        pts = rv["pts"]
+        # Decimate slightly to keep JSON compact (~180 pts total across all rivers)
+        step = max(1, len(pts) // 24)
+        dec = pts[::step]
+        if dec[-1] != pts[-1]:
+            dec.append(pts[-1])
+        flat_pts = []
+        for x, z in dec:
+            flat_pts.append(round(float(x), 1))
+            flat_pts.append(round(float(z), 1))
+        rivers_list.append({
+            "name": rname,
+            "kind": rv.get("kind", "main"),
+            "w0": float(rv.get("w0", 10.0)),
+            "w1": float(rv.get("w1", 18.0)),
+            "ptsXZ": flat_pts,
+        })
+
+    road_raw = meta.get("forest_road", [])
+    road_step = max(1, len(road_raw) // 60)
+    road_dec = road_raw[::road_step]
+    if road_raw and road_dec[-1] != road_raw[-1]:
+        road_dec.append(road_raw[-1])
+    road_flat = []
+    for x, z in road_dec:
+        road_flat.append(round(float(x), 1))
+        road_flat.append(round(float(z), 1))
+
     return {
-        "version": 1,
+        "version": 2,
         "bakedMap6144": {
             "worldSize": float(meta["map_size_m"]),
             "originX": -float(meta["half_size_m"]),
@@ -980,6 +967,9 @@ def build_world_map_config(meta: dict, landmarks: dict, species_data: dict) -> d
             "waterfalls": wf_list,
             "peaks": peak_list,
             "biomes": biomes_list,
+            "lakes": lakes_list,
+            "rivers": rivers_list,
+            "forestRoadXZ": road_flat,
         },
         "legacyMap1400": {
             "worldSize": 1400.0,
@@ -995,11 +985,11 @@ def build_world_map_config(meta: dict, landmarks: dict, species_data: dict) -> d
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Bake stylized world map PNGs and world_map_config.json")
+    parser = argparse.ArgumentParser(description="Bake diorama-matched world map PNGs and 3D relief data")
     parser.add_argument("--git-ref", default=DEFAULT_GIT_REF, help="Git ref containing terrain exports")
     parser.add_argument("--input-dir", default=None, help="Optional local folder override containing terrain exports")
-    parser.add_argument("--media-dir", default=DEFAULT_MEDIA_DIR, help="Output folder for Python mockup previews")
-    parser.add_argument("--skip-mockups", action="store_true", help="Skip rendering Python mockup PNGs")
+    parser.add_argument("--media-dir", default=DEFAULT_MEDIA_DIR, help="Output folder for minimap-relief preview")
+    parser.add_argument("--skip-mockups", action="store_true", help="Skip saving media preview PNGs")
     args = parser.parse_args()
 
     repo_root = subprocess.check_output(["git", "rev-parse", "--show-toplevel"], text=True).strip()
@@ -1013,7 +1003,10 @@ def main() -> int:
     u16 = np.frombuffer(h_bytes, dtype="<u2").reshape(res, res)
     h_raw = (u16.astype(np.float32) / 65535.0) * float(meta["height_range_m"]) - float(meta["base_offset_m"])
 
-    img_4096, img_2048, img_512, contours = bake_maps(meta, landmarks, species_data, h_raw, out_size=4096)
+    clusters = build_tree_clusters(species_data, meta, max_clusters=4800)
+    print(f"Built {len(clusters)} representative tree clusters from {len(species_data['trees']['x'])} trees")
+
+    img_4096, img_2048, img_512, contours = bake_maps(meta, landmarks, species_data, h_raw, clusters, out_size=4096)
 
     art_map_dir = os.path.join(repo_root, "Assets/_Project/Art/UI/Map")
     res_map_dir = os.path.join(repo_root, "Assets/_Project/Resources/Map")
@@ -1035,6 +1028,14 @@ def main() -> int:
         ensure_texture_meta(rel_path, max_sz, alpha_is_transparency=has_alpha)
         print(f"Wrote {rel_path} ({os.path.getsize(abs_path) / (1024 * 1024):.2f} MB)")
 
+    relief_rel = "Assets/_Project/Resources/Map/world_relief_257.bytes"
+    export_relief_heightmap_bytes(os.path.join(repo_root, relief_rel), h_raw, meta, res=257)
+    print(f"Wrote {relief_rel} ({os.path.getsize(os.path.join(repo_root, relief_rel)) / 1024:.1f} KB)")
+
+    clusters_rel = "Assets/_Project/Resources/Map/world_tree_clusters.bytes"
+    export_tree_clusters_bytes(os.path.join(repo_root, clusters_rel), clusters, meta)
+    print(f"Wrote {clusters_rel} ({os.path.getsize(os.path.join(repo_root, clusters_rel)) / 1024:.1f} KB)")
+
     cfg = build_world_map_config(meta, landmarks, species_data)
     cfg_rel = "Assets/_Project/Resources/Map/world_map_config.json"
     cfg_abs = os.path.join(repo_root, cfg_rel)
@@ -1045,7 +1046,11 @@ def main() -> int:
     print(f"Wrote {cfg_rel} ({os.path.getsize(cfg_abs)} bytes)")
 
     if not args.skip_mockups:
-        generate_mockups(args.media_dir, img_4096, contours, meta, landmarks)
+        os.makedirs(args.media_dir, exist_ok=True)
+        write_png(os.path.join(args.media_dir, "minimap-relief.png"), img_512)
+        p1024 = np.clip(downsample_block(img_4096.astype(np.float32), 4), 0, 255).astype(np.uint8)
+        write_png(os.path.join(args.media_dir, "map-bake-preview.png"), p1024)
+        print(f"Wrote minimap-relief.png & map-bake-preview.png to {args.media_dir}")
 
     return 0
 

@@ -21,7 +21,7 @@ namespace DeforestTheForest.UI.Map
     {
         private const float MinZoom = 1f;
         private const float MaxZoom = 10f;
-        private const float DefaultZoom = 1.6f;
+        private const float DefaultZoom = 1.4f;
 
         [Header("Scene References (auto-resolved if null)")]
         [SerializeField] private FirstPersonController playerController;
@@ -38,6 +38,7 @@ namespace DeforestTheForest.UI.Map
         public static event Action<bool> OnOpenStateChanged;
 
         private IMapDataProvider _provider;
+        private WorldMap3DReliefRenderer _reliefRenderer;
         private bool _forceBaked6144;
         private bool _uiBuilt;
         private bool _isOpen;
@@ -45,12 +46,15 @@ namespace DeforestTheForest.UI.Map
 
         // Filter & view state
         private float _zoom = DefaultZoom;
+        private bool _use3DRelief = true;
         private bool _showContours = true;
         private bool _showLandmarks = true;
         private bool _showVehicles = true;
         private bool _showGarages = true;
         private bool _showFog;
-        private bool _isDragging;
+        private bool _isDraggingPan;
+        private bool _isDraggingOrbit;
+        private bool _reliefDirty = true;
         private Vector2 _lastMouseScreenPos;
         private string _selectedMarkerId;
         private float _dynamicRefreshTimer;
@@ -70,6 +74,7 @@ namespace DeforestTheForest.UI.Map
         private RectTransform _markerContainer;
         private RectTransform _playerViewCone;
         private RectTransform _playerArrow;
+        private RectTransform _compassArrowRect;
 
         // Header & status text
         private TMP_Text _subtitleText;
@@ -85,6 +90,9 @@ namespace DeforestTheForest.UI.Map
         private TMP_Text _tooltipSub;
 
         // Toggle buttons
+        private Button _btnTopDown;
+        private TMP_Text _btnTopDownText;
+        private Button _btn3DRelief;
         private Button _btnContours;
         private Button _btnLandmarks;
         private Button _btnVehicles;
@@ -123,6 +131,9 @@ namespace DeforestTheForest.UI.Map
         public bool IsOpen => _isOpen;
         public float Zoom => _zoom;
         public bool ShowContours => _showContours;
+        public bool Use3DRelief => _use3DRelief;
+        public bool IsTopDown => _reliefRenderer != null && _reliefRenderer.IsTopDown;
+        public WorldMap3DReliefRenderer ReliefRenderer => _reliefRenderer;
         public IMapDataProvider ActiveProvider => _provider;
 
         private bool GameplayLive => rainforestIntro == null || rainforestIntro.HandoffComplete;
@@ -169,6 +180,11 @@ namespace DeforestTheForest.UI.Map
                 Destroy(_fogRgbaTex);
                 _fogRgbaTex = null;
             }
+            if (_reliefRenderer != null)
+            {
+                Destroy(_reliefRenderer.gameObject);
+                _reliefRenderer = null;
+            }
         }
 
         private void Update()
@@ -191,11 +207,22 @@ namespace DeforestTheForest.UI.Map
             {
                 SetOpen(false);
             }
+            else if (_isOpen && GameInput.GetKeyDown(KeyCode.T))
+            {
+                ToggleTopDown();
+            }
 
             if (!_isOpen || !_uiBuilt) return;
 
             HandlePanAndZoom();
+            if (_use3DRelief && _reliefRenderer != null)
+            {
+                EnsureReliefRenderUpToDate();
+                ProjectAll3DMarkers();
+            }
+
             UpdatePlayerMarker();
+            UpdateCompassRotation();
             UpdateCursorReadout();
 
             _dynamicRefreshTimer -= Time.unscaledDeltaTime;
@@ -231,7 +258,8 @@ namespace DeforestTheForest.UI.Map
 
             if (_isOpen == open && _uiBuilt) return;
             _isOpen = open;
-            _isDragging = false;
+            _isDraggingPan = false;
+            _isDraggingOrbit = false;
 
             if (_backdrop != null)
             {
@@ -242,12 +270,20 @@ namespace DeforestTheForest.UI.Map
             {
                 ResolveDependencies();
                 EnsureProvider();
+                EnsureReliefRenderer();
                 ApplyProviderTextures();
                 RefreshAllMarkers();
                 CenterOnPlayer(_zoom);
                 RefreshMoneyText();
                 RefreshLayerButtons();
                 RefreshFogOverlay();
+                if (_use3DRelief && _reliefRenderer != null)
+                {
+                    _reliefDirty = true;
+                    EnsureReliefRenderUpToDate();
+                    ProjectAll3DMarkers();
+                }
+
                 AcquireInputLock();
             }
             else
@@ -275,18 +311,111 @@ namespace DeforestTheForest.UI.Map
                 ApplyProviderTextures();
                 RefreshAllMarkers();
                 CenterOnPlayer(_zoom);
+                if (_use3DRelief && _reliefRenderer != null)
+                {
+                    _reliefDirty = true;
+                    EnsureReliefRenderUpToDate();
+                    ProjectAll3DMarkers();
+                }
+            }
+        }
+
+        public void SetUse3DRelief(bool use3d)
+        {
+            if (_use3DRelief == use3d) return;
+            _use3DRelief = use3d;
+            if (_uiBuilt)
+            {
+                ApplyProviderTextures();
+                RefreshLayerButtons();
+                if (_use3DRelief && _reliefRenderer != null)
+                {
+                    _reliefDirty = true;
+                    EnsureReliefRenderUpToDate();
+                    ProjectAll3DMarkers();
+                }
+                else
+                {
+                    ResetMarkersTo2DUvs();
+                    CenterOnPlayer(_zoom);
+                }
+            }
+        }
+
+        public void SetTopDown(bool topDown)
+        {
+            EnsureReliefRenderer();
+            if (_reliefRenderer == null) return;
+            if (!_use3DRelief)
+            {
+                _use3DRelief = true;
+                ApplyProviderTextures();
+            }
+
+            _reliefRenderer.SetTopDown(topDown);
+            _reliefDirty = true;
+            if (_uiBuilt)
+            {
+                EnsureReliefRenderUpToDate();
+                ProjectAll3DMarkers();
+                UpdateTopDownButtonLabel();
+                RefreshLayerButtons();
+            }
+        }
+
+        public void ToggleTopDown() => SetTopDown(!IsTopDown);
+
+        public void SetOrbit(float yawDeg, float tiltDeg)
+        {
+            EnsureReliefRenderer();
+            if (_reliefRenderer == null) return;
+            _reliefRenderer.SetOrbit(yawDeg, tiltDeg);
+            _reliefDirty = true;
+            if (_uiBuilt && _isOpen)
+            {
+                EnsureReliefRenderUpToDate();
+                ProjectAll3DMarkers();
+                UpdateTopDownButtonLabel();
             }
         }
 
         public void SetZoom(float targetZoom)
         {
             _zoom = Mathf.Clamp(targetZoom, MinZoom, MaxZoom);
-            ApplyMapSizeAndClamp();
+            if (_use3DRelief && _reliefRenderer != null)
+            {
+                _reliefRenderer.SetZoom(_zoom);
+                _reliefDirty = true;
+                if (_uiBuilt && _isOpen)
+                {
+                    EnsureReliefRenderUpToDate();
+                    ProjectAll3DMarkers();
+                }
+            }
+            else
+            {
+                ApplyMapSizeAndClamp();
+            }
+
             UpdateZoomText();
         }
 
         public void PanByPixels(Vector2 delta)
         {
+            if (_use3DRelief && _reliefRenderer != null && _viewportRect != null)
+            {
+                Vector2 vpSize = _viewportRect.rect.size;
+                _reliefRenderer.PanByViewportDelta(delta, vpSize);
+                _reliefDirty = true;
+                if (_uiBuilt && _isOpen)
+                {
+                    EnsureReliefRenderUpToDate();
+                    ProjectAll3DMarkers();
+                }
+
+                return;
+            }
+
             if (_mapLayerRect == null) return;
             _mapLayerRect.anchoredPosition += delta;
             ClampMapPosition();
@@ -306,6 +435,20 @@ namespace DeforestTheForest.UI.Map
                 _zoom = Mathf.Clamp(targetZoom.Value, MinZoom, MaxZoom);
             }
 
+            if (_use3DRelief && _reliefRenderer != null)
+            {
+                _reliefRenderer.CenterOnWorld(wx, wz, _zoom);
+                _reliefDirty = true;
+                if (_uiBuilt)
+                {
+                    EnsureReliefRenderUpToDate();
+                    ProjectAll3DMarkers();
+                }
+
+                UpdateZoomText();
+                return;
+            }
+
             if (_mapLayerRect == null || _viewportRect == null) return;
             ApplyMapSizeOnly();
 
@@ -321,7 +464,7 @@ namespace DeforestTheForest.UI.Map
             _showContours = show;
             if (_contourImage != null)
             {
-                _contourImage.gameObject.SetActive(show && _contourImage.texture != null);
+                _contourImage.gameObject.SetActive(!_use3DRelief && show && _contourImage.texture != null);
             }
 
             RefreshLayerButtons();
@@ -376,6 +519,19 @@ namespace DeforestTheForest.UI.Map
                     bakedMinimap512,
                     bakedContours2048);
             }
+        }
+
+        private void EnsureReliefRenderer()
+        {
+            EnsureProvider();
+            if (_reliefRenderer == null)
+            {
+                GameObject go = new GameObject("WorldMap3DReliefRenderer");
+                go.transform.SetParent(transform, false);
+                _reliefRenderer = go.AddComponent<WorldMap3DReliefRenderer>();
+            }
+
+            _reliefRenderer.EnsureBuilt(_provider);
         }
 
         private void AcquireInputLock()
@@ -521,7 +677,7 @@ namespace DeforestTheForest.UI.Map
 
         private void BuildBody(Transform modal)
         {
-            Image vpImg = GarageUiKit.NewRounded("MapViewport", modal, new Color(0.04f, 0.07f, 0.06f, 1f), 12f, true);
+            Image vpImg = GarageUiKit.NewRounded("MapViewport", modal, new Color(0.05f, 0.08f, 0.12f, 1f), 12f, true);
             _viewportRect = vpImg.rectTransform;
             _viewportRect.anchorMin = new Vector2(0f, 0f);
             _viewportRect.anchorMax = new Vector2(1f, 1f);
@@ -608,10 +764,10 @@ namespace DeforestTheForest.UI.Map
 
             GameObject arrowGo = new GameObject("Arrow", typeof(RectTransform), typeof(Image));
             arrowGo.transform.SetParent(rt, false);
-            RectTransform art = arrowGo.GetComponent<RectTransform>();
-            art.anchorMin = new Vector2(0.5f, 0.30f);
-            art.anchorMax = new Vector2(0.5f, 0.30f);
-            art.sizeDelta = new Vector2(20f, 22f);
+            _compassArrowRect = arrowGo.GetComponent<RectTransform>();
+            _compassArrowRect.anchorMin = new Vector2(0.5f, 0.30f);
+            _compassArrowRect.anchorMax = new Vector2(0.5f, 0.30f);
+            _compassArrowRect.sizeDelta = new Vector2(20f, 22f);
             Image img = arrowGo.GetComponent<Image>();
             img.sprite = MapIconFactory.Get(MapIconShape.CompassArrow);
             img.color = GarageUiKit.Gold;
@@ -625,7 +781,7 @@ namespace DeforestTheForest.UI.Map
             brt.anchorMin = new Vector2(0f, 1f);
             brt.anchorMax = new Vector2(0f, 1f);
             brt.pivot = new Vector2(0f, 1f);
-            brt.sizeDelta = new Vector2(362f, 44f);
+            brt.sizeDelta = new Vector2(448f, 44f);
             brt.anchoredPosition = new Vector2(12f, -12f);
             GarageUiKit.AddRim(brt, GarageUiKit.DividerGold, 10f);
 
@@ -637,7 +793,7 @@ namespace DeforestTheForest.UI.Map
             zort.sizeDelta = new Vector2(38f, 32f);
             zort.anchoredPosition = new Vector2(8f, 0f);
 
-            _zoomLabel = GarageUiKit.NewText(brt, "ZoomLabel", "1.6x", 14f, FontStyles.Bold, GarageUiKit.Gold, TextAlignmentOptions.Center);
+            _zoomLabel = GarageUiKit.NewText(brt, "ZoomLabel", "1.4x", 14f, FontStyles.Bold, GarageUiKit.Gold, TextAlignmentOptions.Center);
             RectTransform zlrt = _zoomLabel.rectTransform;
             zlrt.anchorMin = new Vector2(0f, 0.5f);
             zlrt.anchorMax = new Vector2(0f, 0.5f);
@@ -664,16 +820,37 @@ namespace DeforestTheForest.UI.Map
             Button resetBtn = CreateStyledButton(brt, "ResetView", "FIT", 32f, 13f, GarageUiKit.RowFill, GarageUiKit.RowHover, GarageUiKit.TextSecondary, () =>
             {
                 _zoom = 1f;
-                ApplyMapSizeOnly();
-                _mapLayerRect.anchoredPosition = Vector2.zero;
+                if (_use3DRelief && _reliefRenderer != null)
+                {
+                    _reliefRenderer.ResetFitView();
+                    _reliefDirty = true;
+                    EnsureReliefRenderUpToDate();
+                    ProjectAll3DMarkers();
+                    UpdateTopDownButtonLabel();
+                }
+                else
+                {
+                    ApplyMapSizeOnly();
+                    _mapLayerRect.anchoredPosition = Vector2.zero;
+                }
+
                 UpdateZoomText();
             });
             RectTransform rbrt = resetBtn.GetComponent<RectTransform>();
             rbrt.anchorMin = new Vector2(0f, 0.5f);
             rbrt.anchorMax = new Vector2(0f, 0.5f);
             rbrt.pivot = new Vector2(0f, 0.5f);
-            rbrt.sizeDelta = new Vector2(88f, 32f);
+            rbrt.sizeDelta = new Vector2(82f, 32f);
             rbrt.anchoredPosition = new Vector2(264f, 0f);
+
+            _btnTopDown = CreateStyledButton(brt, "ToggleTopDown", "3D [T]", 32f, 13f, GarageUiKit.RowFill, GarageUiKit.RowHover, GarageUiKit.Gold, ToggleTopDown);
+            RectTransform tdrt = _btnTopDown.GetComponent<RectTransform>();
+            tdrt.anchorMin = new Vector2(0f, 0.5f);
+            tdrt.anchorMax = new Vector2(0f, 0.5f);
+            tdrt.pivot = new Vector2(0f, 0.5f);
+            tdrt.sizeDelta = new Vector2(86f, 32f);
+            tdrt.anchoredPosition = new Vector2(354f, 0f);
+            _btnTopDownText = _btnTopDown.GetComponentInChildren<TMP_Text>();
         }
 
         private void BuildTooltip(Transform viewport)
@@ -723,11 +900,12 @@ namespace DeforestTheForest.UI.Map
             lhrt.sizeDelta = new Vector2(-24f, 26f);
             lhrt.anchoredPosition = new Vector2(0f, -10f);
 
-            _btnContours = MakeLayerToggle(srt, "CONTOURS", new Vector2(12f, -40f), 140f, () => SetShowContours(!_showContours));
-            _btnLandmarks = MakeLayerToggle(srt, "LANDMARKS", new Vector2(164f, -40f), 140f, () => SetShowLandmarks(!_showLandmarks));
-            _btnVehicles = MakeLayerToggle(srt, "VEHICLES", new Vector2(12f, -80f), 140f, () => SetShowVehicles(!_showVehicles));
-            _btnGarages = MakeLayerToggle(srt, "GARAGES", new Vector2(164f, -80f), 140f, () => SetShowGarages(!_showGarages));
-            _btnFog = MakeLayerToggle(srt, "FOG OF WAR", new Vector2(12f, -120f), 292f, () => SetShowFog(!_showFog));
+            _btn3DRelief = MakeLayerToggle(srt, "3D RELIEF", new Vector2(12f, -40f), 140f, () => SetUse3DRelief(!_use3DRelief));
+            _btnContours = MakeLayerToggle(srt, "CONTOURS", new Vector2(164f, -40f), 140f, () => SetShowContours(!_showContours));
+            _btnLandmarks = MakeLayerToggle(srt, "LANDMARKS", new Vector2(12f, -80f), 140f, () => SetShowLandmarks(!_showLandmarks));
+            _btnVehicles = MakeLayerToggle(srt, "VEHICLES", new Vector2(164f, -80f), 140f, () => SetShowVehicles(!_showVehicles));
+            _btnGarages = MakeLayerToggle(srt, "GARAGES", new Vector2(12f, -120f), 140f, () => SetShowGarages(!_showGarages));
+            _btnFog = MakeLayerToggle(srt, "FOG OF WAR", new Vector2(164f, -120f), 140f, () => SetShowFog(!_showFog));
 
             TMP_Text poiHead = GarageUiKit.NewText(srt, "PoiHead", "POINTS OF INTEREST", 14f, FontStyles.Bold, GarageUiKit.Gold, TextAlignmentOptions.MidlineLeft);
             RectTransform phrt = poiHead.rectTransform;
@@ -802,7 +980,7 @@ namespace DeforestTheForest.UI.Map
             crt.offsetMin = new Vector2(14f, 2f);
             crt.offsetMax = Vector2.zero;
 
-            _selectedReadout = GarageUiKit.NewText(frt, "SelectedReadout", "Drag to pan · Scroll to zoom · Click POI to focus", 14f, FontStyles.Bold, GarageUiKit.Gold, TextAlignmentOptions.MidlineRight);
+            _selectedReadout = GarageUiKit.NewText(frt, "SelectedReadout", "Left-drag: Pan · Right-drag: Orbit · Wheel: Zoom · [T] Top-Down", 13f, FontStyles.Bold, GarageUiKit.Gold, TextAlignmentOptions.MidlineRight);
             RectTransform srt = _selectedReadout.rectTransform;
             srt.anchorMin = new Vector2(0.55f, 0f);
             srt.anchorMax = new Vector2(1f, 1f);
@@ -836,7 +1014,46 @@ namespace DeforestTheForest.UI.Map
         private void ApplyProviderTextures()
         {
             if (_provider == null) return;
-            if (_subtitleText != null) _subtitleText.text = _provider.DisplayTitle;
+            if (_subtitleText != null)
+            {
+                _subtitleText.text = _use3DRelief
+                    ? $"{_provider.DisplayTitle} · 3D Relief"
+                    : _provider.DisplayTitle;
+            }
+
+            if (_use3DRelief && _reliefRenderer != null)
+            {
+                EnsureReliefRenderUpToDate();
+                if (_mapLayerRect != null)
+                {
+                    _mapLayerRect.anchorMin = Vector2.zero;
+                    _mapLayerRect.anchorMax = Vector2.one;
+                    _mapLayerRect.offsetMin = Vector2.zero;
+                    _mapLayerRect.offsetMax = Vector2.zero;
+                    _mapLayerRect.anchoredPosition = Vector2.zero;
+                }
+
+                if (_mapImage != null)
+                {
+                    _mapImage.texture = _reliefRenderer.TargetTexture != null
+                        ? (Texture)_reliefRenderer.TargetTexture
+                        : _provider.MainMapTexture;
+                    _mapImage.color = Color.white;
+                }
+
+                if (_contourImage != null) _contourImage.gameObject.SetActive(false);
+                if (_fogImage != null) _fogImage.gameObject.SetActive(false);
+                UpdateTopDownButtonLabel();
+                return;
+            }
+
+            if (_mapLayerRect != null)
+            {
+                _mapLayerRect.anchorMin = new Vector2(0.5f, 0.5f);
+                _mapLayerRect.anchorMax = new Vector2(0.5f, 0.5f);
+                _mapLayerRect.pivot = new Vector2(0.5f, 0.5f);
+            }
+
             if (_mapImage != null)
             {
                 _mapImage.texture = _provider.MainMapTexture;
@@ -850,10 +1067,34 @@ namespace DeforestTheForest.UI.Map
             }
 
             ApplyMapSizeOnly();
+            RefreshFogOverlay();
+            UpdateTopDownButtonLabel();
+        }
+
+        private void EnsureReliefRenderUpToDate()
+        {
+            if (!_use3DRelief || _reliefRenderer == null) return;
+            Vector2 vpSize = _viewportRect != null ? _viewportRect.rect.size : new Vector2(1360f, 820f);
+            int rtW = Mathf.Clamp(Mathf.RoundToInt(vpSize.x), 640, 1920);
+            int rtH = Mathf.Clamp(Mathf.RoundToInt(vpSize.y), 400, 1200);
+            bool resized = _reliefRenderer.TargetTexture == null
+                || _reliefRenderer.TargetTexture.width != rtW
+                || _reliefRenderer.TargetTexture.height != rtH;
+            _reliefRenderer.EnsureRenderTexture(rtW, rtH);
+            if (_reliefDirty || resized)
+            {
+                _reliefRenderer.RenderNow();
+                _reliefDirty = false;
+                if (_mapImage != null && _reliefRenderer.TargetTexture != null)
+                {
+                    _mapImage.texture = _reliefRenderer.TargetTexture;
+                }
+            }
         }
 
         private void ApplyMapSizeOnly()
         {
+            if (_use3DRelief) return;
             if (_mapLayerRect == null || _viewportRect == null) return;
             Rect vr = _viewportRect.rect;
             float baseDim = Mathf.Max(400f, Mathf.Min(vr.width, vr.height) - 14f);
@@ -869,6 +1110,7 @@ namespace DeforestTheForest.UI.Map
 
         private void ClampMapPosition()
         {
+            if (_use3DRelief) return;
             if (_mapLayerRect == null || _viewportRect == null) return;
             Rect vr = _viewportRect.rect;
             float mapSize = _mapLayerRect.sizeDelta.x;
@@ -892,27 +1134,70 @@ namespace DeforestTheForest.UI.Map
             float scroll = GameInput.ScrollAxis;
             if (insideViewport && Mathf.Abs(scroll) > 0.001f)
             {
-                RectTransformUtility.ScreenPointToLocalPointInRectangle(_viewportRect, mouseScreen, cam, out Vector2 localInVp);
-                float oldSize = Mathf.Max(1f, _mapLayerRect.sizeDelta.x);
-                Vector2 posBefore = _mapLayerRect.anchoredPosition;
-                Vector2 rel = (localInVp - posBefore) / oldSize;
-
                 float factor = scroll > 0f ? 1.18f : 1f / 1.18f;
-                _zoom = Mathf.Clamp(_zoom * factor, MinZoom, MaxZoom);
-                ApplyMapSizeOnly();
+                if (_use3DRelief && _reliefRenderer != null)
+                {
+                    SetZoom(_zoom * factor);
+                }
+                else
+                {
+                    RectTransformUtility.ScreenPointToLocalPointInRectangle(_viewportRect, mouseScreen, cam, out Vector2 localInVp);
+                    float oldSize = Mathf.Max(1f, _mapLayerRect.sizeDelta.x);
+                    Vector2 posBefore = _mapLayerRect.anchoredPosition;
+                    Vector2 rel = (localInVp - posBefore) / oldSize;
 
-                float newSize = _mapLayerRect.sizeDelta.x;
-                _mapLayerRect.anchoredPosition = localInVp - rel * newSize;
-                ClampMapPosition();
-                UpdateZoomText();
+                    _zoom = Mathf.Clamp(_zoom * factor, MinZoom, MaxZoom);
+                    ApplyMapSizeOnly();
+
+                    float newSize = _mapLayerRect.sizeDelta.x;
+                    _mapLayerRect.anchoredPosition = localInVp - rel * newSize;
+                    ClampMapPosition();
+                    UpdateZoomText();
+                }
+            }
+
+            if (_use3DRelief && _reliefRenderer != null)
+            {
+                if (insideViewport && GameInput.GetMouseButtonDown(0))
+                {
+                    _isDraggingPan = true;
+                    _lastMouseScreenPos = mouseScreen;
+                }
+                else if (insideViewport && (GameInput.GetMouseButtonDown(1) || GameInput.GetMouseButtonDown(2)))
+                {
+                    _isDraggingOrbit = true;
+                    _lastMouseScreenPos = mouseScreen;
+                }
+
+                float scale = _parentCanvas != null && _parentCanvas.scaleFactor > 0.01f ? _parentCanvas.scaleFactor : 1f;
+                Vector2 delta = (mouseScreen - _lastMouseScreenPos) / scale;
+                if ((_isDraggingPan || _isDraggingOrbit) && delta.sqrMagnitude > 0.01f)
+                {
+                    _lastMouseScreenPos = mouseScreen;
+                    if (_isDraggingOrbit)
+                    {
+                        _reliefRenderer.OrbitByDelta(delta.x * 0.35f, -delta.y * 0.28f);
+                        UpdateTopDownButtonLabel();
+                    }
+                    else
+                    {
+                        _reliefRenderer.PanByViewportDelta(delta, _viewportRect.rect.size);
+                    }
+
+                    _reliefDirty = true;
+                }
+
+                if (!GameInput.GetMouseButton(0)) _isDraggingPan = false;
+                if (!GameInput.GetMouseButton(1) && !GameInput.GetMouseButton(2)) _isDraggingOrbit = false;
+                return;
             }
 
             if (insideViewport && GameInput.GetMouseButtonDown(0))
             {
-                _isDragging = true;
+                _isDraggingPan = true;
                 _lastMouseScreenPos = mouseScreen;
             }
-            else if (_isDragging && GameInput.GetMouseButton(0))
+            else if (_isDraggingPan && GameInput.GetMouseButton(0))
             {
                 float scale = _parentCanvas != null && _parentCanvas.scaleFactor > 0.01f ? _parentCanvas.scaleFactor : 1f;
                 Vector2 delta = (mouseScreen - _lastMouseScreenPos) / scale;
@@ -925,7 +1210,7 @@ namespace DeforestTheForest.UI.Map
             }
             else if (!GameInput.GetMouseButton(0))
             {
-                _isDragging = false;
+                _isDraggingPan = false;
             }
         }
 
@@ -934,18 +1219,54 @@ namespace DeforestTheForest.UI.Map
             if (_provider == null || _playerArrow == null || _playerViewCone == null) return;
             Vector3 pos = GetPlayerWorldPosition();
             float yawDeg = GetPlayerYawDegrees();
-            Vector2 uv = _provider.Transform.WorldToUv(pos.x, pos.z);
-            Vector2 clamped = new Vector2(Mathf.Clamp01(uv.x), Mathf.Clamp01(uv.y));
+            Vector2 uv;
+            float displayYaw;
+            if (_use3DRelief && _reliefRenderer != null)
+            {
+                if (!_reliefRenderer.WorldToViewportNormalized(pos, out uv, out bool inFront) || !inFront)
+                {
+                    _playerArrow.gameObject.SetActive(false);
+                    _playerViewCone.gameObject.SetActive(false);
+                    return;
+                }
 
+                _playerArrow.gameObject.SetActive(true);
+                _playerViewCone.gameObject.SetActive(true);
+                displayYaw = yawDeg - _reliefRenderer.YawDegrees;
+            }
+            else
+            {
+                _playerArrow.gameObject.SetActive(true);
+                _playerViewCone.gameObject.SetActive(true);
+                uv = _provider.Transform.WorldToUv(pos.x, pos.z);
+                displayYaw = yawDeg;
+            }
+
+            Vector2 clamped = new Vector2(Mathf.Clamp01(uv.x), Mathf.Clamp01(uv.y));
             _playerArrow.anchorMin = clamped;
             _playerArrow.anchorMax = clamped;
             _playerArrow.anchoredPosition = Vector2.zero;
-            _playerArrow.localEulerAngles = new Vector3(0f, 0f, -yawDeg);
+            _playerArrow.localEulerAngles = new Vector3(0f, 0f, -displayYaw);
 
             _playerViewCone.anchorMin = clamped;
             _playerViewCone.anchorMax = clamped;
             _playerViewCone.anchoredPosition = Vector2.zero;
-            _playerViewCone.localEulerAngles = new Vector3(0f, 0f, -yawDeg);
+            _playerViewCone.localEulerAngles = new Vector3(0f, 0f, -displayYaw);
+        }
+
+        private void UpdateCompassRotation()
+        {
+            if (_compassArrowRect == null) return;
+            float angle = _use3DRelief && _reliefRenderer != null ? _reliefRenderer.YawDegrees : 0f;
+            _compassArrowRect.localEulerAngles = new Vector3(0f, 0f, angle);
+        }
+
+        private void UpdateTopDownButtonLabel()
+        {
+            if (_btnTopDownText != null)
+            {
+                _btnTopDownText.text = IsTopDown ? "TOP [T]" : "3D [T]";
+            }
         }
 
         private void UpdateCursorReadout()
@@ -960,7 +1281,33 @@ namespace DeforestTheForest.UI.Map
                 : null;
             Vector2 mouseScreen = GameInput.MousePosition;
             string cursorTxt = string.Empty;
-            if (RectTransformUtility.ScreenPointToLocalPointInRectangle(_mapLayerRect, mouseScreen, cam, out Vector2 localOnMap))
+            if (_use3DRelief && _reliefRenderer != null && _viewportRect != null)
+            {
+                if (RectTransformUtility.ScreenPointToLocalPointInRectangle(_viewportRect, mouseScreen, cam, out Vector2 localInVp))
+                {
+                    Vector2 vpSize = _viewportRect.rect.size;
+                    if (vpSize.x > 1f && vpSize.y > 1f)
+                    {
+                        float u = localInVp.x / vpSize.x + 0.5f;
+                        float v = localInVp.y / vpSize.y + 0.5f;
+                        if (u >= 0f && u <= 1f && v >= 0f && v <= 1f
+                            && _reliefRenderer.ViewportNormalizedToWorldXZ(new Vector2(u, v), out Vector2 worldXZ))
+                        {
+                            float wx = worldXZ.x;
+                            float wz = worldXZ.y;
+                            float h = _provider.SampleHeight(wx, wz);
+                            string b = _provider.SampleBiomeName(wx, wz);
+                            cursorTxt = $"   |   Cursor: ({wx:0}, {wz:0}) · {h:+0;-0;0}m · {b}";
+                            UpdateHoveredMarker3D(new Vector2(u * vpSize.x, v * vpSize.y), vpSize, cam, mouseScreen);
+                        }
+                        else
+                        {
+                            HideTooltip();
+                        }
+                    }
+                }
+            }
+            else if (RectTransformUtility.ScreenPointToLocalPointInRectangle(_mapLayerRect, mouseScreen, cam, out Vector2 localOnMap))
             {
                 float sz = Mathf.Max(1f, _mapLayerRect.sizeDelta.x);
                 float u = localOnMap.x / sz + 0.5f;
@@ -980,6 +1327,37 @@ namespace DeforestTheForest.UI.Map
             }
 
             _coordsReadout.text = $"Player: ({p.x:0}, {p.z:0}) {CardinalDirection(yaw)} · {pBiome}{cursorTxt}";
+        }
+
+        private void UpdateHoveredMarker3D(Vector2 cursorVpPx, Vector2 vpSize, Camera cam, Vector2 mouseScreen)
+        {
+            string bestId = null;
+            float bestDist2 = 24f * 24f;
+
+            foreach (KeyValuePair<string, MarkerEntry> kv in _markerViews)
+            {
+                MarkerEntry entry = kv.Value;
+                if (entry == null || entry.Root == null || !entry.Root.activeSelf) continue;
+                Vector2 uv = entry.Rect.anchorMin;
+                Vector2 markerPos = new Vector2(uv.x * vpSize.x, uv.y * vpSize.y);
+                float d2 = (markerPos - cursorVpPx).sqrMagnitude;
+                if (d2 < bestDist2)
+                {
+                    bestDist2 = d2;
+                    bestId = kv.Key;
+                }
+            }
+
+            if (bestId != null && _markerViews.TryGetValue(bestId, out MarkerEntry hit))
+            {
+                _hoveredMarkerId = bestId;
+                ShowTooltip(hit.Data, mouseScreen, cam);
+            }
+            else if (_hoveredMarkerId != null)
+            {
+                _hoveredMarkerId = null;
+                HideTooltip();
+            }
         }
 
         private void UpdateHoveredMarker(Vector2 localOnMap, float mapSizePx, Camera cam, Vector2 mouseScreen)
@@ -1167,6 +1545,12 @@ namespace DeforestTheForest.UI.Map
 
         private void ApplyMarkerVisibility()
         {
+            if (_use3DRelief && _reliefRenderer != null)
+            {
+                ProjectAll3DMarkers();
+                return;
+            }
+
             foreach (KeyValuePair<string, MarkerEntry> kv in _markerViews)
             {
                 MarkerEntry entry = kv.Value;
@@ -1176,6 +1560,94 @@ namespace DeforestTheForest.UI.Map
                 if (entry.Label != null)
                 {
                     entry.Label.gameObject.SetActive(_zoom >= 1.35f || entry.Data.Kind == MapMarkerKind.CampHub || entry.Data.Kind == MapMarkerKind.Vehicle || entry.Data.Kind == MapMarkerKind.Garage || entry.Data.Kind == MapMarkerKind.PlacedGarage);
+                }
+            }
+        }
+
+        private void ResetMarkersTo2DUvs()
+        {
+            if (_provider == null) return;
+            foreach (KeyValuePair<string, MarkerEntry> kv in _markerViews)
+            {
+                MarkerEntry entry = kv.Value;
+                if (entry == null || entry.Data == null || entry.Rect == null) continue;
+                Vector2 uv = _provider.Transform.WorldToUv(entry.Data.WorldPosition.x, entry.Data.WorldPosition.z);
+                Vector2 clamped = new Vector2(Mathf.Clamp01(uv.x), Mathf.Clamp01(uv.y));
+                entry.Rect.anchorMin = clamped;
+                entry.Rect.anchorMax = clamped;
+                entry.Rect.anchoredPosition = Vector2.zero;
+            }
+
+            ApplyMarkerVisibility();
+        }
+
+        private readonly List<Vector2> _placedCaptionPos = new List<Vector2>();
+
+        private void ProjectAll3DMarkers()
+        {
+            if (_reliefRenderer == null) return;
+            Vector2 vpSize = _viewportRect != null ? _viewportRect.rect.size : new Vector2(1360f, 820f);
+            _placedCaptionPos.Clear();
+
+            foreach (KeyValuePair<string, MarkerEntry> kv in _markerViews)
+            {
+                MarkerEntry entry = kv.Value;
+                if (entry == null || entry.Root == null || entry.Data == null) continue;
+                if (!IsMarkerCategoryVisible(entry.Data.Kind))
+                {
+                    entry.Root.SetActive(false);
+                    continue;
+                }
+
+                bool ok = _reliefRenderer.WorldToViewportNormalized(entry.Data.WorldPosition, out Vector2 uv, out bool inFront);
+                if (!ok || !inFront || uv.x < -0.05f || uv.x > 1.05f || uv.y < -0.05f || uv.y > 1.05f)
+                {
+                    entry.Root.SetActive(false);
+                    continue;
+                }
+
+                entry.Root.SetActive(true);
+                entry.Rect.anchorMin = uv;
+                entry.Rect.anchorMax = uv;
+                entry.Rect.anchoredPosition = Vector2.zero;
+
+                if (entry.Label != null)
+                {
+                    bool wantsLabel = _zoom >= 1.25f
+                        || entry.Data.Kind == MapMarkerKind.CampHub
+                        || entry.Data.Kind == MapMarkerKind.Garage
+                        || entry.Data.Kind == MapMarkerKind.PlacedGarage
+                        || entry.Data.Kind == MapMarkerKind.Vehicle
+                        || entry.Data.Id == _selectedMarkerId;
+
+                    if (wantsLabel)
+                    {
+                        Vector2 px = new Vector2(uv.x * vpSize.x, uv.y * vpSize.y);
+                        bool overlaps = false;
+                        for (int i = 0; i < _placedCaptionPos.Count; i++)
+                        {
+                            Vector2 other = _placedCaptionPos[i];
+                            if (Mathf.Abs(px.x - other.x) < 105f && Mathf.Abs(px.y - other.y) < 22f)
+                            {
+                                overlaps = true;
+                                break;
+                            }
+                        }
+
+                        if (!overlaps || entry.Data.Id == _selectedMarkerId)
+                        {
+                            _placedCaptionPos.Add(px);
+                            entry.Label.gameObject.SetActive(true);
+                        }
+                        else
+                        {
+                            entry.Label.gameObject.SetActive(false);
+                        }
+                    }
+                    else
+                    {
+                        entry.Label.gameObject.SetActive(false);
+                    }
                 }
             }
         }
@@ -1304,6 +1776,7 @@ namespace DeforestTheForest.UI.Map
 
         private void RefreshLayerButtons()
         {
+            GarageUiKit.StyleTab(_btn3DRelief, _use3DRelief);
             GarageUiKit.StyleTab(_btnContours, _showContours);
             GarageUiKit.StyleTab(_btnLandmarks, _showLandmarks);
             GarageUiKit.StyleTab(_btnVehicles, _showVehicles);
@@ -1331,7 +1804,7 @@ namespace DeforestTheForest.UI.Map
         {
             if (_fogImage == null) return;
             WorldFogOfWarSystem fog = WorldFogOfWarSystem.Instance;
-            bool active = _showFog && fog != null && fog.FogTexture != null;
+            bool active = !_use3DRelief && _showFog && fog != null && fog.FogTexture != null;
             _fogImage.gameObject.SetActive(active);
             if (!active) return;
 

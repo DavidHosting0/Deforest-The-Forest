@@ -374,6 +374,31 @@ namespace DeforestTheForest.UI.Map
         public BakedLandmarkJson[] landmarks;
         public BakedWaterfallJson[] waterfalls;
         public BakedPeakJson[] peaks;
+        public BakedLakeJson[] lakes;
+        public BakedRiverJson[] rivers;
+        public float[] forestRoadXZ;
+    }
+
+    [Serializable]
+    internal sealed class BakedLakeJson
+    {
+        public string name;
+        public float cx;
+        public float cz;
+        public float rx;
+        public float rz;
+        public float angleDeg;
+        public float surfaceY;
+    }
+
+    [Serializable]
+    internal sealed class BakedRiverJson
+    {
+        public string name;
+        public string kind;
+        public float w0;
+        public float w1;
+        public float[] ptsXZ;
     }
 
     [Serializable]
@@ -426,6 +451,8 @@ namespace DeforestTheForest.UI.Map
     public static class WorldMapConfigLoader
     {
         public const string ResourcePath = "Map/world_map_config";
+        public const string ReliefBytesResourcePath = "Map/world_relief_257";
+        public const string TreeClustersResourcePath = "Map/world_tree_clusters";
         public const string Baked4096AssetPath = "Assets/_Project/Art/UI/Map/WorldMap_4096.png";
         public const string Baked2048AssetPath = "Assets/_Project/Art/UI/Map/WorldMap_2048.png";
         public const string BakedMinimapAssetPath = "Assets/_Project/Art/UI/Map/WorldMap_Minimap_512.png";
@@ -615,7 +642,8 @@ namespace DeforestTheForest.UI.Map
         {
             if (_triedLoadHeight) return;
             _triedLoadHeight = true;
-            TextAsset bytesAsset = Resources.Load<TextAsset>("Terrain/WorldHeightmap16");
+            TextAsset bytesAsset = Resources.Load<TextAsset>("Terrain/WorldHeightmap16")
+                                   ?? Resources.Load<TextAsset>(WorldMapConfigLoader.ReliefBytesResourcePath);
             if (bytesAsset == null || bytesAsset.bytes == null || bytesAsset.bytes.Length < 8) return;
             byte[] raw = bytesAsset.bytes;
             int count = raw.Length / 2;
@@ -799,7 +827,7 @@ namespace DeforestTheForest.UI.Map
                     if (isWater)
                     {
                         float depth = Mathf.Clamp01((surfY - h) / 4.5f);
-                        c = Color.Lerp(new Color(0.16f, 0.52f, 0.66f, 1f), new Color(0.06f, 0.20f, 0.32f, 1f), depth);
+                        c = Color.Lerp(new Color(0.32f, 0.72f, 0.82f, 1f), new Color(0.13f, 0.35f, 0.52f, 1f), depth);
                     }
                     else
                     {
@@ -807,17 +835,17 @@ namespace DeforestTheForest.UI.Map
                         c = StylizedBiomeBaseColor(biome, h, slopeDeg);
 
                         // Subtle road ribbon
-                        if (WorldBiomeMap.ForestRoadDistance(wx, wz) < 4.5f)
+                        if (WorldBiomeMap.ForestRoadDistance(wx, wz) < 5.0f)
                         {
-                            c = Color.Lerp(c, new Color(0.56f, 0.45f, 0.28f, 1f), 0.78f);
+                            c = Color.Lerp(c, new Color(0.78f, 0.66f, 0.44f, 1f), 0.82f);
                         }
 
-                        // Rock cliff & high ridge snow tint
-                        float rock = Mathf.Max(Mathf.Clamp01((slopeDeg - 22f) / 14f), Mathf.Clamp01((h - 24f) / 12f) * 0.7f);
-                        c = Color.Lerp(c, new Color(0.28f, 0.30f, 0.34f, 1f), rock);
+                        // Blue-grey slate rock cliff & high ridge snow tint
+                        float rock = Mathf.Max(Mathf.Clamp01((slopeDeg - 19f) / 12f), Mathf.Clamp01((h - 22f) / 12f) * 0.78f);
+                        c = Color.Lerp(c, new Color(0.38f, 0.46f, 0.54f, 1f), rock);
 
-                        float snow = Mathf.Clamp01((h - 30f) / 10f) * (1f - Mathf.Clamp01((slopeDeg - 42f) / 14f));
-                        c = Color.Lerp(c, new Color(0.86f, 0.91f, 0.96f, 1f), snow);
+                        float snow = Mathf.Clamp01((h - 30f) / 9f) * (1f - Mathf.Clamp01((slopeDeg - 44f) / 12f));
+                        c = Color.Lerp(c, new Color(0.92f, 0.96f, 0.99f, 1f), snow);
 
                         c *= shade;
                         c.a = 1f;
@@ -871,15 +899,15 @@ namespace DeforestTheForest.UI.Map
         {
             switch (biome)
             {
-                case BiomeType.StarterClearing: return new Color(0.28f, 0.42f, 0.21f, 1f);
-                case BiomeType.SoftwoodLowlands: return new Color(0.14f, 0.30f, 0.16f, 1f);
-                case BiomeType.HillyHardwood: return Color.Lerp(new Color(0.24f, 0.36f, 0.17f, 1f), new Color(0.45f, 0.38f, 0.16f, 1f), Mathf.Clamp01((height - 12f) / 16f));
-                case BiomeType.SwampMoor: return new Color(0.15f, 0.24f, 0.17f, 1f);
-                case BiomeType.StonyRocky: return new Color(0.29f, 0.31f, 0.34f, 1f);
-                case BiomeType.AncientForest: return new Color(0.08f, 0.24f, 0.20f, 1f);
-                case BiomeType.BurntForest: return new Color(0.14f, 0.12f, 0.12f, 1f);
-                case BiomeType.ElevatedPlateau: return new Color(0.27f, 0.34f, 0.21f, 1f);
-                default: return new Color(0.14f, 0.36f, 0.48f, 1f);
+                case BiomeType.StarterClearing: return new Color(0.74f, 0.64f, 0.44f, 1f);
+                case BiomeType.SoftwoodLowlands: return new Color(0.45f, 0.65f, 0.28f, 1f);
+                case BiomeType.HillyHardwood: return Color.Lerp(new Color(0.46f, 0.62f, 0.28f, 1f), new Color(0.56f, 0.56f, 0.32f, 1f), Mathf.Clamp01((height - 12f) / 16f));
+                case BiomeType.SwampMoor: return new Color(0.32f, 0.48f, 0.30f, 1f);
+                case BiomeType.StonyRocky: return new Color(0.39f, 0.47f, 0.55f, 1f);
+                case BiomeType.AncientForest: return new Color(0.28f, 0.49f, 0.30f, 1f);
+                case BiomeType.BurntForest: return new Color(0.25f, 0.23f, 0.22f, 1f);
+                case BiomeType.ElevatedPlateau: return new Color(0.42f, 0.54f, 0.36f, 1f);
+                default: return new Color(0.24f, 0.56f, 0.70f, 1f);
             }
         }
     }
