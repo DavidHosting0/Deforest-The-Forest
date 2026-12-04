@@ -1,0 +1,29 @@
+{
+  "assetName": "LogPiece_Softwood",
+  "source": "tripo",
+  "tripo": {
+    "taskId": "01a241ff-c66c-7bc6-943e-d9afe3cdc5bb",
+    "modelId": "01a24200-a097-7f11-b15f-a431eca0e689",
+    "prompt": "Recoloured reference image (user reference 02_baumstamm_stueck) for Softwood: warm mid-brown faceted bark, bright cream sapwood, clear concentric rings, small pointed branch stubs",
+    "referenceImage": "Piece_Softwood",
+    "model_version": "Nexus-v2.0-20260801",
+    "family": "smart_mesh",
+    "face_limit": 1000,
+    "texture_quality": "detailed",
+    "delight": true,
+    "pbr": false,
+    "quad": false
+  },
+  "author": "cursor-agent (wood-models-tripo)",
+  "created": "2026-12-04",
+  "license": "own (Tripo generated)",
+  "notes": "Tripo Smart Mesh GLB post-processed by tools/blender/prep_wood_asset.py: circular straightened cross-section, exact 1.80 x 0.40 m, stubs preserved, flat end caps, Bark/CutEnds slots, procedural cut-end ring discs.",
+  "prep": {
+    "source_triangles": 967,
+    "final_triangles": 440,
+    "lod1_triangles": 196,
+    "stretch_factor_between_stubs": 4.052,
+    "stub_windows": 3,
+    "texture_px": 2048
+  }
+}

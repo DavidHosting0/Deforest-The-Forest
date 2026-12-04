@@ -46,7 +46,7 @@ namespace DeforestTheForest.TreesAndLogs
         [SerializeField] private GameObject mahoganyPrefab;
         [Tooltip("Optional chop-tree prefabs aligned with TerrainData.treePrototypes order (low-poly pack).")]
         [SerializeField] private GameObject[] chopTreePrefabs;
-        [Tooltip("Optional 6 TreeDefinition assets ordered by BiomeTreeGroup (Softwood, Hardwood, ResinTree, SwampCypress, AncientSequoia, CharredDead).")]
+        [Tooltip("8 TreeDefinition assets ordered by BiomeTreeGroup (Softwood, Hardwood, ResinTree, SwampCypress, AncientSequoia, CharredDead, GoldenMaple, Ironwood).")]
         [SerializeField] private TreeDefinition[] biomeTreeDefinitions;
         [SerializeField] private ResourceNodeStreamer resourceNodeStreamer;
         [SerializeField] private Terrain terrain;
@@ -109,12 +109,14 @@ namespace DeforestTheForest.TreesAndLogs
         {
             ChopableTree.AnyTreeFelled += HandleAnyFelled;
             ChopableTree.AnyTreeBucked += HandleAnyBucked;
+            LogTrunk.AnyPieceCut += HandleAnyTrunkPieceCut;
         }
 
         private void OnDisable()
         {
             ChopableTree.AnyTreeFelled -= HandleAnyFelled;
             ChopableTree.AnyTreeBucked -= HandleAnyBucked;
+            LogTrunk.AnyPieceCut -= HandleAnyTrunkPieceCut;
         }
 
         private void Start()
@@ -419,6 +421,12 @@ namespace DeforestTheForest.TreesAndLogs
             }
 
             _logs += segments;
+            OnProgressChanged?.Invoke(_felled, _logs, null);
+        }
+
+        private void HandleAnyTrunkPieceCut(LogTrunk trunk, LogPiece piece)
+        {
+            _logs++;
             OnProgressChanged?.Invoke(_felled, _logs, null);
         }
 
@@ -799,7 +807,22 @@ namespace DeforestTheForest.TreesAndLogs
 
             BiomeTreeGroup group = ResolveBiomeTreeGroup(prototypeIndex, wx, wz);
             int idx = (int)group;
-            return idx >= 0 && idx < biomeTreeDefinitions.Length ? biomeTreeDefinitions[idx] : null;
+            if (idx >= 0 && idx < biomeTreeDefinitions.Length && biomeTreeDefinitions[idx] != null)
+            {
+                return biomeTreeDefinitions[idx];
+            }
+
+            if (group == BiomeTreeGroup.GoldenMaple && (int)BiomeTreeGroup.Hardwood < biomeTreeDefinitions.Length)
+            {
+                return biomeTreeDefinitions[(int)BiomeTreeGroup.Hardwood];
+            }
+
+            if (group == BiomeTreeGroup.Ironwood && (int)BiomeTreeGroup.AncientSequoia < biomeTreeDefinitions.Length)
+            {
+                return biomeTreeDefinitions[(int)BiomeTreeGroup.AncientSequoia];
+            }
+
+            return biomeTreeDefinitions[0];
         }
 
         private static BiomeTreeGroup ResolveBiomeTreeGroup(int prototypeIndex, float wx, float wz)
@@ -810,6 +833,7 @@ namespace DeforestTheForest.TreesAndLogs
             }
 
             int treeIdx = prototypeIndex >= 0 ? prototypeIndex / 4 : 0;
+            int paletteIdx = prototypeIndex >= 0 ? prototypeIndex % 4 : 0;
             BiomeType biome = WorldBiomeMap.SamplePrimaryBiome(wx, wz);
             switch (biome)
             {
@@ -818,14 +842,40 @@ namespace DeforestTheForest.TreesAndLogs
                 case BiomeType.SwampMoor:
                     return BiomeTreeGroup.SwampCypress;
                 case BiomeType.AncientForest:
-                    return BiomeTreeGroup.AncientSequoia;
+                    return DeterministicHash01(wx, wz, 0x49524F4Eu) < 0.05f
+                        ? BiomeTreeGroup.Ironwood
+                        : BiomeTreeGroup.AncientSequoia;
                 case BiomeType.HillyHardwood:
                     // layered_cloud (4) and windswept_lean (7) yield resin in hilly hardwood
-                    return (treeIdx == 4 || treeIdx == 7) ? BiomeTreeGroup.ResinTree : BiomeTreeGroup.Hardwood;
+                    if (treeIdx == 4 || treeIdx == 7)
+                    {
+                        return BiomeTreeGroup.ResinTree;
+                    }
+
+                    // ~12% of autumn_red_gold (palette 2) hardwoods spawn as rare Golden Maple.
+                    if (paletteIdx == 2 && DeterministicHash01(wx, wz, 0x474F4C44u) < 0.12f)
+                    {
+                        return BiomeTreeGroup.GoldenMaple;
+                    }
+
+                    return BiomeTreeGroup.Hardwood;
                 case BiomeType.StonyRocky:
                     return treeIdx == 7 ? BiomeTreeGroup.ResinTree : BiomeTreeGroup.Softwood;
                 default:
                     return BiomeTreeGroup.Softwood;
+            }
+        }
+
+        private static float DeterministicHash01(float wx, float wz, uint salt)
+        {
+            unchecked
+            {
+                uint hx = (uint)Mathf.RoundToInt(wx * 10f);
+                uint hz = (uint)Mathf.RoundToInt(wz * 10f);
+                uint h = hx * 374761393u + hz * 668265263u + salt * 2147483647u;
+                h = (h ^ (h >> 13)) * 1274126177u;
+                h ^= h >> 16;
+                return (h & 0x00FFFFFFu) / 16777216f;
             }
         }
 

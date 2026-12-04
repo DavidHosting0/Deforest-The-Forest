@@ -16,23 +16,23 @@ MonoBehaviour:
   displayName: Ancient Sequoia
   speciesTier: 3
   requiredToolTier: 3
-  maxHealth: 260
-  buckingHealthPerCut: 48
+  maxHealth: 3200
+  buckingHealthPerCut: 112.5
   logSegmentCount: 8
-  logLength: 2.1
-  referenceHeight: 10
+  logLength: 2.5
+  referenceHeight: 28
   healthSizeExponent: 1.35
   minHealthMultiplier: 0.4
   maxHealthMultiplier: 4.5
   referenceTrunkRadius: 1
   girthHealthExponent: 0.6
   logCountSizeExponent: 1.05
-  minLogSegments: 1
-  maxLogSegments: 9
+  minLogSegments: 4
+  maxLogSegments: 10
   xpSizeExponent: 1.25
   debarkWorkRequired: 60
-  baseLogValue: 180
-  debarkedValueMultiplier: 1.9
+  baseLogValue: 115
+  debarkedValueMultiplier: 1.4
   barkScrapValue: 14
   logPiecePrefab: {fileID: 7427524011449373045, guid: 71d6a933ed234e0449c5329f0c743a52, type: 3}
   barkScrapPrefab: {fileID: 1946060829779080810, guid: ad81479e3e73c4b498cfa11522ab927b, type: 3}

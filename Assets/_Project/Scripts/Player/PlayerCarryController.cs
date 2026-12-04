@@ -3,6 +3,8 @@ using UnityEngine;
 using DeforestTheForest.Audio;
 using DeforestTheForest.Core;
 using DeforestTheForest.EconomyAndUpgrades;
+using DeforestTheForest.Machines;
+using DeforestTheForest.TreesAndLogs;
 
 namespace DeforestTheForest.Player
 {
@@ -12,6 +14,7 @@ namespace DeforestTheForest.Player
         [Tooltip("Child transform in front of the camera where held logs attach.")]
         [SerializeField] private Transform holdAnchor;
         [SerializeField] private Transform cameraTransform;
+        [SerializeField] private FirstPersonController playerController;
         [SerializeField] private FirstPersonToolRig toolRig;
         [SerializeField] private UpgradeManager upgradeManager;
 
@@ -33,6 +36,14 @@ namespace DeforestTheForest.Player
         public event Action<IHoldable> OnItemPickedUp;
         public event Action<IHoldable> OnItemDropped;
 
+        private void Awake()
+        {
+            if (playerController == null)
+            {
+                playerController = GetComponent<FirstPersonController>();
+            }
+        }
+
         private void Update()
         {
             if (_heldItem != null && !IsHeldItemValid())
@@ -48,8 +59,20 @@ namespace DeforestTheForest.Player
                 return false;
             }
 
+            if (holdable is LogPiece piece && !piece.IsHandCarryable)
+            {
+                piece.NotifyTooHeavy();
+                return false;
+            }
+
             _heldItem = holdable;
             _heldItem.OnPickedUp(holdAnchor);
+
+            if (playerController != null && (VehicleAgent.ActiveTow == null || !VehicleAgent.ActiveTow.IsTowing))
+            {
+                float weightKg = holdable is LogPiece logPiece ? logPiece.WeightKg : holdable.CarryWeight;
+                playerController.SetExternalSpeedMultiplier(WoodEconomyConstants.GetCarrySpeedFactor(weightKg));
+            }
 
             if (toolRig != null)
             {
@@ -83,6 +106,11 @@ namespace DeforestTheForest.Player
 
             dropped.OnDropped(velocity);
 
+            if (playerController != null && (VehicleAgent.ActiveTow == null || !VehicleAgent.ActiveTow.IsTowing))
+            {
+                playerController.SetExternalSpeedMultiplier(1f);
+            }
+
             if (toolRig != null)
             {
                 toolRig.SetHidden(false);
@@ -111,6 +139,11 @@ namespace DeforestTheForest.Player
         {
             IHoldable previous = _heldItem;
             _heldItem = null;
+
+            if (playerController != null && (VehicleAgent.ActiveTow == null || !VehicleAgent.ActiveTow.IsTowing))
+            {
+                playerController.SetExternalSpeedMultiplier(1f);
+            }
 
             if (toolRig != null)
             {

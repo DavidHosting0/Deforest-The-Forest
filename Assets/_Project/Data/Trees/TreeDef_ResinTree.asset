@@ -16,23 +16,23 @@ MonoBehaviour:
   displayName: Resin Tree
   speciesTier: 2
   requiredToolTier: 2
-  maxHealth: 75
-  buckingHealthPerCut: 20
-  logSegmentCount: 3
-  logLength: 2.1
-  referenceHeight: 10
+  maxHealth: 550
+  buckingHealthPerCut: 45
+  logSegmentCount: 5
+  logLength: 1.9
+  referenceHeight: 13
   healthSizeExponent: 1.35
   minHealthMultiplier: 0.4
   maxHealthMultiplier: 4.5
   referenceTrunkRadius: 1
   girthHealthExponent: 0.6
   logCountSizeExponent: 1.05
-  minLogSegments: 1
-  maxLogSegments: 9
+  minLogSegments: 4
+  maxLogSegments: 10
   xpSizeExponent: 1.25
   debarkWorkRequired: 28
-  baseLogValue: 28
-  debarkedValueMultiplier: 1.7
+  baseLogValue: 22
+  debarkedValueMultiplier: 1.3636363
   barkScrapValue: 5
   logPiecePrefab: {fileID: 7427524011449373045, guid: 71d6a933ed234e0449c5329f0c743a52, type: 3}
   barkScrapPrefab: {fileID: 1946060829779080810, guid: ad81479e3e73c4b498cfa11522ab927b, type: 3}

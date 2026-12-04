@@ -1,0 +1,29 @@
+{
+  "assetName": "LogTrunk_Ironwood",
+  "source": "tripo",
+  "tripo": {
+    "taskId": "01a241ff-65f0-7328-b89b-dd8a38d7848a",
+    "modelId": "01a241ff-bde0-7c3a-8f79-ccd73f84e8e8",
+    "prompt": "Recoloured reference image (user reference 01_baumstamm_lang) for Ironwood: armored obsidian-brown plated bark with bronze plate edges and a bright gold-ochre heartwood core ring on the cut faces",
+    "referenceImage": "Trunk_Ironwood",
+    "model_version": "Nexus-v2.0-20260801",
+    "family": "smart_mesh",
+    "face_limit": 2500,
+    "texture_quality": "detailed",
+    "delight": true,
+    "pbr": false,
+    "quad": false
+  },
+  "author": "cursor-agent (wood-models-tripo)",
+  "created": "2026-12-04",
+  "license": "own (Tripo generated)",
+  "notes": "Tripo Smart Mesh GLB post-processed by tools/blender/prep_wood_asset.py: circular straightened cross-section, exact 15.00 x 0.88 m, stubs preserved, flat end caps, Bark/CutEnds slots, procedural cut-end ring discs.",
+  "prep": {
+    "source_triangles": 2608,
+    "final_triangles": 1368,
+    "lod1_triangles": 440,
+    "stretch_factor_between_stubs": 1.153,
+    "stub_windows": 11,
+    "texture_px": 2048
+  }
+}

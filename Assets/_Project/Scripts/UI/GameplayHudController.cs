@@ -125,12 +125,16 @@ namespace DeforestTheForest.UI
 
             WorldFogOfWarSystem.OnBiomeDiscovered += HandleBiomeDiscovered;
             WorldTerrainQuery.DeepWaterBlocked += ShowNotice;
+            LogTrunk.HintRaised += HandleWoodHint;
+            LogPiece.TooHeavyHintRaised += HandleWoodPieceTooHeavyHint;
         }
 
         private void OnDisable()
         {
             WorldFogOfWarSystem.OnBiomeDiscovered -= HandleBiomeDiscovered;
             WorldTerrainQuery.DeepWaterBlocked -= ShowNotice;
+            LogTrunk.HintRaised -= HandleWoodHint;
+            LogPiece.TooHeavyHintRaised -= HandleWoodPieceTooHeavyHint;
 
             if (economyManager != null)
             {
@@ -247,6 +251,16 @@ namespace DeforestTheForest.UI
         private void HandleBiomeDiscovered(BiomeType biome)
         {
             ShowNotice($"Discovered: {WorldBiomeMap.BiomeDisplayName(biome)}");
+        }
+
+        private void HandleWoodHint(LogTrunk _, string hint)
+        {
+            ShowNotice(hint);
+        }
+
+        private void HandleWoodPieceTooHeavyHint(LogPiece _, string hint)
+        {
+            ShowNotice(hint);
         }
 
         public void ShowSavingIndicator(bool saving)
@@ -566,11 +580,39 @@ namespace DeforestTheForest.UI
                 return;
             }
 
-            string interactLine = interactionController.CurrentInteractable != null
-                ? interactionController.CurrentInteractable.InteractionPrompt
-                : string.Empty;
+            ToolDefinition activeTool = toolController != null ? toolController.ActiveTool : null;
+            WoodInspectContext inspectContext = activeTool != null
+                ? new WoodInspectContext { Tool = activeTool.Category, ToolTier = activeTool.ToolTier, IsCarrying = false }
+                : WoodInspectContext.BareHands;
 
-            string toolLine = BuildToolActionPrompt();
+            string interactLine;
+            bool suppressDuplicateTrunkToolPrompt = false;
+            if (interactionController.CurrentLogPiece != null)
+            {
+                interactLine = WoodInspectPromptFormatter.FormatPiece(interactionController.CurrentLogPiece, inspectContext);
+                if (string.IsNullOrEmpty(interactLine) && interactionController.CurrentInteractable != null)
+                {
+                    interactLine = interactionController.CurrentInteractable.InteractionPrompt;
+                }
+            }
+            else if (interactionController.CurrentLogTrunk != null)
+            {
+                interactLine = WoodInspectPromptFormatter.FormatTrunk(interactionController.CurrentLogTrunk, inspectContext);
+                suppressDuplicateTrunkToolPrompt = !string.IsNullOrEmpty(interactLine) &&
+                                                   interactionController.CurrentChoppable is LogTrunk;
+                if (string.IsNullOrEmpty(interactLine) && interactionController.CurrentInteractable != null)
+                {
+                    interactLine = interactionController.CurrentInteractable.InteractionPrompt;
+                }
+            }
+            else
+            {
+                interactLine = interactionController.CurrentInteractable != null
+                    ? interactionController.CurrentInteractable.InteractionPrompt
+                    : string.Empty;
+            }
+
+            string toolLine = suppressDuplicateTrunkToolPrompt ? string.Empty : BuildToolActionPrompt();
             bool hasAnyPrompt = !string.IsNullOrEmpty(interactLine) || !string.IsNullOrEmpty(toolLine);
             SetPromptsVisible(hasAnyPrompt, interactLine, toolLine);
 
@@ -638,9 +680,12 @@ namespace DeforestTheForest.UI
                 promptContainer.SetActive(visible);
                 RectTransform card = promptContainer.GetComponent<RectTransform>();
                 bool twoLines = !string.IsNullOrEmpty(interactLine) && !string.IsNullOrEmpty(toolLine);
+                int totalLines = CountPromptLines(interactLine) + CountPromptLines(toolLine);
                 if (card != null)
                 {
-                    card.sizeDelta = new Vector2(twoLines ? 540f : 490f, twoLines ? 78f : 48f);
+                    float width = totalLines > 2 ? 560f : (twoLines ? 540f : 490f);
+                    float height = totalLines > 2 ? Mathf.Clamp(26f + totalLines * 22f, 78f, 172f) : (twoLines ? 78f : 48f);
+                    card.sizeDelta = new Vector2(width, height);
                 }
             }
 
@@ -655,6 +700,25 @@ namespace DeforestTheForest.UI
                 toolActionPromptText.text = toolLine;
                 toolActionPromptText.gameObject.SetActive(!string.IsNullOrEmpty(toolLine));
             }
+        }
+
+        private static int CountPromptLines(string text)
+        {
+            if (string.IsNullOrEmpty(text))
+            {
+                return 0;
+            }
+
+            int lines = 1;
+            for (int i = 0; i < text.Length; i++)
+            {
+                if (text[i] == '\n')
+                {
+                    lines++;
+                }
+            }
+
+            return lines;
         }
 
         private void SetDebarkBarVisible(bool visible, float progress)

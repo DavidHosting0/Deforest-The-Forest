@@ -16,10 +16,10 @@ MonoBehaviour:
   displayName: Softwood
   speciesTier: 1
   requiredToolTier: 1
-  maxHealth: 45
-  buckingHealthPerCut: 14
-  logSegmentCount: 3
-  logLength: 2.1
+  maxHealth: 175
+  buckingHealthPerCut: 35
+  logSegmentCount: 4
+  logLength: 1.8
   referenceHeight: 10
   healthSizeExponent: 1.35
   minHealthMultiplier: 0.4
@@ -27,12 +27,12 @@ MonoBehaviour:
   referenceTrunkRadius: 1
   girthHealthExponent: 0.6
   logCountSizeExponent: 1.05
-  minLogSegments: 1
-  maxLogSegments: 9
+  minLogSegments: 4
+  maxLogSegments: 10
   xpSizeExponent: 1.25
   debarkWorkRequired: 20
   baseLogValue: 12
-  debarkedValueMultiplier: 1.6
+  debarkedValueMultiplier: 1.3333333
   barkScrapValue: 2
   logPiecePrefab: {fileID: 7427524011449373045, guid: 71d6a933ed234e0449c5329f0c743a52, type: 3}
   barkScrapPrefab: {fileID: 1946060829779080810, guid: ad81479e3e73c4b498cfa11522ab927b, type: 3}

@@ -28,7 +28,14 @@ namespace DeforestTheForest.Player
         public IChoppable CurrentChoppable { get; private set; }
         public IDebarkable CurrentDebarkable { get; private set; }
         public VehicleAgent CurrentVehicle { get; private set; }
-        public bool HasAnyTarget => CurrentInteractable != null || CurrentChoppable != null || CurrentDebarkable != null;
+        public LogTrunk CurrentLogTrunk { get; private set; }
+        public LogPiece CurrentLogPiece { get; private set; }
+        public bool HasAnyTarget =>
+            CurrentInteractable != null ||
+            CurrentChoppable != null ||
+            CurrentDebarkable != null ||
+            CurrentLogTrunk != null ||
+            CurrentLogPiece != null;
 
         private void Awake()
         {
@@ -93,6 +100,9 @@ namespace DeforestTheForest.Player
             {
                 if (hit.distance <= interactRange)
                 {
+                    CurrentLogTrunk = hit.collider.GetComponentInParent<LogTrunk>();
+                    CurrentLogPiece = hit.collider.GetComponentInParent<LogPiece>();
+
                     IInteractable interactable = hit.collider.GetComponentInParent<IInteractable>();
                     if (interactable != null && interactable.CanInteract(gameObject))
                     {
@@ -211,9 +221,16 @@ namespace DeforestTheForest.Player
                 return;
             }
 
-            if (GameInput.GetKeyDown(interactKey) && CurrentInteractable != null)
+            if (GameInput.GetKeyDown(interactKey))
             {
-                CurrentInteractable.Interact(gameObject);
+                if (CurrentInteractable != null)
+                {
+                    CurrentInteractable.Interact(gameObject);
+                }
+                else if (CurrentLogPiece != null && !CurrentLogPiece.IsHandCarryable)
+                {
+                    CurrentLogPiece.NotifyTooHeavy();
+                }
             }
         }
 
@@ -223,6 +240,8 @@ namespace DeforestTheForest.Player
             CurrentChoppable = null;
             CurrentDebarkable = null;
             CurrentVehicle = null;
+            CurrentLogTrunk = null;
+            CurrentLogPiece = null;
         }
     }
 }
