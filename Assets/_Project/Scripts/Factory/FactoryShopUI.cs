@@ -44,6 +44,8 @@ namespace DeForest.Factory
         private readonly List<FactoryShopCardUI> _cards = new List<FactoryShopCardUI>(24);
         private bool _isOpen;
         private bool _cardPrefabUnusable;
+        private bool _catalogScrollEnsured;
+        private ScrollRect _catalogScroll;
 
         public bool IsOpen => _isOpen;
 
@@ -110,6 +112,7 @@ namespace DeForest.Factory
         {
             // Close + release lock first so a card rebuild failure cannot leave the player stuck.
             SetOpen(false);
+            EnsureCatalogScroll();
             RebuildCards();
             RefreshAll();
             SetOpen(false);
@@ -215,9 +218,169 @@ namespace DeForest.Factory
 
             // Rebuild every open — cardPrefab is stored inactive in the scene, and Start may
             // have run before FactoryManager.Config was ready.
+            EnsureCatalogScroll();
             RebuildCards();
             RefreshAll();
+            ResetCatalogScrollPosition();
             SetOpen(true);
+        }
+
+        /// <summary>
+        /// Ensures the machine/belt catalog has a real vertical ScrollRect (viewport + mask + sized content).
+        /// Repairs older VerticalSlice scenes that wired ScrollRect viewport = unlocked panel.
+        /// </summary>
+        public void EnsureCatalogScroll()
+        {
+            if (_catalogScrollEnsured && _catalogScroll != null && cardsContainer != null)
+            {
+                return;
+            }
+
+            if (unlockedPanel == null || cardsContainer == null)
+            {
+                return;
+            }
+
+            RectTransform content = cardsContainer as RectTransform;
+            if (content == null)
+            {
+                content = cardsContainer.GetComponent<RectTransform>();
+            }
+
+            if (content == null)
+            {
+                return;
+            }
+
+            RectTransform unlockedRt = unlockedPanel.transform as RectTransform;
+            ScrollRect existing = unlockedPanel.GetComponent<ScrollRect>();
+            RectTransform viewport = null;
+
+            // Prefer an existing CatalogViewport child if the builder already created one.
+            Transform existingViewport = unlockedPanel.transform.Find("CatalogViewport");
+            if (existingViewport != null)
+            {
+                viewport = existingViewport as RectTransform;
+            }
+
+            bool needsRebuild =
+                existing == null ||
+                existing.viewport == null ||
+                existing.viewport == unlockedRt ||
+                existing.content == null ||
+                content.parent == unlockedPanel.transform;
+
+            if (needsRebuild)
+            {
+                if (viewport == null)
+                {
+                    GameObject viewportGo = new GameObject("CatalogViewport", typeof(RectTransform), typeof(Image), typeof(RectMask2D));
+                    viewportGo.transform.SetParent(unlockedPanel.transform, false);
+                    viewport = viewportGo.GetComponent<RectTransform>();
+                    StretchRect(viewport, 16f, 16f, 16f, 88f);
+                    Image vpImg = viewportGo.GetComponent<Image>();
+                    vpImg.color = new Color(0f, 0f, 0f, 0.02f);
+                    vpImg.raycastTarget = true;
+                }
+                else if (viewport.GetComponent<RectMask2D>() == null)
+                {
+                    viewport.gameObject.AddComponent<RectMask2D>();
+                }
+
+                if (content.parent != viewport)
+                {
+                    content.SetParent(viewport, false);
+                }
+
+                // Top-anchored content that grows downward (scrollable).
+                content.anchorMin = new Vector2(0f, 1f);
+                content.anchorMax = new Vector2(1f, 1f);
+                content.pivot = new Vector2(0.5f, 1f);
+                content.anchoredPosition = Vector2.zero;
+                content.sizeDelta = new Vector2(0f, content.sizeDelta.y);
+
+                VerticalLayoutGroup vlg = content.GetComponent<VerticalLayoutGroup>();
+                if (vlg == null)
+                {
+                    vlg = content.gameObject.AddComponent<VerticalLayoutGroup>();
+                }
+
+                vlg.spacing = 10f;
+                vlg.padding = new RectOffset(4, 4, 4, 8);
+                vlg.childControlWidth = true;
+                vlg.childControlHeight = true;
+                vlg.childForceExpandWidth = true;
+                vlg.childForceExpandHeight = false;
+
+                ContentSizeFitter fit = content.GetComponent<ContentSizeFitter>();
+                if (fit == null)
+                {
+                    fit = content.gameObject.AddComponent<ContentSizeFitter>();
+                }
+
+                fit.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
+                fit.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+                if (existing == null)
+                {
+                    existing = unlockedPanel.AddComponent<ScrollRect>();
+                }
+
+                existing.content = content;
+                existing.viewport = viewport;
+                existing.horizontal = false;
+                existing.vertical = true;
+                existing.movementType = ScrollRect.MovementType.Clamped;
+                existing.scrollSensitivity = 45f;
+                existing.inertia = true;
+            }
+            else
+            {
+                // Builder path already correct — still guarantee content sizing.
+                ContentSizeFitter fit = content.GetComponent<ContentSizeFitter>();
+                if (fit == null)
+                {
+                    fit = content.gameObject.AddComponent<ContentSizeFitter>();
+                    fit.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
+                    fit.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+                }
+
+                if (existing.viewport != null && existing.viewport.GetComponent<RectMask2D>() == null)
+                {
+                    existing.viewport.gameObject.AddComponent<RectMask2D>();
+                }
+
+                existing.horizontal = false;
+                existing.vertical = true;
+                existing.movementType = ScrollRect.MovementType.Clamped;
+                existing.scrollSensitivity = Mathf.Max(30f, existing.scrollSensitivity);
+            }
+
+            _catalogScroll = existing;
+            cardsContainer = content;
+            _catalogScrollEnsured = true;
+        }
+
+        private void ResetCatalogScrollPosition()
+        {
+            if (_catalogScroll != null)
+            {
+                _catalogScroll.verticalNormalizedPosition = 1f;
+            }
+        }
+
+        private static void StretchRect(RectTransform rect, float left, float bottom, float right, float top)
+        {
+            if (rect == null)
+            {
+                return;
+            }
+
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.offsetMin = new Vector2(left, bottom);
+            rect.offsetMax = new Vector2(-right, -top);
         }
 
         public void Close()
@@ -370,6 +533,13 @@ namespace DeForest.Factory
             Debug.Log(
                 $"[FactoryShopUI] RebuildCards machines={(machines != null ? machines.Length : 0)} " +
                 $"belts={(belts != null ? belts.Length : 0)} cards={_cards.Count}");
+
+            if (cardsContainer is RectTransform contentRt)
+            {
+                LayoutRebuilder.ForceRebuildLayoutImmediate(contentRt);
+            }
+
+            ResetCatalogScrollPosition();
         }
 
         private FactoryShopCardUI CreateCard()

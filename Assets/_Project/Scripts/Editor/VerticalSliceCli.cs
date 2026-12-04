@@ -497,6 +497,24 @@ namespace DeforestTheForest.EditorTools
                     return false;
                 }
 
+                // Catalog must scroll when the pack exceeds the panel height.
+                factoryShop.EnsureCatalogScroll();
+                ScrollRect catalogScroll = factoryShop.GetComponentInChildren<ScrollRect>(true);
+                bool scrollOk = catalogScroll != null &&
+                                catalogScroll.content != null &&
+                                catalogScroll.viewport != null &&
+                                catalogScroll.vertical &&
+                                !catalogScroll.horizontal &&
+                                catalogScroll.viewport != catalogScroll.transform;
+                report.AppendLine(
+                    $"catalogScroll ok={scrollOk} content={(catalogScroll != null && catalogScroll.content != null)} " +
+                    $"viewport={(catalogScroll != null && catalogScroll.viewport != null)} vertical={(catalogScroll != null && catalogScroll.vertical)}");
+                if (!scrollOk)
+                {
+                    report.AppendLine("FAIL: Industry Shop catalog ScrollRect missing or not vertically scrollable");
+                    return false;
+                }
+
                 factoryShop.Close();
                 report.AppendLine($"factory shop close locked={fpc.IsInputLocked} isOpen={factoryShop.IsOpen}");
                 if (factoryShop.IsOpen || fpc.IsInputLocked)

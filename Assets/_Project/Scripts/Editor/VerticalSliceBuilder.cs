@@ -1750,18 +1750,39 @@ namespace DeforestTheForest.EditorTools
             TextMeshProUGUI bottlenecks = Label("Bottlenecks", unlocked.transform, "Flow clear", 16f, TextAlignmentOptions.Left, UiTheme.TextSecondary);
             Place(bottlenecks.rectTransform, TopLeft, TopLeft, new Vector2(16f, -52f), new Vector2(700f, 28f));
 
-            RectTransform cards = MakeRect("CardsContainer", unlocked.transform);
-            Stretch(cards, 16f, 16f, 16f, 80f);
+            // Dedicated viewport so the catalog can scroll under the fixed header.
+            RectTransform viewport = MakeRect("CatalogViewport", unlocked.transform);
+            Stretch(viewport, 16f, 16f, 16f, 88f);
+            Image viewportBg = viewport.gameObject.AddComponent<Image>();
+            viewportBg.color = new Color(0f, 0f, 0f, 0.02f);
+            viewportBg.raycastTarget = true;
+            viewport.gameObject.AddComponent<RectMask2D>();
+
+            RectTransform cards = MakeRect("CardsContainer", viewport);
+            cards.anchorMin = new Vector2(0f, 1f);
+            cards.anchorMax = new Vector2(1f, 1f);
+            cards.pivot = new Vector2(0.5f, 1f);
+            cards.anchoredPosition = Vector2.zero;
+            cards.sizeDelta = new Vector2(0f, 0f);
             VerticalLayoutGroup layout = cards.gameObject.AddComponent<VerticalLayoutGroup>();
             layout.spacing = 10f;
+            layout.padding = new RectOffset(4, 4, 4, 8);
             layout.childControlWidth = true;
             layout.childControlHeight = true;
             layout.childForceExpandWidth = true;
             layout.childForceExpandHeight = false;
+            ContentSizeFitter contentFit = cards.gameObject.AddComponent<ContentSizeFitter>();
+            contentFit.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
+            contentFit.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
             ScrollRect scroll = unlocked.AddComponent<ScrollRect>();
             scroll.content = cards;
+            scroll.viewport = viewport;
             scroll.horizontal = false;
-            scroll.viewport = (RectTransform)unlocked.transform;
+            scroll.vertical = true;
+            scroll.movementType = ScrollRect.MovementType.Clamped;
+            scroll.scrollSensitivity = 45f;
+            scroll.inertia = true;
 
             Button close = MakeButton("CloseButton", rootPanel.transform, "X", 22f, out _);
             UiTheme.StyleButton(close, false, rounded, border);
