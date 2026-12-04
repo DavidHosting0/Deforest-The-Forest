@@ -32,14 +32,7 @@ namespace DeforestTheForest.UI
         [SerializeField] private Image crosshairImage;
         [SerializeField] private Color defaultCrosshairColor = new Color(1f, 1f, 1f, 0.88f);
         [SerializeField] private Color targetCrosshairColor = new Color(0.98f, 0.79f, 0.32f, 1f);
-        [SerializeField] private GameObject promptContainer;
-        [SerializeField] private TMP_Text interactPromptText;
-        [SerializeField] private TMP_Text toolActionPromptText;
-
-        [Header("Debark Progress Bar")]
-        [SerializeField] private GameObject debarkProgressContainer;
-        [SerializeField] private Image debarkProgressFill;
-        [SerializeField] private TMP_Text debarkProgressText;
+        [SerializeField] private InteractionPromptUI promptUI;
 
         [Header("Stamina Bar")]
         [SerializeField] private Image staminaFillImage;
@@ -70,6 +63,7 @@ namespace DeforestTheForest.UI
         [Header("Juice")]
         [SerializeField] private RectTransform juiceParent;
 
+        private readonly InteractionPromptModel _promptModel = new InteractionPromptModel();
         private float _saleToastTimer;
         private float _moneyPunch;
         private float _levelPunch;
@@ -209,7 +203,6 @@ namespace DeforestTheForest.UI
 
             RefreshProgressLabels();
             RefreshHolding();
-            EnsureMapUiComponents();
         }
 
         private void Update()
@@ -220,47 +213,6 @@ namespace DeforestTheForest.UI
             UpdateNotice();
             UpdateSaveIndicator();
             RefreshHolding();
-        }
-
-        public void SetWorldMapOpen(bool open)
-        {
-            EnsureMapUiComponents();
-            if (WorldMapScreenUI.Instance != null)
-            {
-                WorldMapScreenUI.Instance.SetOpen(open);
-            }
-        }
-
-        private void EnsureMapUiComponents()
-        {
-            Canvas canvas = GetComponentInParent<Canvas>();
-            if (canvas == null) canvas = FindFirstObjectByType<Canvas>();
-            GameObject host = canvas != null ? canvas.gameObject : gameObject;
-
-            if (WorldMapScreenUI.Instance == null && FindFirstObjectByType<WorldMapScreenUI>() == null)
-            {
-                host.AddComponent<WorldMapScreenUI>();
-            }
-
-            if (MinimapHudUI.Instance == null && FindFirstObjectByType<MinimapHudUI>() == null)
-            {
-                host.AddComponent<MinimapHudUI>();
-            }
-        }
-
-        private void HandleBiomeDiscovered(BiomeType biome)
-        {
-            ShowNotice($"Discovered: {WorldBiomeMap.BiomeDisplayName(biome)}");
-        }
-
-        private void HandleWoodHint(LogTrunk _, string hint)
-        {
-            ShowNotice(hint);
-        }
-
-        private void HandleWoodPieceTooHeavyHint(LogPiece _, string hint)
-        {
-            ShowNotice(hint);
         }
 
         public void ShowSavingIndicator(bool saving)
@@ -288,6 +240,21 @@ namespace DeforestTheForest.UI
             noticeText.text = message;
             SetNoticeVisible(true);
             _noticeTimer = 3.2f;
+        }
+
+        private void HandleBiomeDiscovered(BiomeType biome)
+        {
+            ShowNotice($"Discovered: {WorldBiomeMap.BiomeDisplayName(biome)}");
+        }
+
+        private void HandleWoodHint(LogTrunk _, string hint)
+        {
+            ShowNotice(hint);
+        }
+
+        private void HandleWoodPieceTooHeavyHint(LogPiece _, string hint)
+        {
+            ShowNotice(hint);
         }
 
         private void CaptureBasePositions()
@@ -540,8 +507,7 @@ namespace DeforestTheForest.UI
             bool isInputLocked = playerController != null && playerController.IsInputLocked;
             if (isInputLocked)
             {
-                SetPromptsVisible(false, string.Empty, string.Empty);
-                SetDebarkBarVisible(false, 0f);
+                PresentPrompt(false);
                 return;
             }
 
@@ -549,7 +515,6 @@ namespace DeforestTheForest.UI
             VehicleAgent vehicle = interactionController.CurrentVehicle;
             bool hasTarget = (!isCarrying && interactionController.HasAnyTarget) ||
                              (isCarrying && vehicle != null && vehicle.CanAcceptLogFrom(carryController)) ||
-                             (isCarrying && interactionController.CurrentInteractable is ICarryReceiver carryTarget && carryTarget.CanAcceptCarried(carryController)) ||
                              (vehicle != null && (vehicle.IsTowing || vehicle.IsBoarded));
 
             if (crosshairImage != null)
@@ -561,22 +526,20 @@ namespace DeforestTheForest.UI
                 crosshairImage.rectTransform.localScale = new Vector3(currentScale, currentScale, 1f);
             }
 
+            _promptModel.Clear();
             if (isCarrying)
             {
                 if (vehicle != null && vehicle.CanAcceptLogFrom(carryController))
                 {
-                    SetPromptsVisible(true, $"[E] Load onto cart ({vehicle.CargoCount}/{vehicle.CargoCapacity})", "[RMB] Toss instead");
-                }
-                else if (interactionController.CurrentInteractable is ICarryReceiver receiver && receiver.CanAcceptCarried(carryController))
-                {
-                    SetPromptsVisible(true, receiver.CarryPrompt, "[RMB] Toss instead");
+                    _promptModel.Add("E", $"Load onto cart ({vehicle.CargoCount}/{vehicle.CargoCapacity})");
                 }
                 else
                 {
-                    SetPromptsVisible(true, "E / Click to drop log", "Right Click to throw");
+                    _promptModel.Add("E", "Drop log");
                 }
 
-                SetDebarkBarVisible(false, 0f);
+                _promptModel.Add("RMB", vehicle != null && vehicle.CanAcceptLogFrom(carryController) ? "Toss instead" : "Throw");
+                PresentPrompt(true);
                 return;
             }
 
@@ -585,45 +548,63 @@ namespace DeforestTheForest.UI
                 ? new WoodInspectContext { Tool = activeTool.Category, ToolTier = activeTool.ToolTier, IsCarrying = false }
                 : WoodInspectContext.BareHands;
 
-            string interactLine;
+            string interactLine = null;
             bool suppressDuplicateTrunkToolPrompt = false;
             if (interactionController.CurrentLogPiece != null)
             {
                 interactLine = WoodInspectPromptFormatter.FormatPiece(interactionController.CurrentLogPiece, inspectContext);
-                if (string.IsNullOrEmpty(interactLine) && interactionController.CurrentInteractable != null)
-                {
-                    interactLine = interactionController.CurrentInteractable.InteractionPrompt;
-                }
             }
             else if (interactionController.CurrentLogTrunk != null)
             {
                 interactLine = WoodInspectPromptFormatter.FormatTrunk(interactionController.CurrentLogTrunk, inspectContext);
                 suppressDuplicateTrunkToolPrompt = !string.IsNullOrEmpty(interactLine) &&
                                                    interactionController.CurrentChoppable is LogTrunk;
-                if (string.IsNullOrEmpty(interactLine) && interactionController.CurrentInteractable != null)
-                {
-                    interactLine = interactionController.CurrentInteractable.InteractionPrompt;
-                }
             }
-            else
+
+            if (string.IsNullOrEmpty(interactLine) && interactionController.CurrentInteractable != null)
             {
-                interactLine = interactionController.CurrentInteractable != null
-                    ? interactionController.CurrentInteractable.InteractionPrompt
-                    : string.Empty;
+                interactLine = interactionController.CurrentInteractable.InteractionPrompt;
             }
 
-            string toolLine = suppressDuplicateTrunkToolPrompt ? string.Empty : BuildToolActionPrompt();
-            bool hasAnyPrompt = !string.IsNullOrEmpty(interactLine) || !string.IsNullOrEmpty(toolLine);
-            SetPromptsVisible(hasAnyPrompt, interactLine, toolLine);
+            if (!string.IsNullOrEmpty(interactLine))
+            {
+                InteractionPromptParser.Parse(interactLine, "E", _promptModel);
+            }
 
+            if (!suppressDuplicateTrunkToolPrompt)
+            {
+                AppendToolActionPrompt();
+            }
+
+            PresentPrompt(!_promptModel.IsEmpty);
+        }
+
+        private void PresentPrompt(bool visible)
+        {
+            if (promptUI == null)
+            {
+                return;
+            }
+
+            promptUI.Present(visible ? _promptModel : null);
+        }
+
+        private void AppendToolActionPrompt()
+        {
+            ToolDefinition activeTool = toolController != null ? toolController.ActiveTool : null;
             IDebarkable debarkable = interactionController.CurrentDebarkable;
-            if (debarkable != null && debarkable.CanBeDebarked)
+            if (activeTool != null && activeTool.Category == ToolCategory.Debarker
+                && debarkable != null && debarkable.CanBeDebarked)
             {
-                SetDebarkBarVisible(true, debarkable.DebarkProgress);
+                _promptModel.Add("LMB", "Strip bark");
+                _promptModel.Progress = Mathf.Clamp01(debarkable.DebarkProgress);
+                return;
             }
-            else
+
+            string toolLine = BuildToolActionPrompt();
+            if (!string.IsNullOrEmpty(toolLine))
             {
-                SetDebarkBarVisible(false, 0f);
+                InteractionPromptParser.Parse(toolLine, null, _promptModel);
             }
         }
 
@@ -665,83 +646,6 @@ namespace DeforestTheForest.UI
             }
 
             return string.Empty;
-        }
-
-        private void SetPromptsVisible(bool visible, string interactLine, string toolLine)
-        {
-            if (string.IsNullOrEmpty(interactLine) && !string.IsNullOrEmpty(toolLine))
-            {
-                interactLine = toolLine;
-                toolLine = string.Empty;
-            }
-
-            if (promptContainer != null)
-            {
-                promptContainer.SetActive(visible);
-                RectTransform card = promptContainer.GetComponent<RectTransform>();
-                bool twoLines = !string.IsNullOrEmpty(interactLine) && !string.IsNullOrEmpty(toolLine);
-                int totalLines = CountPromptLines(interactLine) + CountPromptLines(toolLine);
-                if (card != null)
-                {
-                    float width = totalLines > 2 ? 560f : (twoLines ? 540f : 490f);
-                    float height = totalLines > 2 ? Mathf.Clamp(26f + totalLines * 22f, 78f, 172f) : (twoLines ? 78f : 48f);
-                    card.sizeDelta = new Vector2(width, height);
-                }
-            }
-
-            if (interactPromptText != null)
-            {
-                interactPromptText.text = interactLine;
-                interactPromptText.gameObject.SetActive(!string.IsNullOrEmpty(interactLine));
-            }
-
-            if (toolActionPromptText != null)
-            {
-                toolActionPromptText.text = toolLine;
-                toolActionPromptText.gameObject.SetActive(!string.IsNullOrEmpty(toolLine));
-            }
-        }
-
-        private static int CountPromptLines(string text)
-        {
-            if (string.IsNullOrEmpty(text))
-            {
-                return 0;
-            }
-
-            int lines = 1;
-            for (int i = 0; i < text.Length; i++)
-            {
-                if (text[i] == '\n')
-                {
-                    lines++;
-                }
-            }
-
-            return lines;
-        }
-
-        private void SetDebarkBarVisible(bool visible, float progress)
-        {
-            if (debarkProgressContainer != null)
-            {
-                debarkProgressContainer.SetActive(visible);
-            }
-
-            if (!visible)
-            {
-                return;
-            }
-
-            if (debarkProgressFill != null)
-            {
-                debarkProgressFill.fillAmount = Mathf.Clamp01(progress);
-            }
-
-            if (debarkProgressText != null)
-            {
-                debarkProgressText.text = $"Stripping bark  ·  {Mathf.FloorToInt(progress * 100f)}%";
-            }
         }
 
         private void UpdateSaleToast()

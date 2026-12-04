@@ -198,38 +198,38 @@ namespace DeforestTheForest.Machines
                             ? $"  |  [F] Take log ({_cargo.Count}/{CargoCapacity})"
                             : string.Empty;
                         string fell = IsTreeFell ? "  |  Auto-fell ON" : string.Empty;
-                        return $"[E] Exit  |  WASD Drive{cargo}{fell}";
+                        return $"[E] Exit vehicle  |  WASD Drive{cargo}{fell}";
                     }
 
                     if (!HasFunctionModule && _cargo.Count > 0)
                     {
-                        return $"[E] Enter {DisplayName}  |  [F] Take log ({_cargo.Count}/{CargoCapacity})";
+                        return $"[E] Enter  ·  {DisplayName}  |  [F] Take log ({_cargo.Count}/{CargoCapacity})";
                     }
 
                     if (_fuel != null && _fuel.IsEmpty)
                     {
-                        return $"[E] Enter {DisplayName} (Empty Tank)";
+                        return $"[E] Enter  ·  {DisplayName} (Empty Tank)";
                     }
 
-                    return $"[E] Enter {DisplayName}";
+                    return $"[E] Enter  ·  {DisplayName}";
                 }
 
                 if (IsTowing)
                 {
                     if (_cargo.Count > 0)
                     {
-                        return $"[E] Release cart  |  [F] Take log ({_cargo.Count}/{CargoCapacity})";
+                        return $"[E] Release  ·  Cart  |  [F] Take log ({_cargo.Count}/{CargoCapacity})";
                     }
 
-                    return "[E] Release cart";
+                    return "[E] Release  ·  Cart";
                 }
 
                 if (_cargo.Count > 0)
                 {
-                    return $"[E] Pull cart  |  [F] Take log ({_cargo.Count}/{CargoCapacity})";
+                    return $"[E] Pull  ·  Cart  |  [F] Take log ({_cargo.Count}/{CargoCapacity})";
                 }
 
-                return "[E] Pull cart";
+                return "[E] Pull  ·  Cart";
             }
         }
 

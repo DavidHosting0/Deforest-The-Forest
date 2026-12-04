@@ -13,7 +13,7 @@ namespace DeforestTheForest.EconomyAndUpgrades
     {
         [Header("Station")]
         [SerializeField] private string stationTitle = "Upgrade Bench";
-        [SerializeField] private string interactionPrompt = "[E] Upgrade Tools";
+        [SerializeField] private string interactionPrompt = "[E] Open  ·  Upgrade Bench";
         [SerializeField] private List<UpgradeDefinition> stationUpgrades = new List<UpgradeDefinition>();
 
         [Header("References")]
