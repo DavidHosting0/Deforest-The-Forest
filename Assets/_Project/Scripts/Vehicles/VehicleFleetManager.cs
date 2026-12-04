@@ -374,12 +374,17 @@ namespace DeforestTheForest.Vehicles
             vehicle.Fuel.RefreshModules();
             vehicle.Animator.RefreshModules();
 
-            if (saved != null && saved.cargo != null && saved.cargo.Length > 0)
+            IVehicleFunctionModule[] modules = instance.GetComponents<IVehicleFunctionModule>();
+            if (modules.Length > 0)
             {
-                IVehicleFunctionModule[] modules = instance.GetComponents<IVehicleFunctionModule>();
+                VehicleModuleContext context = VehicleModuleContext.Resolve(instance);
                 for (int i = 0; i < modules.Length; i++)
                 {
-                    modules[i].RestoreCargo(saved.cargo);
+                    modules[i].Bind(context);
+                    if (saved != null && saved.cargo != null && saved.cargo.Length > 0)
+                    {
+                        modules[i].RestoreCargo(saved.cargo);
+                    }
                 }
             }
 
