@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.IO;
 using TMPro;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -6,6 +7,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
+using Object = UnityEngine.Object;
 using DeforestTheForest.Audio;
 using DeforestTheForest.Core;
 using DeforestTheForest.EconomyAndUpgrades;
@@ -14,6 +16,7 @@ using DeforestTheForest.Player;
 using DeforestTheForest.Tools;
 using DeforestTheForest.TreesAndLogs;
 using DeforestTheForest.UI;
+using DeForest.Factory;
 
 namespace DeforestTheForest.EditorTools
 {
@@ -26,6 +29,11 @@ namespace DeforestTheForest.EditorTools
         internal const string Root = "Assets/_Project";
         private const string ScenePath = Root + "/Scenes/VerticalSlice.unity";
         private const string TagManagerPath = "ProjectSettings/TagManager.asset";
+        /// <summary>
+        /// Empty GameObject marker. Bump when RainforestIntro title-menu wiring changes so
+        /// existing VerticalSlice scenes rebuild and re-stamp Continue / New Game / Load refs.
+        /// </summary>
+        private const string TitleMenuStamp = "TitleMenu_v1";
         private const int FirstUserLayer = 8;
         private const int MaxLayers = 32;
 
@@ -59,9 +67,9 @@ namespace DeforestTheForest.EditorTools
                 return;
             }
 
-            if (TMP_Settings.defaultFontAsset == null)
+            if (!EnsureTmpEssentials())
             {
-                Debug.LogError("[Deforest] TextMeshPro Essential Resources are missing. Import them (Window > TextMeshPro > Import TMP Essential Resources) and run Build Vertical Slice again.");
+                Debug.LogError("[Deforest] TextMeshPro Essential Resources are missing and could not be auto-imported. Run Window > TextMeshPro > Import TMP Essential Resources, then Build Vertical Slice again.");
                 return;
             }
 
@@ -96,17 +104,19 @@ namespace DeforestTheForest.EditorTools
             JungleEnvironmentBuilder.Prepare();
             JungleEnvironmentBuilder.RebuildEnvironmentPrefabs();
             JungleEnvironmentBuilder.RefreshTerrainAsset();
+            StarterHouseSetup.EnsureImported();
 
             GameObject axeModel = GetPrefab("Tools/VM_StarterAxe", BuildAxeModel);
             GameObject ironAxeModel = GetPrefab("Tools/VM_IronAxe", BuildIronAxeModel);
             GameObject spudModel = GetPrefab("Tools/VM_DebarkingSpud", BuildSpudModel);
             GameObject handCartPrefab = GetPrefab("Machines/VehicleAgent_HandCart", BuildHandCartPrefab);
+            BuildAndAssignGarageVehiclePrefabs();
             SetRefIfNull(_axe, "viewModelPrefab", axeModel);
             SetRefIfNull(_ironAxe, "viewModelPrefab", ironAxeModel);
             SetRefIfNull(_spud, "viewModelPrefab", spudModel);
             if (_handCart != null)
             {
-                SetRefIfNull(_handCart, "vehiclePrefab", handCartPrefab);
+                Apply(_handCart, so => Set(so, "vehiclePrefab", handCartPrefab));
             }
 
             GameObject logPrefab = SavePrefab("TreesAndLogs/Log", BuildLog);
@@ -123,6 +133,7 @@ namespace DeforestTheForest.EditorTools
             GameObject mahoganyVisual = JungleEnvironmentBuilder.LoadEnvironmentPrefab("ChopVisual_tree_oak");
             GameObject cedarTree = SavePrefab("TreesAndLogs/ChopTree_JungleCedar", () => BuildTree("ChopTree_JungleCedar", _cedar, cedarVisual, 12f));
             GameObject mahoganyTree = SavePrefab("TreesAndLogs/ChopTree_Mahogany", () => BuildTree("ChopTree_Mahogany", _mahogany, mahoganyVisual, 14f));
+            GameObject[] lowPolyChopTrees = BuildLowPolyChopTreePrefabs(_cedar, _mahogany);
             UiSkinBuilder.Ensure();
             GameObject rowPrefab = SavePrefab("UI/UpgradeRowUI", BuildUpgradeRow);
             GameObject shopRowPrefab = SavePrefab("UI/CampShopRowUI", BuildCampShopRow);
@@ -133,9 +144,15 @@ namespace DeforestTheForest.EditorTools
             if (!needsScene)
             {
                 EditorSceneManager.OpenScene(ScenePath);
-                if (GameObject.Find(JungleEnvironmentBuilder.SceneStamp) == null)
+                bool missingJungle = GameObject.Find(JungleEnvironmentBuilder.SceneStamp) == null;
+                bool missingTitleMenu = GameObject.Find(TitleMenuStamp) == null;
+                bool missingTitleRefs = TitleMenuRefsMissing();
+                if (missingJungle || missingTitleMenu || missingTitleRefs)
                 {
-                    Debug.Log("[Deforest] Rebuilding VerticalSlice so the terrain, grounded trees and undergrowth match the current builder.");
+                    string reason = missingJungle
+                        ? "the terrain, grounded trees and undergrowth"
+                        : "RainforestIntro Continue / New Game / Load button refs";
+                    Debug.Log($"[Deforest] Rebuilding VerticalSlice so {reason} match the current builder.");
                     workScene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
                     AssetDatabase.DeleteAsset(ScenePath);
                     needsScene = true;
@@ -150,7 +167,9 @@ namespace DeforestTheForest.EditorTools
                     rowPrefab.GetComponent<UpgradeRowUI>(),
                     shopRowPrefab.GetComponent<CampShopRowUI>(),
                     popupPrefab.GetComponent<WorldSpaceFeedbackText>(),
-                    handCartPrefab);
+                    handCartPrefab,
+                    logPrefab,
+                    lowPolyChopTrees);
                 EditorSceneManager.SaveScene(workScene, ScenePath);
                 _created++;
             }
@@ -166,6 +185,27 @@ namespace DeforestTheForest.EditorTools
 
             Debug.Log($"[Deforest] Vertical slice ready: {_created} new item(s) created. Environment prefabs, chop-tree prefabs and JungleTerrainData were refreshed. Open {ScenePath} and press Play. " +
                       "To revert, delete Assets/_Project/{Data,Materials,Prefabs,Scenes} (the Art folder holds the imported third-party models and textures) and the five layers; asset creation is not covered by Ctrl+Z.");
+        }
+
+        /// <summary>
+        /// True when the open VerticalSlice has no RainforestIntro, or Continue / New Game / Load
+        /// button refs are unset (legacy PlayButton-era scenes after the multi-slot menu landed).
+        /// </summary>
+        private static bool TitleMenuRefsMissing()
+        {
+            RainforestIntro intro = Object.FindFirstObjectByType<RainforestIntro>();
+            if (intro == null)
+            {
+                return true;
+            }
+
+            SerializedObject so = new SerializedObject(intro);
+            SerializedProperty continueButton = so.FindProperty("continueButton");
+            SerializedProperty newGameButton = so.FindProperty("newGameButton");
+            SerializedProperty loadGameButton = so.FindProperty("loadGameButton");
+            return continueButton == null || continueButton.objectReferenceValue == null
+                || newGameButton == null || newGameButton.objectReferenceValue == null
+                || loadGameButton == null || loadGameButton.objectReferenceValue == null;
         }
 
         private static void EnsureFolders()
@@ -502,8 +542,8 @@ namespace DeforestTheForest.EditorTools
 
                 string file = "ShopOffer_" + seed.DisplayName.Replace(' ', '_');
                 string blurb = seed.Role == VehicleRole.TreeFell
-                    ? "Tree-fell vehicle. Spawns near the garage bay."
-                    : "Transport vehicle. Spawns near the garage bay.";
+                    ? "Tree-fell: board, drive, auto-chop nearby stands. Spawns at the garage bay."
+                    : "Transport: board, drive, haul logs. Spawns at the garage bay.";
                 GarageOffers.Add(MakeShopOffer(
                     file,
                     seed.VehicleId,
@@ -515,6 +555,90 @@ namespace DeforestTheForest.EditorTools
                     null,
                     vehicle));
             }
+        }
+
+        private static void BuildAndAssignGarageVehiclePrefabs()
+        {
+            for (int i = 0; i < GameDataCatalog.Vehicles.Length; i++)
+            {
+                GameDataCatalog.VehicleSeed seed = GameDataCatalog.Vehicles[i];
+                if (!CatalogVehicles.TryGetValue(seed.VehicleId, out VehicleDefinition vehicle) || vehicle == null)
+                {
+                    continue;
+                }
+
+                if (seed.VehicleId == "hand_cart")
+                {
+                    continue;
+                }
+
+                string prefabName = "VehicleAgent_" + seed.DisplayName.Replace(' ', '_').Replace('-', '_');
+                // Always refresh silhouette so builder re-runs pick up design/ops changes.
+                GameObject prefab = SavePrefab("Machines/" + prefabName, () => BuildCatalogVehiclePrefab(seed));
+                Apply(vehicle, so => Set(so, "vehiclePrefab", prefab));
+            }
+        }
+
+        private static GameObject BuildCatalogVehiclePrefab(GameDataCatalog.VehicleSeed seed)
+        {
+            string prefabName = "VehicleAgent_" + seed.DisplayName.Replace(' ', '_').Replace('-', '_');
+            GameObject root = new GameObject(prefabName);
+            VehicleVisualFactory.BuildInto(root, seed.VehicleId);
+
+            Bounds visualBounds = ComputeRendererBounds(root.transform);
+            Vector3 hitSize = visualBounds.size;
+            if (hitSize.sqrMagnitude < 0.01f)
+            {
+                hitSize = new Vector3(1.8f, 1.4f, 3.2f);
+            }
+
+            hitSize.x = Mathf.Max(1.4f, hitSize.x * 0.92f);
+            hitSize.y = Mathf.Max(1.0f, hitSize.y * 0.85f);
+            hitSize.z = Mathf.Max(2.4f, hitSize.z * 0.92f);
+            Vector3 hitCenter = visualBounds.center - root.transform.position;
+            if (visualBounds.size.sqrMagnitude < 0.01f)
+            {
+                hitCenter = new Vector3(0f, hitSize.y * 0.5f, 0f);
+            }
+
+            BoxCollider hit = root.AddComponent<BoxCollider>();
+            hit.center = hitCenter;
+            hit.size = hitSize;
+
+            BoxCollider dump = root.AddComponent<BoxCollider>();
+            dump.isTrigger = true;
+            dump.center = hitCenter;
+            dump.size = hitSize + new Vector3(0.25f, 0.15f, 0.3f);
+
+            Rigidbody body = root.AddComponent<Rigidbody>();
+            body.isKinematic = true;
+            body.useGravity = false;
+
+            Transform cargo = root.transform.Find("CargoAnchor");
+            Transform seat = root.transform.Find("Seat");
+
+            VehicleAgent agent = root.AddComponent<VehicleAgent>();
+            if (CatalogVehicles.TryGetValue(seed.VehicleId, out VehicleDefinition def) && def != null)
+            {
+                Apply(agent, so =>
+                {
+                    Set(so, "definition", def);
+                    if (cargo != null)
+                    {
+                        Set(so, "cargoAnchor", cargo);
+                    }
+
+                    if (seat != null)
+                    {
+                        Set(so, "seatPoint", seat);
+                    }
+
+                    Set(so, "audioChannel", _channel);
+                });
+            }
+
+            SetLayer(root, _layerInteractable);
+            return root;
         }
 
         private static ShopOfferDefinition MakeShopOffer(
@@ -577,6 +701,8 @@ namespace DeforestTheForest.EditorTools
             {
                 GameDataCatalog.VehicleSeed seed = GameDataCatalog.Vehicles[i];
                 string file = "VehicleDef_" + seed.DisplayName.Replace(' ', '_');
+                bool driveable = seed.Driveable && seed.VehicleId != "hand_cart";
+                bool playerDriven = seed.VehicleId == "hand_cart" || driveable;
                 VehicleDefinition vehicle = GetAsset<VehicleDefinition>("Data/Vehicles/" + file, so =>
                 {
                     Set(so, "vehicleId", seed.VehicleId);
@@ -589,16 +715,34 @@ namespace DeforestTheForest.EditorTools
                     Set(so, "unloadDurationSeconds", seed.UnloadDurationSeconds);
                     Set(so, "cargoCapacity", seed.CargoCapacity);
                     Set(so, "moveSpeed", seed.MoveSpeed);
-                    Set(so, "playerDriven", seed.VehicleId == "hand_cart");
+                    Set(so, "playerDriven", playerDriven);
+                    Set(so, "driveable", driveable);
+                    Set(so, "fellPower", seed.FellPower);
+                    Set(so, "fellRadius", seed.FellRadius);
+                    Set(so, "fellIntervalSeconds", seed.FellIntervalSeconds);
+                    Set(so, "fellTargetsPerPulse", seed.FellTargetsPerPulse);
+                    Set(so, "fellToolTier", seed.FellToolTier);
                 });
 
-                // Keep role / pricing fresh when the builder re-runs.
+                // Keep identity / pricing / ops fields fresh when the builder re-runs.
                 Apply(vehicle, so =>
                 {
+                    Set(so, "vehicleId", seed.VehicleId);
+                    Set(so, "displayName", seed.DisplayName);
+                    Set(so, "description", seed.Description);
                     Set(so, "role", (int)seed.Role);
                     Set(so, "basePurchaseCost", seed.BasePurchaseCost);
-                    Set(so, "description", seed.Description);
-                    Set(so, "playerDriven", seed.VehicleId == "hand_cart");
+                    Set(so, "workDurationSeconds", seed.WorkDurationSeconds);
+                    Set(so, "unloadDurationSeconds", seed.UnloadDurationSeconds);
+                    Set(so, "cargoCapacity", seed.CargoCapacity);
+                    Set(so, "moveSpeed", seed.MoveSpeed);
+                    Set(so, "playerDriven", playerDriven);
+                    Set(so, "driveable", driveable);
+                    Set(so, "fellPower", seed.FellPower);
+                    Set(so, "fellRadius", seed.FellRadius);
+                    Set(so, "fellIntervalSeconds", seed.FellIntervalSeconds);
+                    Set(so, "fellTargetsPerPulse", seed.FellTargetsPerPulse);
+                    Set(so, "fellToolTier", seed.FellToolTier);
                 });
                 CatalogVehicles[seed.VehicleId] = vehicle;
             }
@@ -821,6 +965,10 @@ namespace DeforestTheForest.EditorTools
                 visual.transform.localPosition = Vector3.zero;
                 visual.transform.localRotation = Quaternion.identity;
                 visual.transform.localScale = Vector3.one * height;
+                JungleEnvironmentBuilder.StripBrokenOutlineMeshes(visual);
+                ForestZoneStreamer.DisableOutlineRenderers(visual);
+                // Trunk/foliage only — never Outline — for foot snap.
+                ForestZoneStreamer.SnapVisualFootToGround(visual);
             }
             else
             {
@@ -845,8 +993,49 @@ namespace DeforestTheForest.EditorTools
                 Set(so, "audioChannel", _channel);
             });
 
+            TreeWindSway wind = root.GetComponent<TreeWindSway>();
+            if (wind == null)
+            {
+                wind = root.AddComponent<TreeWindSway>();
+            }
+
             SetLayer(root, _layerTree);
             return root;
+        }
+
+        private static GameObject[] BuildLowPolyChopTreePrefabs(TreeDefinition cedar, TreeDefinition mahogany)
+        {
+            string[] names = JungleEnvironmentBuilder.LowPolyChopPrefabNames();
+            GameObject[] result = new GameObject[names.Length];
+            for (int i = 0; i < names.Length; i++)
+            {
+                string chopName = names[i];
+                string model = chopName.Replace("ChopTree_", string.Empty);
+                string visualName = "ChopVisual_" + model;
+                GameObject visual = JungleEnvironmentBuilder.LoadEnvironmentPrefab(visualName);
+                if (visual == null)
+                {
+                    visual = model.IndexOf("Deciduous", System.StringComparison.OrdinalIgnoreCase) >= 0
+                             || model.IndexOf("Dark", System.StringComparison.OrdinalIgnoreCase) >= 0
+                        ? JungleEnvironmentBuilder.LoadEnvironmentPrefab("ChopVisual_tree_oak")
+                        : JungleEnvironmentBuilder.LoadEnvironmentPrefab("ChopVisual_tree_default");
+                }
+
+                TreeDefinition def = model.IndexOf("Deciduous", System.StringComparison.OrdinalIgnoreCase) >= 0
+                                     || model.IndexOf("Dark", System.StringComparison.OrdinalIgnoreCase) >= 0
+                    ? mahogany
+                    : cedar;
+                float height = model.IndexOf("Tall", System.StringComparison.OrdinalIgnoreCase) >= 0 ? 16f
+                    : model.IndexOf("Short", System.StringComparison.OrdinalIgnoreCase) >= 0 ? 8f
+                    : 12f;
+                string capturedName = chopName;
+                GameObject capturedVisual = visual;
+                TreeDefinition capturedDef = def;
+                float capturedHeight = height;
+                result[i] = SavePrefab("TreesAndLogs/" + capturedName, () => BuildTree(capturedName, capturedDef, capturedVisual, capturedHeight));
+            }
+
+            return result;
         }
 
         private static GameObject BuildUpgradeRow()
@@ -953,9 +1142,12 @@ namespace DeforestTheForest.EditorTools
             UpgradeRowUI rowPrefab,
             CampShopRowUI shopRowPrefab,
             WorldSpaceFeedbackText popupPrefab,
-            GameObject handCartPrefab)
+            GameObject handCartPrefab,
+            GameObject logPrefab,
+            GameObject[] lowPolyChopTrees = null)
         {
             new GameObject(JungleEnvironmentBuilder.SceneStamp);
+            new GameObject(TitleMenuStamp);
             JungleEnvironmentBuilder.BuildTerrain();
 
             GameObject sun = new GameObject("Directional Light");
@@ -992,9 +1184,21 @@ namespace DeforestTheForest.EditorTools
             });
 
             SellZone sellZone = BuildSellZone(economy, upgrades);
+            BuildStarterHouse(economy, upgrades, sellZone);
 
             GameObject player = BuildPlayer(upgrades, out FirstPersonController controller, out PlayerInteractionController interaction,
                 out PlayerCarryController carry, out ToolController tools, out Camera viewCamera, out Transform cameraRest);
+
+            DevCheats devCheats = managers.AddComponent<DevCheats>();
+            Apply(devCheats, so =>
+            {
+                Set(so, "gameManager", gameManager);
+                Set(so, "sellZone", sellZone);
+                Set(so, "player", player.transform);
+                Set(so, "logPrefab", logPrefab);
+                Set(so, "logTreeDefinition", _cedar);
+                Set(so, "showOnScreenHint", true);
+            });
 
             RainforestMist mist = new GameObject("RainforestMist").AddComponent<RainforestMist>();
             Apply(mist, so => Set(so, "follow", player.transform));
@@ -1008,12 +1212,31 @@ namespace DeforestTheForest.EditorTools
             {
                 Set(so, "cedarPrefab", cedarTree);
                 Set(so, "mahoganyPrefab", mahoganyTree);
+                if (lowPolyChopTrees != null && lowPolyChopTrees.Length > 0)
+                {
+                    SetArray(so, "chopTreePrefabs", lowPolyChopTrees);
+                }
+
                 Set(so, "terrain", JungleEnvironmentBuilder.ActiveTerrain);
                 Set(so, "gameManager", gameManager);
                 Set(so, "player", player.transform);
             });
 
             GameplayHudController hudController = BuildHud(rowPrefab, shopRowPrefab, economy, upgrades, controller, interaction, carry, tools, gameManager, forest, saveSystem, viewCamera, cameraRest, campShop, garage, upgradeStations);
+
+            FactoryManager factoryManager = managers.AddComponent<FactoryManager>();
+            FactoryDataBuilder.BuildFactoryData();
+            IndustryConfigSO industryConfig = AssetDatabase.LoadAssetAtPath<IndustryConfigSO>($"{Root}/Data/Factory/IndustryConfig.asset");
+            Apply(factoryManager, so =>
+            {
+                Set(so, "config", industryConfig);
+                Set(so, "gameManager", gameManager);
+                Set(so, "sellZone", sellZone);
+                Set(so, "forestZones", forest);
+                Set(so, "saveSystem", saveSystem);
+            });
+            BuildIndustryShopUi(factoryManager, controller);
+            BuildFactoryInventoryUi(factoryManager, controller);
 
             Apply(saveSystem, so =>
             {
@@ -1036,41 +1259,172 @@ namespace DeforestTheForest.EditorTools
 
             for (int i = 0; i < treeSpots.Length; i++)
             {
-                GameObject prefab = i % 2 == 0 ? cedarTree : mahoganyTree;
+                if (JungleEnvironmentBuilder.InStarterHouseArea(treeSpots[i].x, treeSpots[i].z, 3f))
+                {
+                    continue;
+                }
+
+                GameObject prefab;
+                if (lowPolyChopTrees != null && lowPolyChopTrees.Length > 0)
+                {
+                    prefab = lowPolyChopTrees[i % lowPolyChopTrees.Length];
+                }
+                else
+                {
+                    prefab = i % 2 == 0 ? cedarTree : mahoganyTree;
+                }
+
                 GameObject tree = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
                 tree.transform.position = new Vector3(treeSpots[i].x, JungleEnvironmentBuilder.GroundY(treeSpots[i].x, treeSpots[i].z), treeSpots[i].z);
                 tree.transform.rotation = Quaternion.Euler(0f, i * 47f, 0f);
+                float jitter = 0.92f + (i % 5) * 0.03f;
+                tree.transform.localScale = Vector3.one * jitter;
             }
 
-            player.transform.position = new Vector3(0f, JungleEnvironmentBuilder.GroundY(0f, -8f) + 0.2f, -8f);
+            if (_houseRoot != null)
+            {
+                Transform spawnAnchor = _houseRoot.Find("Anchors/Spawn");
+                player.transform.SetPositionAndRotation(spawnAnchor.position + Vector3.up * 0.2f, Quaternion.identity);
+            }
+            else
+            {
+                player.transform.position = new Vector3(0f, JungleEnvironmentBuilder.GroundY(0f, -8f) + 0.2f, -8f);
+            }
 
             JungleEnvironmentBuilder.ScatterUndergrowth();
+            // Clearing plate removed — it z-fought / collided with Terrain. Terrain + SampleHeight stay walkable.
+            // Upgrade Shop is spawned in BuildUpgradeStations (Shop_Camp_LowPoly) — no unused Camp landmark.
         }
 
+        private static Transform _houseRoot;
+
+        /// <summary>
+        /// Places the Tripo starter house (spawn hub): walk-in mesh collider, vehicle log delivery zone in the front bay
+        /// and a conveyor sell port at the rails. Shops are wired onto the counter by BuildCampShop / BuildUpgradeStations.
+        /// </summary>
+        private static void BuildStarterHouse(EconomyManager economy, UpgradeManager upgrades, SellZone primarySellZone)
+        {
+            _houseRoot = null;
+            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(StarterHouseSetup.PrefabPath);
+            if (prefab == null)
+            {
+                Debug.LogError("[Deforest] StarterHouse prefab missing; falling back to the legacy shop buildings.");
+                return;
+            }
+
+            Vector3 xz = JungleEnvironmentBuilder.StarterHouseXz;
+            float baseY = JungleEnvironmentBuilder.GroundY(xz.x, xz.z) - JungleEnvironmentBuilder.StarterHouseFloorPad;
+            GameObject house = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+            house.name = "StarterHouse";
+            house.transform.SetPositionAndRotation(new Vector3(xz.x, baseY, xz.z), Quaternion.identity);
+            _houseRoot = house.transform;
+
+            GameObject delivery = new GameObject("HouseDeliveryZone");
+            delivery.transform.SetParent(_houseRoot, false);
+            delivery.transform.position = _houseRoot.Find("Anchors/DeliveryZone").position;
+            BoxCollider deliveryTrigger = delivery.AddComponent<BoxCollider>();
+            deliveryTrigger.isTrigger = true;
+            deliveryTrigger.size = new Vector3(8f, 3.2f, 5.5f);
+            Transform deliveryFx = Child("FeedbackPoint", delivery.transform, new Vector3(0f, -0.4f, 0f));
+            SellZone deliveryZone = delivery.AddComponent<SellZone>();
+            Apply(deliveryZone, so =>
+            {
+                Set(so, "economyManager", economy);
+                Set(so, "upgradeManager", upgrades);
+                Set(so, "sellHeldItems", false);
+                Set(so, "audioChannel", _channel);
+                Set(so, "feedbackSpawnPoint", deliveryFx);
+                Set(so, "countTowards", primarySellZone);
+            });
+            SetLayer(delivery, _layerSellZone);
+
+            Material markMat = GetMaterial("Mat_DeliveryMarking", new Color(0.95f, 0.72f, 0.12f));
+            Vector3 dc = _houseRoot.InverseTransformPoint(delivery.transform.position);
+            float markY = 1.13f;
+            Prim(PrimitiveType.Cube, "DeliveryMark_N", _houseRoot, new Vector3(dc.x, markY, dc.z + 2.6f), new Vector3(7.6f, 0.03f, 0.14f), markMat, false);
+            Prim(PrimitiveType.Cube, "DeliveryMark_S", _houseRoot, new Vector3(dc.x, markY, dc.z - 2.6f), new Vector3(7.6f, 0.03f, 0.14f), markMat, false);
+            Prim(PrimitiveType.Cube, "DeliveryMark_W", _houseRoot, new Vector3(dc.x - 3.8f, markY, dc.z), new Vector3(0.14f, 0.03f, 5.2f), markMat, false);
+            Prim(PrimitiveType.Cube, "DeliveryMark_E", _houseRoot, new Vector3(dc.x + 3.8f, markY, dc.z), new Vector3(0.14f, 0.03f, 5.2f), markMat, false);
+
+            GameObject port = new GameObject("ConveyorSellPort");
+            port.transform.SetParent(_houseRoot, false);
+            port.transform.position = _houseRoot.Find("Anchors/ConveyorPort").position;
+            port.AddComponent<DeForest.Factory.FactorySellPort>();
+            Material hopperMat = GetMaterial("Mat_SellPortMetal", new Color(0.22f, 0.24f, 0.27f));
+            Prim(PrimitiveType.Cube, "PortBase", port.transform, new Vector3(0f, 0.05f, 0f), new Vector3(1.4f, 0.28f, 2.6f), hopperMat, false);
+            Prim(PrimitiveType.Cube, "PortStripe", port.transform, new Vector3(0f, 0.2f, 0f), new Vector3(1.0f, 0.04f, 2.2f), markMat, false);
+
+            GameObject railZone = new GameObject("RailSellZone");
+            railZone.transform.SetParent(port.transform, false);
+            railZone.transform.localPosition = new Vector3(0f, 0.7f, 0f);
+            BoxCollider railTrigger = railZone.AddComponent<BoxCollider>();
+            railTrigger.isTrigger = true;
+            railTrigger.size = new Vector3(3.2f, 1.8f, 4.6f);
+            SellZone railSell = railZone.AddComponent<SellZone>();
+            Apply(railSell, so =>
+            {
+                Set(so, "economyManager", economy);
+                Set(so, "upgradeManager", upgrades);
+                Set(so, "sellHeldItems", false);
+                Set(so, "audioChannel", _channel);
+                Set(so, "countTowards", primarySellZone);
+            });
+            SetLayer(railZone, _layerSellZone);
+        }
+
+        private static GameObject CreateCounterInteractable(string objectName, string anchorPath)
+        {
+            Transform anchor = _houseRoot.Find(anchorPath);
+            GameObject go = new GameObject(objectName);
+            go.transform.SetParent(_houseRoot, false);
+            go.transform.position = anchor.position;
+            BoxCollider box = go.AddComponent<BoxCollider>();
+            box.isTrigger = true;
+            // Thin slab on the counter face: the focus ray starts outside it and reaches it before the counter mesh collider.
+            box.center = new Vector3(0f, 0.25f, 0.225f);
+            box.size = new Vector3(2.6f, 1.4f, 0.65f);
+            return go;
+        }
         private static CampShop BuildCampShop(EconomyManager economy, ToolController tools, GameObject handCartPrefab)
         {
-            // Near spawn / sell pad in the camp clearing.
-            float x = -5f;
-            float z = -5f;
-            float y = JungleEnvironmentBuilder.GroundY(x, z);
-
-            GameObject shop = new GameObject("CampShop");
-            shop.transform.position = new Vector3(x, y, z);
-
-            BoxCollider hitbox = shop.AddComponent<BoxCollider>();
-            hitbox.size = new Vector3(2.2f, 2.2f, 2.2f);
-            hitbox.center = new Vector3(0f, 1.1f, 0f);
-
-            Prim(PrimitiveType.Cube, "Counter", shop.transform, new Vector3(0f, 0.55f, 0f), new Vector3(2f, 1.1f, 1.1f), _mHandle, false);
-            Prim(PrimitiveType.Cube, "Awning", shop.transform, new Vector3(0f, 1.45f, 0.15f), new Vector3(2.2f, 0.08f, 1.4f), _mPad, false);
-            Prim(PrimitiveType.Cylinder, "PostL", shop.transform, new Vector3(-0.85f, 0.9f, -0.35f), new Vector3(0.12f, 0.9f, 0.12f), _mHandle, false);
-            Prim(PrimitiveType.Cylinder, "PostR", shop.transform, new Vector3(0.85f, 0.9f, -0.35f), new Vector3(0.12f, 0.9f, 0.12f), _mHandle, false);
+            // Tool Shop functions remapped onto Blender Shop_Tool_LowPoly (object still named CampShop for script/UI wiring).
+            GameObject shop = _houseRoot != null
+                ? CreateCounterInteractable("CampShop", "Anchors/ToolShop")
+                : JungleEnvironmentBuilder.SpawnShopBuilding(
+                    "Shop_Tool_LowPoly",
+                    "CampShop",
+                    JungleEnvironmentBuilder.ShopToolXz);
+            if (shop == null)
+            {
+                shop = new GameObject("CampShop");
+                shop.transform.position = new Vector3(
+                    JungleEnvironmentBuilder.ShopToolXz.x,
+                    JungleEnvironmentBuilder.GroundY(JungleEnvironmentBuilder.ShopToolXz.x, JungleEnvironmentBuilder.ShopToolXz.z),
+                    JungleEnvironmentBuilder.ShopToolXz.z);
+            }
 
             GameObject spawn = new GameObject("VehicleSpawnPoint");
             spawn.transform.SetParent(shop.transform, false);
-            spawn.transform.localPosition = new Vector3(0f, 0.05f, 2.4f);
+            if (_houseRoot != null)
+            {
+                Transform spawnAnchor = _houseRoot.Find("Anchors/VehicleSpawn");
+                spawn.transform.SetPositionAndRotation(spawnAnchor.position, Quaternion.Euler(0f, 180f, 0f));
+            }
+            else
+            {
+                BoxCollider hitbox = shop.GetComponent<BoxCollider>();
+                if (hitbox == null)
+                {
+                    hitbox = shop.AddComponent<BoxCollider>();
+                }
 
-            CampShop campShop = shop.AddComponent<CampShop>();
+                hitbox.size = new Vector3(3.4f, 2.8f, 3.2f);
+                hitbox.center = new Vector3(0f, 1.3f, 0f);
+                hitbox.isTrigger = false;
+                spawn.transform.localPosition = new Vector3(0f, 0.05f, 3.2f);
+            }
+
+            CampShop campShop = shop.GetComponent<CampShop>() ?? shop.AddComponent<CampShop>();
             Apply(campShop, so =>
             {
                 SetArray(so, "offers", ShopOffers.ToArray());
@@ -1087,122 +1441,65 @@ namespace DeforestTheForest.EditorTools
             return campShop;
         }
 
+        /// <summary>
+        /// Single Blender Camp shed as Upgrade Shop — all catalog upgrades live here.
+        /// Old Prim Axe/Spud/Timber benches are no longer spawned.
+        /// </summary>
         private static UpgradeStation[] BuildUpgradeStations(UpgradeManager upgrades)
         {
-            UpgradeDefinition chop = FindUpgrade("chop_damage");
-            UpgradeDefinition debark = FindUpgrade("debark_speed");
-            UpgradeDefinition swing = FindUpgrade("swing_speed");
-            UpgradeDefinition logValue = FindUpgrade("log_value");
-
-            UpgradeStation axeBench = BuildUpgradeStation(
-                "UpgradeStation_AxeBench",
-                "Axe Upgrade Bench",
-                "[E] Upgrade Axe",
-                new Vector3(-2.5f, 0f, -6.5f),
-                upgrades,
-                FilterUpgrades(chop, swing),
-                new Color(0.55f, 0.42f, 0.28f, 1f));
-
-            UpgradeStation spudBench = BuildUpgradeStation(
-                "UpgradeStation_SpudBench",
-                "Spud Upgrade Bench",
-                "[E] Upgrade Spud",
-                new Vector3(1.5f, 0f, -6.5f),
-                upgrades,
-                FilterUpgrades(debark),
-                new Color(0.42f, 0.48f, 0.38f, 1f));
-
-            UpgradeStation timberBoard = BuildUpgradeStation(
-                "UpgradeStation_TimberBoard",
-                "Timber Market Board",
-                "[E] Upgrade Sales",
-                new Vector3(4.5f, 0f, -7.5f),
-                upgrades,
-                FilterUpgrades(logValue),
-                new Color(0.48f, 0.36f, 0.22f, 1f));
-
-            return new[] { axeBench, spudBench, timberBoard };
-        }
-
-        private static UpgradeDefinition FindUpgrade(string upgradeId)
-        {
-            for (int i = 0; i < Upgrades.Count; i++)
+            GameObject root = _houseRoot != null
+                ? CreateCounterInteractable("UpgradeShop", "Anchors/UpgradeShop")
+                : JungleEnvironmentBuilder.SpawnShopBuilding(
+                    "Shop_Camp_LowPoly",
+                    "UpgradeShop",
+                    JungleEnvironmentBuilder.ShopCampXz);
+            if (root == null)
             {
-                UpgradeDefinition def = Upgrades[i];
-                if (def != null && def.UpgradeId == upgradeId)
-                {
-                    return def;
-                }
+                root = new GameObject("UpgradeShop");
+                float x = JungleEnvironmentBuilder.ShopCampXz.x;
+                float z = JungleEnvironmentBuilder.ShopCampXz.z;
+                root.transform.position = new Vector3(x, JungleEnvironmentBuilder.GroundY(x, z), z);
             }
 
-            return null;
-        }
-
-        private static UpgradeDefinition[] FilterUpgrades(params UpgradeDefinition[] defs)
-        {
-            List<UpgradeDefinition> list = new List<UpgradeDefinition>(defs.Length);
-            for (int i = 0; i < defs.Length; i++)
+            if (_houseRoot == null)
             {
-                if (defs[i] != null)
+                BoxCollider hitbox = root.GetComponent<BoxCollider>();
+                if (hitbox == null)
                 {
-                    list.Add(defs[i]);
+                    hitbox = root.AddComponent<BoxCollider>();
                 }
+
+                hitbox.size = new Vector3(3.8f, 3.0f, 3.2f);
+                hitbox.center = new Vector3(0f, 1.4f, 0f);
+                hitbox.isTrigger = false;
             }
 
-            return list.ToArray();
-        }
+            // All existing upgrade defs (chop / debark / swing / log value).
+            UpgradeDefinition[] allUpgrades = Upgrades.ToArray();
 
-        private static UpgradeStation BuildUpgradeStation(
-            string objectName,
-            string title,
-            string prompt,
-            Vector3 xz,
-            UpgradeManager upgrades,
-            UpgradeDefinition[] stationUpgrades,
-            Color topColor)
-        {
-            float x = xz.x;
-            float z = xz.z;
-            float y = JungleEnvironmentBuilder.GroundY(x, z);
-
-            GameObject root = new GameObject(objectName);
-            root.transform.position = new Vector3(x, y, z);
-
-            BoxCollider hitbox = root.AddComponent<BoxCollider>();
-            hitbox.size = new Vector3(1.8f, 1.6f, 1.4f);
-            hitbox.center = new Vector3(0f, 0.8f, 0f);
-
-            Prim(PrimitiveType.Cube, "Table", root.transform, new Vector3(0f, 0.55f, 0f), new Vector3(1.5f, 0.12f, 1.0f), _mHandle, false);
-            Prim(PrimitiveType.Cube, "LegFL", root.transform, new Vector3(-0.55f, 0.25f, -0.35f), new Vector3(0.12f, 0.5f, 0.12f), _mHandle, false);
-            Prim(PrimitiveType.Cube, "LegFR", root.transform, new Vector3(0.55f, 0.25f, -0.35f), new Vector3(0.12f, 0.5f, 0.12f), _mHandle, false);
-            Prim(PrimitiveType.Cube, "LegBL", root.transform, new Vector3(-0.55f, 0.25f, 0.35f), new Vector3(0.12f, 0.5f, 0.12f), _mHandle, false);
-            Prim(PrimitiveType.Cube, "LegBR", root.transform, new Vector3(0.55f, 0.25f, 0.35f), new Vector3(0.12f, 0.5f, 0.12f), _mHandle, false);
-
-            Material accent = GetMaterial(objectName + "_Accent", topColor);
-            Prim(PrimitiveType.Cube, "ToolRest", root.transform, new Vector3(0f, 0.72f, 0f), new Vector3(0.9f, 0.08f, 0.35f), accent, false);
-            Prim(PrimitiveType.Cylinder, "Post", root.transform, new Vector3(0f, 1.15f, 0.45f), new Vector3(0.08f, 0.55f, 0.08f), _mMetal, false);
-            Prim(PrimitiveType.Cube, "Sign", root.transform, new Vector3(0f, 1.55f, 0.45f), new Vector3(1.1f, 0.35f, 0.06f), accent, false);
-
-            UpgradeStation station = root.AddComponent<UpgradeStation>();
+            UpgradeStation station = root.GetComponent<UpgradeStation>() ?? root.AddComponent<UpgradeStation>();
             Apply(station, so =>
             {
-                Set(so, "stationTitle", title);
-                Set(so, "interactionPrompt", prompt);
-                SetArray(so, "stationUpgrades", stationUpgrades);
+                Set(so, "stationTitle", "Upgrade Shop");
+                Set(so, "interactionPrompt", "[E] Open Upgrade Shop");
+                SetArray(so, "stationUpgrades", allUpgrades);
                 Set(so, "upgradeManager", upgrades);
             });
 
             SetLayer(root, _layerInteractable);
-            return station;
+            return new[] { station };
         }
 
         private static SellZone BuildSellZone(EconomyManager economy, UpgradeManager upgrades)
         {
+            // Madajo timber sell wagon — clear log-sell visual. Do NOT spawn Shop_SellBooth_LowPoly
+            // (empty yellow/red stall reads as an unused shop with no seller).
+            float wagonX = JungleEnvironmentBuilder.ShopSellWagonXz.x;
+            float wagonZ = JungleEnvironmentBuilder.ShopSellWagonXz.z;
             GameObject zone = new GameObject("SellZone");
-            zone.transform.position = new Vector3(7f, JungleEnvironmentBuilder.GroundY(7f, -5f), -5f);
-            zone.transform.rotation = Quaternion.Euler(0f, -24f, 0f);
+            zone.transform.position = new Vector3(wagonX, JungleEnvironmentBuilder.GroundY(wagonX, wagonZ), wagonZ);
+            FaceTowardClearing(zone.transform);
 
-            // Materials using existing CC0 wood & stone/metal textures
             Material plankMat = GetMaterial("Mat_WagonPlanks", new Color(0.74f, 0.56f, 0.36f));
             ApplySurfaceTexture(plankMat,
                 "Assets/_Project/Art/Textures/Bark/Bark012_1K-JPG_Color.jpg",
@@ -1226,7 +1523,6 @@ namespace DeforestTheForest.EditorTools
             brassMat.SetFloat("_Metallic", 0.68f);
             brassMat.SetFloat("_Glossiness", 0.55f);
 
-            // Open wagon bed SellZone trigger (keeps existing SellZone script untouched)
             const float bedLen = 3.6f;
             const float bedWid = 2.3f;
             const float deckTopY = 0.76f;
@@ -1239,7 +1535,6 @@ namespace DeforestTheForest.EditorTools
 
             Transform visuals = Child("WagonVisuals", zone.transform, Vector3.zero);
 
-            // --- UNDERCARRIAGE CHASSIS STRINGERS & CROSS-BOLSTERS ---
             Prim(PrimitiveType.Cube, "StringerL", visuals, new Vector3(-0.74f, deckTopY - 0.14f, 0f), new Vector3(0.14f, 0.14f, bedLen - 0.12f), timberMat, false);
             Prim(PrimitiveType.Cube, "StringerR", visuals, new Vector3(0.74f, deckTopY - 0.14f, 0f), new Vector3(0.14f, 0.14f, bedLen - 0.12f), timberMat, false);
             float[] bolsterZs = { -1.15f, 0f, 1.15f };
@@ -1248,7 +1543,6 @@ namespace DeforestTheForest.EditorTools
                 Prim(PrimitiveType.Cube, $"Bolster_{i}", visuals, new Vector3(0f, deckTopY - 0.12f, bolsterZs[i]), new Vector3(bedWid - 0.08f, 0.12f, 0.14f), timberMat, false);
             }
 
-            // --- INDIVIDUAL WOODEN FLOOR PLANKS ---
             const int plankCount = 8;
             float plankW = (bedWid - 0.14f) / plankCount;
             for (int i = 0; i < plankCount; i++)
@@ -1257,7 +1551,6 @@ namespace DeforestTheForest.EditorTools
                 Prim(PrimitiveType.Cube, $"DeckPlank_{i}", visuals, new Vector3(px, deckTopY - 0.035f, 0f), new Vector3(plankW - 0.018f, 0.07f, bedLen), plankMat, false);
             }
 
-            // --- SIDE POSTS, SLAT RAILS & FORGED IRON CORNER BRACKETS ---
             float halfW = bedWid * 0.5f;
             float halfL = bedLen * 0.5f;
             float[] postZs = { -halfL + 0.07f, 0f, halfL - 0.07f };
@@ -1266,20 +1559,17 @@ namespace DeforestTheForest.EditorTools
             for (int side = -1; side <= 1; side += 2)
             {
                 string tag = side < 0 ? "L" : "R";
-                float sx = side * (halfW - 0.055f);
+                float postX = side * (halfW - 0.055f);
 
                 for (int p = 0; p < postZs.Length; p++)
                 {
-                    Prim(PrimitiveType.Cube, $"Post_{tag}_{p}", visuals, new Vector3(sx, deckTopY + sideRailH * 0.5f - 0.04f, postZs[p]), new Vector3(0.11f, sideRailH + 0.14f, 0.11f), timberMat, false);
+                    Prim(PrimitiveType.Cube, $"Post_{tag}_{p}", visuals, new Vector3(postX, deckTopY + sideRailH * 0.5f - 0.04f, postZs[p]), new Vector3(0.11f, sideRailH + 0.14f, 0.11f), timberMat, false);
                 }
 
-                // Two horizontal timber slats along left & right sides
                 Prim(PrimitiveType.Cube, $"SideSlatLow_{tag}", visuals, new Vector3(side * (halfW - 0.02f), deckTopY + 0.20f, 0f), new Vector3(0.06f, 0.18f, bedLen), plankMat, false);
                 Prim(PrimitiveType.Cube, $"SideSlatHigh_{tag}", visuals, new Vector3(side * (halfW - 0.02f), deckTopY + 0.48f, 0f), new Vector3(0.06f, 0.18f, bedLen), plankMat, false);
-                // Top capping rail
                 Prim(PrimitiveType.Cube, $"SideCap_{tag}", visuals, new Vector3(side * (halfW - 0.045f), deckTopY + sideRailH + 0.02f, 0f), new Vector3(0.11f, 0.05f, bedLen + 0.04f), timberMat, false);
 
-                // Forged iron brackets on front & rear corners
                 for (int end = -1; end <= 1; end += 2)
                 {
                     float ez = end * (halfL - 0.02f);
@@ -1288,22 +1578,18 @@ namespace DeforestTheForest.EditorTools
                 }
             }
 
-            // Front headboard (3 timber slats)
             Prim(PrimitiveType.Cube, "FrontSlat_0", visuals, new Vector3(0f, deckTopY + 0.16f, halfL - 0.03f), new Vector3(bedWid - 0.10f, 0.16f, 0.06f), plankMat, false);
             Prim(PrimitiveType.Cube, "FrontSlat_1", visuals, new Vector3(0f, deckTopY + 0.36f, halfL - 0.03f), new Vector3(bedWid - 0.10f, 0.16f, 0.06f), plankMat, false);
             Prim(PrimitiveType.Cube, "FrontSlat_2", visuals, new Vector3(0f, deckTopY + 0.56f, halfL - 0.03f), new Vector3(bedWid - 0.10f, 0.16f, 0.06f), plankMat, false);
             Prim(PrimitiveType.Cube, "FrontCap", visuals, new Vector3(0f, deckTopY + 0.67f, halfL - 0.045f), new Vector3(bedWid + 0.02f, 0.06f, 0.11f), timberMat, false);
 
-            // Low rear tailgate slat so logs easily toss in from the rear too
             Prim(PrimitiveType.Cube, "RearTailgate", visuals, new Vector3(0f, deckTopY + 0.15f, -halfL + 0.03f), new Vector3(bedWid - 0.12f, 0.22f, 0.06f), plankMat, false);
             Prim(PrimitiveType.Cube, "RearIronHingeL", visuals, new Vector3(-0.78f, deckTopY + 0.04f, -halfL - 0.01f), new Vector3(0.08f, 0.18f, 0.04f), ironMat, false);
             Prim(PrimitiveType.Cube, "RearIronHingeR", visuals, new Vector3(0.78f, deckTopY + 0.04f, -halfL - 0.01f), new Vector3(0.08f, 0.18f, 0.04f), ironMat, false);
 
-            // Brass emblem placard on the left & right side rails so the sell wagon reads clearly
             Prim(PrimitiveType.Cube, "SellPlaqueL", visuals, new Vector3(-halfW - 0.025f, deckTopY + 0.34f, 0f), new Vector3(0.03f, 0.24f, 1.08f), brassMat, false);
             Prim(PrimitiveType.Cube, "SellPlaqueR", visuals, new Vector3(halfW + 0.025f, deckTopY + 0.34f, 0f), new Vector3(0.03f, 0.24f, 1.08f), brassMat, false);
 
-            // --- AXLES & 4 SPOKED WOODEN WHEELS WITH IRON RIMS ---
             float[] axleZs = { -1.15f, 1.15f };
             for (int a = 0; a < axleZs.Length; a++)
             {
@@ -1313,11 +1599,11 @@ namespace DeforestTheForest.EditorTools
 
                 for (int side = -1; side <= 1; side += 2)
                 {
-                    BuildWagonWheel($"Wheel_{a}_{(side < 0 ? "L" : "R")}", visuals, new Vector3(side * (halfW + 0.12f), wheelRadius, az), wheelRadius, timberMat, plankMat, ironMat);
+                    string wheelTag = side < 0 ? "L" : "R";
+                    BuildWagonWheel($"Wheel_{a}_{wheelTag}", visuals, new Vector3(side * (halfW + 0.12f), wheelRadius, az), wheelRadius, timberMat, plankMat, ironMat);
                 }
             }
 
-            // --- FRONT WAGON TONGUE / HITCH SHAFT ---
             Transform hitch = Child("WagonTongue", visuals, new Vector3(0f, wheelRadius + 0.04f, halfL - 0.18f));
             hitch.localRotation = Quaternion.Euler(14f, 0f, 0f);
             Prim(PrimitiveType.Cube, "TongueBeam", hitch, new Vector3(0f, 0f, 1.05f), new Vector3(0.10f, 0.09f, 2.15f), timberMat, false);
@@ -1325,7 +1611,6 @@ namespace DeforestTheForest.EditorTools
             Prim(PrimitiveType.Cube, "HitchCollar", hitch, new Vector3(0f, 0f, 2.08f), new Vector3(0.14f, 0.12f, 0.16f), ironMat, false);
             Prim(PrimitiveType.Cylinder, "HitchRing", hitch, new Vector3(0f, 0f, 2.20f), new Vector3(0.16f, 0.025f, 0.16f), ironMat, false);
 
-            // --- WORLD-SPACE SIGNBOARD ON FRONT HEADBOARD (readable from both sides) ---
             Prim(PrimitiveType.Cube, "SignPostL", visuals, new Vector3(-0.78f, deckTopY + 0.80f, halfL - 0.045f), new Vector3(0.08f, 0.34f, 0.08f), timberMat, false);
             Prim(PrimitiveType.Cube, "SignPostR", visuals, new Vector3(0.78f, deckTopY + 0.80f, halfL - 0.045f), new Vector3(0.08f, 0.34f, 0.08f), timberMat, false);
             Prim(PrimitiveType.Cube, "SignBoardBacking", visuals, new Vector3(0f, deckTopY + 0.94f, halfL - 0.045f), new Vector3(1.98f, 0.44f, 0.06f), timberMat, false);
@@ -1343,13 +1628,12 @@ namespace DeforestTheForest.EditorTools
                 signRect.sizeDelta = new Vector2(460f, 96f);
                 signRect.localScale = Vector3.one * 0.0042f;
 
-                TextMeshProUGUI signLabel = Label("SignLabel", signRoot.transform, "TIMBER SELL WAGON", 36f, TextAlignmentOptions.Center, UiTheme.AccentGold);
+                TextMeshProUGUI signLabel = Label("SignLabel", signRoot.transform, "TIMBER SELL WAGON — DROP LOGS", 32f, TextAlignmentOptions.Center, UiTheme.AccentGold);
                 signLabel.fontStyle = FontStyles.Bold;
-                signLabel.characterSpacing = 1.6f;
+                signLabel.characterSpacing = 1.2f;
                 Stretch(signLabel.rectTransform, 8f, 4f, 8f, 4f);
             }
 
-            // --- PHYSICAL COLLIDERS (kept on Default layer so player & tossed logs interact solidly) ---
             Transform cols = Child("WagonColliders", zone.transform, Vector3.zero);
             AddBoxCollider("FloorCollider", cols, new Vector3(0f, deckTopY - 0.08f, 0f), new Vector3(bedWid, 0.16f, bedLen));
             AddBoxCollider("LeftWallCollider", cols, new Vector3(-halfW + 0.04f, deckTopY + sideRailH * 0.5f, 0f), new Vector3(0.12f, sideRailH, bedLen));
@@ -1373,7 +1657,6 @@ namespace DeforestTheForest.EditorTools
             });
 
             SetLayer(zone, _layerSellZone);
-            // Keep physical wagon bed & rail colliders on Default (layer 0) so CharacterController & Rigidbody logs land cleanly
             SetLayer(cols.gameObject, 0);
             return sell;
         }
@@ -1382,13 +1665,11 @@ namespace DeforestTheForest.EditorTools
         {
             Transform wheel = Child(name, parent, localPos);
 
-            // Wooden hub + iron axle cap
             GameObject hub = Prim(PrimitiveType.Cylinder, "Hub", wheel, Vector3.zero, new Vector3(0.22f, 0.11f, 0.22f), hubWood, false);
             hub.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
             GameObject cap = Prim(PrimitiveType.Cylinder, "IronCap", wheel, Vector3.zero, new Vector3(0.12f, 0.135f, 0.12f), ironRim, false);
             cap.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
 
-            // 8 radial wooden spokes
             const int spokeCount = 8;
             for (int i = 0; i < spokeCount; i++)
             {
@@ -1397,7 +1678,6 @@ namespace DeforestTheForest.EditorTools
                 spoke.transform.localRotation = Quaternion.Euler(angle, 0f, 0f);
             }
 
-            // 12-segment wooden felloe ring + outer forged-iron tire rim
             const int segs = 12;
             float innerR = radius - 0.065f;
             float outerR = radius - 0.014f;
@@ -1429,38 +1709,47 @@ namespace DeforestTheForest.EditorTools
 
         private static Garage BuildGarage(EconomyManager economy, ToolController tools, SellZone sellZone, GameObject defaultVehiclePrefab)
         {
-            // East of the sell pad so deposits and the bay read as one camp cluster.
-            float x = 12f;
-            float z = -3f;
-            float y = JungleEnvironmentBuilder.GroundY(x, z);
+            // Garage script + colliders remapped onto one Blender bay; gate toggles locked/unlocked.
+            GameObject garageRoot = JungleEnvironmentBuilder.SpawnShopBuilding(
+                "Shop_Garage_LowPoly",
+                "Garage",
+                JungleEnvironmentBuilder.ShopGarageXz);
+            if (garageRoot == null)
+            {
+                garageRoot = new GameObject("Garage");
+                float x = JungleEnvironmentBuilder.ShopGarageXz.x;
+                float z = JungleEnvironmentBuilder.ShopGarageXz.z;
+                garageRoot.transform.position = new Vector3(x, JungleEnvironmentBuilder.GroundY(x, z), z);
+            }
 
-            GameObject garageRoot = new GameObject("Garage");
-            garageRoot.transform.position = new Vector3(x, y, z);
+            BoxCollider hitbox = garageRoot.GetComponent<BoxCollider>();
+            if (hitbox == null)
+            {
+                hitbox = garageRoot.AddComponent<BoxCollider>();
+            }
 
-            BoxCollider hitbox = garageRoot.AddComponent<BoxCollider>();
-            hitbox.size = new Vector3(4.2f, 3.2f, 3.6f);
-            hitbox.center = new Vector3(0f, 1.5f, 0f);
+            hitbox.size = new Vector3(5.2f, 3.6f, 4.6f);
+            hitbox.center = new Vector3(0f, 1.6f, 0f);
 
-            GameObject locked = new GameObject("LockedVisual");
-            locked.transform.SetParent(garageRoot.transform, false);
-            Prim(PrimitiveType.Cube, "BayFloor", locked.transform, new Vector3(0f, 0.05f, 0f), new Vector3(4f, 0.1f, 3.4f), _mPad, false);
-            Prim(PrimitiveType.Cube, "BackWall", locked.transform, new Vector3(0f, 1.4f, 1.5f), new Vector3(4f, 2.6f, 0.2f), _mHandle, false);
-            Prim(PrimitiveType.Cube, "Roof", locked.transform, new Vector3(0f, 2.75f, 0.2f), new Vector3(4.2f, 0.12f, 3.6f), _mMetal, false);
-            Prim(PrimitiveType.Cube, "GateBar", locked.transform, new Vector3(0f, 1.2f, -1.55f), new Vector3(3.6f, 0.18f, 0.18f), _mMetal, false);
-            Prim(PrimitiveType.Cube, "GatePostL", locked.transform, new Vector3(-1.7f, 1.2f, -1.55f), new Vector3(0.2f, 2.2f, 0.2f), _mHandle, false);
-            Prim(PrimitiveType.Cube, "GatePostR", locked.transform, new Vector3(1.7f, 1.2f, -1.55f), new Vector3(0.2f, 2.2f, 0.2f), _mHandle, false);
+            GameObject locked = JungleEnvironmentBuilder.FindGarageGate(garageRoot);
+            if (locked == null)
+            {
+                locked = new GameObject("LockedVisual");
+                locked.transform.SetParent(garageRoot.transform, false);
+            }
+            else
+            {
+                locked.name = "LockedVisual";
+                locked.SetActive(true);
+            }
 
             GameObject unlocked = new GameObject("UnlockedVisual");
             unlocked.transform.SetParent(garageRoot.transform, false);
             unlocked.SetActive(false);
-            Prim(PrimitiveType.Cube, "OpenBayFloor", unlocked.transform, new Vector3(0f, 0.05f, 0f), new Vector3(4f, 0.1f, 3.4f), _mPad, false);
-            Prim(PrimitiveType.Cube, "OpenBackWall", unlocked.transform, new Vector3(0f, 1.4f, 1.5f), new Vector3(4f, 2.6f, 0.2f), _mHandle, false);
-            Prim(PrimitiveType.Cube, "OpenRoof", unlocked.transform, new Vector3(0f, 2.75f, 0.2f), new Vector3(4.2f, 0.12f, 3.6f), _mMetal, false);
-            Prim(PrimitiveType.Cube, "SignBoard", unlocked.transform, new Vector3(0f, 2.2f, -1.6f), new Vector3(2.4f, 0.5f, 0.1f), _mPad, false);
 
             GameObject spawn = new GameObject("VehicleSpawnPoint");
             spawn.transform.SetParent(garageRoot.transform, false);
-            spawn.transform.localPosition = new Vector3(0f, 0.05f, -3.2f);
+            spawn.transform.localPosition = new Vector3(0f, 0.05f, -4.2f);
 
             GameObject progress = new GameObject("ProgressLabel", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));
             progress.transform.SetParent(garageRoot.transform, false);
@@ -1478,7 +1767,7 @@ namespace DeforestTheForest.EditorTools
             GarageProgressLabel progressLabel = progress.AddComponent<GarageProgressLabel>();
             Apply(progressLabel, so => Set(so, "label", progressText));
 
-            Garage garage = garageRoot.AddComponent<Garage>();
+            Garage garage = garageRoot.GetComponent<Garage>() ?? garageRoot.AddComponent<Garage>();
             Apply(garage, so =>
             {
                 Set(so, "unlockLogStemThreshold", Garage.DefaultUnlockLogStemThreshold);
@@ -1498,6 +1787,317 @@ namespace DeforestTheForest.EditorTools
 
             SetLayer(garageRoot, _layerInteractable);
             return garage;
+        }
+
+        /// <summary>
+        /// Industry terminal + overlay shop (separate from CampShopUI). Unlocks via raw-log threshold.
+        /// </summary>
+        private static void BuildIndustryShopUi(FactoryManager factoryManager, FirstPersonController controller)
+        {
+            GameObject terminal = JungleEnvironmentBuilder.SpawnShopBuilding(
+                "Shop_Industry_LowPoly",
+                "IndustryTerminal",
+                JungleEnvironmentBuilder.ShopIndustryXz);
+            if (terminal == null)
+            {
+                terminal = new GameObject("IndustryTerminal");
+                float x = JungleEnvironmentBuilder.ShopIndustryXz.x;
+                float z = JungleEnvironmentBuilder.ShopIndustryXz.z;
+                terminal.transform.position = new Vector3(x, JungleEnvironmentBuilder.GroundY(x, z), z);
+            }
+
+            BoxCollider hitbox = terminal.GetComponent<BoxCollider>();
+            if (hitbox == null)
+            {
+                hitbox = terminal.AddComponent<BoxCollider>();
+            }
+
+            hitbox.size = new Vector3(4.4f, 3.4f, 3.8f);
+            hitbox.center = new Vector3(0f, 1.6f, 0f);
+            hitbox.isTrigger = true;
+            SetLayer(terminal, _layerInteractable);
+
+            GameObject canvasObject = GameObject.Find("HUDCanvas");
+            if (canvasObject == null)
+            {
+                canvasObject = new GameObject("IndustryShopCanvas", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+                Canvas canvas = canvasObject.GetComponent<Canvas>();
+                canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+                canvas.sortingOrder = 40;
+            }
+
+            Transform gameplay = canvasObject.transform.Find("GameplayGroup");
+            if (gameplay == null)
+            {
+                gameplay = canvasObject.transform;
+            }
+
+            Sprite rounded = UiSkinBuilder.Rounded();
+            Sprite border = UiSkinBuilder.Border();
+            Sprite pill = UiSkinBuilder.Pill();
+            Sprite shadow = UiSkinBuilder.Shadow();
+
+            Image rootPanel = Box("IndustryShopPanel", gameplay, UiTheme.PanelModal, rounded);
+            rootPanel.type = Image.Type.Sliced;
+            rootPanel.raycastTarget = true;
+            UiTheme.AttachSoftShadow(rootPanel.transform, shadow, 26f, -8f);
+            UiTheme.AttachBorder(rootPanel.transform, border, UiTheme.BorderStrong);
+            Place(rootPanel.rectTransform, Mid, Mid, Vector2.zero, new Vector2(980f, 720f));
+
+            GameObject locked = new GameObject("LockedPanel", typeof(RectTransform));
+            locked.transform.SetParent(rootPanel.transform, false);
+            Stretch((RectTransform)locked.transform, 24f, 24f, 24f, 24f);
+            TextMeshProUGUI lockedTitle = Label("LockedTitle", locked.transform, "Industry Locked", 34f, TextAlignmentOptions.Center, UiTheme.TextPrimary);
+            lockedTitle.fontStyle = FontStyles.Bold;
+            Place(lockedTitle.rectTransform, TopMid, TopMid, new Vector2(0f, -40f), new Vector2(600f, 48f));
+            TextMeshProUGUI progress = Label("UnlockProgress", locked.transform, "0 / 50", 28f, TextAlignmentOptions.Center, UiTheme.AccentGold);
+            progress.fontStyle = FontStyles.Bold;
+            Place(progress.rectTransform, Mid, Mid, new Vector2(0f, 20f), new Vector2(400f, 40f));
+            GameObject sliderGo = new GameObject("UnlockSlider", typeof(RectTransform), typeof(Slider));
+            sliderGo.transform.SetParent(locked.transform, false);
+            Place((RectTransform)sliderGo.transform, Mid, Mid, new Vector2(0f, -30f), new Vector2(420f, 24f));
+            Slider slider = sliderGo.GetComponent<Slider>();
+            slider.minValue = 0f;
+            slider.maxValue = IndustryConfigSO.DefaultUnlockRequiredLogs;
+
+            GameObject unlocked = new GameObject("UnlockedPanel", typeof(RectTransform));
+            unlocked.transform.SetParent(rootPanel.transform, false);
+            Stretch((RectTransform)unlocked.transform, 24f, 24f, 24f, 24f);
+            TextMeshProUGUI title = Label("Title", unlocked.transform, "Industry Shop", 34f, TextAlignmentOptions.Left, UiTheme.TextPrimary);
+            title.fontStyle = FontStyles.Bold;
+            Place(title.rectTransform, TopLeft, TopLeft, new Vector2(16f, -8f), new Vector2(420f, 44f));
+            TextMeshProUGUI balance = Label("Balance", unlocked.transform, "$0", 24f, TextAlignmentOptions.Right, UiTheme.AccentGold);
+            balance.fontStyle = FontStyles.Bold;
+            Place(balance.rectTransform, TopRight, TopRight, new Vector2(-70f, -12f), new Vector2(220f, 36f));
+            TextMeshProUGUI bottlenecks = Label("Bottlenecks", unlocked.transform, "Flow clear", 16f, TextAlignmentOptions.Left, UiTheme.TextSecondary);
+            Place(bottlenecks.rectTransform, TopLeft, TopLeft, new Vector2(16f, -52f), new Vector2(700f, 28f));
+
+            // Dedicated viewport so the catalog can scroll under the fixed header.
+            RectTransform viewport = MakeRect("CatalogViewport", unlocked.transform);
+            Stretch(viewport, 16f, 16f, 16f, 88f);
+            Image viewportBg = viewport.gameObject.AddComponent<Image>();
+            viewportBg.color = new Color(0f, 0f, 0f, 0.02f);
+            viewportBg.raycastTarget = true;
+            viewport.gameObject.AddComponent<RectMask2D>();
+
+            RectTransform cards = MakeRect("CardsContainer", viewport);
+            cards.anchorMin = new Vector2(0f, 1f);
+            cards.anchorMax = new Vector2(1f, 1f);
+            cards.pivot = new Vector2(0.5f, 1f);
+            cards.anchoredPosition = Vector2.zero;
+            cards.sizeDelta = new Vector2(0f, 0f);
+            VerticalLayoutGroup layout = cards.gameObject.AddComponent<VerticalLayoutGroup>();
+            layout.spacing = 10f;
+            layout.padding = new RectOffset(4, 4, 4, 8);
+            layout.childControlWidth = true;
+            layout.childControlHeight = true;
+            layout.childForceExpandWidth = true;
+            layout.childForceExpandHeight = false;
+            ContentSizeFitter contentFit = cards.gameObject.AddComponent<ContentSizeFitter>();
+            contentFit.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
+            contentFit.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+            ScrollRect scroll = unlocked.AddComponent<ScrollRect>();
+            scroll.content = cards;
+            scroll.viewport = viewport;
+            scroll.horizontal = false;
+            scroll.vertical = true;
+            scroll.movementType = ScrollRect.MovementType.Clamped;
+            scroll.scrollSensitivity = 45f;
+            scroll.inertia = true;
+
+            Button close = MakeButton("CloseButton", rootPanel.transform, "X", 22f, out _);
+            UiTheme.StyleButton(close, false, rounded, border);
+            Place((RectTransform)close.transform, TopRight, TopRight, new Vector2(-26f, -30f), new Vector2(52f, 48f));
+
+            // Card prefab
+            GameObject cardGo = new GameObject("FactoryShopCardPrefab", typeof(RectTransform), typeof(Image));
+            cardGo.transform.SetParent(rootPanel.transform, false);
+            cardGo.SetActive(false);
+            Image cardBg = cardGo.GetComponent<Image>();
+            cardBg.sprite = rounded;
+            cardBg.type = Image.Type.Sliced;
+            cardBg.color = UiTheme.TrackDark;
+            LayoutElement cardLayout = cardGo.AddComponent<LayoutElement>();
+            cardLayout.minHeight = 96f;
+            cardLayout.preferredHeight = 96f;
+            TextMeshProUGUI cardTitle = Label("Title", cardGo.transform, "Machine", 20f, TextAlignmentOptions.Left, UiTheme.TextPrimary);
+            cardTitle.fontStyle = FontStyles.Bold;
+            Place(cardTitle.rectTransform, TopLeft, TopLeft, new Vector2(16f, -10f), new Vector2(360f, 28f));
+            TextMeshProUGUI cardDesc = Label("Description", cardGo.transform, string.Empty, 14f, TextAlignmentOptions.Left, UiTheme.TextSecondary);
+            Place(cardDesc.rectTransform, TopLeft, TopLeft, new Vector2(16f, -38f), new Vector2(520f, 40f));
+            TextMeshProUGUI cardCost = Label("Cost", cardGo.transform, "$0", 18f, TextAlignmentOptions.Right, UiTheme.AccentGold);
+            cardCost.fontStyle = FontStyles.Bold;
+            Place(cardCost.rectTransform, TopRight, TopRight, new Vector2(-140f, -12f), new Vector2(140f, 28f));
+            TextMeshProUGUI cardOwned = Label("Owned", cardGo.transform, "Owned 0", 14f, TextAlignmentOptions.Right, UiTheme.TextSecondary);
+            Place(cardOwned.rectTransform, TopRight, TopRight, new Vector2(-140f, -40f), new Vector2(140f, 24f));
+            TextMeshProUGUI cardCat = Label("Category", cardGo.transform, "Machine", 12f, TextAlignmentOptions.Left, UiTheme.TextSecondary);
+            Place(cardCat.rectTransform, BottomLeft, BottomLeft, new Vector2(16f, 10f), new Vector2(160f, 20f));
+            Button buy = MakeButton("BuyButton", cardGo.transform, "Buy", 16f, out _);
+            UiTheme.StyleButton(buy, true, pill, border);
+            Place((RectTransform)buy.transform, BottomRight, BottomRight, new Vector2(-16f, 12f), new Vector2(110f, 36f));
+            FactoryShopCardUI cardUi = cardGo.AddComponent<FactoryShopCardUI>();
+            Apply(cardUi, so =>
+            {
+                Set(so, "titleText", cardTitle);
+                Set(so, "descriptionText", cardDesc);
+                Set(so, "costText", cardCost);
+                Set(so, "ownedText", cardOwned);
+                Set(so, "categoryText", cardCat);
+                Set(so, "buyButton", buy);
+            });
+
+            RainforestIntro intro = canvasObject.GetComponent<RainforestIntro>()
+                ?? Object.FindAnyObjectByType<RainforestIntro>();
+            FactoryShopUI shopUi = canvasObject.AddComponent<FactoryShopUI>();
+            Apply(shopUi, so =>
+            {
+                Set(so, "factoryManager", factoryManager);
+                Set(so, "playerController", controller);
+                Set(so, "rainforestIntro", intro);
+                Set(so, "menuRoot", rootPanel.gameObject);
+                Set(so, "lockedPanel", locked);
+                Set(so, "unlockedPanel", unlocked);
+                Set(so, "cardsContainer", cards);
+                Set(so, "cardPrefab", cardUi);
+                Set(so, "closeButton", close);
+                Set(so, "lockedTitleText", lockedTitle);
+                Set(so, "unlockProgressText", progress);
+                Set(so, "unlockProgressSlider", slider);
+                Set(so, "titleText", title);
+                Set(so, "balanceText", balance);
+                Set(so, "bottleneckText", bottlenecks);
+            });
+
+            FactoryShopTerminal terminalComp = terminal.GetComponent<FactoryShopTerminal>() ?? terminal.AddComponent<FactoryShopTerminal>();
+            Apply(terminalComp, so =>
+            {
+                Set(so, "factoryManager", factoryManager);
+                Set(so, "shopUi", shopUi);
+            });
+
+            rootPanel.gameObject.SetActive(false);
+        }
+
+        /// <summary>
+        /// Factory place/inventory overlay (B). Buy stays on Industry Shop; this menu only places stock.
+        /// </summary>
+        private static void BuildFactoryInventoryUi(FactoryManager factoryManager, FirstPersonController controller)
+        {
+            GameObject canvasObject = GameObject.Find("HUDCanvas");
+            if (canvasObject == null)
+            {
+                canvasObject = new GameObject("FactoryInventoryCanvas", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+                Canvas canvas = canvasObject.GetComponent<Canvas>();
+                canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+                canvas.sortingOrder = 41;
+            }
+
+            Transform gameplay = canvasObject.transform.Find("GameplayGroup");
+            if (gameplay == null)
+            {
+                gameplay = canvasObject.transform;
+            }
+
+            Sprite rounded = UiSkinBuilder.Rounded();
+            Sprite border = UiSkinBuilder.Border();
+
+            Image rootPanel = Box("FactoryInventoryPanel", gameplay, UiTheme.PanelModal, rounded);
+            rootPanel.type = Image.Type.Sliced;
+            rootPanel.raycastTarget = true;
+            UiTheme.AttachSoftShadow(rootPanel.transform, UiSkinBuilder.Shadow(), 22f, -8f);
+            UiTheme.AttachBorder(rootPanel.transform, border, UiTheme.BorderStrong);
+            Place(rootPanel.rectTransform, Mid, Mid, Vector2.zero, new Vector2(720f, 560f));
+
+            TextMeshProUGUI title = Label("Title", rootPanel.transform, "Factory Inventory", 30f, TextAlignmentOptions.Left, UiTheme.TextPrimary);
+            title.fontStyle = FontStyles.Bold;
+            Place(title.rectTransform, TopLeft, TopLeft, new Vector2(24f, -18f), new Vector2(420f, 40f));
+
+            TextMeshProUGUI hint = Label(
+                "Hint",
+                rootPanel.transform,
+                "Select to place (Bauhammer) · R/Q rotate · Click/E confirm · Esc cancel · Del/X pick up placed",
+                14f,
+                TextAlignmentOptions.Left,
+                UiTheme.TextSecondary);
+            Place(hint.rectTransform, TopLeft, TopLeft, new Vector2(24f, -56f), new Vector2(640f, 28f));
+
+            TextMeshProUGUI empty = Label(
+                "Empty",
+                rootPanel.transform,
+                "No factory items in stock.\nBuy from Industry Shop, then place here (B).",
+                18f,
+                TextAlignmentOptions.Center,
+                UiTheme.TextSecondary);
+            Place(empty.rectTransform, Mid, Mid, Vector2.zero, new Vector2(480f, 80f));
+
+            RectTransform rows = MakeRect("RowsContainer", rootPanel.transform);
+            Stretch(rows, 24f, 24f, 24f, 96f);
+            VerticalLayoutGroup layout = rows.gameObject.AddComponent<VerticalLayoutGroup>();
+            layout.spacing = 8f;
+            layout.childControlWidth = true;
+            layout.childControlHeight = true;
+            layout.childForceExpandWidth = true;
+            layout.childForceExpandHeight = false;
+
+            Button close = MakeButton("CloseButton", rootPanel.transform, "X", 22f, out _);
+            UiTheme.StyleButton(close, false, rounded, border);
+            Place((RectTransform)close.transform, TopRight, TopRight, new Vector2(-22f, -28f), new Vector2(52f, 48f));
+
+            RainforestIntro intro = canvasObject.GetComponent<RainforestIntro>()
+                ?? Object.FindAnyObjectByType<RainforestIntro>();
+            FactoryShopUI shopUi = canvasObject.GetComponent<FactoryShopUI>()
+                ?? Object.FindAnyObjectByType<FactoryShopUI>();
+            Camera viewCamera = controller != null ? controller.GetComponentInChildren<Camera>() : Camera.main;
+
+            ToolController tools = Object.FindAnyObjectByType<ToolController>();
+            FactoryPlacementController placement = canvasObject.GetComponent<FactoryPlacementController>()
+                ?? canvasObject.AddComponent<FactoryPlacementController>();
+            Apply(placement, so =>
+            {
+                Set(so, "factoryManager", factoryManager);
+                Set(so, "playerController", controller);
+                Set(so, "toolController", tools);
+                Set(so, "viewCamera", viewCamera);
+                Set(so, "rainforestIntro", intro);
+            });
+
+            FactoryInventoryUI inventoryUi = canvasObject.GetComponent<FactoryInventoryUI>()
+                ?? canvasObject.AddComponent<FactoryInventoryUI>();
+            Apply(inventoryUi, so =>
+            {
+                Set(so, "factoryManager", factoryManager);
+                Set(so, "placementController", placement);
+                Set(so, "playerController", controller);
+                Set(so, "factoryShopUi", shopUi);
+                Set(so, "rainforestIntro", intro);
+                Set(so, "menuRoot", rootPanel.gameObject);
+                Set(so, "rowsContainer", rows);
+                Set(so, "closeButton", close);
+                Set(so, "titleText", title);
+                Set(so, "hintText", hint);
+                Set(so, "emptyText", empty);
+            });
+
+            FactoryDeconstructController deconstruct = canvasObject.GetComponent<FactoryDeconstructController>()
+                ?? canvasObject.AddComponent<FactoryDeconstructController>();
+            Apply(deconstruct, so =>
+            {
+                Set(so, "factoryManager", factoryManager);
+                Set(so, "placementController", placement);
+                Set(so, "factoryShopUi", shopUi);
+                Set(so, "inventoryUi", inventoryUi);
+                Set(so, "playerController", controller);
+                Set(so, "rainforestIntro", intro);
+                Set(so, "viewCamera", viewCamera);
+            });
+
+            if (shopUi != null)
+            {
+                Apply(shopUi, so => Set(so, "inventoryUi", inventoryUi));
+            }
+
+            rootPanel.gameObject.SetActive(false);
         }
 
         private static GameObject BuildPlayer(UpgradeManager upgrades, out FirstPersonController controller, out PlayerInteractionController interaction,
@@ -1944,7 +2544,7 @@ namespace DeforestTheForest.EditorTools
             noticeCard.gameObject.SetActive(false);
 
             // Subtle bottom controls legend
-            TextMeshProUGUI hint = Label("ControlsHint", gameplay, "WASD Move   ·   Shift Sprint   ·   Click Punch / Chop   ·   E Shop / Upgrade Bench / Pick Up   ·   F Cart Load   ·   Right Click Throw", 13f,
+            TextMeshProUGUI hint = Label("ControlsHint", gameplay, "WASD Move   ·   Shift Sprint   ·   Click Punch / Chop   ·   E Shop / Upgrade Shop / Pick Up   ·   F Cart Load   ·   Right Click Throw", 13f,
                 TextAlignmentOptions.Center, new Color(0.92f, 0.96f, 0.92f, 0.44f));
             Place(hint.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 8f), new Vector2(1400f, 22f));
 
@@ -1965,7 +2565,7 @@ namespace DeforestTheForest.EditorTools
             Image panelAccent = Box("Accent", panel.transform, UiTheme.AccentGold, pill);
             Place(panelAccent.rectTransform, TopLeft, TopLeft, new Vector2(32f, -22f), new Vector2(72f, 4f));
 
-            TextMeshProUGUI panelTitle = Label("Title", panel.transform, "Upgrade Bench", 36f, TextAlignmentOptions.Left, UiTheme.TextPrimary);
+            TextMeshProUGUI panelTitle = Label("Title", panel.transform, "Upgrade Shop", 36f, TextAlignmentOptions.Left, UiTheme.TextPrimary);
             panelTitle.fontStyle = FontStyles.Bold;
             Place(panelTitle.rectTransform, TopLeft, TopLeft, new Vector2(32f, -34f), new Vector2(440f, 46f));
 
@@ -2065,6 +2665,12 @@ namespace DeforestTheForest.EditorTools
                 Set(so, "juiceParent", cashCard.rectTransform);
             });
 
+            // Stamp every RainforestIntro scene field the multi-slot title menu needs.
+            // Primary CTA fields: continueButton, continueButtonLabel, newGameButton, loadGameButton,
+            // playButtonRect (Continue), quitButton, menuRoot, gameplayGroup.
+            // Also: playerController, saveSystem, cameraRestParent, viewCamera, terrain,
+            // slotModalRoot/Title/Close + slotActionButtons/TitleTexts/MetaTexts/ActionLabels/DeleteButtons,
+            // confirmBarRoot/Text/Yes/No, flyDuration.
             RainforestIntro intro = canvasObject.AddComponent<RainforestIntro>();
             Apply(intro, so =>
             {
@@ -2439,6 +3045,26 @@ namespace DeforestTheForest.EditorTools
             }
         }
 
+        private static Bounds ComputeRendererBounds(Transform root)
+        {
+            Renderer[] renderers = root.GetComponentsInChildren<Renderer>(true);
+            if (renderers == null || renderers.Length == 0)
+            {
+                return new Bounds(root.position, Vector3.zero);
+            }
+
+            Bounds bounds = renderers[0].bounds;
+            for (int i = 1; i < renderers.Length; i++)
+            {
+                if (renderers[i] != null)
+                {
+                    bounds.Encapsulate(renderers[i].bounds);
+                }
+            }
+
+            return bounds;
+        }
+
         private static void SetLayer(GameObject go, int layer)
         {
             go.layer = layer;
@@ -2454,6 +3080,17 @@ namespace DeforestTheForest.EditorTools
             go.transform.SetParent(parent, false);
             go.transform.localPosition = localPosition;
             return go.transform;
+        }
+
+        private static void FaceTowardClearing(Transform t)
+        {
+            Vector3 target = new Vector3(3f, t.position.y, -6f);
+            Vector3 look = target - t.position;
+            look.y = 0f;
+            if (look.sqrMagnitude > 0.01f)
+            {
+                t.rotation = Quaternion.LookRotation(look.normalized, Vector3.up);
+            }
         }
 
         private static GameObject Prim(PrimitiveType type, string name, Transform parent, Vector3 position, Vector3 scale, Material material, bool keepCollider)
@@ -2505,9 +3142,76 @@ namespace DeforestTheForest.EditorTools
             rect.offsetMax = new Vector2(-right, -top);
         }
 
+        /// <summary>
+        /// Ensures LiberationSans SDF + TMP Settings exist under Assets/TextMesh Pro.
+        /// Auto-imports the ugui package's TMP Essential Resources.unitypackage when missing.
+        /// </summary>
+        internal static bool EnsureTmpEssentials()
+        {
+            const string settingsPath = "Assets/TextMesh Pro/Resources/TMP Settings.asset";
+            const string fontPath = "Assets/TextMesh Pro/Resources/Fonts & Materials/LiberationSans SDF.asset";
+            if (AssetDatabase.LoadAssetAtPath<TMP_Settings>(settingsPath) != null
+                && AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(fontPath) != null
+                && TMP_Settings.defaultFontAsset != null)
+            {
+                return true;
+            }
+
+            string packageRoot = null;
+            foreach (var package in UnityEditor.PackageManager.PackageInfo.GetAllRegisteredPackages())
+            {
+                if (package.name == "com.unity.ugui" || package.name == "com.unity.textmeshpro")
+                {
+                    string candidate = Path.Combine(package.resolvedPath, "Package Resources", "TMP Essential Resources.unitypackage");
+                    if (File.Exists(candidate))
+                    {
+                        packageRoot = candidate;
+                        break;
+                    }
+                }
+            }
+
+            if (string.IsNullOrEmpty(packageRoot))
+            {
+                Debug.LogError("[Deforest] Could not locate TMP Essential Resources.unitypackage in PackageCache.");
+                return false;
+            }
+
+            Debug.Log($"[Deforest] Importing TMP Essential Resources from {packageRoot}");
+            AssetDatabase.ImportPackage(packageRoot, false);
+            AssetDatabase.Refresh();
+
+            TMP_FontAsset font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(fontPath);
+            if (font != null && TMP_Settings.instance != null && TMP_Settings.defaultFontAsset == null)
+            {
+                // Older imports sometimes leave default unset until Settings is opened.
+                SerializedObject so = new SerializedObject(TMP_Settings.instance);
+                SerializedProperty prop = so.FindProperty("m_defaultFontAsset");
+                if (prop != null)
+                {
+                    prop.objectReferenceValue = font;
+                    so.ApplyModifiedPropertiesWithoutUndo();
+                    EditorUtility.SetDirty(TMP_Settings.instance);
+                    AssetDatabase.SaveAssets();
+                }
+            }
+
+            bool ok = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(fontPath) != null
+                      && TMP_Settings.defaultFontAsset != null;
+            Debug.Log(ok
+                ? "[Deforest] TMP Essential Resources ready (LiberationSans SDF)."
+                : "[Deforest] TMP Essential Resources import finished but default font is still null.");
+            return ok;
+        }
+
         private static TextMeshProUGUI Label(string name, Transform parent, string text, float size, TextAlignmentOptions alignment, Color? color = null)
         {
             TextMeshProUGUI label = MakeRect(name, parent).gameObject.AddComponent<TextMeshProUGUI>();
+            if (TMP_Settings.defaultFontAsset != null)
+            {
+                label.font = TMP_Settings.defaultFontAsset;
+            }
+
             label.text = text;
             label.fontSize = size;
             label.alignment = alignment;

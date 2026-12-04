@@ -53,8 +53,12 @@ namespace DeforestTheForest.Player
         private float _shakeTimer;
         private float _shakeIntensity;
         private float _externalSpeedMultiplier = 1f;
+        private bool _motorSuppressed;
+        private bool _boardedLook;
 
         public bool IsInputLocked => _isInputLocked;
+        public bool IsMotorSuppressed => _motorSuppressed;
+        public bool IsBoardedLook => _boardedLook;
         public bool IsMoving => _isMoving;
         public bool IsSprinting => _isSprinting;
         public float CurrentStamina => _currentStamina;
@@ -112,6 +116,59 @@ namespace DeforestTheForest.Player
             _externalSpeedMultiplier = Mathf.Clamp(multiplier, 0.35f, 1.5f);
         }
 
+        /// <summary>Resets FPS pitch (used when boarding so the view looks down the hood).</summary>
+        public void SetLookPitch(float pitchDegrees)
+        {
+            _pitch = Mathf.Clamp(pitchDegrees, minPitch, maxPitch);
+            if (cameraPivot != null)
+            {
+                cameraPivot.localRotation = Quaternion.Euler(_pitch, 0f, 0f);
+            }
+        }
+
+        /// <summary>
+        /// Suppresses walk/sprint/jump while keeping mouse look (boarded vehicles).
+        /// Also toggles the CharacterController so parenting onto a seat is safe.
+        /// </summary>
+        public void SetMotorSuppressed(bool suppressed)
+        {
+            _motorSuppressed = suppressed;
+            if (_controller == null)
+            {
+                _controller = GetComponent<CharacterController>();
+            }
+
+            if (_controller != null)
+            {
+                _controller.enabled = !suppressed;
+            }
+
+            if (suppressed)
+            {
+                _isMoving = false;
+                _isSprinting = false;
+                _planarVelocity = Vector3.zero;
+                _verticalVelocity = 0f;
+            }
+            else
+            {
+                _boardedLook = false;
+            }
+        }
+
+        /// <summary>
+        /// While boarded, mouse look only pitches the camera — yaw stays locked to the seat so
+        /// WASD always matches the vehicle nose instead of a free-look camera.
+        /// </summary>
+        public void SetBoardedLook(bool boarded)
+        {
+            _boardedLook = boarded;
+            if (boarded)
+            {
+                transform.localRotation = Quaternion.identity;
+            }
+        }
+
         private void Awake()
         {
             _controller = GetComponent<CharacterController>();
@@ -142,7 +199,17 @@ namespace DeforestTheForest.Player
             }
 
             HandleMouseLook();
-            HandleMovement();
+            if (!_motorSuppressed)
+            {
+                HandleMovement();
+            }
+            else
+            {
+                _isMoving = false;
+                _isSprinting = false;
+                _planarVelocity = Vector3.zero;
+            }
+
             UpdateStaminaRegen();
         }
 
@@ -198,7 +265,15 @@ namespace DeforestTheForest.Player
             float mouseX = look.x;
             float mouseY = look.y;
 
-            transform.Rotate(Vector3.up * mouseX);
+            if (_boardedLook)
+            {
+                // Keep body yaw glued to the seat; only pitch the camera pivot.
+                transform.localRotation = Quaternion.identity;
+            }
+            else
+            {
+                transform.Rotate(Vector3.up * mouseX);
+            }
 
             if (cameraPivot != null)
             {

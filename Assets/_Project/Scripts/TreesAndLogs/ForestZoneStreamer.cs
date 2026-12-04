@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using UnityEngine;
 using DeforestTheForest.EconomyAndUpgrades;
 
@@ -8,28 +9,42 @@ namespace DeforestTheForest.TreesAndLogs
     /// <summary>
     /// Streams any of the 100,000 terrain trees near the player into real choppable ChopableTree
     /// GameObjects via a fast 2D spatial grid, keeps TerrainCollider in sync, and persists felled trees.
+    /// Spawns are amortized across frames, recycled through a prototype pool, and distant colliders are culled.
     /// </summary>
     public class ForestZoneStreamer : MonoBehaviour
     {
         private struct LiveChop
         {
             public int Index;
+            public int PrototypeIndex;
             public GameObject Object;
+            public ChopableTree Chop;
             public bool Felled;
+            public bool PhysicsEnabled;
             public float Width;
             public float Height;
+            public float FlatX;
+            public float FlatZ;
         }
 
         private const float PromoteRadius = 18f;
         private const float ReleaseRadius = 26f;
+        private const float ColliderEnableRadius = 11f;
         private const int MaxLive = 48;
+        /// <summary>Hard cap on sync Instantiate/Promote work per frame (was unbounded up to MaxLive).</summary>
+        public const int PromoteBudgetPerFrame = 2;
+        private const int MaxRayPromotePerCall = 1;
+        private const int MaxPoolPerPrototype = 24;
         private const float RefreshInterval = 0.15f;
         private const float GridCellSize = 20f;
+        private const float LodInterval = 0.2f;
 
         public static ForestZoneStreamer Instance { get; private set; }
 
         [SerializeField] private GameObject cedarPrefab;
         [SerializeField] private GameObject mahoganyPrefab;
+        [Tooltip("Optional chop-tree prefabs aligned with TerrainData.treePrototypes order (low-poly pack).")]
+        [SerializeField] private GameObject[] chopTreePrefabs;
         [SerializeField] private Terrain terrain;
         [SerializeField] private GameManager gameManager;
         [SerializeField] private Transform player;
@@ -40,20 +55,32 @@ namespace DeforestTheForest.TreesAndLogs
         private readonly List<LiveChop> _live = new List<LiveChop>();
         private readonly HashSet<int> _liveIds = new HashSet<int>();
         private readonly HashSet<int> _felledTerrainIndices = new HashSet<int>();
+        private readonly HashSet<int> _pendingSet = new HashSet<int>();
+        private readonly List<int> _pendingPromote = new List<int>(64);
         private readonly Dictionary<long, List<int>> _spatialGrid = new Dictionary<long, List<int>>();
         private readonly List<int> _queryBuffer = new List<int>(64);
+        private readonly List<(int index, float sqr)> _candidateScratch = new List<(int, float)>(64);
+        private readonly Dictionary<int, Stack<GameObject>> _pools = new Dictionary<int, Stack<GameObject>>();
 
         private TreeInstance[] _instances;
         private Material _windLeaf;
+        private Shader _windShader;
         private Transform _folder;
+        private Transform _poolFolder;
         private int _felled;
         private int _logs;
         private float _refreshTimer;
+        private float _lodTimer;
         private bool _runtimeTerrainReady;
+        private bool _terrainDirty;
+        private int _promotedThisFrame;
+        private int _lastFrameCount = -1;
 
         public int TreesFelled => _felled;
         public int LogsBuckled => _logs;
         public int ZonesUnlocked => 1;
+        public int LiveTreeCount => _live.Count;
+        public int PendingPromoteCount => _pendingPromote.Count;
 
         public event Action<int, int, string> OnProgressChanged;
         public event Action<int> OnFelledCountChanged;
@@ -85,19 +112,51 @@ namespace DeforestTheForest.TreesAndLogs
 
         private void Start()
         {
+            EnsureFolders();
             EnsureRuntimeTerrain();
-            _folder = new GameObject("TreesInReach").transform;
-            _folder.SetParent(transform, false);
+
             if (player != null)
             {
-                RefreshPromotion();
+                // Queue only — never dump MaxLive Instantiates on the first frame.
+                SchedulePromotions();
             }
 
             OnProgressChanged?.Invoke(_felled, _logs, null);
         }
 
+        private void EnsureFolders()
+        {
+            if (_folder == null)
+            {
+                _folder = new GameObject("TreesInReach").transform;
+                _folder.SetParent(transform, false);
+            }
+
+            if (_poolFolder == null)
+            {
+                _poolFolder = new GameObject("TreePool").transform;
+                _poolFolder.SetParent(transform, false);
+                _poolFolder.gameObject.SetActive(false);
+            }
+        }
+
         private void Update()
         {
+            BeginFrameBudget();
+
+            if (player != null)
+            {
+                DrainPromoteBudget(PromoteBudgetPerFrame);
+                FlushTerrainIfDirty();
+
+                _lodTimer -= Time.deltaTime;
+                if (_lodTimer <= 0f)
+                {
+                    _lodTimer = LodInterval;
+                    UpdateProximityLod();
+                }
+            }
+
             _refreshTimer -= Time.deltaTime;
             if (_refreshTimer > 0f || player == null)
             {
@@ -105,11 +164,14 @@ namespace DeforestTheForest.TreesAndLogs
             }
 
             _refreshTimer = RefreshInterval;
-            RefreshPromotion();
+            SchedulePromotions();
+            DrainPromoteBudget(PromoteBudgetPerFrame);
+            FlushTerrainIfDirty();
         }
 
         /// <summary>
         /// Instant on-demand promotion if the player aims at a terrain tree before the periodic tick runs.
+        /// Cap at one closest candidate so aiming cannot sync-Instantiate a whole stand.
         /// </summary>
         public bool TryPromoteNearRay(Ray ray, float maxDistance)
         {
@@ -119,13 +181,17 @@ namespace DeforestTheForest.TreesAndLogs
                 return false;
             }
 
+            BeginFrameBudget();
+
             Vector3 origin = terrain.transform.position;
             Vector3 size = terrain.terrainData.size;
             Vector3 probeCenter = ray.origin + ray.direction * (maxDistance * 0.5f);
             float searchRadius = maxDistance + 3.5f;
 
             QueryGrid(probeCenter.x, probeCenter.z, searchRadius, _queryBuffer);
-            bool promotedAny = false;
+
+            int bestIdx = -1;
+            float bestDist = float.MaxValue;
             for (int i = 0; i < _queryBuffer.Count; i++)
             {
                 int idx = _queryBuffer[i];
@@ -144,22 +210,37 @@ namespace DeforestTheForest.TreesAndLogs
                 float wz = origin.z + inst.position.z * size.z;
                 float dx = wx - probeCenter.x;
                 float dz = wz - probeCenter.z;
-                if (dx * dx + dz * dz > searchRadius * searchRadius)
+                float sqr = dx * dx + dz * dz;
+                if (sqr > searchRadius * searchRadius)
                 {
                     continue;
                 }
 
-                if (Promote(idx, origin, size))
+                // Prefer trees near the aim ray, not just the midpoint blob.
+                Vector3 treePos = new Vector3(wx, ray.origin.y, wz);
+                float rayDist = DistancePointToRay(treePos, ray);
+                float score = sqr + rayDist * rayDist * 4f;
+                if (score < bestDist)
+                {
+                    bestDist = score;
+                    bestIdx = idx;
+                }
+            }
+
+            bool promotedAny = false;
+            if (bestIdx >= 0 && _promotedThisFrame < MaxRayPromotePerCall)
+            {
+                if (Promote(bestIdx, origin, size))
                 {
                     promotedAny = true;
                 }
             }
-
-            if (promotedAny)
+            else if (bestIdx >= 0)
             {
-                terrain.terrainData.SetTreeInstances(_instances, false);
+                EnqueuePromote(bestIdx);
             }
 
+            FlushTerrainIfDirty();
             return promotedAny;
         }
 
@@ -175,6 +256,7 @@ namespace DeforestTheForest.TreesAndLogs
         {
             EnsureRuntimeTerrain();
             ReleaseAllLiveTrees(restoreStanding: true);
+            ClearPending();
             _felledTerrainIndices.Clear();
 
             if (_instances != null && felledIndices != null)
@@ -195,6 +277,7 @@ namespace DeforestTheForest.TreesAndLogs
                 }
 
                 terrain.terrainData.SetTreeInstances(_instances, false);
+                _terrainDirty = false;
             }
 
             _felled = Mathf.Clamp(Mathf.Max(totalFelled, _felledTerrainIndices.Count), 0, ClearGoal);
@@ -202,10 +285,51 @@ namespace DeforestTheForest.TreesAndLogs
 
             if (player != null)
             {
-                RefreshPromotion();
+                SchedulePromotions();
             }
 
             OnProgressChanged?.Invoke(_felled, _logs, null);
+        }
+
+        /// <summary>
+        /// Editor/smoke helper: schedule nearby promotes then drain up to <paramref name="frames"/> budgets.
+        /// Reports worst single-frame promote cost so hitch regression is measurable.
+        /// </summary>
+        public bool SmokeMeasurePromoteHitch(int frames, out int promoted, out float worstFrameMs, out float totalMs)
+        {
+            EnsureFolders();
+            EnsureRuntimeTerrain();
+            promoted = 0;
+            worstFrameMs = 0f;
+            totalMs = 0f;
+            if (_instances == null || player == null)
+            {
+                return false;
+            }
+
+            SchedulePromotions();
+            var swTotal = Stopwatch.StartNew();
+            for (int f = 0; f < frames; f++)
+            {
+                _promotedThisFrame = 0;
+                _lastFrameCount = -1;
+                var sw = Stopwatch.StartNew();
+                int before = _live.Count;
+                DrainPromoteBudget(PromoteBudgetPerFrame);
+                FlushTerrainIfDirty();
+                sw.Stop();
+                float ms = (float)sw.Elapsed.TotalMilliseconds;
+                if (ms > worstFrameMs)
+                {
+                    worstFrameMs = ms;
+                }
+
+                promoted += _live.Count - before;
+            }
+
+            swTotal.Stop();
+            totalMs = (float)swTotal.Elapsed.TotalMilliseconds;
+            return true;
         }
 
         private void HandleAnyFelled(ChopableTree tree)
@@ -254,10 +378,20 @@ namespace DeforestTheForest.TreesAndLogs
             OnProgressChanged?.Invoke(_felled, _logs, null);
         }
 
-        private void RefreshPromotion()
+        private void BeginFrameBudget()
+        {
+            int frame = Time.frameCount;
+            if (frame != _lastFrameCount)
+            {
+                _lastFrameCount = frame;
+                _promotedThisFrame = 0;
+            }
+        }
+
+        private void SchedulePromotions()
         {
             EnsureRuntimeTerrain();
-            if (_instances == null || terrain == null || terrain.terrainData == null)
+            if (_instances == null || terrain == null || terrain.terrainData == null || player == null)
             {
                 return;
             }
@@ -265,55 +399,126 @@ namespace DeforestTheForest.TreesAndLogs
             Vector3 origin = terrain.transform.position;
             Vector3 size = terrain.terrainData.size;
             Vector3 playerPos = player.position;
-            bool dirty = ReleaseFarTrees(origin, size);
+            ReleaseFarTrees(origin, size);
 
-            if (_live.Count < MaxLive)
+            if (_live.Count + _pendingPromote.Count >= MaxLive)
             {
-                QueryGrid(playerPos.x, playerPos.z, PromoteRadius, _queryBuffer);
-                float maxSqr = PromoteRadius * PromoteRadius;
+                return;
+            }
 
-                // Sort nearby candidates by squared distance so closest trees always promote first.
-                List<(int index, float sqr)> candidates = new List<(int, float)>();
-                for (int i = 0; i < _queryBuffer.Count; i++)
+            QueryGrid(playerPos.x, playerPos.z, PromoteRadius, _queryBuffer);
+            float maxSqr = PromoteRadius * PromoteRadius;
+            _candidateScratch.Clear();
+
+            for (int i = 0; i < _queryBuffer.Count; i++)
+            {
+                int idx = _queryBuffer[i];
+                if (_liveIds.Contains(idx) || _felledTerrainIndices.Contains(idx) || _pendingSet.Contains(idx))
                 {
-                    int idx = _queryBuffer[i];
-                    if (_liveIds.Contains(idx) || _felledTerrainIndices.Contains(idx))
-                    {
-                        continue;
-                    }
-
-                    TreeInstance inst = _instances[idx];
-                    if (inst.widthScale < 0.01f)
-                    {
-                        continue;
-                    }
-
-                    float x = origin.x + inst.position.x * size.x;
-                    float z = origin.z + inst.position.z * size.z;
-                    float dx = x - playerPos.x;
-                    float dz = z - playerPos.z;
-                    float sqr = dx * dx + dz * dz;
-                    if (sqr <= maxSqr)
-                    {
-                        candidates.Add((idx, sqr));
-                    }
+                    continue;
                 }
 
-                candidates.Sort((a, b) => a.sqr.CompareTo(b.sqr));
-                int slots = MaxLive - _live.Count;
-                int limit = Mathf.Min(slots, candidates.Count);
-                for (int i = 0; i < limit; i++)
+                TreeInstance inst = _instances[idx];
+                if (inst.widthScale < 0.01f)
                 {
-                    if (Promote(candidates[i].index, origin, size))
-                    {
-                        dirty = true;
-                    }
+                    continue;
+                }
+
+                float x = origin.x + inst.position.x * size.x;
+                float z = origin.z + inst.position.z * size.z;
+                float dx = x - playerPos.x;
+                float dz = z - playerPos.z;
+                float sqr = dx * dx + dz * dz;
+                if (sqr <= maxSqr)
+                {
+                    _candidateScratch.Add((idx, sqr));
                 }
             }
 
-            if (dirty)
+            _candidateScratch.Sort((a, b) => a.sqr.CompareTo(b.sqr));
+            int slots = MaxLive - _live.Count - _pendingPromote.Count;
+            int limit = Mathf.Min(slots, _candidateScratch.Count);
+            for (int i = 0; i < limit; i++)
             {
-                terrain.terrainData.SetTreeInstances(_instances, false);
+                EnqueuePromote(_candidateScratch[i].index);
+            }
+        }
+
+        private void EnqueuePromote(int index)
+        {
+            if (_pendingSet.Add(index))
+            {
+                _pendingPromote.Add(index);
+            }
+        }
+
+        private void DrainPromoteBudget(int budget)
+        {
+            if (_instances == null || terrain == null || terrain.terrainData == null || budget <= 0)
+            {
+                return;
+            }
+
+            Vector3 origin = terrain.transform.position;
+            Vector3 size = terrain.terrainData.size;
+
+            while (_promotedThisFrame < budget && _pendingPromote.Count > 0 && _live.Count < MaxLive)
+            {
+                int idx = _pendingPromote[0];
+                _pendingPromote.RemoveAt(0);
+                _pendingSet.Remove(idx);
+
+                if (_liveIds.Contains(idx) || _felledTerrainIndices.Contains(idx))
+                {
+                    continue;
+                }
+
+                if (Promote(idx, origin, size))
+                {
+                    _promotedThisFrame++;
+                }
+            }
+        }
+
+        private void FlushTerrainIfDirty()
+        {
+            if (!_terrainDirty || terrain == null || terrain.terrainData == null || _instances == null)
+            {
+                return;
+            }
+
+            terrain.terrainData.SetTreeInstances(_instances, false);
+            _terrainDirty = false;
+        }
+
+        private void UpdateProximityLod()
+        {
+            if (player == null || _live.Count == 0)
+            {
+                return;
+            }
+
+            Vector2 playerFlat = new Vector2(player.position.x, player.position.z);
+            float enableSqr = ColliderEnableRadius * ColliderEnableRadius;
+            for (int i = 0; i < _live.Count; i++)
+            {
+                LiveChop live = _live[i];
+                if (live.Felled || live.Chop == null)
+                {
+                    continue;
+                }
+
+                float dx = live.FlatX - playerFlat.x;
+                float dz = live.FlatZ - playerFlat.y;
+                bool wantPhysics = (dx * dx + dz * dz) <= enableSqr;
+                if (wantPhysics == live.PhysicsEnabled)
+                {
+                    continue;
+                }
+
+                live.Chop.SetPhysicsEnabled(wantPhysics);
+                live.PhysicsEnabled = wantPhysics;
+                _live[i] = live;
             }
         }
 
@@ -340,11 +545,19 @@ namespace DeforestTheForest.TreesAndLogs
                     inst.heightScale = live.Height;
                     _instances[live.Index] = inst;
                     dirty = true;
+                    _terrainDirty = true;
                 }
 
                 if (live.Object != null)
                 {
-                    Destroy(live.Object);
+                    if (!live.Felled)
+                    {
+                        ReturnToPool(live);
+                    }
+                    else
+                    {
+                        Destroy(live.Object);
+                    }
                 }
 
                 _liveIds.Remove(live.Index);
@@ -365,11 +578,19 @@ namespace DeforestTheForest.TreesAndLogs
                     inst.widthScale = live.Width;
                     inst.heightScale = live.Height;
                     _instances[live.Index] = inst;
+                    _terrainDirty = true;
                 }
 
                 if (live.Object != null)
                 {
-                    Destroy(live.Object);
+                    if (!live.Felled && restoreStanding)
+                    {
+                        ReturnToPool(live);
+                    }
+                    else
+                    {
+                        Destroy(live.Object);
+                    }
                 }
             }
 
@@ -377,12 +598,19 @@ namespace DeforestTheForest.TreesAndLogs
             _liveIds.Clear();
         }
 
+        private void ClearPending()
+        {
+            _pendingPromote.Clear();
+            _pendingSet.Clear();
+        }
+
         private bool Promote(int index, Vector3 origin, Vector3 size)
         {
             TreeInstance inst = _instances[index];
             TreePrototype[] prototypes = terrain.terrainData.treePrototypes;
-            GameObject visualPrefab = prototypes != null && inst.prototypeIndex >= 0 && inst.prototypeIndex < prototypes.Length
-                ? prototypes[inst.prototypeIndex].prefab
+            int prototypeIndex = inst.prototypeIndex;
+            GameObject visualPrefab = prototypes != null && prototypeIndex >= 0 && prototypeIndex < prototypes.Length
+                ? prototypes[prototypeIndex].prefab
                 : null;
             if (visualPrefab == null)
             {
@@ -392,15 +620,82 @@ namespace DeforestTheForest.TreesAndLogs
             float x = origin.x + inst.position.x * size.x;
             float z = origin.z + inst.position.z * size.z;
             float y = terrain.SampleHeight(new Vector3(x, 0f, z)) + origin.y;
-            bool twisted = visualPrefab.name.IndexOf("Twisted", StringComparison.OrdinalIgnoreCase) >= 0;
-            GameObject templateObject = twisted ? mahoganyPrefab : cedarPrefab;
-            ChopableTree template = templateObject != null ? templateObject.GetComponent<ChopableTree>() : null;
+            Quaternion worldRot = Quaternion.Euler(0f, inst.rotation * Mathf.Rad2Deg, 0f);
+
+            GameObject root;
+            ChopableTree chop;
+            bool fromPool = TryRentFromPool(prototypeIndex, out root);
+            if (fromPool)
+            {
+                root.transform.SetParent(_folder, false);
+                root.transform.SetPositionAndRotation(new Vector3(x, y, z), worldRot);
+                root.SetActive(true);
+                ApplyInstanceScale(root, inst.widthScale, inst.heightScale);
+                Transform pivotVisual = root.transform.Find("TrunkPivot");
+                if (pivotVisual != null && pivotVisual.childCount > 0)
+                {
+                    GameObject pooledVisual = pivotVisual.GetChild(0).gameObject;
+                    DisableOutlineRenderers(pooledVisual);
+                    SnapVisualFootToGround(pooledVisual);
+                }
+
+                chop = root.GetComponent<ChopableTree>();
+                if (chop != null)
+                {
+                    chop.PrepareForReuse();
+                    // Re-bind keeps template definition / height stats in sync with this instance.
+                    Transform pivot = root.transform.Find("TrunkPivot");
+                    Rigidbody body = pivot != null ? pivot.GetComponent<Rigidbody>() : null;
+                    Transform stumpT = root.transform.Find("Stump");
+                    GameObject stump = stumpT != null ? stumpT.gameObject : null;
+                    ChopableTree template = ResolveTemplate(visualPrefab, prototypeIndex);
+                    chop.Bind(template, pivot, body, stump, inst.heightScale);
+                    chop.SetPhysicsEnabled(false);
+                }
+            }
+            else
+            {
+                root = BuildFreshTree(visualPrefab, inst, prototypeIndex, x, y, z, worldRot, out chop);
+            }
+
+            if (root == null)
+            {
+                return false;
+            }
+
+            float width = inst.widthScale;
+            float height = inst.heightScale;
+            inst.widthScale = 0f;
+            inst.heightScale = 0f;
+            _instances[index] = inst;
+            _terrainDirty = true;
+
+            _live.Add(new LiveChop
+            {
+                Index = index,
+                PrototypeIndex = prototypeIndex,
+                Object = root,
+                Chop = chop,
+                Width = width,
+                Height = height,
+                FlatX = x,
+                FlatZ = z,
+                PhysicsEnabled = false,
+                Felled = false
+            });
+            _liveIds.Add(index);
+            return true;
+        }
+
+        private GameObject BuildFreshTree(GameObject visualPrefab, TreeInstance inst, int prototypeIndex, float x, float y, float z, Quaternion worldRot, out ChopableTree chop)
+        {
+            ChopableTree template = ResolveTemplate(visualPrefab, prototypeIndex);
+            GameObject templateObject = template != null ? template.gameObject : null;
 
             GameObject root = new GameObject(visualPrefab.name);
             root.layer = templateObject != null ? templateObject.layer : 0;
             root.transform.SetParent(_folder, false);
-            root.transform.position = new Vector3(x, y, z);
-            root.transform.rotation = Quaternion.Euler(0f, inst.rotation * Mathf.Rad2Deg, 0f);
+            root.transform.SetPositionAndRotation(new Vector3(x, y, z), worldRot);
 
             GameObject stump = null;
             if (template != null)
@@ -409,6 +704,7 @@ namespace DeforestTheForest.TreesAndLogs
                 if (stumpSource != null)
                 {
                     stump = Instantiate(stumpSource.gameObject, root.transform);
+                    stump.name = "Stump";
                     float stumpScale = Mathf.Clamp(inst.widthScale / 11f, 0.65f, 1.8f);
                     stump.transform.localScale = Vector3.Scale(stumpSource.localScale, new Vector3(stumpScale, stumpScale, stumpScale));
                     stump.SetActive(false);
@@ -427,38 +723,324 @@ namespace DeforestTheForest.TreesAndLogs
             visual.transform.localScale = new Vector3(inst.widthScale, inst.heightScale, inst.widthScale);
             SetLayer(visual, root.layer);
             ApplyWind(visual);
+            DisableOutlineRenderers(visual);
+            SnapVisualFootToGround(visual);
 
-            ChopableTree chop = root.AddComponent<ChopableTree>();
+            chop = root.AddComponent<ChopableTree>();
             chop.Bind(template, pivot.transform, body, stump, inst.heightScale);
+            chop.SetPhysicsEnabled(false);
+            return root;
+        }
 
-            float width = inst.widthScale;
-            float height = inst.heightScale;
-            inst.widthScale = 0f;
-            inst.heightScale = 0f;
-            _instances[index] = inst;
-
-            _live.Add(new LiveChop
+        /// <summary>
+        /// Hides Blender inverted-hull Outline children (broken URP silhouette → black shards).
+        /// </summary>
+        public static void DisableOutlineRenderers(GameObject visual)
+        {
+            if (visual == null)
             {
-                Index = index,
-                Object = root,
-                Width = width,
-                Height = height
-            });
-            _liveIds.Add(index);
+                return;
+            }
+
+            Renderer[] renderers = visual.GetComponentsInChildren<Renderer>(true);
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                Transform walk = renderers[i].transform;
+                bool outline = false;
+                while (walk != null)
+                {
+                    if (walk.name.IndexOf("Outline", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        outline = true;
+                        break;
+                    }
+
+                    walk = walk.parent;
+                }
+
+                if (outline)
+                {
+                    renderers[i].enabled = false;
+                    renderers[i].gameObject.SetActive(false);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Shifts the visual so the trunk/bark foot sits on the pivot.
+        /// Ignores Outline and prefers Trunk/Bark meshes so low foliage tips cannot lift the pivot.
+        /// </summary>
+        public static void SnapVisualFootToGround(GameObject visual)
+        {
+            if (visual == null)
+            {
+                return;
+            }
+
+            if (!TryMeasureFootY(visual, trunkPreferred: true, out float footWorldY)
+                && !TryMeasureFootY(visual, trunkPreferred: false, out footWorldY))
+            {
+                return;
+            }
+
+            // Move so foot sits slightly into the terrain (2cm) relative to the visual's parent (pivot).
+            Transform parent = visual.transform.parent;
+            float pivotWorldY = parent != null ? parent.position.y : visual.transform.position.y;
+            float delta = pivotWorldY - footWorldY - 0.02f;
+            if (Mathf.Abs(delta) > 0.001f)
+            {
+                visual.transform.position += new Vector3(0f, delta, 0f);
+            }
+        }
+
+        private static bool TryMeasureFootY(GameObject visual, bool trunkPreferred, out float footWorldY)
+        {
+            footWorldY = 0f;
+            bool any = false;
+            float minY = 0f;
+            MeshFilter[] filters = visual.GetComponentsInChildren<MeshFilter>(true);
+            for (int i = 0; i < filters.Length; i++)
+            {
+                Transform t = filters[i].transform;
+                if (!t.gameObject.activeInHierarchy)
+                {
+                    continue;
+                }
+
+                if (IsOutlineTransform(t))
+                {
+                    continue;
+                }
+
+                MeshRenderer mr = filters[i].GetComponent<MeshRenderer>();
+                if (mr != null && !mr.enabled)
+                {
+                    continue;
+                }
+
+                if (trunkPreferred && !LooksLikeTrunk(t, mr))
+                {
+                    continue;
+                }
+
+                Mesh mesh = filters[i].sharedMesh;
+                if (mesh == null)
+                {
+                    continue;
+                }
+
+                Bounds mb = mesh.bounds;
+                Vector3[] corners =
+                {
+                    new Vector3(mb.min.x, mb.min.y, mb.min.z),
+                    new Vector3(mb.min.x, mb.min.y, mb.max.z),
+                    new Vector3(mb.max.x, mb.min.y, mb.min.z),
+                    new Vector3(mb.max.x, mb.min.y, mb.max.z)
+                };
+                for (int c = 0; c < corners.Length; c++)
+                {
+                    float y = t.TransformPoint(corners[c]).y;
+                    if (!any || y < minY)
+                    {
+                        minY = y;
+                        any = true;
+                    }
+                }
+            }
+
+            if (!any)
+            {
+                return false;
+            }
+
+            footWorldY = minY;
             return true;
+        }
+
+        private static bool IsOutlineTransform(Transform t)
+        {
+            while (t != null)
+            {
+                if (t.name.IndexOf("Outline", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    return true;
+                }
+
+                t = t.parent;
+            }
+
+            return false;
+        }
+
+        private static bool LooksLikeTrunk(Transform t, MeshRenderer mr)
+        {
+            Transform walk = t;
+            while (walk != null)
+            {
+                string n = walk.name;
+                if (n.IndexOf("Trunk", StringComparison.OrdinalIgnoreCase) >= 0
+                    || n.IndexOf("Bark", StringComparison.OrdinalIgnoreCase) >= 0
+                    || n.IndexOf("Stem", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    return true;
+                }
+
+                walk = walk.parent;
+            }
+
+            if (mr == null)
+            {
+                return false;
+            }
+
+            Material[] mats = mr.sharedMaterials;
+            for (int i = 0; i < mats.Length; i++)
+            {
+                if (mats[i] == null)
+                {
+                    continue;
+                }
+
+                string mn = mats[i].name;
+                if (mn.IndexOf("Bark", StringComparison.OrdinalIgnoreCase) >= 0
+                    || mn.IndexOf("Trunk", StringComparison.OrdinalIgnoreCase) >= 0
+                    || mn.IndexOf("Wood", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private ChopableTree ResolveTemplate(GameObject visualPrefab, int prototypeIndex = -1)
+        {
+            if (chopTreePrefabs != null && prototypeIndex >= 0 && prototypeIndex < chopTreePrefabs.Length
+                && chopTreePrefabs[prototypeIndex] != null)
+            {
+                ChopableTree mapped = chopTreePrefabs[prototypeIndex].GetComponent<ChopableTree>();
+                if (mapped != null)
+                {
+                    return mapped;
+                }
+            }
+
+            if (visualPrefab != null && chopTreePrefabs != null)
+            {
+                string key = visualPrefab.name.Replace("BgTree_", string.Empty);
+                for (int i = 0; i < chopTreePrefabs.Length; i++)
+                {
+                    GameObject candidate = chopTreePrefabs[i];
+                    if (candidate == null)
+                    {
+                        continue;
+                    }
+
+                    if (candidate.name.IndexOf(key, StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        ChopableTree named = candidate.GetComponent<ChopableTree>();
+                        if (named != null)
+                        {
+                            return named;
+                        }
+                    }
+                }
+            }
+
+            bool twisted = visualPrefab != null &&
+                           (visualPrefab.name.IndexOf("Twisted", StringComparison.OrdinalIgnoreCase) >= 0
+                            || visualPrefab.name.IndexOf("Dark", StringComparison.OrdinalIgnoreCase) >= 0
+                            || visualPrefab.name.IndexOf("Deciduous", StringComparison.OrdinalIgnoreCase) >= 0);
+            GameObject templateObject = twisted ? mahoganyPrefab : cedarPrefab;
+            if (templateObject == null)
+            {
+                templateObject = cedarPrefab != null ? cedarPrefab : mahoganyPrefab;
+            }
+
+            return templateObject != null ? templateObject.GetComponent<ChopableTree>() : null;
+        }
+
+        private static void ApplyInstanceScale(GameObject root, float widthScale, float heightScale)
+        {
+            Transform pivot = root.transform.Find("TrunkPivot");
+            if (pivot != null && pivot.childCount > 0)
+            {
+                pivot.GetChild(0).localScale = new Vector3(widthScale, heightScale, widthScale);
+            }
+
+            Transform stump = root.transform.Find("Stump");
+            if (stump != null)
+            {
+                float stumpScale = Mathf.Clamp(widthScale / 11f, 0.65f, 1.8f);
+                stump.localScale = new Vector3(stumpScale, stumpScale, stumpScale);
+            }
+        }
+
+        private bool TryRentFromPool(int prototypeIndex, out GameObject root)
+        {
+            root = null;
+            if (!_pools.TryGetValue(prototypeIndex, out Stack<GameObject> stack) || stack.Count == 0)
+            {
+                return false;
+            }
+
+            while (stack.Count > 0)
+            {
+                root = stack.Pop();
+                if (root != null)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private void ReturnToPool(LiveChop live)
+        {
+            GameObject root = live.Object;
+            if (root == null)
+            {
+                return;
+            }
+
+            if (live.Chop != null)
+            {
+                live.Chop.PrepareForReuse();
+            }
+
+            if (!_pools.TryGetValue(live.PrototypeIndex, out Stack<GameObject> stack))
+            {
+                stack = new Stack<GameObject>(MaxPoolPerPrototype);
+                _pools[live.PrototypeIndex] = stack;
+            }
+
+            if (stack.Count >= MaxPoolPerPrototype)
+            {
+                Destroy(root);
+                return;
+            }
+
+            root.SetActive(false);
+            root.transform.SetParent(_poolFolder, false);
+            stack.Push(root);
         }
 
         private void ApplyWind(GameObject visual)
         {
-            Shader shader = Shader.Find("Deforest/FoliageWind");
-            if (shader == null)
+            if (_windShader == null)
+            {
+                _windShader = Shader.Find("Deforest/FoliageWind");
+            }
+
+            if (_windShader == null)
             {
                 return;
             }
 
             if (_windLeaf == null)
             {
-                _windLeaf = new Material(shader) { name = "Mat_FoliageWindRuntime" };
+                _windLeaf = new Material(_windShader) { name = "Mat_FoliageWindRuntime" };
             }
 
             Renderer[] renderers = visual.GetComponentsInChildren<Renderer>();
@@ -470,6 +1052,11 @@ namespace DeforestTheForest.TreesAndLogs
                 {
                     Material source = shared[m];
                     if (source == null || source.shader == null || source.shader.name.IndexOf("Leaves", StringComparison.Ordinal) < 0)
+                    {
+                        continue;
+                    }
+
+                    if (source == _windLeaf)
                     {
                         continue;
                     }
@@ -563,6 +1150,14 @@ namespace DeforestTheForest.TreesAndLogs
         private static long CellKey(int cx, int cz)
         {
             return ((long)cx << 32) ^ (uint)cz;
+        }
+
+        private static float DistancePointToRay(Vector3 point, Ray ray)
+        {
+            Vector3 toPoint = point - ray.origin;
+            float along = Vector3.Dot(toPoint, ray.direction);
+            Vector3 closest = ray.origin + ray.direction * Mathf.Max(0f, along);
+            return Vector3.Distance(point, closest);
         }
 
         private static void SetLayer(GameObject go, int layer)

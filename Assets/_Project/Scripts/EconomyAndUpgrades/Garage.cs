@@ -312,65 +312,14 @@ namespace DeforestTheForest.EconomyAndUpgrades
 
         private void SpawnVehicle(VehicleDefinition definition)
         {
-            GameObject prefab = definition.VehiclePrefab != null ? definition.VehiclePrefab : defaultVehiclePrefab;
-            Vector3 spawnPos = vehicleSpawnPoint != null
-                ? vehicleSpawnPoint.position
-                : transform.position + transform.forward * 3f + Vector3.up * 0.1f;
-            Quaternion spawnRot = vehicleSpawnPoint != null ? vehicleSpawnPoint.rotation : transform.rotation;
-
-            GameObject instance;
-            if (prefab != null)
-            {
-                instance = Instantiate(prefab, spawnPos, spawnRot);
-            }
-            else
-            {
-                instance = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                instance.name = definition.DisplayName;
-                instance.transform.position = spawnPos;
-                instance.transform.rotation = spawnRot;
-                bool isFell = definition.Role == VehicleRole.TreeFell;
-                instance.transform.localScale = isFell
-                    ? new Vector3(1.6f, 1.0f, 2.4f)
-                    : new Vector3(1.4f, 0.75f, 2.2f);
-            }
-
-            instance.name = definition.DisplayName;
-
-            if (instance.GetComponentInChildren<Collider>() == null)
-            {
-                BoxCollider box = instance.AddComponent<BoxCollider>();
-                box.center = new Vector3(0f, 0.55f, -0.1f);
-                box.size = new Vector3(1.3f, 1.1f, 2.0f);
-            }
-
-            int interactableLayer = LayerMask.NameToLayer("Interactable");
-            if (interactableLayer >= 0)
-            {
-                SetLayerRecursive(instance, interactableLayer);
-            }
-
-            VehicleAgent agent = instance.GetComponent<VehicleAgent>();
-            if (agent == null)
-            {
-                agent = instance.AddComponent<VehicleAgent>();
-            }
-
-            agent.SetDefinition(definition);
-            if (audioChannel != null)
-            {
-                agent.SetAudio(audioChannel, purchaseCue, purchaseCue, purchaseCue);
-            }
-        }
-
-        private static void SetLayerRecursive(GameObject root, int layer)
-        {
-            root.layer = layer;
-            Transform t = root.transform;
-            for (int i = 0; i < t.childCount; i++)
-            {
-                SetLayerRecursive(t.GetChild(i).gameObject, layer);
-            }
+            VehicleSpawner.Spawn(
+                definition,
+                defaultVehiclePrefab,
+                vehicleSpawnPoint,
+                transform,
+                forwardOffset: 3f,
+                audioChannel,
+                purchaseCue);
         }
     }
 

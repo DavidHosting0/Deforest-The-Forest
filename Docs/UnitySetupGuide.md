@@ -29,7 +29,7 @@ All serialized references are assigned automatically, and the scene is added to 
 ### Re-running and resetting
 
 - The builder does not duplicate layers, data assets or prefabs. It always refreshes the environment prefabs (`ChopVisual_*`, `BgTree_*`, `Prop_*`, `Stump_stump_round`), the `ChopTree_*` prefabs and `JungleTerrainData`, so a second run picks up tree, stump and terrain fixes. The console reports how many items were newly created.
-- A `VerticalSlice` scene without a `JungleBuild_v7` object is deleted and rebuilt automatically. Run `Tools -> Deforest -> Build Vertical Slice` once after pulling; do not delete assets by hand first. Later runs leave that scene in place. Play opens on a title card inside the canopy; Play flies the camera into the player's eyes, then the HUD fades in. Humid fog sits in the canopy. The top bar tracks trees cleared toward 100,000, and a terrain tree becomes a real tree you can fell once you walk up to it. Further choppable stands unlock as trees are felled.
+- A `VerticalSlice` scene without a `JungleBuild_v8` object is deleted and rebuilt automatically. Run `Tools -> Deforest -> Build Vertical Slice` once after pulling; do not delete assets by hand first. Later runs leave that scene in place. Play opens on a title card inside the canopy; Play flies the camera into the player's eyes, then the HUD fades in. Humid fog sits in the canopy. The top bar tracks trees cleared toward 100,000, and a terrain tree becomes a real tree you can fell once you walk up to it. Further choppable stands unlock as trees are felled. Garage vehicles spawn with distinct silhouettes; board with `[E]`, drive with WASD, haul logs (Transport) or auto-fell while boarded (Tree-Fell).
 - Tools, logs, upgrades and other data assets are left as they are if they already exist. To regenerate one of those, delete that asset and run the menu item again. Deleting a prefab or data asset the scene already references requires deleting the scene too.
 - Asset and scene creation is not covered by `Ctrl+Z`. To revert, delete `Assets/_Project/{Data,Materials,Prefabs,Scenes}` and remove the five layers.
 
@@ -199,6 +199,8 @@ Wire component fields:
 | `Right Click` | Toss carried log forward |
 | `F` | Unload cart cargo to hands |
 | `Esc` | Close open shop / upgrade panel |
+| `F5` / `F6` / `F7` (Editor or Development builds only) | DEV cheats: +$10k cash / +SellZone stems + `raw_log` / spawn log near player |
+| `` ` `` then `#money` / `#logs` / `#spawnlog` / `#help` | DEV cheat console (same build guard); also `Tools/Deforest/Dev Cheats` |
 
 
 ## Troubleshooting: player cannot walk

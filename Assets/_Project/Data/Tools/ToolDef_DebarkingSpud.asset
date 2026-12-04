@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 14ad0a849ede87a4a9da86e166f2c208, type: 3}
+  m_Name: ToolDef_DebarkingSpud
+  m_EditorClassIdentifier: Assembly-CSharp::DeforestTheForest.Tools.ToolDefinition
+  toolId: debarking_spud
+  displayName: Debarking Spud
+  category: 1
+  toolTier: 1
+  icon: {fileID: 0}
+  basePower: 10
+  baseSwingCooldown: 0.45
+  hitDelaySeconds: 0.1
+  hitRange: 3
+  hitSphereRadius: 0.18
+  staminaCost: 3
+  viewModelPrefab: {fileID: 8863979090580770339, guid: 8d6a6b281f66b634e8254fbf9a97de33, type: 3}
+  cameraImpulseStrength: 0.04
+  swingCue: {fileID: 0}
+  critHitCue: {fileID: 0}

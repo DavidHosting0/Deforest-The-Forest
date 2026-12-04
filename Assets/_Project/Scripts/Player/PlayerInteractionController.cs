@@ -46,6 +46,12 @@ namespace DeforestTheForest.Player
                 return;
             }
 
+            if (DeForest.Factory.FactoryPlacementController.IsAnyPlacing)
+            {
+                ClearTargets();
+                return;
+            }
+
             UpdateFocusRaycast();
             HandleInteractionInput();
         }
@@ -53,6 +59,15 @@ namespace DeforestTheForest.Player
         private void UpdateFocusRaycast()
         {
             ClearTargets();
+
+            // While boarded, keep the driven vehicle as the primary interactable (exit / cargo).
+            VehicleAgent driver = VehicleAgent.ActiveDriver;
+            if (driver != null && driver.IsBoarded)
+            {
+                CurrentVehicle = driver;
+                CurrentInteractable = driver;
+                return;
+            }
 
             if (cameraTransform == null)
             {
@@ -155,6 +170,12 @@ namespace DeforestTheForest.Player
                         return;
                     }
                 }
+
+                if (CurrentInteractable is ISecondaryInteractable secondary && secondary.CanSecondaryInteract(gameObject))
+                {
+                    secondary.SecondaryInteract(gameObject);
+                    return;
+                }
             }
 
             if (isCarrying)
@@ -168,6 +189,10 @@ namespace DeforestTheForest.Player
                     else if (CurrentInteractable is VehicleAgent cart && cart.CanAcceptLogFrom(carryController))
                     {
                         cart.TryLoadFromCarrier(carryController);
+                    }
+                    else if (CurrentInteractable is ICarryReceiver receiver && receiver.CanAcceptCarried(carryController))
+                    {
+                        receiver.TryAcceptCarried(carryController);
                     }
                     else
                     {

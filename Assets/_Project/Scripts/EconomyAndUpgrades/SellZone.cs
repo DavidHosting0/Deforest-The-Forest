@@ -28,6 +28,10 @@ namespace DeforestTheForest.EconomyAndUpgrades
         [Header("Events")]
         [SerializeField] private UnityEvent<double> onItemSoldValue;
 
+        [Header("Aggregation")]
+        [Tooltip("Optional primary drop-off that also receives this zone's log-stem count (Garage / Factory unlocks watch the primary zone).")]
+        [SerializeField] private SellZone countTowards;
+
         private int _logStemsDeposited;
 
         /// <summary>Number of <see cref="LogPiece"/> stems sold through this drop-off pad.</summary>
@@ -36,6 +40,35 @@ namespace DeforestTheForest.EconomyAndUpgrades
         public event Action<string, double, Vector3> OnItemSold;
         /// <summary>Fires after each log stem deposit with the running total.</summary>
         public event Action<int> OnLogStemDeposited;
+
+        /// <summary>
+        /// DEV/cheat helper: bumps the deposited stem counter and notifies listeners (e.g. Garage unlock).
+        /// No-op outside Editor / Development builds.
+        /// </summary>
+        public void DebugAddLogStems(int count)
+        {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if (count <= 0)
+            {
+                return;
+            }
+
+            _logStemsDeposited += count;
+            OnLogStemDeposited?.Invoke(_logStemsDeposited);
+#endif
+        }
+
+        /// <summary>Counts stems sold elsewhere (secondary drop-off zones, conveyor sell ports) toward this zone's unlock counter.</summary>
+        public void RegisterLogStemDeposits(int count)
+        {
+            if (count <= 0)
+            {
+                return;
+            }
+
+            _logStemsDeposited += count;
+            OnLogStemDeposited?.Invoke(_logStemsDeposited);
+        }
 
         private void Reset()
         {
@@ -100,6 +133,10 @@ namespace DeforestTheForest.EconomyAndUpgrades
             {
                 _logStemsDeposited++;
                 OnLogStemDeposited?.Invoke(_logStemsDeposited);
+                if (countTowards != null && countTowards != this)
+                {
+                    countTowards.RegisterLogStemDeposits(1);
+                }
             }
 
             if (sellVfxPrefab != null)

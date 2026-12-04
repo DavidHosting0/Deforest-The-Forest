@@ -1,0 +1,40 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6015cd62b1075834da71aa8043f2e34a, type: 3}
+  m_Name: TreeDef_Pine
+  m_EditorClassIdentifier: Assembly-CSharp::DeforestTheForest.TreesAndLogs.TreeDefinition
+  treeId: pine
+  displayName: Pine
+  speciesTier: 2
+  requiredToolTier: 2
+  maxHealth: 70
+  buckingHealthPerCut: 22
+  logSegmentCount: 4
+  logLength: 2.2
+  debarkWorkRequired: 28
+  baseLogValue: 28
+  debarkedValueMultiplier: 1.7
+  barkScrapValue: 5
+  logPiecePrefab: {fileID: 0}
+  barkScrapPrefab: {fileID: 0}
+  toppleForce: 8
+  toppleTorque: 18
+  barkMaterial: {fileID: 0}
+  debarkedWoodMaterial: {fileID: 0}
+  woodChipVfxPrefab: {fileID: 0}
+  barkPeelVfxPrefab: {fileID: 0}
+  chopHitCue: {fileID: 0}
+  treeCreakCue: {fileID: 0}
+  treeFallCue: {fileID: 0}
+  buckSplitCue: {fileID: 0}
+  debarkScrapeCue: {fileID: 0}
+  debarkCompleteCue: {fileID: 0}

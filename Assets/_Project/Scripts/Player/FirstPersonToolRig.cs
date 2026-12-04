@@ -87,11 +87,7 @@ namespace DeforestTheForest.Player
 
         public void EquipViewModel(GameObject viewModelPrefab)
         {
-            if (_activeViewModel != null)
-            {
-                Destroy(_activeViewModel);
-                _activeViewModel = null;
-            }
+            ClearActiveViewModel();
 
             if (viewModelPrefab == null || toolSocket == null)
             {
@@ -99,8 +95,47 @@ namespace DeforestTheForest.Player
             }
 
             _activeViewModel = Instantiate(viewModelPrefab, toolSocket, false);
+            BindActiveViewModelTransform();
+        }
+
+        /// <summary>
+        /// Parents an already-built view model into the tool socket (e.g. Bauhammer while placing).
+        /// Takes ownership — destroyed on next equip/clear.
+        /// </summary>
+        public void EquipRuntimeViewModel(GameObject viewModelInstance)
+        {
+            ClearActiveViewModel();
+
+            if (viewModelInstance == null || toolSocket == null)
+            {
+                return;
+            }
+
+            _activeViewModel = viewModelInstance;
+            BindActiveViewModelTransform();
+        }
+
+        public void ClearActiveViewModel()
+        {
+            if (_activeViewModel != null)
+            {
+                Destroy(_activeViewModel);
+                _activeViewModel = null;
+            }
+        }
+
+        private void BindActiveViewModelTransform()
+        {
+            if (_activeViewModel == null || toolSocket == null)
+            {
+                return;
+            }
+
+            _activeViewModel.transform.SetParent(toolSocket, false);
             _activeViewModel.transform.localPosition = Vector3.zero;
             _activeViewModel.transform.localRotation = Quaternion.identity;
+            _activeViewModel.transform.localScale = Vector3.one;
+            _activeViewModel.SetActive(true);
 
             Animator childAnimator = _activeViewModel.GetComponentInChildren<Animator>();
             if (childAnimator != null)

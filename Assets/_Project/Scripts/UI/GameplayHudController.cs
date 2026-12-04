@@ -493,7 +493,8 @@ namespace DeforestTheForest.UI
             VehicleAgent vehicle = interactionController.CurrentVehicle;
             bool hasTarget = (!isCarrying && interactionController.HasAnyTarget) ||
                              (isCarrying && vehicle != null && vehicle.CanAcceptLogFrom(carryController)) ||
-                             (vehicle != null && vehicle.IsTowing);
+                             (isCarrying && interactionController.CurrentInteractable is ICarryReceiver carryTarget && carryTarget.CanAcceptCarried(carryController)) ||
+                             (vehicle != null && (vehicle.IsTowing || vehicle.IsBoarded));
 
             if (crosshairImage != null)
             {
@@ -509,6 +510,10 @@ namespace DeforestTheForest.UI
                 if (vehicle != null && vehicle.CanAcceptLogFrom(carryController))
                 {
                     SetPromptsVisible(true, $"[E] Load onto cart ({vehicle.CargoCount}/{vehicle.CargoCapacity})", "[RMB] Toss instead");
+                }
+                else if (interactionController.CurrentInteractable is ICarryReceiver receiver && receiver.CanAcceptCarried(carryController))
+                {
+                    SetPromptsVisible(true, receiver.CarryPrompt, "[RMB] Toss instead");
                 }
                 else
                 {
@@ -746,6 +751,7 @@ namespace DeforestTheForest.UI
 
             bool holding = carryController != null && carryController.IsCarrying;
             VehicleAgent tow = VehicleAgent.ActiveTow;
+            VehicleAgent driver = VehicleAgent.ActiveDriver;
             Transform target = holdingText.transform.parent != null && holdingText.transform.parent.name == "HoldingPill"
                 ? holdingText.transform.parent
                 : holdingText.transform;
@@ -753,6 +759,14 @@ namespace DeforestTheForest.UI
             {
                 target.gameObject.SetActive(true);
                 holdingText.text = "CARRYING LOG";
+            }
+            else if (driver != null && driver.IsBoarded)
+            {
+                target.gameObject.SetActive(true);
+                string role = driver.IsTreeFell ? "Tree-Fell" : "Transport";
+                holdingText.text = driver.HasCargo
+                    ? $"Driving {role} ({driver.CargoCount}/{driver.CargoCapacity})"
+                    : $"Driving {role}";
             }
             else if (tow != null && tow.IsTowing)
             {

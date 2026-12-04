@@ -19,6 +19,21 @@ namespace DeforestTheForest.Core
         void OnDropped(Vector3 throwVelocity);
     }
 
+    /// <summary>Interactable that can swallow the item the player is currently carrying (e.g. a log into a sawmill).</summary>
+    public interface ICarryReceiver : IInteractable
+    {
+        string CarryPrompt { get; }
+        bool CanAcceptCarried(ICarryHandler carrier);
+        bool TryAcceptCarried(ICarryHandler carrier);
+    }
+
+    /// <summary>Interactable with a second action on the F key (e.g. machine power switch).</summary>
+    public interface ISecondaryInteractable : IInteractable
+    {
+        bool CanSecondaryInteract(GameObject interactor);
+        void SecondaryInteract(GameObject interactor);
+    }
+
     public interface ICarryHandler
     {
         bool IsCarrying { get; }

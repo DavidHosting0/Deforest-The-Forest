@@ -1,0 +1,33 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 39e34edbca604774f82721ed6f684b07, type: 3}
+  m_Name: VehicleDef_Heavy_Logging_Truck
+  m_EditorClassIdentifier: Assembly-CSharp::DeforestTheForest.Machines.VehicleDefinition
+  vehicleId: heavy_logging_truck
+  displayName: Heavy Logging Truck
+  description: High-capacity trunk hauler.
+  icon: {fileID: 0}
+  role: 0
+  basePurchaseCost: 2000
+  costGrowthFactor: 1.45
+  workDurationSeconds: 10
+  unloadDurationSeconds: 2.5
+  cargoCapacity: 16
+  moveSpeed: 13.5
+  playerDriven: 1
+  driveable: 1
+  fellPower: 0
+  fellRadius: 5
+  fellIntervalSeconds: 0.55
+  fellTargetsPerPulse: 1
+  fellToolTier: 1
+  vehiclePrefab: {fileID: 5313883844914778495, guid: f3b1ea78a39d95d40a9f186d1e0a85b3, type: 3}

@@ -77,6 +77,37 @@ namespace DeforestTheForest.UI
 
         private void Awake()
         {
+            ResolveMissingReferences();
+            WirePrimaryButtons();
+            WireSlotModalButtons();
+
+            gameplayCameraLocalPosition = new Vector3(0f, 0.06f, 0.02f);
+            gameplayCameraLocalEuler = Vector3.zero;
+            if (viewCamera != null) viewCamera.nearClipPlane = 0.12f;
+
+            if (gameplayGroup != null)
+            {
+                gameplayGroup.alpha = 0f;
+                gameplayGroup.interactable = false;
+                gameplayGroup.blocksRaycasts = false;
+            }
+
+            if (slotModalRoot != null) slotModalRoot.SetActive(false);
+            if (confirmBarRoot != null) confirmBarRoot.SetActive(false);
+
+            LockPlayer();
+        }
+
+        private void ResolveMissingReferences()
+        {
+            if (saveSystem == null)
+            {
+                saveSystem = FindAnyObjectByType<SaveSystem>();
+            }
+        }
+
+        private void WirePrimaryButtons()
+        {
             if (continueButton != null) continueButton.onClick.AddListener(HandleContinueClicked);
             if (newGameButton != null) newGameButton.onClick.AddListener(() => OpenSlotModal(SlotMode.NewGame));
             if (loadGameButton != null) loadGameButton.onClick.AddListener(() => OpenSlotModal(SlotMode.LoadGame));
@@ -85,6 +116,32 @@ namespace DeforestTheForest.UI
             if (confirmYesButton != null) confirmYesButton.onClick.AddListener(HandleConfirmYes);
             if (confirmNoButton != null) confirmNoButton.onClick.AddListener(HideConfirmBar);
 
+            // Legacy title scenes keep an orange Play Button on playButtonRect with empty onClick
+            // while continue/newGame stay null after the multi-slot menu landed. Wire it as a
+            // standalone CTA (do NOT treat it as continueButton — that would hide it with no save).
+            Button legacyPlay = GetLegacyPlayButton();
+            if (legacyPlay != null)
+            {
+                legacyPlay.onClick.AddListener(HandleContinueClicked);
+            }
+        }
+
+        private Button GetLegacyPlayButton()
+        {
+            if (playButtonRect == null) return null;
+            Button playButton = playButtonRect.GetComponent<Button>();
+            if (playButton == null) return null;
+            if (playButton == continueButton || playButton == newGameButton
+                || playButton == loadGameButton || playButton == quitButton)
+            {
+                return null;
+            }
+
+            return playButton;
+        }
+
+        private void WireSlotModalButtons()
+        {
             if (slotActionButtons != null)
             {
                 for (int i = 0; i < slotActionButtons.Length; i++)
@@ -108,22 +165,6 @@ namespace DeforestTheForest.UI
                     }
                 }
             }
-
-            gameplayCameraLocalPosition = new Vector3(0f, 0.06f, 0.02f);
-            gameplayCameraLocalEuler = Vector3.zero;
-            if (viewCamera != null) viewCamera.nearClipPlane = 0.12f;
-
-            if (gameplayGroup != null)
-            {
-                gameplayGroup.alpha = 0f;
-                gameplayGroup.interactable = false;
-                gameplayGroup.blocksRaycasts = false;
-            }
-
-            if (slotModalRoot != null) slotModalRoot.SetActive(false);
-            if (confirmBarRoot != null) confirmBarRoot.SetActive(false);
-
-            LockPlayer();
         }
 
         private void Start()
@@ -396,12 +437,35 @@ namespace DeforestTheForest.UI
             if (viewCamera != null) viewCamera.nearClipPlane = 0.12f;
 
             _phase = Phase.Done;
-            if (playerController != null)
-            {
-                playerController.SetInputLocked(false);
-            }
+            ReleaseGameplayMotor();
 
             yield return FadeHud();
+        }
+
+        /// <summary>
+        /// Guarantees walk/look after title handoff: clears shop/title input lock, unsuppresses vehicle motor,
+        /// and re-enables CharacterController if a prior seat boarding left it off.
+        /// </summary>
+        private void ReleaseGameplayMotor()
+        {
+            if (playerController == null)
+            {
+                playerController = FindAnyObjectByType<FirstPersonController>();
+            }
+
+            if (playerController == null)
+            {
+                return;
+            }
+
+            playerController.SetMotorSuppressed(false);
+            playerController.SetInputLocked(false);
+
+            CharacterController cc = playerController.GetComponent<CharacterController>();
+            if (cc != null && !cc.enabled)
+            {
+                cc.enabled = true;
+            }
         }
 
         private IEnumerator FadeHud()
