@@ -128,6 +128,9 @@ namespace DeforestTheForest.EditorTools
                     if (_fog != null)
                     {
                         _fog.RevealCircle(WorldBiomeMap.ClearingCenter, 160f);
+                        _fog.RevealCircle(new Vector2(270f, 25f), 140f);
+                        _fog.RevealCircle(new Vector2(70f, 395f), 120f);
+                        _fog.RevealCircle(new Vector2(-40f, -415f), 115f);
                         _fog.RevealCircle(new Vector2(-105f, -150f), 90f);
                         _fog.RevealCircle(new Vector2(220f, -180f), 90f);
                         _fog.RevealCircle(new Vector2(-280f, 160f), 90f);
@@ -177,6 +180,7 @@ namespace DeforestTheForest.EditorTools
             Check(_wear != null, "TerrainWearSystem present");
             Check(_fog != null, "WorldFogOfWarSystem present");
             Check(GameObject.Find("WorldWaterAndCrossings") != null, "WorldWaterAndCrossings present");
+            Check(GameObject.Find("WorldMountainsAndCliffs") != null, "WorldMountainsAndCliffs present");
 
             int treeCount = _terrain != null && _terrain.terrainData != null ? _terrain.terrainData.treeInstanceCount : 0;
             Check(treeCount >= 55000 && treeCount <= 65000, $"finite tree count={treeCount} (expect 55k..65k)");
@@ -321,6 +325,11 @@ namespace DeforestTheForest.EditorTools
             // 1. Aerial overview
             Shot("world-overhaul-overview.png", new Vector3(-220f, 240f, -260f), new Vector3(20f, 25f, 10f), 58f);
 
+            // 1b. Mountains fixed verification views (clear ground-level skyline across clearing/P1 + high alpine overview)
+            float gY = WorldTerrainQuery.GetGroundHeight(-14f, -34f);
+            Shot("world-mountains-fixed-ground.png", new Vector3(-14f, gY + 6.5f, -34f), new Vector3(270f, 44f, 45f), 60f);
+            Shot("world-mountains-fixed-overview.png", new Vector3(-430f, 325f, -450f), new Vector3(80f, 28f, 90f), 64f);
+
             // 2. Starter Clearing + StarterHouse + Road
             Shot("world-overhaul-clearing.png", new Vector3(28f, 18f, -38f), new Vector3(-2f, 4f, 4f), 56f);
 
@@ -340,9 +349,7 @@ namespace DeforestTheForest.EditorTools
             Shot("world-overhaul-burnt-forest.png", burntPos + new Vector3(24f, 11f, -20f), burntPos + new Vector3(0f, 3f, 0f), 58f);
 
             // 6. Elevated Plateau P1
-            Vector2 p1 = new Vector2(180f, -220f);
-            float p1Y = WorldTerrainQuery.GetGroundHeight(p1.x, p1.y);
-            Shot("world-overhaul-plateau.png", new Vector3(p1.x - 55f, p1Y + 26f, p1.y - 55f), new Vector3(p1.x, p1Y, p1.y), 56f);
+            Shot("world-overhaul-plateau.png", new Vector3(170f, 38f, -50f), new Vector3(270f, 15f, 25f), 56f);
 
             // 7. M-key World Map & Fog of War overlay
             if (_hud != null)
@@ -389,7 +396,7 @@ namespace DeforestTheForest.EditorTools
             Camera cam = go.AddComponent<Camera>();
             cam.fieldOfView = fov;
             cam.nearClipPlane = 0.15f;
-            cam.farClipPlane = 1800f;
+            cam.farClipPlane = 2400f;
             cam.clearFlags = CameraClearFlags.Skybox;
             go.transform.position = from;
             go.transform.LookAt(lookAt);

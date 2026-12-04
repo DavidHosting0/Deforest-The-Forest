@@ -58,7 +58,7 @@ namespace DeforestTheForest.World
         public float swampPoolDepth = 1.2f;
 
         [Header("Perimeter rim")]
-        public float rimHeight = 42f;
+        public float rimHeight = 6f;
     }
 
     public struct BiomeSample
@@ -1015,7 +1015,7 @@ namespace DeforestTheForest.World
         private static float RimMeters(float wx, float wz)
         {
             float edge = Mathf.Max(Mathf.Abs(wx), Mathf.Abs(wz));
-            float rim = Smooth01(Mathf.InverseLerp(TerrainSize * 0.46f, TerrainSize * 0.5f - 6f, edge));
+            float rim = Smooth01(Mathf.InverseLerp(TerrainSize * 0.478f, TerrainSize * 0.5f - 4f, edge));
             return rim * _params.rimHeight;
         }
 

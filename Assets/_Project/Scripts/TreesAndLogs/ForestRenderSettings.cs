@@ -81,9 +81,12 @@ namespace DeforestTheForest.TreesAndLogs
         public float interactableLayerCullDistance = 160f;
 
         [Header("Atmosphere & Fog Coordination")]
-        [Tooltip("Exp2 fog density (0.012 gives ~99.9% fog at 220m and ~99.99% at 250m so hard cull has no visible pop).")]
-        [Range(0.004f, 0.03f)] public float fogDensity = 0.012f;
-        public Color fogColor = new Color(0.64f, 0.75f, 0.66f);
+        public FogMode fogMode = FogMode.Linear;
+        public float fogStartDistance = 240f;
+        public float fogEndDistance = 1450f;
+        [Tooltip("Exp2 fog density (used when fogMode is Exponential/ExponentialSquared).")]
+        [Range(0.001f, 0.03f)] public float fogDensity = 0.004f;
+        public Color fogColor = new Color(0.68f, 0.81f, 0.90f);
 
         public static ForestRenderSettings CreateRuntimeFallback()
         {

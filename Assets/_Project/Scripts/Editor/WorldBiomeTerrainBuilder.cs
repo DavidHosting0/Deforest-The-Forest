@@ -153,10 +153,10 @@ namespace DeforestTheForest.EditorTools
             float patchB = WorldBiomeMap.Fbm(wx, wz, 1f / 9f, 2, 557f);
             float patchC = WorldBiomeMap.Fbm(wx, wz, 1f / 38f, 3, 733f);
 
-            float forest = (wLow * 1.0f + wHill * 0.85f + wClear * 0.9f + wPlat * 0.3f + wAncient * 0.2f + wStony * 0.12f) * (0.6f + 0.55f * patchA);
-            float moss = (wAncient * 1.0f + wLow * 0.22f * patchB + wHill * 0.2f * patchC + wSwamp * 0.2f) * (0.55f + 0.7f * patchB);
-            float bare = wStony * (0.25f + 0.4f * patchC) + wPlat * (0.45f + 0.3f * patchB) + wBurnt * 0.22f * patchA
-                         + wClear * 0.12f * patchB + wHill * 0.08f * patchC + wLow * 0.05f * patchB;
+            float forest = (wLow * 1.0f + wHill * 0.85f + wClear * 0.9f + wPlat * 0.65f + wAncient * 0.2f + wStony * 0.16f) * (0.6f + 0.55f * patchA);
+            float moss = (wAncient * 1.0f + wLow * 0.22f * patchB + wHill * 0.2f * patchC + wSwamp * 0.2f + wPlat * 0.35f * patchB + wStony * 0.28f * patchB) * (0.55f + 0.7f * patchB);
+            float bare = wStony * (0.08f + 0.10f * patchC) + wPlat * (0.08f + 0.10f * patchB) + wBurnt * 0.22f * patchA
+                         + wClear * 0.12f * patchB + wHill * 0.06f * patchC + wLow * 0.04f * patchB;
             float peat = wSwamp * (0.85f + 0.3f * patchA);
             float ash = wBurnt * (0.8f + 0.35f * patchB);
 
@@ -173,8 +173,8 @@ namespace DeforestTheForest.EditorTools
             float housePad = WorldBiomeMap.StarterHousePadWeight(wx, wz);
             bare += housePad * 0.8f;
 
-            float rock = Smooth(22f, 36f, slope + (patchB - 0.5f) * 6f) + wStony * 0.3f * Smooth(10f, 22f, slope);
-            float plateauWall = Smooth(0.04f, 0.5f, bs.PlateauBlend) * (1f - Smooth(0.9f, 1f, bs.PlateauBlend)) * Smooth(14f, 26f, slope);
+            float rock = Smooth(13f, 25f, slope + (patchB - 0.5f) * 5f) + wStony * 0.55f * Smooth(6f, 16f, slope);
+            float plateauWall = Smooth(0.04f, 0.5f, bs.PlateauBlend) * (1f - Smooth(0.9f, 1f, bs.PlateauBlend)) * Smooth(10f, 20f, slope);
             rock = Mathf.Clamp01(Mathf.Max(rock, plateauWall));
 
             float riverbed = 1f - Smooth(0.6f, 5.2f, bs.RiverSignedDist);

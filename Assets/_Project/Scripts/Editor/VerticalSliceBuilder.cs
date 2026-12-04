@@ -229,7 +229,8 @@ namespace DeforestTheForest.EditorTools
                 return true;
             }
 
-            return GameObject.Find("WorldWaterAndCrossings") == null;
+            return GameObject.Find("WorldWaterAndCrossings") == null
+                || GameObject.Find("WorldMountainsAndCliffs") == null;
         }
 
         private static bool TitleMenuRefsMissing()
@@ -1363,6 +1364,13 @@ namespace DeforestTheForest.EditorTools
             {
                 GameObject waterInstance = (GameObject)PrefabUtility.InstantiatePrefab(waterPrefab);
                 waterInstance.name = "WorldWaterAndCrossings";
+            }
+
+            GameObject mountainsPrefab = WorldMountainBuilder.BuildAll();
+            if (mountainsPrefab != null)
+            {
+                GameObject mountainsInstance = (GameObject)PrefabUtility.InstantiatePrefab(mountainsPrefab);
+                mountainsInstance.name = "WorldMountainsAndCliffs";
             }
 
             WorldNodeCatalog worldNodeCatalog = AssetDatabase.LoadAssetAtPath<WorldNodeCatalog>(WorldNodeScatterBuilder.CatalogPath);

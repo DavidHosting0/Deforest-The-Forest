@@ -1,0 +1,15 @@
+{
+  "assetName": "TripoAlpineRange",
+  "source": "tripo+blender-flatshaded",
+  "author": "cursor-agent (world-map-overhaul)",
+  "created": "2026-12-04",
+  "license": "own (Tripo generated + flat-shaded Blender pass)",
+  "triangles": 922,
+  "dimensions_m": [
+    169.0,
+    219.2,
+    118.3
+  ],
+  "hasTexture": true,
+  "notes": "Image-to-model Tripo Nexus-v2 anchored on mountain_target_style.png, flat-shaded low-poly pass."
+}
