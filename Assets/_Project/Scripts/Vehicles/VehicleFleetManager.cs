@@ -84,6 +84,7 @@ namespace DeforestTheForest.Vehicles
         private readonly List<FleetVehicle> _vehicles = new List<FleetVehicle>(16);
         private readonly List<SavedCargoEntry> _cargoScratch = new List<SavedCargoEntry>(16);
         private bool _subscribed;
+        private bool _forestSubscribed;
         private bool _initialLoadDone;
 
         public static VehicleFleetManager Instance
@@ -129,15 +130,19 @@ namespace DeforestTheForest.Vehicles
         private void OnEnable()
         {
             Subscribe();
+            SubscribeForest();
         }
 
         private void OnDisable()
         {
             Unsubscribe();
+            UnsubscribeForest();
         }
 
         private void OnDestroy()
         {
+            Unsubscribe();
+            UnsubscribeForest();
             if (_instance == this)
             {
                 _instance = null;
@@ -148,6 +153,7 @@ namespace DeforestTheForest.Vehicles
         {
             ResolveReferences();
             Subscribe();
+            SubscribeForest();
             if (!_initialLoadDone && _vehicles.Count == 0)
             {
                 TryLoadFromSaveSystem();
@@ -159,6 +165,7 @@ namespace DeforestTheForest.Vehicles
         public void SetReferences(SaveSystem save, EconomyManager eco, GameManager gm, ForestZoneStreamer forest)
         {
             Unsubscribe();
+            UnsubscribeForest();
             saveSystem = save;
             economy = eco;
             gameManager = gm;
@@ -166,6 +173,7 @@ namespace DeforestTheForest.Vehicles
             if (isActiveAndEnabled)
             {
                 Subscribe();
+                SubscribeForest();
             }
         }
 
@@ -179,7 +187,11 @@ namespace DeforestTheForest.Vehicles
             if (saveSystem == null) saveSystem = FindFirstObjectByType<SaveSystem>();
             if (economy == null) economy = FindFirstObjectByType<EconomyManager>();
             if (gameManager == null) gameManager = FindFirstObjectByType<GameManager>();
-            if (forestZones == null) forestZones = FindFirstObjectByType<ForestZoneStreamer>();
+            if (forestZones == null)
+            {
+                UnsubscribeForest();
+                forestZones = FindFirstObjectByType<ForestZoneStreamer>();
+            }
         }
 
         private void Subscribe()
@@ -205,6 +217,37 @@ namespace DeforestTheForest.Vehicles
             saveSystem.OnSaveStarted -= HandleSaveStarted;
             saveSystem.OnLoadCompleted -= HandleLoadCompleted;
             _subscribed = false;
+        }
+
+        private void SubscribeForest()
+        {
+            if (_forestSubscribed || forestZones == null)
+            {
+                return;
+            }
+
+            forestZones.OnFelledCountChanged += HandleFelledCountChanged;
+            _forestSubscribed = true;
+        }
+
+        private void UnsubscribeForest()
+        {
+            if (!_forestSubscribed)
+            {
+                return;
+            }
+
+            if (forestZones != null)
+            {
+                forestZones.OnFelledCountChanged -= HandleFelledCountChanged;
+            }
+
+            _forestSubscribed = false;
+        }
+
+        private void HandleFelledCountChanged(int _)
+        {
+            OnFleetChanged?.Invoke();
         }
 
         // ------------------------------------------------------------------ catalog + gating
@@ -268,7 +311,8 @@ namespace DeforestTheForest.Vehicles
             int stems = forestZones != null ? forestZones.TreesFelled : int.MaxValue;
             if (stems < def.requiredStemsFelled)
             {
-                return def.requiredStemsFelled.ToString("N0") + " Stämme gefällt";
+                // Show live progress so the garage footer ticks up as trees fall (gate still Madajo TreesFelled).
+                return stems.ToString("N0") + "/" + def.requiredStemsFelled.ToString("N0") + " Stämme gefällt";
             }
 
             return string.Empty;

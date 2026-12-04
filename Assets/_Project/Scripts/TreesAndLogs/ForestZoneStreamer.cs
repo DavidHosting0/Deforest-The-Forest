@@ -306,6 +306,7 @@ namespace DeforestTheForest.TreesAndLogs
             }
 
             OnProgressChanged?.Invoke(_felled, _logs, null);
+            OnFelledCountChanged?.Invoke(_felled);
         }
 
         /// <summary>
