@@ -85,9 +85,11 @@ namespace DeforestTheForest.Machines
         private readonly List<LogPiece> _cargo = new List<LogPiece>(8);
         private readonly Collider[] _fellHits = new Collider[24];
         private readonly List<Transform> _seats = new List<Transform>(4);
+        private readonly List<Renderer> _hiddenBoardedRenderers = new List<Renderer>(16);
         private VehicleUpgradeComponent _upgrades;
         private VehicleFuelComponent _fuel;
         private VehicleAnimatorController _animator;
+        private VehicleCameraRig _cameraRig;
         private IVehicleFunctionModule[] _modules = Array.Empty<IVehicleFunctionModule>();
         private SkycraneFlightModule _skycrane;
         private SkidderWinchModule _skidder;
@@ -111,6 +113,13 @@ namespace DeforestTheForest.Machines
         private float _fellTimer;
         private CharacterController _driverCc;
         private float _driveSpeed;
+        private Vector3 _planarVelXZ;
+        private float _steerAngleNorm;
+        private int _driveGear;
+        private float _brakeHoldTimer;
+        private bool _isBraking;
+        private bool _isHandbraking;
+        private float _lastEffectiveMaxSpeed = 8f;
         private float _driveForwardSign = 1f;
         private bool _driveAxisReady;
         private Vector3 _groundNormal = Vector3.up;
@@ -123,6 +132,22 @@ namespace DeforestTheForest.Machines
         public VehicleDefinition Definition => definition;
         public VehicleDefinitionSO DefinitionSO => definitionSO;
         public VehicleWorkState State => _state;
+        public float DriveForwardSign
+        {
+            get
+            {
+                EnsureDriveAxis();
+                return _driveForwardSign;
+            }
+        }
+        public Vector3 PlanarVelocity => _planarVelXZ;
+        public float SignedDriveSpeed => _driveSpeed;
+        public float SteerNormalized => _steerAngleNorm;
+        public bool IsBraking => _isBraking;
+        public bool IsHandbraking => _isHandbraking;
+        public bool IsReversing => _driveGear < 0 && _driveSpeed < -0.15f;
+        public bool ControlsCamera => _cameraRig != null && _cameraRig.enabled;
+        public float EffectiveMaxSpeedMps => _lastEffectiveMaxSpeed;
         public int CargoCount
         {
             get
@@ -267,6 +292,7 @@ namespace DeforestTheForest.Machines
             _upgrades = GetComponent<VehicleUpgradeComponent>();
             _fuel = GetComponent<VehicleFuelComponent>();
             _animator = GetComponent<VehicleAnimatorController>();
+            _cameraRig = GetComponent<VehicleCameraRig>();
             _modules = GetComponents<IVehicleFunctionModule>();
             _skycrane = GetComponent<SkycraneFlightModule>();
             _skidder = GetComponent<SkidderWinchModule>();
@@ -281,6 +307,15 @@ namespace DeforestTheForest.Machines
             if (definitionSO == null && _fuel != null)
             {
                 definitionSO = _fuel.Definition;
+            }
+
+            if (_cameraRig == null && IsDriveable)
+            {
+                _cameraRig = gameObject.AddComponent<VehicleCameraRig>();
+                if (definitionSO != null)
+                {
+                    _cameraRig.Initialize(definitionSO);
+                }
             }
 
             if (_skycrane != null)
@@ -665,6 +700,12 @@ namespace DeforestTheForest.Machines
             _activeDriver = this;
             _fellTimer = 0.15f;
             _driveSpeed = 0f;
+            _planarVelXZ = Vector3.zero;
+            _steerAngleNorm = 0f;
+            _driveGear = 0;
+            _brakeHoldTimer = 0f;
+            _isBraking = false;
+            _isHandbraking = false;
             _activeSeatIndex = 0;
 
             // Always re-resolve nose + seat yaw — prefab-wired seatPoint used to skip ApplySeatFacing.
@@ -678,6 +719,8 @@ namespace DeforestTheForest.Machines
 
             controller?.SetMotorSuppressed(true);
             controller?.SetBoardedLook(true);
+            controller?.SetExternalCameraLook(ControlsCamera);
+            HideBoardedPlayerVisuals(root);
             Transform seat = seatPoint != null ? seatPoint : transform;
             // Seat marker is seated eye height facing vehicle forward. Drop the player root so
             // CameraPivot (~1.65) lands on the seat — otherwise the body sits ON TOP of the cab.
@@ -713,6 +756,7 @@ namespace DeforestTheForest.Machines
 
             _animator?.ClearSteerInput();
             ClearTestDriveInput();
+            RestoreBoardedPlayerVisuals();
 
             Transform root = _driverRoot;
             FirstPersonController controller = _driverController;
@@ -742,6 +786,7 @@ namespace DeforestTheForest.Machines
                 cc.enabled = true;
             }
 
+            controller?.SetExternalCameraLook(false);
             controller?.SetBoardedLook(false);
             controller?.SetMotorSuppressed(false);
 
@@ -752,6 +797,12 @@ namespace DeforestTheForest.Machines
 
             _boarded = false;
             _driveSpeed = 0f;
+            _planarVelXZ = Vector3.zero;
+            _steerAngleNorm = 0f;
+            _driveGear = 0;
+            _brakeHoldTimer = 0f;
+            _isBraking = false;
+            _isHandbraking = false;
             _activeSeatIndex = 0;
             _driverController = null;
             _driverRoot = null;
@@ -759,6 +810,58 @@ namespace DeforestTheForest.Machines
             _driverLocalScale = Vector3.one;
             _driverCc = null;
             OnBoardedChanged?.Invoke(false);
+        }
+
+        private void HideBoardedPlayerVisuals(Transform playerRoot)
+        {
+            RestoreBoardedPlayerVisuals();
+            if (playerRoot == null)
+            {
+                return;
+            }
+
+            PlayerAvatar avatar = playerRoot.GetComponentInChildren<PlayerAvatar>(true);
+            if (avatar != null)
+            {
+                Renderer[] avatarRenderers = avatar.GetComponentsInChildren<Renderer>(true);
+                for (int i = 0; i < avatarRenderers.Length; i++)
+                {
+                    Renderer r = avatarRenderers[i];
+                    if (r != null && r.enabled)
+                    {
+                        r.enabled = false;
+                        _hiddenBoardedRenderers.Add(r);
+                    }
+                }
+            }
+
+            FirstPersonToolRig toolRig = playerRoot.GetComponentInChildren<FirstPersonToolRig>(true);
+            if (toolRig != null)
+            {
+                Renderer[] toolRenderers = toolRig.GetComponentsInChildren<Renderer>(true);
+                for (int i = 0; i < toolRenderers.Length; i++)
+                {
+                    Renderer r = toolRenderers[i];
+                    if (r != null && r.enabled)
+                    {
+                        r.enabled = false;
+                        _hiddenBoardedRenderers.Add(r);
+                    }
+                }
+            }
+        }
+
+        private void RestoreBoardedPlayerVisuals()
+        {
+            for (int i = 0; i < _hiddenBoardedRenderers.Count; i++)
+            {
+                if (_hiddenBoardedRenderers[i] != null)
+                {
+                    _hiddenBoardedRenderers[i].enabled = true;
+                }
+            }
+
+            _hiddenBoardedRenderers.Clear();
         }
 
         private Vector3 ResolveExitWorldPosition()
@@ -830,15 +933,32 @@ namespace DeforestTheForest.Machines
             }
         }
 
+        public VehicleHandlingProfile ResolveHandlingProfile()
+        {
+            if (definitionSO != null)
+            {
+                return definitionSO.GetEffectiveHandlingProfile();
+            }
+
+            if (definition != null)
+            {
+                return VehicleDefinitionSO.GetPresetHandlingProfile(definition.VehicleId);
+            }
+
+            return VehicleHandlingProfile.DefaultFor(VehicleHandlingClass.MediumTruck);
+        }
+
         private void DriveTick()
         {
             EnsureDriveAxis();
 
             bool inputLocked = !_useTestDriveInput && _driverController != null && _driverController.IsInputLocked;
             Vector2 move = _useTestDriveInput ? _testDriveInput : (inputLocked ? Vector2.zero : GameInput.MoveAxis);
-            float throttle = move.y;
-            float steer = move.x;
-            _animator?.SetSteerInput(steer);
+            float throttle = Mathf.Clamp(move.y, -1f, 1f);
+            float steer = Mathf.Clamp(move.x, -1f, 1f);
+            bool handbrake = !_useTestDriveInput && !inputLocked && GameInput.GetKey(KeyCode.Space);
+
+            VehicleHandlingProfile profile = ResolveHandlingProfile();
 
             float baseMaxSpeed = _upgrades != null && _upgrades.Definition != null
                 ? _upgrades.MaxSpeedMps
@@ -849,7 +969,7 @@ namespace DeforestTheForest.Machines
             float activeBrake = definitionSO != null ? definitionSO.brakeDecelMps2 : brakeDeceleration;
             float activeCoast = definitionSO != null ? definitionSO.coastDecelMps2 : coastDeceleration;
             float activeTurn = definitionSO != null ? definitionSO.turnSpeedDegPerSec : turnSpeedDegrees;
-            float activeRevFrac = reverseSpeedFraction;
+            float activeRevFrac = profile.reverseSpeedFraction > 0.05f ? profile.reverseSpeedFraction : reverseSpeedFraction;
 
             float surfaceSpeedMult = _upgrades != null && _upgrades.Definition != null
                 ? _upgrades.SampleEffectiveSurfaceMultiplier(transform.position)
@@ -859,64 +979,181 @@ namespace DeforestTheForest.Machines
                 ? _logHauler.LoadedSpeedMultiplier
                 : (_skidder != null ? _skidder.DragSpeedMultiplier : (_cargo.Count > 0 ? loadedMoveSpeedMultiplier : 1f));
             float maxSpeed = Mathf.Max(0.4f, baseMaxSpeed * cargoMult * surfaceSpeedMult * fuelMult);
+            _lastEffectiveMaxSpeed = maxSpeed;
             float reverseMax = maxSpeed * activeRevFrac;
             float dt = Time.deltaTime;
 
             SampleGround(transform.position, out _grounded, out _groundNormal, out _);
 
-            if (throttle > 0.01f)
+            Vector3 fwdFlat = DriveForwardFlat();
+            Vector3 rightFlat = Vector3.Cross(Vector3.up, fwdFlat).normalized;
+            float forwardSpeed = Vector3.Dot(_planarVelXZ, fwdFlat);
+            float lateralSpeed = Vector3.Dot(_planarVelXZ, rightFlat);
+
+            // Steering wheel / front wheel smoothing + automatic self-centering
+            if (Mathf.Abs(steer) > 0.01f)
             {
-                float target = maxSpeed * throttle;
-                // Forward throttle while rolling back = engine braking into forward.
-                float rate = _driveSpeed >= -0.15f ? activeAccel : activeBrake;
-                _driveSpeed = Mathf.MoveTowards(_driveSpeed, target, rate * dt);
+                _steerAngleNorm = Mathf.MoveTowards(_steerAngleNorm, steer, profile.steerResponseRate * dt);
             }
-            else if (throttle < -0.01f)
+            else
             {
-                if (_driveSpeed > 0.4f)
+                _steerAngleNorm = Mathf.MoveTowards(_steerAngleNorm, 0f, profile.steerReturnRate * dt);
+            }
+
+            _animator?.SetSteerInput(_steerAngleNorm);
+
+            // Longitudinal throttle, brake-hold->reverse state machine & Space handbrake
+            _isHandbraking = handbrake;
+            _isBraking = false;
+            float speedRatio = Mathf.Clamp01(Mathf.Abs(forwardSpeed) / Mathf.Max(0.5f, maxSpeed));
+            float torqueMult = Mathf.Lerp(profile.lowSpeedTorqueBoost, 0.78f, speedRatio * speedRatio);
+
+            if (handbrake)
+            {
+                _isBraking = Mathf.Abs(forwardSpeed) > 0.15f;
+                forwardSpeed = Mathf.MoveTowards(forwardSpeed, 0f, (activeBrake * 1.9f + profile.handbrakeDrag) * dt);
+                _brakeHoldTimer = 0f;
+            }
+            else if (throttle > 0.01f)
+            {
+                if (forwardSpeed < -0.25f)
                 {
-                    // Brake while rolling forward — firm but not teleport-stop.
-                    _driveSpeed = Mathf.MoveTowards(_driveSpeed, 0f, activeBrake * dt);
+                    _isBraking = true;
+                    forwardSpeed = Mathf.MoveTowards(forwardSpeed, 0f, activeBrake * 1.15f * dt);
                 }
                 else
                 {
-                    // Reverse builds slower than forward (heavy logging chassis).
+                    _driveGear = 1;
+                    _brakeHoldTimer = 0f;
+                    float target = maxSpeed * throttle;
+                    forwardSpeed = Mathf.MoveTowards(forwardSpeed, target, activeAccel * torqueMult * dt);
+                }
+            }
+            else if (throttle < -0.01f)
+            {
+                if (forwardSpeed > 0.35f)
+                {
+                    _isBraking = true;
+                    _driveGear = 1;
+                    _brakeHoldTimer = 0.16f;
+                    forwardSpeed = Mathf.MoveTowards(forwardSpeed, 0f, activeBrake * dt);
+                }
+                else if (_brakeHoldTimer > 0f && _driveGear >= 0)
+                {
+                    _isBraking = true;
+                    forwardSpeed = 0f;
+                    _brakeHoldTimer -= dt;
+                    if (_brakeHoldTimer <= 0f)
+                    {
+                        _driveGear = -1;
+                    }
+                }
+                else
+                {
+                    _driveGear = -1;
                     float target = -reverseMax * Mathf.Abs(throttle);
-                    _driveSpeed = Mathf.MoveTowards(_driveSpeed, target, activeAccel * 0.55f * dt);
+                    forwardSpeed = Mathf.MoveTowards(forwardSpeed, target, activeAccel * 0.72f * torqueMult * dt);
                 }
             }
             else
             {
-                _driveSpeed = Mathf.MoveTowards(_driveSpeed, 0f, activeCoast * dt);
+                _brakeHoldTimer = 0f;
+                float cargoDrag = 1f + (HasCargo ? 0.25f : 0f);
+                forwardSpeed = Mathf.MoveTowards(forwardSpeed, 0f, activeCoast * cargoDrag * dt);
+                if (Mathf.Abs(forwardSpeed) < 0.08f)
+                {
+                    _driveGear = 0;
+                }
             }
 
-            // Gravity along the nose while coasting / light throttle so hills pull the chassis.
-            if (_grounded && Mathf.Abs(throttle) < 0.15f)
+            // Slope gravity & hill-climbing torque reserve
+            Vector3 fwdOnGround = DriveForwardOnGround();
+            if (_grounded)
             {
                 Vector3 slopeAccel = Vector3.ProjectOnPlane(Physics.gravity, _groundNormal);
-                Vector3 nose = DriveForwardOnGround();
-                _driveSpeed += Vector3.Dot(slopeAccel, nose) * dt;
+                float slopeAlongNose = Vector3.Dot(slopeAccel, fwdOnGround);
+                bool parkedOnMildSlope = handbrake && Mathf.Abs(forwardSpeed) < 0.2f && Mathf.Abs(slopeAlongNose) < 4.2f;
+                if (!parkedOnMildSlope)
+                {
+                    float gravFactor = Mathf.Abs(throttle) > 0.1f ? 0.65f : 1.0f;
+                    forwardSpeed += slopeAlongNose * gravFactor * dt;
+
+                    if (Mathf.Abs(throttle) > 0.1f)
+                    {
+                        float desiredDir = throttle > 0f ? 1f : -1f;
+                        if (slopeAlongNose * desiredDir < -0.25f)
+                        {
+                            float uphillSeverity = Mathf.Clamp01((-slopeAlongNose * desiredDir) / 4.5f);
+                            forwardSpeed += desiredDir * profile.hillClimbTorque * Mathf.Abs(throttle) * uphillSeverity * dt;
+                        }
+                    }
+                }
             }
 
-            // No turn-in-place: need meaningful forward/back speed before A/D does anything.
-            float absSpeed = Mathf.Abs(_driveSpeed);
-            float steerGate = Mathf.Max(minSteerSpeed, maxSpeed * minSteerSpeedFraction);
-            if (absSpeed >= steerGate && Mathf.Abs(steer) > 0.01f)
+            // Speed-sensitive steering (crawl/reverse steering always works, tracked crawlers can pivot)
+            float absSpeed = Mathf.Abs(forwardSpeed);
+            float steerAuthority;
+            if (profile.handlingClass == VehicleHandlingClass.TrackedCrawler)
             {
-                float speed01 = Mathf.Clamp01(absSpeed / Mathf.Max(0.01f, maxSpeed));
-                // Authority ramps in just above the gate, then tightens at cruise (wider radius).
-                float authority = Mathf.InverseLerp(steerGate, Mathf.Max(steerGate + 0.01f, maxSpeed * 0.45f), absSpeed);
-                float turnRate = activeTurn
-                                 * Mathf.Lerp(0.35f, 1f, authority)
-                                 * Mathf.Lerp(1f, 0.42f, speed01);
-                float moveSign = _driveSpeed >= 0f ? 1f : -1f;
-                transform.Rotate(0f, steer * moveSign * turnRate * dt, 0f, Space.World);
+                bool activeInput = absSpeed > 0.02f || Mathf.Abs(throttle) > 0.01f || Mathf.Abs(steer) > 0.01f;
+                steerAuthority = activeInput
+                    ? Mathf.Lerp(profile.crawlSteerFactor, 1f, Mathf.Clamp01(absSpeed / Mathf.Max(0.5f, maxSpeed * 0.25f)))
+                    : 0f;
             }
+            else if (absSpeed >= 0.08f || Mathf.Abs(throttle) > 0.01f)
+            {
+                steerAuthority = Mathf.Lerp(
+                    profile.crawlSteerFactor,
+                    1f,
+                    Mathf.InverseLerp(0.08f, Mathf.Max(0.45f, maxSpeed * 0.28f), absSpeed));
+            }
+            else
+            {
+                steerAuthority = 0f;
+            }
+
+            float cruiseScale = Mathf.Lerp(1f, profile.highSpeedSteerScale, Mathf.Clamp01(absSpeed / Mathf.Max(0.5f, maxSpeed)));
+            float steerMoveSign = absSpeed > 0.18f
+                ? (forwardSpeed >= 0f ? 1f : -1f)
+                : (_driveGear < 0 ? -1f : 1f);
+
+            if (steerAuthority > 0.001f && Mathf.Abs(_steerAngleNorm) > 0.005f)
+            {
+                float yawDelta = _steerAngleNorm * steerMoveSign * activeTurn * steerAuthority * cruiseScale * dt;
+                transform.Rotate(0f, yawDelta, 0f, Space.World);
+            }
+
+            // Recompute ground-projected axes after steering & damp lateral slip
+            fwdFlat = DriveForwardFlat();
+            rightFlat = Vector3.Cross(Vector3.up, fwdFlat).normalized;
+            fwdOnGround = DriveForwardOnGround();
+            Vector3 rightOnGround = Vector3.ProjectOnPlane(rightFlat, _groundNormal);
+            if (rightOnGround.sqrMagnitude < 0.0001f)
+            {
+                rightOnGround = rightFlat;
+            }
+            else
+            {
+                rightOnGround.Normalize();
+            }
+
+            float stability = _upgrades != null ? _upgrades.SuspensionStability : 0f;
+            float surfaceGrip = Mathf.Lerp(profile.offroadLateralGrip, profile.lateralGrip, Mathf.InverseLerp(0.45f, 1f, surfaceSpeedMult));
+            float effectiveGrip = surfaceGrip * (1f + stability * 0.5f) * (handbrake ? 0.52f : 1f);
+            lateralSpeed *= Mathf.Exp(-effectiveGrip * dt);
+            if (Mathf.Abs(lateralSpeed) < 0.01f)
+            {
+                lateralSpeed = 0f;
+            }
+
+            _driveSpeed = forwardSpeed;
+            _planarVelXZ = fwdFlat * forwardSpeed + rightFlat * lateralSpeed;
+            Vector3 moveVelocity = fwdOnGround * forwardSpeed + rightOnGround * lateralSpeed;
 
             Vector3 next = transform.position;
-            if (absSpeed > 0.001f)
+            if (moveVelocity.sqrMagnitude > 0.00001f)
             {
-                next += DriveForwardOnGround() * (_driveSpeed * dt);
+                next += moveVelocity * dt;
             }
 
             if (DeforestTheForest.World.WorldTerrainQuery.IsDeepWaterBlockedWithHint(next))
@@ -925,11 +1162,14 @@ namespace DeforestTheForest.Machines
                 Vector3 pushed = transform.position + bankPush * (Mathf.Max(1.5f, absSpeed) * dt);
                 next = DeforestTheForest.World.WorldTerrainQuery.IsDeepWaterBlocked(pushed) ? transform.position : pushed;
                 _driveSpeed = 0f;
+                _planarVelXZ = Vector3.zero;
+                moveVelocity = Vector3.zero;
             }
 
-            ApplyGroundPose(ref next, dt, align: true);
+            float alignMult = profile.antiRollStiffness * (1f + stability * 0.35f);
+            ApplyGroundPose(ref next, dt, align: true, alignMultiplier: alignMult);
             transform.position = next;
-            _worldVelocity = DriveForwardOnGround() * _driveSpeed;
+            _worldVelocity = moveVelocity;
             RefreshCargoLayout();
         }
 
@@ -966,11 +1206,13 @@ namespace DeforestTheForest.Machines
             // Keep signed drive cache in sync so re-entering mid-roll feels continuous.
             Vector3 nose = DriveForwardOnGround();
             _driveSpeed = Vector3.Dot(_worldVelocity, nose);
+            _planarVelXZ = new Vector3(_worldVelocity.x, 0f, _worldVelocity.z);
 
             Vector3 next = transform.position + _worldVelocity * dt;
             if (DeforestTheForest.World.WorldTerrainQuery.IsDeepWaterBlocked(next))
             {
                 _worldVelocity = Vector3.zero;
+                _planarVelXZ = Vector3.zero;
                 _driveSpeed = 0f;
                 next = transform.position;
             }
@@ -1009,7 +1251,7 @@ namespace DeforestTheForest.Machines
             return projected.normalized;
         }
 
-        private void ApplyGroundPose(ref Vector3 position, float dt, bool align)
+        private void ApplyGroundPose(ref Vector3 position, float dt, bool align, float alignMultiplier = 1f)
         {
             SampleGround(position, out _grounded, out _groundNormal, out Vector3 groundPoint);
             if (!_grounded)
@@ -1037,7 +1279,8 @@ namespace DeforestTheForest.Machines
             // LookRotation wants chassis forward; undo drive-sign so transform.forward stays consistent.
             Vector3 chassisForward = nose.normalized * _driveForwardSign;
             Quaternion target = Quaternion.LookRotation(chassisForward, _groundNormal);
-            float t = 1f - Mathf.Exp(-groundAlignSpeed * Mathf.Max(dt, 0.0001f));
+            float alignRate = groundAlignSpeed * Mathf.Max(0.4f, alignMultiplier);
+            float t = 1f - Mathf.Exp(-alignRate * Mathf.Max(dt, 0.0001f));
             transform.rotation = Quaternion.Slerp(transform.rotation, target, t);
         }
 
@@ -1459,15 +1702,30 @@ namespace DeforestTheForest.Machines
         }
 
         /// <summary>
-        /// All Stream B/E Tripo vehicles (VehicleDefinitionSO or Model/VisualRoot) are strictly +Z forward.
-        /// Legacy Blender fleet (pre-180° rebuild) used -Z; detect via Hood/Bed/Boom/Seat hints.
+        /// All 14 Tripo vehicles (VehicleDefinitionSO or Model/VisualRoot) and all VehicleVisualFactory
+        /// rotated Blender/primitive rigs face +Z in prefab root space. Only return -1 if explicit
+        /// non-rotated geometric hints prove the nose is -Z.
         /// </summary>
         private float ResolveDriveForwardSign()
         {
-            if (definitionSO != null || transform.Find("Model/VisualRoot") != null)
+            if (definitionSO != null || transform.Find("Model/VisualRoot") != null || transform.Find("VisualRoot") != null)
             {
                 return 1f;
             }
+
+            // VehicleVisualFactory already rotates Blender children ~180 deg around Y to face +Z.
+            for (int i = 0; i < transform.childCount; i++)
+            {
+                Transform child = transform.GetChild(i);
+                if (child != null && (child.name.StartsWith("Vehicle_", StringComparison.Ordinal) || child.name.Contains("LowPoly")))
+                {
+                    if (Mathf.Abs(child.localRotation.y) > 0.7f)
+                    {
+                        return 1f;
+                    }
+                }
+            }
+
             Transform noseHint = FindPartNamed(transform, "Hood");
             if (noseHint == null)
             {
@@ -1520,7 +1778,6 @@ namespace DeforestTheForest.Machines
                 float backZ = transform.InverseTransformPoint(seatBack.position).z;
                 if (Mathf.Abs(backZ - cushionZ) > 0.02f)
                 {
-                    // Back is opposite the facing direction.
                     return backZ > cushionZ ? -1f : 1f;
                 }
             }
@@ -1531,26 +1788,9 @@ namespace DeforestTheForest.Machines
             {
                 float seatZ = transform.InverseTransformPoint(seat.position).z;
                 float cargoZ = transform.InverseTransformPoint(cargo.position).z;
-                // Cargo belongs behind the cab. If cargo is toward +Z from the seat, nose is -Z.
                 if (Mathf.Abs(cargoZ - seatZ) > 0.05f)
                 {
                     return cargoZ > seatZ ? -1f : 1f;
-                }
-            }
-
-            // Catalog Blender fleet (pre-180° rebuild) defaults to -Z nose.
-            if (definition != null)
-            {
-                switch (definition.VehicleId)
-                {
-                    case "pickup_truck":
-                    case "flatbed_hauler":
-                    case "heavy_logging_truck":
-                    case "chainsaw_skidder":
-                    case "forest_harvester":
-                    case "feller_buncher":
-                    case "mega_saw_crawler":
-                        return -1f;
                 }
             }
 

@@ -595,7 +595,8 @@ namespace DeforestTheForest.Vehicles
                 return;
             }
 
-            float forward = Vector3.Dot(delta, transform.forward) / dt;
+            float forwardSign = _agent != null ? _agent.DriveForwardSign : 1f;
+            float forward = Vector3.Dot(delta, transform.forward * forwardSign) / dt;
             float blend = 1f - Mathf.Exp(-18f * dt);
             _signedSpeed = Mathf.Lerp(_signedSpeed, forward, blend);
             if (Mathf.Abs(_signedSpeed) < 0.02f)
@@ -615,7 +616,7 @@ namespace DeforestTheForest.Vehicles
                 steerTarget = -steerTarget;
             }
 
-            if (Mathf.Abs(_signedSpeed) < 0.3f)
+            if (Mathf.Abs(_signedSpeed) < 0.1f)
             {
                 steerTarget = 0f;
             }
@@ -675,11 +676,13 @@ namespace DeforestTheForest.Vehicles
             }
             else
             {
+                float stability = _upgrades != null ? _upgrades.SuspensionStability : 0f;
+                float leanScale = Mathf.Lerp(1f, 0.45f, stability);
                 float accelRef = definition != null ? Mathf.Max(1f, definition.accelerationMps2) : 4f;
                 float accelNorm = Mathf.Clamp(_accel / accelRef, -1f, 1f);
-                targetPitch = -SquatPitchDegrees * accelNorm;
+                targetPitch = -SquatPitchDegrees * leanScale * accelNorm;
                 float lateral = _signedSpeed * _yawRateDeg * Mathf.Deg2Rad;
-                targetRoll = BodyRollDegrees * Mathf.Clamp(lateral / 6f, -1f, 1f);
+                targetRoll = BodyRollDegrees * leanScale * Mathf.Clamp(lateral / 6f, -1f, 1f);
             }
 
             float k = 1f - Mathf.Exp(-6f * dt);
