@@ -32,6 +32,7 @@ namespace DeforestTheForest.EditorTools
         private const string DevCheatsReportPath = "Logs/dev-cheats-smoke-report.txt";
         private const string TreeHitchReportPath = "Logs/tree-spawn-hitch-smoke-report.txt";
         private const string IndustryUnlockReportPath = "Logs/industry-sell-unlock-smoke-report.txt";
+        private const string WalkReportPath = "Logs/walk-locomotion-smoke-report.txt";
 
         [MenuItem("Tools/Deforest/Open Vertical Slice Scene")]
         public static void OpenSliceScene()
@@ -108,6 +109,167 @@ namespace DeforestTheForest.EditorTools
             {
                 Debug.LogError("[Deforest] Industry sell-unlock smoke FAIL\n" + report);
             }
+        }
+
+        [MenuItem("Tools/Deforest/Verify Walk Locomotion")]
+        public static void VerifyWalkLocomotionMenu()
+        {
+            var report = new StringBuilder();
+            bool ok = VerifyWalkLocomotion(report);
+            WriteWalkReport(report);
+            if (ok)
+            {
+                Debug.Log("[Deforest] Walk locomotion smoke PASS\n" + report);
+            }
+            else
+            {
+                Debug.LogError("[Deforest] Walk locomotion smoke FAIL\n" + report);
+            }
+        }
+
+        /// <summary>
+        /// Batch: unlock after title handoff, prove CharacterController.Move displaces the player, and
+        /// FactoryShopUI open/close does not leave input locked.
+        /// -executeMethod DeforestTheForest.EditorTools.VerticalSliceCli.VerifyWalkLocomotionBatch
+        /// </summary>
+        public static void VerifyWalkLocomotionBatch()
+        {
+            var report = new StringBuilder();
+            try
+            {
+                bool ok = VerifyWalkLocomotion(report);
+                WriteWalkReport(report);
+                Debug.Log(ok
+                    ? "[Deforest] Walk locomotion smoke PASS\n" + report
+                    : "[Deforest] Walk locomotion smoke FAIL\n" + report);
+                Exit(ok ? 0 : 4);
+            }
+            catch (Exception ex)
+            {
+                report.AppendLine("EXCEPTION: " + ex);
+                WriteWalkReport(report);
+                Debug.LogException(ex);
+                Exit(1);
+            }
+        }
+
+        private static void WriteWalkReport(StringBuilder report)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(WalkReportPath) ?? "Logs");
+            File.WriteAllText(WalkReportPath, report.ToString());
+        }
+
+        private static bool VerifyWalkLocomotion(StringBuilder report)
+        {
+            report.AppendLine($"walk verify utc={DateTime.UtcNow:o}");
+
+            if (!File.Exists(ScenePath))
+            {
+                report.AppendLine("FAIL: VerticalSlice scene missing");
+                return false;
+            }
+
+            EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+
+            GameObject player = GameObject.Find("Player");
+            FirstPersonController fpc = player != null ? player.GetComponent<FirstPersonController>() : null;
+            CharacterController cc = player != null ? player.GetComponent<CharacterController>() : null;
+            if (player == null || fpc == null || cc == null)
+            {
+                report.AppendLine("FAIL: Player / FirstPersonController / CharacterController missing");
+                return false;
+            }
+
+            report.AppendLine($"player start pos={player.transform.position}");
+
+            RainforestIntro intro = UnityEngine.Object.FindAnyObjectByType<RainforestIntro>();
+            if (intro != null)
+            {
+                FieldInfo phaseField = typeof(RainforestIntro).GetField("_phase", BindingFlags.NonPublic | BindingFlags.Instance);
+                if (phaseField != null)
+                {
+                    // RainforestIntro.Phase.Done = 2
+                    phaseField.SetValue(intro, Enum.ToObject(phaseField.FieldType, 2));
+                    report.AppendLine("forced RainforestIntro phase=Done");
+                }
+            }
+
+            FactoryShopUI factoryShop = UnityEngine.Object.FindAnyObjectByType<FactoryShopUI>();
+            CampShopUI campShop = UnityEngine.Object.FindAnyObjectByType<CampShopUI>();
+            UpgradeMenuUI upgradeMenu = UnityEngine.Object.FindAnyObjectByType<UpgradeMenuUI>();
+            factoryShop?.Close();
+            campShop?.CloseMenu();
+            upgradeMenu?.CloseMenu();
+
+            fpc.SetMotorSuppressed(false);
+            fpc.SetInputLocked(false);
+            if (!cc.enabled)
+            {
+                cc.enabled = true;
+            }
+
+            report.AppendLine(
+                $"after unlock locked={fpc.IsInputLocked} suppressed={fpc.IsMotorSuppressed} ccEnabled={cc.enabled} timeScale={Time.timeScale}");
+
+            if (fpc.IsInputLocked || fpc.IsMotorSuppressed || !cc.enabled || Time.timeScale <= 0.01f)
+            {
+                report.AppendLine("FAIL: player still locked/suppressed/disabled or timeScale~0 after unlock");
+                return false;
+            }
+
+            Vector3 clearPos = new Vector3(0f, 2f, -8f);
+            fpc.TeleportTo(clearPos, 0f, 0f);
+            Physics.SyncTransforms();
+            Vector3 before = player.transform.position;
+            cc.Move(Vector3.forward * 2.5f);
+            Physics.SyncTransforms();
+            Vector3 after = player.transform.position;
+            float planar = Vector2.Distance(new Vector2(before.x, before.z), new Vector2(after.x, after.z));
+            report.AppendLine($"Move forward planarDelta={planar:0.###} before={before} after={after}");
+            if (planar < 0.35f)
+            {
+                report.AppendLine("FAIL: CharacterController.Move did not displace player (blocked / disabled)");
+                return false;
+            }
+
+            if (factoryShop != null)
+            {
+                factoryShop.Open();
+                report.AppendLine($"factory shop open locked={fpc.IsInputLocked} isOpen={factoryShop.IsOpen}");
+                if (!factoryShop.IsOpen || !fpc.IsInputLocked)
+                {
+                    report.AppendLine("FAIL: FactoryShopUI.Open did not lock gameplay input");
+                    return false;
+                }
+
+                factoryShop.Close();
+                report.AppendLine($"factory shop close locked={fpc.IsInputLocked} isOpen={factoryShop.IsOpen}");
+                if (factoryShop.IsOpen || fpc.IsInputLocked)
+                {
+                    report.AppendLine("FAIL: FactoryShopUI.Close left shop open or input locked");
+                    return false;
+                }
+            }
+            else
+            {
+                report.AppendLine("WARN: FactoryShopUI missing — skipped open/close lock check");
+            }
+
+            // Second step after shop close still walks.
+            before = player.transform.position;
+            cc.Move(Vector3.right * 2f);
+            Physics.SyncTransforms();
+            after = player.transform.position;
+            planar = Vector2.Distance(new Vector2(before.x, before.z), new Vector2(after.x, after.z));
+            report.AppendLine($"post-shop Move right planarDelta={planar:0.###}");
+            if (planar < 0.35f)
+            {
+                report.AppendLine("FAIL: walk blocked after FactoryShopUI close");
+                return false;
+            }
+
+            report.AppendLine("PASS: walk locomotion OK");
+            return true;
         }
 
         /// <summary>

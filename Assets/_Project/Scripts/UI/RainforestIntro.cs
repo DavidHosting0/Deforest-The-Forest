@@ -437,12 +437,35 @@ namespace DeforestTheForest.UI
             if (viewCamera != null) viewCamera.nearClipPlane = 0.12f;
 
             _phase = Phase.Done;
-            if (playerController != null)
-            {
-                playerController.SetInputLocked(false);
-            }
+            ReleaseGameplayMotor();
 
             yield return FadeHud();
+        }
+
+        /// <summary>
+        /// Guarantees walk/look after title handoff: clears shop/title input lock, unsuppresses vehicle motor,
+        /// and re-enables CharacterController if a prior seat boarding left it off.
+        /// </summary>
+        private void ReleaseGameplayMotor()
+        {
+            if (playerController == null)
+            {
+                playerController = FindAnyObjectByType<FirstPersonController>();
+            }
+
+            if (playerController == null)
+            {
+                return;
+            }
+
+            playerController.SetMotorSuppressed(false);
+            playerController.SetInputLocked(false);
+
+            CharacterController cc = playerController.GetComponent<CharacterController>();
+            if (cc != null && !cc.enabled)
+            {
+                cc.enabled = true;
+            }
         }
 
         private IEnumerator FadeHud()

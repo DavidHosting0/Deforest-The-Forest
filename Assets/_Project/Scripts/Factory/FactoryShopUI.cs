@@ -4,6 +4,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using DeforestTheForest.Core;
 using DeforestTheForest.Player;
+using DeforestTheForest.UI;
 
 namespace DeForest.Factory
 {
@@ -16,6 +17,7 @@ namespace DeForest.Factory
         [Header("References")]
         [SerializeField] private FactoryManager factoryManager;
         [SerializeField] private FirstPersonController playerController;
+        [SerializeField] private RainforestIntro rainforestIntro;
 
         [Header("UI Roots")]
         [SerializeField] private GameObject menuRoot;
@@ -40,11 +42,24 @@ namespace DeForest.Factory
 
         private readonly List<FactoryShopCardUI> _cards = new List<FactoryShopCardUI>(24);
         private bool _isOpen;
+        private bool _cardPrefabUnusable;
 
         public bool IsOpen => _isOpen;
 
+        private bool GameplayLive => rainforestIntro == null || rainforestIntro.HandoffComplete;
+
         private void Awake()
         {
+            if (rainforestIntro == null)
+            {
+                rainforestIntro = FindAnyObjectByType<RainforestIntro>();
+            }
+
+            if (playerController == null)
+            {
+                playerController = FindAnyObjectByType<FirstPersonController>();
+            }
+
             if (closeButton != null)
             {
                 closeButton.onClick.AddListener(Close);
@@ -69,6 +84,12 @@ namespace DeForest.Factory
         private void OnDisable()
         {
             UnbindManager(factoryManager);
+            // If this component is disabled while open, never leave look/move locked.
+            if (_isOpen)
+            {
+                _isOpen = false;
+                ApplyInputLock(false);
+            }
         }
 
         private void OnDestroy()
@@ -81,6 +102,8 @@ namespace DeForest.Factory
 
         private void Start()
         {
+            // Close + release lock first so a card rebuild failure cannot leave the player stuck.
+            SetOpen(false);
             RebuildCards();
             RefreshAll();
             SetOpen(false);
@@ -90,6 +113,12 @@ namespace DeForest.Factory
         {
             if (!_isOpen)
             {
+                return;
+            }
+
+            if (!GameplayLive)
+            {
+                SetOpen(false);
                 return;
             }
 
@@ -118,6 +147,11 @@ namespace DeForest.Factory
 
         public void Open()
         {
+            if (!GameplayLive)
+            {
+                return;
+            }
+
             SetOpen(true);
             RefreshAll();
         }
@@ -135,16 +169,29 @@ namespace DeForest.Factory
 
         private void SetOpen(bool open)
         {
+            if (open && !GameplayLive)
+            {
+                return;
+            }
+
             _isOpen = open;
             if (menuRoot != null)
             {
                 menuRoot.SetActive(open);
             }
 
-            if (playerController != null)
+            ApplyInputLock(open);
+        }
+
+        private void ApplyInputLock(bool shopOpen)
+        {
+            if (playerController == null)
             {
-                playerController.SetInputLocked(open);
+                return;
             }
+
+            // Match CampShopUI / UpgradeMenuUI: title keeps input locked; shop locks only while open in gameplay.
+            playerController.SetInputLocked(shopOpen || !GameplayLive);
         }
 
         private void BindManager(FactoryManager manager)
@@ -243,12 +290,25 @@ namespace DeForest.Factory
 
         private FactoryShopCardUI CreateCard()
         {
-            if (cardPrefab != null)
+            if (!_cardPrefabUnusable && cardPrefab != null)
             {
-                return Instantiate(cardPrefab, cardsContainer);
+                try
+                {
+                    FactoryShopCardUI spawned = Instantiate(cardPrefab, cardsContainer);
+                    if (spawned != null)
+                    {
+                        return spawned;
+                    }
+                }
+                catch (System.Exception ex)
+                {
+                    Debug.LogWarning(
+                        "[FactoryShopUI] cardPrefab Instantiate failed; falling back to runtime cards. " + ex.Message);
+                    _cardPrefabUnusable = true;
+                }
             }
 
-            // Runtime fallback card so the panel works before prefabs exist.
+            // Runtime fallback card so the panel works before prefabs exist / when prefab scripts are broken.
             GameObject go = new GameObject("FactoryShopCard", typeof(RectTransform));
             go.transform.SetParent(cardsContainer, false);
             FactoryShopCardUI card = go.AddComponent<FactoryShopCardUI>();

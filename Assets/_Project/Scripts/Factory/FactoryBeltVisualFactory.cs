@@ -267,6 +267,7 @@ namespace DeForest.Factory
             Collider col = go.GetComponent<Collider>();
             if (col != null)
             {
+                col.enabled = false;
                 if (Application.isPlaying) UnityEngine.Object.Destroy(col);
                 else UnityEngine.Object.DestroyImmediate(col);
             }

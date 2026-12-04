@@ -355,6 +355,8 @@ namespace DeForest.Factory
             Collider col = go.GetComponent<Collider>();
             if (col != null)
             {
+                // Disable immediately — Destroy() is deferred one frame and can shove the player.
+                col.enabled = false;
                 if (Application.isPlaying) UnityEngine.Object.Destroy(col);
                 else UnityEngine.Object.DestroyImmediate(col);
             }

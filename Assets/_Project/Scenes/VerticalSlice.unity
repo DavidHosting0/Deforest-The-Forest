@@ -10861,7 +10861,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 39300487}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 1840310047}
+  m_Script: {fileID: 11500000, guid: 9c4e2a71b8f04d6e9a1d5c3b7e0f2846, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DeforestTheForest.UI.UiButtonJuice
   hoverScale: 1.035
@@ -35737,7 +35737,7 @@ BoxCollider:
     serializedVersion: 2
     m_Bits: 0
   m_LayerOverridePriority: 0
-  m_IsTrigger: 0
+  m_IsTrigger: 1
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
@@ -56649,7 +56649,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 212244286}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 1840310047}
+  m_Script: {fileID: 11500000, guid: 9c4e2a71b8f04d6e9a1d5c3b7e0f2846, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DeforestTheForest.UI.UiButtonJuice
   hoverScale: 1.035
@@ -96925,6 +96925,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::DeForest.Factory.FactoryShopUI
   factoryManager: {fileID: 685483931}
   playerController: {fileID: 512060620}
+  rainforestIntro: {fileID: 345173421}
   menuRoot: {fileID: 414286583}
   lockedPanel: {fileID: 1241507259}
   unlockedPanel: {fileID: 805834304}
@@ -104902,7 +104903,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 375439210}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 1840310047}
+  m_Script: {fileID: 11500000, guid: 9c4e2a71b8f04d6e9a1d5c3b7e0f2846, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DeforestTheForest.UI.UiButtonJuice
   hoverScale: 1.035
@@ -222669,7 +222670,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 792030340}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 1840310047}
+  m_Script: {fileID: 11500000, guid: 9c4e2a71b8f04d6e9a1d5c3b7e0f2846, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DeforestTheForest.UI.UiButtonJuice
   hoverScale: 1.035
@@ -224350,7 +224351,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 797639779}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 1840310047}
+  m_Script: {fileID: 11500000, guid: 9c4e2a71b8f04d6e9a1d5c3b7e0f2846, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DeforestTheForest.UI.UiButtonJuice
   hoverScale: 1.035
@@ -248002,7 +248003,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 883801487}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 1840310047}
+  m_Script: {fileID: 11500000, guid: 9c4e2a71b8f04d6e9a1d5c3b7e0f2846, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DeforestTheForest.UI.UiButtonJuice
   hoverScale: 1.035
@@ -260727,7 +260728,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 929771012}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 1840310047}
+  m_Script: {fileID: 11500000, guid: 9c4e2a71b8f04d6e9a1d5c3b7e0f2846, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DeforestTheForest.UI.UiButtonJuice
   hoverScale: 1.035
@@ -276654,7 +276655,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 990616545}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 1840310047}
+  m_Script: {fileID: 11500000, guid: 9c4e2a71b8f04d6e9a1d5c3b7e0f2846, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DeforestTheForest.UI.UiButtonJuice
   hoverScale: 1.035
@@ -276793,7 +276794,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 990694713}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 1840310047}
+  m_Script: {fileID: 11500000, guid: 9c4e2a71b8f04d6e9a1d5c3b7e0f2846, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DeforestTheForest.UI.UiButtonJuice
   hoverScale: 1.035
@@ -310259,7 +310260,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 1109561524}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 1840310047}
+  m_Script: {fileID: 11500000, guid: 9c4e2a71b8f04d6e9a1d5c3b7e0f2846, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DeforestTheForest.UI.UiButtonJuice
   hoverScale: 1.035
@@ -384474,7 +384475,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 1362627055}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 1840310047}
+  m_Script: {fileID: 11500000, guid: 9c4e2a71b8f04d6e9a1d5c3b7e0f2846, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DeforestTheForest.UI.UiButtonJuice
   hoverScale: 1.035
@@ -399277,7 +399278,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 1411574066}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 1840310047}
+  m_Script: {fileID: 11500000, guid: 9c4e2a71b8f04d6e9a1d5c3b7e0f2846, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DeforestTheForest.UI.UiButtonJuice
   hoverScale: 1.035
@@ -416796,7 +416797,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 1481853625}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 1840310047}
+  m_Script: {fileID: 11500000, guid: 9c4e2a71b8f04d6e9a1d5c3b7e0f2846, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DeforestTheForest.UI.UiButtonJuice
   hoverScale: 1.035
@@ -417741,7 +417742,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 1485018428}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 1840310047}
+  m_Script: {fileID: 11500000, guid: 9c4e2a71b8f04d6e9a1d5c3b7e0f2846, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DeforestTheForest.UI.UiButtonJuice
   hoverScale: 1.035
@@ -458222,7 +458223,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 1634355844}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 1840310047}
+  m_Script: {fileID: 11500000, guid: 9c4e2a71b8f04d6e9a1d5c3b7e0f2846, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DeforestTheForest.UI.UiButtonJuice
   hoverScale: 1.035
@@ -472106,7 +472107,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 1682271691}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 1840310047}
+  m_Script: {fileID: 11500000, guid: 9c4e2a71b8f04d6e9a1d5c3b7e0f2846, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DeforestTheForest.UI.UiButtonJuice
   hoverScale: 1.035
@@ -550618,7 +550619,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 1962787061}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 1840310047}
+  m_Script: {fileID: 11500000, guid: 9c4e2a71b8f04d6e9a1d5c3b7e0f2846, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DeforestTheForest.UI.UiButtonJuice
   hoverScale: 1.035

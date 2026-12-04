@@ -1691,6 +1691,7 @@ namespace DeforestTheForest.EditorTools
 
             hitbox.size = new Vector3(4.4f, 3.4f, 3.8f);
             hitbox.center = new Vector3(0f, 1.6f, 0f);
+            hitbox.isTrigger = true;
             SetLayer(terminal, _layerInteractable);
 
             GameObject canvasObject = GameObject.Find("HUDCanvas");
@@ -1802,11 +1803,14 @@ namespace DeforestTheForest.EditorTools
                 Set(so, "buyButton", buy);
             });
 
+            RainforestIntro intro = canvasObject.GetComponent<RainforestIntro>()
+                ?? Object.FindAnyObjectByType<RainforestIntro>();
             FactoryShopUI shopUi = canvasObject.AddComponent<FactoryShopUI>();
             Apply(shopUi, so =>
             {
                 Set(so, "factoryManager", factoryManager);
                 Set(so, "playerController", controller);
+                Set(so, "rainforestIntro", intro);
                 Set(so, "menuRoot", rootPanel.gameObject);
                 Set(so, "lockedPanel", locked);
                 Set(so, "unlockedPanel", unlocked);
