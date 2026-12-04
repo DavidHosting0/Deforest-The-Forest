@@ -5,9 +5,13 @@ sharpened 2048px textures, emission maps, .asset.json provenance files, Unity .m
 and GarageFootprint.json under Assets/_Project/Art/Models/Environment/Garage/.
 
 Coordinate convention (matches GarageLayout.cs, GarageVisualFactory.cs, and Vehicles/ pipeline):
-  Blender: Z-up, +Y front (facing road/apron), -Y rear, -X left (Office), +X right (Canopy/Silo), grounded at Z = 0.
-  FBX export: axis_forward="-Z", axis_up="Y", bake_space_transform=True -> Unity (x, y, z) = (x_b, z_b, y_b),
-  so +Y in Blender maps directly to +Z front in Unity.
+  Blender: Z-up, +Y front (facing road/apron), -Y rear, +X left (Office when facing bays from +Y),
+           -X right (Canopy/Silo when facing bays from +Y), grounded at Z = 0.
+  FBX export: axis_forward="Z", axis_up="Y", bake_space_transform=False (matches LogTruck.fbx/Skycrane.fbx) ->
+    Unity (x, y, z) = (x_b, z_b, y_b), so +Y in Blender maps directly to +Z front in Unity.
+    Looking at the bays from +Z_unity (+Y_blender):
+      LEFT  (+X) = Office wing + exterior stairs + Windsock + Bay1/Bay2
+      RIGHT (-X) = Bay3/Bay4 + FuelCanopy + FuelPumps + DieselSilo
   All geometry is flat-shaded (use_smooth = False) to match the low-poly forest palette.
 
 Usage:
@@ -37,7 +41,7 @@ CREATED = "2026-12-04"
 TRIPO_META = {
     "GarageBuilding": {
         "source_dir": "redo",
-        "glb": "GarageBuilding_tex_style.glb",
+        "glb": "GarageBuilding_core.glb",
         "taskId": "01a242ac-c44d-7bdf-a494-29619fd0249f",
         "modelId": "01a242ad-67d9-7948-8682-cba77723d3c1",
         "importTaskId": "01a242ab-31a2-7025-8b62-02bff9c38ab3",
@@ -47,11 +51,11 @@ TRIPO_META = {
         ],
         "prompt": (
             "Low-poly stylized industrial forestry truck workshop and garage building matching the style reference, "
-            "warm orange timber plank exterior siding panels, dark charcoal slate steel I-beams and columns and railings, "
+            "warm orange timber plank exterior siding panels, dark charcoal slate steel I-beams and columns and orange railings, "
             "yellow and black diagonal hazard warning stripes, grey concrete shop floor with bay lines, translucent office glass, "
             "plus Tripo WorkshopWorkbench and RooftopHVAC props"
         ),
-        "model_version": "v3.5-20260815 (texture) + Nexus-v2.0-20260801 (props)",
+        "model_version": "clean-palette-core + Nexus-v2.0-20260801 (props)",
         "target_tris": 10000,
         "lod1_tris": 3600,
         "emissive": True,
@@ -69,15 +73,15 @@ TRIPO_META = {
     },
     "FuelCanopy": {
         "source_dir": "redo",
-        "glb": "FuelCanopy_tex.glb",
+        "glb": "FuelCanopy_core.glb",
         "taskId": "01a242ab-6c46-73d7-a23a-cf8c29e8497c",
         "modelId": "01a242ac-838f-7977-bb86-550c83a5414b",
         "importTaskId": "01a242ab-366d-7508-9ebd-e7a375624444",
         "prompt": (
-            "Low-poly stylized 2-lane truck diesel fuel station canopy, warm orange wood plank roof fascia, "
-            "dark charcoal slate steel frame and columns and overhead fuel pipes, yellow and black hazard stripe column bumper guards and island curbs"
+            "Low-poly stylized 2-lane truck diesel fuel station canopy, warm orange timber plank roof fascia and column wraps, "
+            "dark charcoal slate steel frame and overhead fuel pipes, yellow and black hazard stripe column bumper guards and island curbs"
         ),
-        "model_version": "v3.5-20260815",
+        "model_version": "clean-palette-core",
         "target_tris": 2400,
         "lod1_tris": 560,
         "emissive": True,
@@ -94,24 +98,24 @@ TRIPO_META = {
         "emissive": True,
     },
     "DieselSilo": {
-        "source_dir": "raw",
-        "glb": "DieselSilo_v2.glb",
-        "taskId": "01a24282-d106-73a9-82c5-ea7fa0be31c2",
-        "modelId": "01a24283-cf0f-732b-b826-64f10032a8f7",
-        "prompt": "Low-poly stylized vertical cylindrical industrial diesel storage silo tank on steel legs, dark steel body with orange warning band, exterior vertical side ladder, front gauge strip and pipe manifold",
+        "source_dir": "redo",
+        "glb": "DieselSilo_lightgrey.glb",
+        "taskId": "01a242c5-830d-7279-b8ff-fa441df7c9e6",
+        "modelId": "01a242c6-a8b6-7c49-9f7e-1f2b2eb2cb5b",
+        "prompt": "Low-poly stylized vertical cylindrical industrial diesel storage silo tank on dark steel legs, light silver-grey painted steel body with bold red teardrop fuel drop emblem on front white placard, orange top safety guardrail, exterior vertical steel ladder, front pipe manifold",
         "model_version": "Nexus-v2.0-20260801",
         "target_tris": 8200,
         "lod1_tris": 2700,
-        "emissive": True,
+        "emissive": False,
     },
     "HelipadDeck": {
         "source_dir": "redo",
-        "glb": "HelipadDeck_tex.glb",
+        "glb": "HelipadDeck_core.glb",
         "taskId": "01a242ab-6a62-7238-9779-0fc91922a5cf",
         "modelId": "01a242ac-a01f-7cbb-8145-975992618b43",
         "importTaskId": "01a242ab-3493-7cd2-a158-5046369ebce2",
-        "prompt": "Low-poly stylized rooftop helipad landing deck, dark asphalt landing pad surface, crisp white painted circle and crisp white H marking in the center, yellow and black diagonal hazard stripe border rim, dark charcoal slate steel perimeter safety railings",
-        "model_version": "v3.5-20260815",
+        "prompt": "Low-poly stylized rooftop helipad landing deck, dark charcoal asphalt landing pad surface, bright yellow hexagon ring and crisp white H marking in the center, yellow and black diagonal hazard stripe border rim, vivid orange perimeter corner safety railings",
+        "model_version": "clean-palette-core",
         "target_tris": 3200,
         "lod1_tris": 1200,
         "emissive": False,
@@ -271,7 +275,7 @@ def export_multimat_textures(obj, asset_name, tex_dir, max_size=2048):
         cp = src_img.copy()
         if cp.size[0] != target_sz or cp.size[1] != target_sz:
             cp.scale(target_sz, target_sz)
-        rgb = sharpen_albedo(image_to_rgb(cp), strength=0.85, sat_boost=1.06)
+        rgb = sharpen_albedo(image_to_rgb(cp), strength=0.45, sat_boost=1.04)
         bc_path = os.path.join(tex_dir, f"{asset_name}_{key}_basecolor.png")
         save_rgb_png(rgb, bc_path, f"{asset_name}_{key}_bc")
 
@@ -718,8 +722,8 @@ def build_garage_building(obj, tex_dir, redo_dir):
         wb2.data = wb1.data.copy()
         bpy.context.scene.collection.objects.link(wb2)
 
-        wb1.location = (-7.5, -12.4, 0.12)
-        wb2.location = (2.5, -12.4, 0.12)
+        wb1.location = (7.5, -12.4, 0.12)
+        wb2.location = (-2.5, -12.4, 0.12)
         bpy.context.view_layer.update()
         for w in (wb1, wb2):
             mw = w.matrix_world.copy()
@@ -736,7 +740,7 @@ def build_garage_building(obj, tex_dir, redo_dir):
     hvac_glb = os.path.join(redo_dir, "RooftopHVAC.glb")
     if os.path.exists(hvac_glb):
         hvac = import_tripo_prop(hvac_glb, "HVAC", "GarageBuilding", tex_dir, target_tris=1400, target_height_m=1.35, tex_size=1024)
-        hvac.location = (7.9, -11.8, 6.90)
+        hvac.location = (-7.9, -11.8, 6.90)
         bpy.context.view_layer.update()
         mw = hvac.matrix_world.copy()
         hvac.matrix_world = Matrix.Identity(4)
@@ -749,15 +753,15 @@ def build_garage_building(obj, tex_dir, redo_dir):
 
     flat_shade(obj.data)
 
-    # Exact GarageLayout.cs bay centers (5.0m spacing, front openings at Y = 0 facing +Y)
-    bay_xs = [-7.5, -2.5, 2.5, 7.5]
+    # Exact bay centers (5.0m spacing, front openings at Y = 0 facing +Y; Bay1 left next to office -> Bay4 right next to canopy)
+    bay_xs = [7.5, 2.5, -2.5, -7.5]
     bay_front_y = -0.35
     roof_z = 6.90
     for i, bx in enumerate(bay_xs):
         add_empty(f"Bay{i+1}", obj, (bx, bay_front_y, 0.0))
 
-    # OfficeLaptop -> LaptopScreen placed squarely on the office desk behind front glass window
-    laptop_loc = (-13.6, -4.6, 0.88)
+    # OfficeLaptop -> LaptopScreen placed squarely on the left office desk (+X) behind front glass window
+    laptop_loc = (13.6, -4.6, 0.88)
     laptop_mat = make_solid_mat("Mat_LaptopBody", (0.15, 0.17, 0.20, 1.0), roughness=0.45, metallic=0.4)
     screen_mat = make_solid_mat(
         "Mat_LaptopScreen", (0.15, 0.85, 0.98, 1.0), roughness=0.2,
@@ -908,34 +912,34 @@ def build_fuel_pump(obj, bc_img, bc_path, em_path):
 
 
 def build_diesel_silo(obj, bc_img, bc_path, em_path):
-    """5.40m diameter x 10.80m tall silo with SiloGauge -> GaugeFill and -X pipe manifold toward FuelCanopy."""
-    mat = make_textured_mat("Mat_DieselSilo", bc_path, em_path, em_strength=1.5)
+    """5.40m diameter x 10.80m tall light-grey silo with red fuel-drop emblem facing +Y front, SiloGauge -> GaugeFill, and +X pipes toward FuelCanopy."""
+    mat = make_textured_mat("Mat_DieselSilo", bc_path, em_path, em_strength=1.0)
     assign_mat(obj, mat)
-    # +84.3 deg Z faces front gauge strip toward +Y front (180 deg opposite from -95.7)
-    transform_center_ground(obj, 84.3, (5.40, 5.40, 10.80))
+    # +7.4 deg Z centers the red teardrop fuel-drop placard directly facing +Y (Blender) -> +Z (Unity)
+    transform_center_ground(obj, 7.4, (5.40, 5.40, 10.80))
     decimate_obj(obj, TRIPO_META["DieselSilo"]["target_tris"])
 
-    # Add clean pipe flange stubs on -X side (aligned at Y=+1.0 to meet FuelCanopy at Y_world=7.0, X_world=23.2..24.5)
-    steel_mat = make_solid_mat("Mat_SiloPipeSteel", (0.20, 0.22, 0.25, 1.0), roughness=0.6, metallic=0.5)
-    p1 = make_cyl_mesh("SiloOutPipeLower", 0.16, 2.2, "X", steel_mat, segs=10, center=(-2.6, 0.0, 1.2))
-    p2 = make_cyl_mesh("SiloOutPipeUpper", 0.14, 2.4, "X", steel_mat, segs=10, center=(-3.1, 1.0, 4.75))
-    p3 = make_cyl_mesh("SiloOutPipeElbow", 0.14, 1.1, "Y", steel_mat, segs=10, center=(-2.0, 0.5, 4.75))
+    # Add clean pipe flange stubs on +X side (aligned at Y=+1.0, Z=5.72 to meet FuelCanopy at Y_world=7.0, X_world=-24.5..-23.2)
+    steel_mat = make_solid_mat("Mat_SiloPipeSteel", (0.20, 0.22, 0.25, 1.0), roughness=0.58, metallic=0.48)
+    p1 = make_cyl_mesh("SiloOutPipeLower", 0.16, 2.2, "X", steel_mat, segs=10, center=(2.6, 0.0, 1.2))
+    p2 = make_cyl_mesh("SiloOutPipeUpper", 0.14, 2.4, "X", steel_mat, segs=10, center=(3.1, 1.0, 5.72))
+    p3 = make_cyl_mesh("SiloOutPipeElbow", 0.14, 1.1, "Y", steel_mat, segs=10, center=(2.0, 0.5, 5.72))
+    p4 = make_cyl_mesh("SiloOutPipeRiser", 0.14, 1.2, "Z", steel_mat, segs=10, center=(2.0, 0.0, 5.20))
     bpy.ops.object.select_all(action="DESELECT")
-    p1.select_set(True)
-    p2.select_set(True)
-    p3.select_set(True)
+    for p in (p1, p2, p3, p4):
+        p.select_set(True)
     obj.select_set(True)
     bpy.context.view_layer.objects.active = obj
     bpy.ops.object.join()
     flat_shade(obj.data)
 
-    # Place SiloGauge on front-left (-X / +Y corner) visible from both hero view and canopy lanes
+    # Place SiloGauge on +X (canopy-facing / front-left) side clear of the +Y front red fuel-drop emblem
     co = get_co(obj.data)
-    left_x = float(np.percentile(co[(np.abs(co[:, 1]) < 0.7) & (co[:, 2] > 2.5) & (co[:, 2] < 8.0), 0], 3))
+    right_x = float(np.percentile(co[(np.abs(co[:, 1]) < 0.7) & (co[:, 2] > 2.5) & (co[:, 2] < 8.0), 0], 97))
 
-    gauge_housing_mat = make_solid_mat("Mat_SiloGaugeHousing", (0.10, 0.12, 0.14, 1.0), roughness=0.4, metallic=0.5)
+    gauge_housing_mat = make_solid_mat("Mat_SiloGaugeHousing", (0.12, 0.14, 0.16, 1.0), roughness=0.4, metallic=0.5)
     gauge = make_box_mesh("SiloGauge", (0.18, 0.34, 5.00), gauge_housing_mat, center=(0.0, 0.0, 2.50))
-    gauge.location = (left_x - 0.12, 0.0, 2.40)
+    gauge.location = (right_x + 0.12, 0.0, 2.40)
     gauge.parent = obj
 
     # Bottom-pivoted GaugeFill child (GarageAnimator scales GaugeFill.localScale.y in Unity == Z in Blender)
@@ -944,22 +948,22 @@ def build_diesel_silo(obj, bc_img, bc_path, em_path):
         em_rgba=(0.15, 0.96, 0.58, 1.0), em_strength=2.4,
     )
     fill = make_box_mesh("GaugeFill", (0.10, 0.22, 4.70), fill_mat, center=(0.0, 0.0, 2.35))
-    fill.location = (-0.06, 0.0, 0.15)
+    fill.location = (0.06, 0.0, 0.15)
     fill.parent = gauge
 
-    return {"silo_size": [5.40, 5.40, 10.80], "gauge_pivot_loc": [round(left_x - 0.12, 3), 0.0, 2.40]}
+    return {"silo_size": [5.40, 5.40, 10.80], "gauge_pivot_loc": [round(right_x + 0.12, 3), 0.0, 2.40]}
 
 
 def build_helipad_deck(obj, tex_dir, redo_dir):
-    """Flat horizontal 13.6m x 11.6m x 1.03m rooftop helipad deck with HeliPumpAnchor Empty."""
+    """Flat horizontal 13.6m x 11.6m x 1.03m rooftop helipad deck with HeliPumpAnchor Empty on -X rear-right."""
     export_multimat_textures(obj, "HelipadDeck", tex_dir, max_size=2048)
     flat_shade(obj.data)
 
     co = get_co(obj.data)
     cm = (np.abs(co[:, 0]) < 2.5) & (np.abs(co[:, 1]) < 2.5)
     deck_z = float(np.percentile(co[cm, 2], 95))
-    add_empty("HeliPumpAnchor", obj, (5.55, -4.45, deck_z))
-    return {"helipad_size": [13.6, 11.6, 1.03], "deck_surface_z": round(deck_z, 3), "heli_pump_anchor": [5.55, -4.45, round(deck_z, 3)]}
+    add_empty("HeliPumpAnchor", obj, (-5.55, -4.45, deck_z))
+    return {"helipad_size": [13.6, 11.6, 1.03], "deck_surface_z": round(deck_z, 3), "heli_pump_anchor": [-5.55, -4.45, round(deck_z, 3)]}
 
 
 def build_heli_pump_unit(obj, bc_img, bc_path, em_path):
@@ -1365,7 +1369,7 @@ def export_fbx_hierarchy(root_obj, path):
         global_scale=1.0,
         apply_unit_scale=True,
         apply_scale_options="FBX_SCALE_ALL",
-        axis_forward="-Z",
+        axis_forward="Z",
         axis_up="Y",
         bake_space_transform=False,
         mesh_smooth_type="FACE",
@@ -1515,10 +1519,10 @@ def write_footprint_json(out_root, results):
     c_info = results["FuelCanopy"]["prep"]["details"]
     h_info = results["HelipadDeck"]["prep"]["details"]
 
-    # World placement matching GarageLayout.cs coordinates (Blender: X right, Y front(+), Z up)
-    bldg_pos_b = [0.0, 0.0, 0.0]          # Workshop X[-10..+10], Y[-14..0]; Office X[-17.2..-10], Y[-12..-2]
-    canopy_pos_b = [17.5, 7.0, 0.0]       # X[11.8..23.2], Y[0..14]
-    silo_pos_b = [27.5, 6.0, 0.0]         # SiloCenter = (27.5, 0, 6)
+    # World placement (Unity +Z front, +Y up; standing at +Z looking toward bays: LEFT=+X Office, RIGHT=-X Canopy/Silo)
+    bldg_pos_b = [0.0, 0.0, 0.0]           # Workshop X[-10..+10], Y[-14..0]; Office X[+10..+17.2], Y[-12..-2]
+    canopy_pos_b = [-17.5, 7.0, 0.0]       # X[-23.2..-11.8], Y[0..14]
+    silo_pos_b = [-27.5, 6.0, 0.0]         # SiloCenter = (-27.5, 0, 6)
     heli_pos_b = [0.0, -7.0, b_info["roof_deck_z"]]  # HeliPadCenter = (0, 6.9, -7)
 
     def to_unity(p):
@@ -1532,14 +1536,14 @@ def write_footprint_json(out_root, results):
     laptop_local = b_info["office_laptop_loc"]
 
     footprint = {
-        "schemaVersion": 2,
-        "coordinateSystem": "Unity left-handed Y-up metres (+Z front facing apron/road, +X right, origin at workshop front center)",
+        "schemaVersion": 3,
+        "coordinateSystem": "Unity left-handed Y-up metres (+Z front facing apron/road; looking at bays from +Z: +X left Office/stairs, -X right Canopy/Silo; origin at workshop front center)",
         "overallFootprint": {
             "width_x_m": 47.6,
             "depth_z_m": 28.5,
             "max_height_y_m": 10.8,
-            "boundsMin_unity": [-17.4, 0.0, -14.4],
-            "boundsMax_unity": [30.2, 10.8, 14.1],
+            "boundsMin_unity": [-30.2, 0.0, -14.4],
+            "boundsMax_unity": [17.4, 10.8, 14.1],
         },
         "placements": {
             "GarageBuilding": {"position_unity": to_unity(bldg_pos_b), "rotationY_deg": 0.0},
@@ -1558,21 +1562,21 @@ def write_footprint_json(out_root, results):
                 "position_unity": to_unity(add_b(heli_pos_b, h_info["heli_pump_anchor"])),
                 "rotationY_deg": 0.0,
             },
-            "Windsock": {"position_unity": to_unity(add_b(bldg_pos_b, [-9.2, -1.6, b_info["roof_deck_z"]])), "rotationY_deg": 0.0},
+            "Windsock": {"position_unity": to_unity(add_b(bldg_pos_b, [9.2, -1.6, b_info["roof_deck_z"]])), "rotationY_deg": 0.0},
             "Beacons": [
-                {"location": "BuildingRoofFrontLeft", "position_unity": to_unity(add_b(bldg_pos_b, [-9.8, -0.4, 8.00]))},
-                {"location": "BuildingRoofFrontRight", "position_unity": to_unity(add_b(bldg_pos_b, [9.8, -0.4, 8.00]))},
-                {"location": "BuildingRoofRearLeft", "position_unity": to_unity(add_b(bldg_pos_b, [-9.8, -13.6, 8.00]))},
-                {"location": "BuildingRoofRearRight", "position_unity": to_unity(add_b(bldg_pos_b, [9.8, -13.6, 8.00]))},
+                {"location": "BuildingRoofFrontLeft", "position_unity": to_unity(add_b(bldg_pos_b, [9.8, -0.4, 8.00]))},
+                {"location": "BuildingRoofFrontRight", "position_unity": to_unity(add_b(bldg_pos_b, [-9.8, -0.4, 8.00]))},
+                {"location": "BuildingRoofRearLeft", "position_unity": to_unity(add_b(bldg_pos_b, [9.8, -13.6, 8.00]))},
+                {"location": "BuildingRoofRearRight", "position_unity": to_unity(add_b(bldg_pos_b, [-9.8, -13.6, 8.00]))},
                 {"location": "DieselSiloTop", "position_unity": to_unity(add_b(silo_pos_b, [0.0, 0.0, 10.80]))},
             ],
             "Bollards": [
-                {"location": "CanopyFrontLeft", "position_unity": to_unity(add_b(canopy_pos_b, [-5.2, -7.1, 0.0]))},
-                {"location": "CanopyFrontRight", "position_unity": to_unity(add_b(canopy_pos_b, [5.2, -7.1, 0.0]))},
-                {"location": "CanopyRearLeft", "position_unity": to_unity(add_b(canopy_pos_b, [-5.2, 7.1, 0.0]))},
-                {"location": "CanopyRearRight", "position_unity": to_unity(add_b(canopy_pos_b, [5.2, 7.1, 0.0]))},
-                {"location": "SiloGuardFront", "position_unity": to_unity(add_b(silo_pos_b, [-3.1, -2.5, 0.0]))},
-                {"location": "SiloGuardRight", "position_unity": to_unity(add_b(silo_pos_b, [-3.1, 2.5, 0.0]))},
+                {"location": "CanopyFrontLeft", "position_unity": to_unity(add_b(canopy_pos_b, [5.2, 7.1, 0.0]))},
+                {"location": "CanopyFrontRight", "position_unity": to_unity(add_b(canopy_pos_b, [-5.2, 7.1, 0.0]))},
+                {"location": "CanopyRearLeft", "position_unity": to_unity(add_b(canopy_pos_b, [5.2, -7.1, 0.0]))},
+                {"location": "CanopyRearRight", "position_unity": to_unity(add_b(canopy_pos_b, [-5.2, -7.1, 0.0]))},
+                {"location": "SiloGuardFront", "position_unity": to_unity(add_b(silo_pos_b, [3.1, 2.5, 0.0]))},
+                {"location": "SiloGuardRear", "position_unity": to_unity(add_b(silo_pos_b, [3.1, -2.5, 0.0]))},
             ],
         },
         "truckEntryPoints": [

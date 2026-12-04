@@ -4,8 +4,8 @@
   "tripo": {
     "taskId": "01a242ab-6c46-73d7-a23a-cf8c29e8497c",
     "modelId": "01a242ac-838f-7977-bb86-550c83a5414b",
-    "prompt": "Low-poly stylized 2-lane truck diesel fuel station canopy, warm orange wood plank roof fascia, dark charcoal slate steel frame and columns and overhead fuel pipes, yellow and black hazard stripe column bumper guards and island curbs",
-    "model_version": "v3.5-20260815",
+    "prompt": "Low-poly stylized 2-lane truck diesel fuel station canopy, warm orange timber plank roof fascia and column wraps, dark charcoal slate steel frame and overhead fuel pipes, yellow and black hazard stripe column bumper guards and island curbs",
+    "model_version": "clean-palette-core",
     "texture_quality": "detailed",
     "delight": true,
     "pbr": true,
@@ -15,20 +15,20 @@
   "author": "cursor-agent (garage-models-tripo)",
   "created": "2026-12-04",
   "license": "Project Generated",
-  "notes": "Post-processed by tools/blender/prep_garage_assets.py: flat low-poly, 596 tris (LOD1 564 tris), +Z front Unity-oriented matching GarageLayout.cs.",
+  "notes": "Post-processed by tools/blender/prep_garage_assets.py: flat low-poly, 692 tris (LOD1 574 tris), +Z front Unity-oriented matching GarageLayout.cs.",
   "prep": {
-    "source_triangles": 596,
-    "final_triangles": 596,
-    "lod1_triangles": 564,
+    "source_triangles": 692,
+    "final_triangles": 692,
+    "lod1_triangles": 574,
     "size_m_xyz_blender": [
-      12.8,
-      14.26,
+      12.81,
+      14.28,
       5.853
     ],
     "size_m_xyz_unity": [
-      12.8,
+      12.81,
       5.853,
-      14.26
+      14.28
     ],
     "child_nodes": [
       "CanopyLight_1",

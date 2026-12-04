@@ -2,9 +2,9 @@
   "assetName": "DieselSilo",
   "source": "tripo",
   "tripo": {
-    "taskId": "01a24282-d106-73a9-82c5-ea7fa0be31c2",
-    "modelId": "01a24283-cf0f-732b-b826-64f10032a8f7",
-    "prompt": "Low-poly stylized vertical cylindrical industrial diesel storage silo tank on steel legs, dark steel body with orange warning band, exterior vertical side ladder, front gauge strip and pipe manifold",
+    "taskId": "01a242c5-830d-7279-b8ff-fa441df7c9e6",
+    "modelId": "01a242c6-a8b6-7c49-9f7e-1f2b2eb2cb5b",
+    "prompt": "Low-poly stylized vertical cylindrical industrial diesel storage silo tank on dark steel legs, light silver-grey painted steel body with bold red teardrop fuel drop emblem on front white placard, orange top safety guardrail, exterior vertical steel ladder, front pipe manifold",
     "model_version": "Nexus-v2.0-20260801",
     "texture_quality": "detailed",
     "delight": true,
@@ -14,20 +14,20 @@
   "author": "cursor-agent (garage-models-tripo)",
   "created": "2026-12-04",
   "license": "Project Generated",
-  "notes": "Post-processed by tools/blender/prep_garage_assets.py: flat low-poly, 8331 tris (LOD1 2716 tris), +Z front Unity-oriented matching GarageLayout.cs.",
+  "notes": "Post-processed by tools/blender/prep_garage_assets.py: flat low-poly, 8368 tris (LOD1 2715 tris), +Z front Unity-oriented matching GarageLayout.cs.",
   "prep": {
-    "source_triangles": 24420,
-    "final_triangles": 8331,
-    "lod1_triangles": 2716,
+    "source_triangles": 15673,
+    "final_triangles": 8368,
+    "lod1_triangles": 2715,
     "size_m_xyz_blender": [
-      6.992,
-      5.399,
-      10.803
+      6.999,
+      5.391,
+      10.796
     ],
     "size_m_xyz_unity": [
-      6.992,
-      10.803,
-      5.399
+      6.999,
+      10.796,
+      5.391
     ],
     "child_nodes": [
       "SiloGauge",
@@ -41,7 +41,7 @@
         10.8
       ],
       "gauge_pivot_loc": [
-        -2.709,
+        2.655,
         0.0,
         2.4
       ]
