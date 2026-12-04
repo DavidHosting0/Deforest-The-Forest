@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.IO;
 using System.Text;
 using UnityEditor;
 using UnityEngine;
@@ -9,9 +10,10 @@ namespace DeforestTheForest.EditorTools
 {
     /// <summary>
     /// Editor bake for Stream 3 (finite resource nodes + biome flora):
-    /// 6 biome TreeDefinition assets, 6 NodeDef_* assets and the ~4,000-node WorldNodeCatalog.
-    /// Placement is deterministic and biome-accurate via <c>WorldBiomeMap.SampleBiome</c>; the Starter Clearing,
-    /// StarterHouse, ForestRoad and crossings C1..C4 are kept completely clear.
+    /// biome TreeDefinition assets, NodeDef_* assets and the open-world WorldNodeCatalog
+    /// (dense props across the full 6144 m map, plus TimberRiverBridge at river crossings).
+    /// Placement is deterministic via <c>WorldBiomeMap.SampleBiome</c>; the Starter Clearing,
+    /// StarterHouse and ForestRoad stay clear. Crossing corridors clear other props but host bridges.
     /// </summary>
     public static class WorldNodeScatterBuilder
     {
@@ -22,11 +24,12 @@ namespace DeforestTheForest.EditorTools
         public const string TerrainDataPath = Root + "/Data/Terrain/JungleTerrainData.asset";
 
         public const int Seed = 20260805;
-        public const int TargetNodeCount = 4000;
+        public const int TargetNodeCount = 11000;
 
         private const float TerrainSize = BlenderOpenWorldTerrainBuilder.MapSize;
         private const float TerrainBaseOffset = 40f;
-        private const float PlayableHalfExtent = 636f;
+        /// <summary>Half-extent for prop scatter on the 6144 m open world (leave a small rim).</summary>
+        private const float PlayableHalfExtent = 3000f;
         private const float WaterSurfaceY = -4.5f;
         private const float MinShoreY = -3.9f;
 
@@ -97,8 +100,8 @@ namespace DeforestTheForest.EditorTools
                     Bonuses = new VariantYieldBonus[0],
                     VariantKeys = new[] { "GreyGranite", "MossyForest", "CharredBasalt" },
                     VariantColors = new[] { new Color(0.55f, 0.56f, 0.58f), new Color(0.42f, 0.5f, 0.36f), new Color(0.2f, 0.2f, 0.22f) },
-                    Target = 900, MaxSlopeDeg = 55f, MinSpacing = 5f, ScaleRange = new Vector2(0.8f, 1.6f),
-                    Affinity = new[] { 0f, 0.15f, 0.4f, 0.05f, 1f, 0.2f, 0.3f, 0.25f, 0.45f }
+                    Target = 2200, MaxSlopeDeg = 55f, MinSpacing = 7f, ScaleRange = new Vector2(0.8f, 1.6f),
+                    Affinity = new[] { 0f, 0.2f, 0.45f, 0.08f, 1f, 0.25f, 0.35f, 0.3f, 0.5f }
                 },
                 new NodeSeed
                 {
@@ -116,8 +119,8 @@ namespace DeforestTheForest.EditorTools
                     },
                     VariantKeys = new[] { "WeatheredBrown", "MossySwamp", "CharredBlack" },
                     VariantColors = new[] { new Color(0.4f, 0.3f, 0.2f), new Color(0.3f, 0.36f, 0.22f), new Color(0.1f, 0.09f, 0.09f) },
-                    Target = 750, MaxSlopeDeg = 28f, MinSpacing = 4.5f, ScaleRange = new Vector2(0.85f, 1.2f),
-                    Affinity = new[] { 0f, 0.15f, 0.2f, 0.6f, 0.05f, 0.8f, 1f, 0.05f, 0.05f }
+                    Target = 1800, MaxSlopeDeg = 28f, MinSpacing = 6f, ScaleRange = new Vector2(0.85f, 1.2f),
+                    Affinity = new[] { 0f, 0.25f, 0.25f, 0.65f, 0.08f, 0.85f, 1f, 0.08f, 0.05f }
                 },
                 new NodeSeed
                 {
@@ -128,8 +131,8 @@ namespace DeforestTheForest.EditorTools
                     Bonuses = new VariantYieldBonus[0],
                     VariantKeys = new[] { "SummerGreen", "AutumnDry", "SwampDark" },
                     VariantColors = new[] { new Color(0.2f, 0.45f, 0.15f), new Color(0.6f, 0.42f, 0.14f), new Color(0.14f, 0.26f, 0.16f) },
-                    Target = 1200, MaxSlopeDeg = 34f, MinSpacing = 3f, ScaleRange = new Vector2(0.8f, 1.3f),
-                    Affinity = new[] { 0f, 1f, 0.6f, 0.15f, 0.05f, 0.35f, 0.05f, 0.1f, 0.05f }
+                    Target = 3800, MaxSlopeDeg = 34f, MinSpacing = 4.2f, ScaleRange = new Vector2(0.8f, 1.3f),
+                    Affinity = new[] { 0f, 1f, 0.7f, 0.2f, 0.08f, 0.4f, 0.08f, 0.15f, 0.05f }
                 },
                 new NodeSeed
                 {
@@ -140,8 +143,8 @@ namespace DeforestTheForest.EditorTools
                     Bonuses = new VariantYieldBonus[0],
                     VariantKeys = new[] { "MoorGreen", "DryReed" },
                     VariantColors = new[] { new Color(0.24f, 0.3f, 0.15f), new Color(0.55f, 0.5f, 0.3f) },
-                    Target = 450, MaxSlopeDeg = 20f, MinSpacing = 3.5f, ScaleRange = new Vector2(0.85f, 1.25f),
-                    Affinity = new[] { 0f, 0.02f, 0.02f, 1f, 0.02f, 0.02f, 0f, 0f, 0.25f }
+                    Target = 1200, MaxSlopeDeg = 20f, MinSpacing = 5f, ScaleRange = new Vector2(0.85f, 1.25f),
+                    Affinity = new[] { 0f, 0.04f, 0.04f, 1f, 0.04f, 0.04f, 0f, 0f, 0.3f }
                 },
                 new NodeSeed
                 {
@@ -152,8 +155,8 @@ namespace DeforestTheForest.EditorTools
                     Bonuses = new VariantYieldBonus[0],
                     VariantKeys = new[] { "RedCap", "AmberCap", "GlowSwamp" },
                     VariantColors = new[] { new Color(0.75f, 0.2f, 0.18f), new Color(0.8f, 0.55f, 0.2f), new Color(0.3f, 0.8f, 0.55f) },
-                    Target = 450, MaxSlopeDeg = 32f, MinSpacing = 2.5f, ScaleRange = new Vector2(0.8f, 1.4f),
-                    Affinity = new[] { 0f, 0.15f, 0.3f, 0.7f, 0f, 0.9f, 0f, 0f, 0.05f }
+                    Target = 1200, MaxSlopeDeg = 32f, MinSpacing = 3.5f, ScaleRange = new Vector2(0.8f, 1.4f),
+                    Affinity = new[] { 0f, 0.2f, 0.35f, 0.75f, 0f, 0.95f, 0f, 0f, 0.08f }
                 },
                 new NodeSeed
                 {
@@ -171,8 +174,21 @@ namespace DeforestTheForest.EditorTools
                     },
                     VariantKeys = new[] { "FreshChips", "BurntAsh", "PeatMulch" },
                     VariantColors = new[] { new Color(0.7f, 0.55f, 0.35f), new Color(0.18f, 0.17f, 0.17f), new Color(0.28f, 0.22f, 0.14f) },
-                    Target = 250, MaxSlopeDeg = 30f, MinSpacing = 3f, ScaleRange = new Vector2(0.8f, 1.2f),
-                    Affinity = new[] { 0f, 0.1f, 0.1f, 0.05f, 0f, 0.4f, 1f, 0f, 0f }
+                    Target = 700, MaxSlopeDeg = 30f, MinSpacing = 4.5f, ScaleRange = new Vector2(0.8f, 1.2f),
+                    Affinity = new[] { 0f, 0.15f, 0.15f, 0.08f, 0f, 0.45f, 1f, 0f, 0f }
+                },
+                // Placed explicitly at river crossings / fords — Target 0 skips random scatter.
+                new NodeSeed
+                {
+                    Type = ResourceNodeType.TimberRiverBridge, Id = "timber_river_bridge", Name = "Timber River Bridge",
+                    Mode = NodeHarvestMode.Interact, ToolTier = 1, Health = 80f, Hands = false, Xp = 0d,
+                    PropName = "TimberRiverBridge", Height = 3.2f, Radius = 4.5f, Shape = NodeFallbackShape.Cube, ClearRadius = 8f,
+                    Yields = new[] { new ResourceYield(ResourceNodeItemIds.WoodChips, 1, 2) },
+                    Bonuses = new VariantYieldBonus[0],
+                    VariantKeys = new[] { "FreshTimber", "WeatheredPlank" },
+                    VariantColors = new[] { new Color(0.55f, 0.4f, 0.22f), new Color(0.4f, 0.34f, 0.26f) },
+                    Target = 0, MaxSlopeDeg = 18f, MinSpacing = 70f, ScaleRange = new Vector2(0.95f, 1.15f),
+                    Affinity = new[] { 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 1f }
                 }
             };
         }
@@ -456,13 +472,20 @@ namespace DeforestTheForest.EditorTools
                     perBiome[Mathf.Clamp(primary, 0, WorldBiomeCount - 1)]++;
                 }
 
-                if (placed < seed.Target)
+                if (seed.Target > 0 && placed < seed.Target)
                 {
                     Debug.LogWarning($"[Deforest] Node scatter: only placed {placed}/{seed.Target} {seed.Type} nodes.");
                 }
             }
 
-            ValidateClearance(records);
+            int bridgeDef = IndexOfSeed(seeds, ResourceNodeType.TimberRiverBridge);
+            int bridges = PlaceTimberRiverBridges(records, data, origin, random, bridgeDef, spacing, perType, perBiome);
+            if (bridgeDef >= 0)
+            {
+                perType[bridgeDef] += bridges;
+            }
+
+            ValidateClearance(records, bridgeDef);
 
             EnsureFolder(WorldDataFolder);
             WorldNodeCatalog catalog = AssetDatabase.LoadAssetAtPath<WorldNodeCatalog>(CatalogPath);
@@ -477,8 +500,10 @@ namespace DeforestTheForest.EditorTools
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
 
+            catalog.GetPlanarBounds(out Vector2 bMin, out Vector2 bMax);
             StringBuilder summary = new StringBuilder();
-            summary.AppendLine($"[Deforest] Baked WorldNodeCatalog: {records.Count} nodes (reserved-zone rejects: {rejectedReserved})");
+            summary.AppendLine($"[Deforest] Baked WorldNodeCatalog: {records.Count} nodes (reserved-zone rejects: {rejectedReserved}, bridges={bridges})");
+            summary.AppendLine($"  playableHalfExtent={PlayableHalfExtent:0} planarBounds=({bMin.x:0},{bMin.y:0})..({bMax.x:0},{bMax.y:0})");
             for (int t = 0; t < seeds.Length; t++)
             {
                 summary.AppendLine($"  {seeds[t].Type}: {perType[t]}");
@@ -490,7 +515,171 @@ namespace DeforestTheForest.EditorTools
             }
 
             Debug.Log(summary.ToString());
+            Directory.CreateDirectory("Temp");
+            File.WriteAllText("Temp/world-node-catalog-bake-report.txt", summary.ToString());
+            File.WriteAllText(Path.Combine(Path.GetTempPath(), "deforest-world-node-catalog-bake-report.txt"), summary.ToString());
             return catalog;
+        }
+
+        private static int IndexOfSeed(NodeSeed[] seeds, ResourceNodeType type)
+        {
+            for (int i = 0; i < seeds.Length; i++)
+            {
+                if (seeds[i].Type == type)
+                {
+                    return i;
+                }
+            }
+
+            return -1;
+        }
+
+        /// <summary>
+        /// Places TimberRiverBridge props on named crossings C1..C4 plus additional river fords
+        /// sampled across the open-world playable extent.
+        /// </summary>
+        private static int PlaceTimberRiverBridges(
+            List<NodeRecord> records,
+            TerrainData data,
+            Vector3 origin,
+            System.Random random,
+            int bridgeDefIndex,
+            Dictionary<long, List<Vector2>> spacing,
+            int[] perType,
+            int[] perBiome)
+        {
+            if (bridgeDefIndex < 0 || data == null)
+            {
+                return 0;
+            }
+
+            int placed = 0;
+            const float bridgeSpacing = 85f;
+
+            // Named playtest crossings first (yaw faces along river tangent when available).
+            for (int i = 0; i < Crossings.Length; i++)
+            {
+                if (TryAddBridge(records, data, origin, Crossings[i].x, Crossings[i].y, bridgeDefIndex,
+                        yawDegrees: i * 35f, scale: 1.05f, spacing, bridgeSpacing, random, perBiome))
+                {
+                    placed++;
+                }
+            }
+
+            // Extra fords / shore spans across the full open world.
+            const float step = 140f;
+            for (float wx = -PlayableHalfExtent + 80f; wx <= PlayableHalfExtent - 80f; wx += step)
+            {
+                for (float wz = -PlayableHalfExtent + 80f; wz <= PlayableHalfExtent - 80f; wz += step)
+                {
+                    if (records.Count >= WorldNodeCatalog.MaxNodes)
+                    {
+                        return placed;
+                    }
+
+                    // Jitter so the grid is not perfectly regular.
+                    float jx = wx + (float)(random.NextDouble() * 40.0 - 20.0);
+                    float jz = wz + (float)(random.NextDouble() * 40.0 - 20.0);
+                    if (IsHubOrRoadReserved(jx, jz))
+                    {
+                        continue;
+                    }
+
+                    var sample = WorldBiomeMap.SampleBiome(jx, jz);
+                    float riverW = sample.Weights != null && sample.Weights.Length > (int)BiomeType.RiverChannel
+                        ? sample.Weights[(int)BiomeType.RiverChannel]
+                        : 0f;
+                    // Shore band: near river but not deep channel.
+                    if (riverW < 0.28f || riverW > 0.82f)
+                    {
+                        continue;
+                    }
+
+                    if (!SampleTerrain(data, origin, jx, jz, out float wy, out float slopeDeg)
+                        || slopeDeg > 16f
+                        || wy < MinShoreY - 0.5f)
+                    {
+                        continue;
+                    }
+
+                    float yaw = (float)random.NextDouble() * 360f;
+                    if (TryAddBridge(records, data, origin, jx, jz, bridgeDefIndex, yaw, 1f, spacing, bridgeSpacing, random, perBiome))
+                    {
+                        placed++;
+                    }
+                }
+            }
+
+            return placed;
+        }
+
+        private static bool TryAddBridge(
+            List<NodeRecord> records,
+            TerrainData data,
+            Vector3 origin,
+            float wx,
+            float wz,
+            int bridgeDefIndex,
+            float yawDegrees,
+            float scale,
+            Dictionary<long, List<Vector2>> spacing,
+            float minSpacing,
+            System.Random random,
+            int[] perBiome)
+        {
+            if (records.Count >= WorldNodeCatalog.MaxNodes)
+            {
+                return false;
+            }
+
+            if (!SampleTerrain(data, origin, wx, wz, out float wy, out _))
+            {
+                return false;
+            }
+
+            if (!CheckSpacing(spacing, wx, wz, minSpacing))
+            {
+                return false;
+            }
+
+            var sample = WorldBiomeMap.SampleBiome(wx, wz);
+            int primary = (int)sample.Primary;
+            int variant = random.NextDouble() < 0.45 ? 1 : 0;
+            records.Add(new NodeRecord
+            {
+                Position = new Vector3(wx, wy - 0.02f, wz),
+                Yaw = yawDegrees,
+                Scale = scale,
+                DefinitionIndex = (byte)bridgeDefIndex,
+                VariantIndex = (byte)variant
+            });
+            RegisterSpacing(spacing, wx, wz);
+            if (perBiome != null && primary >= 0 && primary < perBiome.Length)
+            {
+                perBiome[primary]++;
+            }
+
+            return true;
+        }
+
+        /// <summary>Hub/house/road only — crossings stay clear of bushes/rocks but receive bridges.</summary>
+        private static bool IsHubOrRoadReserved(float wx, float wz)
+        {
+            Vector2 p = new Vector2(wx, wz);
+            if (Vector2.Distance(p, ClearingCenter) < ClearingKeepOut)
+            {
+                return true;
+            }
+
+            float lx = wx - StarterHouseXz.x;
+            float lz = wz - StarterHouseXz.z;
+            if (lx > HouseLocalMinX - HouseKeepOutMargin && lx < HouseLocalMaxX + 6f + HouseKeepOutMargin
+                && lz > HouseLocalMinZ - HouseKeepOutMargin && lz < HouseLocalMaxZ + HouseKeepOutMargin)
+            {
+                return true;
+            }
+
+            return RoadDistance(p) < RoadKeepOut;
         }
 
         private const int WorldBiomeCount = 9;
@@ -570,6 +759,8 @@ namespace DeforestTheForest.EditorTools
                     if (biome == BiomeType.SwampMoor) return 2;
                     if (biome == BiomeType.AncientForest) return r < 0.5 ? 1 : 0;
                     return r < 0.3 ? 1 : 0;
+                case ResourceNodeType.TimberRiverBridge:
+                    return r < 0.45 ? 1 : 0;
                 default:
                     if (biome == BiomeType.BurntForest) return 1;
                     if (biome == BiomeType.SwampMoor) return 2;
@@ -626,11 +817,17 @@ namespace DeforestTheForest.EditorTools
             return best;
         }
 
-        private static void ValidateClearance(List<NodeRecord> records)
+        private static void ValidateClearance(List<NodeRecord> records, int bridgeDefIndex)
         {
             int bad = 0;
             for (int i = 0; i < records.Count; i++)
             {
+                // Bridges are allowed on crossing corridors; everything else must stay clear.
+                if (bridgeDefIndex >= 0 && records[i].DefinitionIndex == bridgeDefIndex)
+                {
+                    continue;
+                }
+
                 Vector3 p = records[i].Position;
                 if (IsReserved(p.x, p.z))
                 {

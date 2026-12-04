@@ -18,13 +18,14 @@ namespace DeforestTheForest.World
     {
         public const string SaveCustomStateKey = "world_nodes_v1";
 
-        public const float RenderDistance = 120f;
-        public const float PromoteRadius = 18f;
-        public const float ReleaseRadius = 26f;
-        public const float ColliderEnableRadius = 12f;
-        public const float ColliderDisableRadius = 14.5f;
-        public const int PromoteBudgetPerFrame = 4;
-        public const int MaxLive = 96;
+        // Open-world: props must read clearly while walking/flying — keep promote ahead of pop-in.
+        public const float RenderDistance = 480f;
+        public const float PromoteRadius = 55f;
+        public const float ReleaseRadius = 72f;
+        public const float ColliderEnableRadius = 32f;
+        public const float ColliderDisableRadius = 40f;
+        public const int PromoteBudgetPerFrame = 10;
+        public const int MaxLive = 220;
         public const int InstanceBatchSize = 1023;
 
         private const float RefreshInterval = 0.15f;
