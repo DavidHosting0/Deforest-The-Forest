@@ -28,6 +28,10 @@ namespace DeforestTheForest.EconomyAndUpgrades
         [Header("Events")]
         [SerializeField] private UnityEvent<double> onItemSoldValue;
 
+        [Header("Aggregation")]
+        [Tooltip("Optional primary drop-off that also receives this zone's log-stem count (Garage / Factory unlocks watch the primary zone).")]
+        [SerializeField] private SellZone countTowards;
+
         private int _logStemsDeposited;
 
         /// <summary>Number of <see cref="LogPiece"/> stems sold through this drop-off pad.</summary>
@@ -52,6 +56,18 @@ namespace DeforestTheForest.EconomyAndUpgrades
             _logStemsDeposited += count;
             OnLogStemDeposited?.Invoke(_logStemsDeposited);
 #endif
+        }
+
+        /// <summary>Counts stems sold elsewhere (secondary drop-off zones, conveyor sell ports) toward this zone's unlock counter.</summary>
+        public void RegisterLogStemDeposits(int count)
+        {
+            if (count <= 0)
+            {
+                return;
+            }
+
+            _logStemsDeposited += count;
+            OnLogStemDeposited?.Invoke(_logStemsDeposited);
         }
 
         private void Reset()
@@ -117,6 +133,10 @@ namespace DeforestTheForest.EconomyAndUpgrades
             {
                 _logStemsDeposited++;
                 OnLogStemDeposited?.Invoke(_logStemsDeposited);
+                if (countTowards != null && countTowards != this)
+                {
+                    countTowards.RegisterLogStemDeposits(1);
+                }
             }
 
             if (sellVfxPrefab != null)
