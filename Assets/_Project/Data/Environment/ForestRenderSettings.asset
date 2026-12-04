@@ -34,12 +34,12 @@ MonoBehaviour:
   undergrowthActiveRadius: 140
   terrainDetailDistance: 80
   terrainDetailDensity: 0.75
-  cameraFarClipPlane: 1950
+  cameraFarClipPlane: 2650
   treeLayerCullDistance: 350
   logLayerCullDistance: 130
   interactableLayerCullDistance: 160
   fogMode: 1
-  fogStartDistance: 280
-  fogEndDistance: 1850
+  fogStartDistance: 780
+  fogEndDistance: 2650
   fogDensity: 0.004
-  fogColor: {r: 0.68, g: 0.81, b: 0.90, a: 1}
+  fogColor: {r: 0.58, g: 0.72, b: 0.84, a: 1}

@@ -285,9 +285,9 @@ namespace DeforestTheForest.EditorTools
             RenderSettings.sun = sun;
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Linear;
-            RenderSettings.fogColor = new Color(0.68f, 0.81f, 0.90f);
-            RenderSettings.fogStartDistance = 280f;
-            RenderSettings.fogEndDistance = 1850f;
+            RenderSettings.fogColor = new Color(0.58f, 0.72f, 0.84f);
+            RenderSettings.fogStartDistance = 780f;
+            RenderSettings.fogEndDistance = 2650f;
             RenderSettings.fogDensity = 0.004f;
 
             RenderSettings.ambientMode = AmbientMode.Trilight;

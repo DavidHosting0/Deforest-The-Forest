@@ -180,6 +180,11 @@ namespace DeforestTheForest.EditorTools
             else
             {
                 JungleEnvironmentBuilder.TunePlacedTerrain();
+                GameObject existingPlayer = GameObject.Find("Player");
+                if (existingPlayer != null)
+                {
+                    PlayerAvatarBuilder.Attach(existingPlayer.transform, existingPlayer.GetComponent<FirstPersonController>());
+                }
                 EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene());
             }
 

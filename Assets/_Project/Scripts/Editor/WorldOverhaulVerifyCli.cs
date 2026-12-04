@@ -182,6 +182,16 @@ namespace DeforestTheForest.EditorTools
             Check(GameObject.Find("WorldWaterAndCrossings") != null, "WorldWaterAndCrossings present");
             Check(GameObject.Find("WorldMountainsAndCliffs") != null, "WorldMountainsAndCliffs present");
 
+            if (_player != null)
+            {
+                Transform body = _player.transform.Find("PlayerBody");
+                SkinnedMeshRenderer smr = body != null ? body.GetComponentInChildren<SkinnedMeshRenderer>() : null;
+                bool upright = body != null && Mathf.Abs(Mathf.DeltaAngle(body.eulerAngles.x, 0f)) < 10f && Mathf.Abs(Mathf.DeltaAngle(body.eulerAngles.z, 0f)) < 10f;
+                bool normalScale = smr != null && smr.bounds.size.y > 1.0f && smr.bounds.size.magnitude < 4.0f;
+                Check(upright && normalScale,
+                    $"PlayerBody upright & bounded rot={(body != null ? body.eulerAngles.ToString("F1") : "null")} boundsSize={(smr != null ? smr.bounds.size.ToString("F2") : "null")}");
+            }
+
             int treeCount = _terrain != null && _terrain.terrainData != null ? _terrain.terrainData.treeInstanceCount : 0;
             Check(treeCount >= 55000 && treeCount <= 65000, $"finite tree count={treeCount} (expect 55k..65k)");
             Check(ForestZoneStreamer.ClearGoal == treeCount, $"ForestZoneStreamer.ClearGoal={ForestZoneStreamer.ClearGoal} matches treeCount");
@@ -396,7 +406,7 @@ namespace DeforestTheForest.EditorTools
             Camera cam = go.AddComponent<Camera>();
             cam.fieldOfView = fov;
             cam.nearClipPlane = 0.15f;
-            cam.farClipPlane = 2400f;
+            cam.farClipPlane = 2650f;
             cam.clearFlags = CameraClearFlags.Skybox;
             go.transform.position = from;
             go.transform.LookAt(lookAt);

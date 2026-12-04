@@ -73,7 +73,7 @@ namespace DeforestTheForest.TreesAndLogs
         [Range(0.1f, 1f)] public float terrainDetailDensity = 0.75f;
 
         [Tooltip("Main camera far clip plane (metres). Keeps distant hills visible through the rainforest mist.")]
-        [Range(400f, 2000f)] public float cameraFarClipPlane = 1200f;
+        [Range(400f, 3000f)] public float cameraFarClipPlane = 2350f;
 
         [Tooltip("Camera per-layer spherical cull distance for Layer 9 (Tree), Layer 10 (Log), Layer 11 (Interactable).")]
         public float treeLayerCullDistance = 260f;

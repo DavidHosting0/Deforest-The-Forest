@@ -29,8 +29,8 @@ namespace DeforestTheForest.EditorTools
         private const float RowStep = 8f;
         private const float CascadeRowStep = 3f;
         private const float TributaryEndStep = 2f;
-        private const float EdgeOverhang = 0.9f;
-        private const float ShoreInset = 1.6f;
+        private const float EdgeOverhang = 0.12f;
+        private const float ShoreInset = 1.4f;
         private const float RimClip = 640f;
         private const int CascadeSteps = 8;
         private const int SwampPoolSegments = 12;
@@ -133,7 +133,7 @@ namespace DeforestTheForest.EditorTools
                     bool clipped = Mathf.Max(Mathf.Abs(pos.x), Mathf.Abs(pos.y)) > RimClip;
                     if (!clipped && river.Index > 0)
                     {
-                        clipped = WorldBiomeMap.SampleRiverSignedDist(0, pos.x, pos.y) < -3f;
+                        clipped = WorldBiomeMap.SampleRiverSignedDist(0, pos.x, pos.y) < 0.25f;
                     }
 
                     if (clipped)

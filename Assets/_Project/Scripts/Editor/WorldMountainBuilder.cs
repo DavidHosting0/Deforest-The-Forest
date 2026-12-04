@@ -47,9 +47,9 @@ namespace DeforestTheForest.EditorTools
 
             EnsureFbxImportSettings();
 
-            Material matRock = EnsureFlatMaterial("Mat_MountainRock", new Color(0.36f, 0.40f, 0.46f, 1f), null);
-            Material matRockDark = EnsureFlatMaterial("Mat_MountainRockDark", new Color(0.24f, 0.28f, 0.34f, 1f), null);
-            Material matGrass = EnsureFlatMaterial("Mat_MountainGrass", new Color(0.27f, 0.49f, 0.19f, 1f), null);
+            Material matRock = EnsureFlatMaterial("Mat_MountainRock", new Color(0.21f, 0.24f, 0.29f, 1f), null);
+            Material matRockDark = EnsureFlatMaterial("Mat_MountainRockDark", new Color(0.13f, 0.15f, 0.19f, 1f), null);
+            Material matGrass = EnsureFlatMaterial("Mat_MountainGrass", new Color(0.18f, 0.29f, 0.14f, 1f), null);
             Material matSnow = EnsureFlatMaterial("Mat_MountainSnow", new Color(0.94f, 0.96f, 0.99f, 1f), null);
 
             Texture2D tripoAlpineTex = AssetDatabase.LoadAssetAtPath<Texture2D>(
@@ -220,7 +220,7 @@ namespace DeforestTheForest.EditorTools
                     parent,
                     $"InnerPeak_{i:00}_{modelKey}",
                     src,
-                    new Vector3(wx, groundY - 12f, wz),
+                    new Vector3(wx, groundY - 22f, wz),
                     yaw,
                     new Vector3(sx, sy, sz),
                     addCollider: false,
@@ -256,7 +256,7 @@ namespace DeforestTheForest.EditorTools
                     parent,
                     $"OuterPeak_{i:00}_{modelKey}",
                     src,
-                    new Vector3(wx, -18f, wz),
+                    new Vector3(wx, -30f, wz),
                     yaw,
                     new Vector3(sx, sy, sz),
                     addCollider: false,
@@ -308,31 +308,28 @@ namespace DeforestTheForest.EditorTools
                     }
 
                     float footY = WorldBiomeMap.SampleHeightMeters(pos.x, pos.y);
-                    float dropHeight = Mathf.Max(10f, pl.TopY - footY + 3.5f);
+                    float baseY = footY - 8.5f;
+                    float dropHeight = Mathf.Max(14f, pl.TopY - baseY + 1.5f);
 
                     Vector3 scale;
                     if (modelKey == "TripoCliffWall")
                     {
-                        // TripoCliffWall is ~54m wide x 60m tall x 54m deep; scale to crisp plateau cliff wall
-                        float hScale = Mathf.Clamp(dropHeight / 58f, 0.28f, 0.56f);
-                        scale = new Vector3(0.55f, hScale, 0.52f);
+                        float hScale = Mathf.Clamp(dropHeight / 64f, 0.25f, 0.54f);
+                        scale = new Vector3(0.56f, hScale, 0.52f);
                     }
                     else if (modelKey == "CliffWallAngular")
                     {
-                        // CliffWallAngular is ~42m wide x 26m tall x 32m deep
-                        float hScale = Mathf.Clamp(dropHeight / 25f, 0.65f, 1.25f);
+                        float hScale = Mathf.Clamp(dropHeight / 34f, 0.55f, 1.10f);
                         scale = new Vector3(0.88f, hScale, 0.85f);
                     }
                     else
                     {
-                        // CliffOutcropCrag is ~26m wide x 20m tall x 24m deep
-                        float hScale = Mathf.Clamp(dropHeight / 20f, 0.7f, 1.25f);
+                        float hScale = Mathf.Clamp(dropHeight / 26f, 0.65f, 1.15f);
                         scale = new Vector3(0.95f, hScale, 0.95f);
                     }
 
                     // Face outward from plateau center with subtle jitter
                     float yaw = Mathf.Atan2(radial.x, radial.y) * Mathf.Rad2Deg + (Hash01(pIdx * 31 + s, 229) - 0.5f) * 18f;
-                    float baseY = footY - 3.5f;
 
                     SpawnMountainPiece(
                         parent,
@@ -435,7 +432,7 @@ namespace DeforestTheForest.EditorTools
                     parent,
                     $"StonyCrag_{placed:00}_{modelKey}",
                     src,
-                    new Vector3(wx, groundY - 2.5f, wz),
+                    new Vector3(wx, groundY - 6.5f, wz),
                     yaw,
                     scale,
                     addCollider: true,

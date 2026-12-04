@@ -153,8 +153,8 @@ namespace DeforestTheForest.EditorTools
             float patchB = WorldBiomeMap.Fbm(wx, wz, 1f / 9f, 2, 557f);
             float patchC = WorldBiomeMap.Fbm(wx, wz, 1f / 38f, 3, 733f);
 
-            float forest = (wLow * 1.0f + wHill * 0.85f + wClear * 0.9f + wPlat * 0.65f + wAncient * 0.2f + wStony * 0.16f) * (0.6f + 0.55f * patchA);
-            float moss = (wAncient * 1.0f + wLow * 0.22f * patchB + wHill * 0.2f * patchC + wSwamp * 0.2f + wPlat * 0.35f * patchB + wStony * 0.28f * patchB) * (0.55f + 0.7f * patchB);
+            float forest = (wLow * 1.0f + wHill * 0.85f + wClear * 0.9f + wPlat * 0.24f + wAncient * 0.2f + wStony * 0.16f) * (0.6f + 0.55f * patchA);
+            float moss = (wAncient * 1.0f + wLow * 0.22f * patchB + wHill * 0.2f * patchC + wSwamp * 0.2f + wPlat * 0.68f * (0.75f + 0.25f * patchB) + wStony * 0.28f * patchB) * (0.55f + 0.7f * patchB);
             float bare = wStony * (0.08f + 0.10f * patchC) + wPlat * (0.08f + 0.10f * patchB) + wBurnt * 0.22f * patchA
                          + wClear * 0.12f * patchB + wHill * 0.06f * patchC + wLow * 0.04f * patchB;
             float peat = wSwamp * (0.85f + 0.3f * patchA);
