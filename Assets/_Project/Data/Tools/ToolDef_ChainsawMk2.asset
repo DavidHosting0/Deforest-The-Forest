@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 14ad0a849ede87a4a9da86e166f2c208, type: 3}
+  m_Name: ToolDef_ChainsawMk2
+  m_EditorClassIdentifier: Assembly-CSharp::DeforestTheForest.Tools.ToolDefinition
+  toolId: chainsaw_mk2
+  displayName: Pro Chainsaw Mk.2
+  category: 2
+  toolTier: 3
+  icon: {fileID: 0}
+  basePower: 20
+  baseSwingCooldown: 0.2
+  hitDelaySeconds: 0.05
+  hitRange: 3.1
+  hitSphereRadius: 0.2
+  staminaCost: 2
+  viewModelPrefab: {fileID: 0}
+  cameraImpulseStrength: 0.02
+  swingCue: {fileID: 0}
+  critHitCue: {fileID: 0}
