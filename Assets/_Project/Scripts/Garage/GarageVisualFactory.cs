@@ -166,7 +166,7 @@ namespace DeforestTheForest.GarageSystem
             Material wall = GarageMaterials.Get("WallPaint", new Color(0.80f, 0.78f, 0.70f), 0.12f);
             Material trim = GarageMaterials.Get("Trim", new Color(0.17f, 0.36f, 0.25f), 0.2f);
             Material roof = GarageMaterials.Get("RoofDark", new Color(0.20f, 0.23f, 0.22f), 0.15f);
-                        float h = GarageLayout.WorkshopWallHeight;
+            float h = GarageLayout.WorkshopWallHeight;
 
             Box(shop, "WallBack", new Vector3(0f, h * 0.5f, -13.8f), new Vector3(20.4f, h, 0.4f), wall, true);
             Box(shop, "WallLeft", new Vector3(-10f, h * 0.5f, -7f), new Vector3(0.4f, h, 14f), wall, true);

@@ -439,7 +439,7 @@ namespace DeforestTheForest.EditorTools
             Bounds world = renderer.bounds;
             Vector3 e = world.extents;
             Bounds result = new Bounds(root.InverseTransformPoint(world.center + new Vector3(e.x, e.y, e.z)), Vector3.zero);
-            for (int i = 1; i < 8; i++)
+            for (int i = 0; i < 8; i++)
             {
                 Vector3 corner = world.center + new Vector3((i & 1) == 0 ? -e.x : e.x, (i & 2) == 0 ? -e.y : e.y, (i & 4) == 0 ? -e.z : e.z);
                 result.Encapsulate(root.InverseTransformPoint(corner));
