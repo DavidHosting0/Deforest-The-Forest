@@ -362,6 +362,44 @@ namespace DeForest.Factory
             return true;
         }
 
+        /// <summary>Removes a placed machine from the world and returns it to unplaced inventory stock.</summary>
+        public bool TryPickupMachine(ProcessingMachine machine)
+        {
+            if (machine == null || !_machines.Contains(machine))
+            {
+                return false;
+            }
+
+            string id = machine.CatalogMachineId;
+            UnlinkMachineFromBelts(machine);
+            _machines.Remove(machine);
+            Destroy(machine.gameObject);
+            IncrementOwned(_inventoryMachineCounts, id);
+            OnInventoryChanged?.Invoke();
+            OnFactoryStateChanged?.Invoke();
+            PersistToSaveSystem();
+            return true;
+        }
+
+        /// <summary>Removes a placed belt from the world and returns it to unplaced inventory stock.</summary>
+        public bool TryPickupBelt(ConveyorLine belt)
+        {
+            if (belt == null || !_belts.Contains(belt))
+            {
+                return false;
+            }
+
+            string id = belt.CatalogBeltId;
+            UnlinkBeltFromOthers(belt);
+            _belts.Remove(belt);
+            Destroy(belt.gameObject);
+            IncrementOwned(_inventoryBeltCounts, id);
+            OnInventoryChanged?.Invoke();
+            OnFactoryStateChanged?.Invoke();
+            PersistToSaveSystem();
+            return true;
+        }
+
         public bool TryUpgradeMachine(ProcessingMachine machine)
         {
             if (machine == null || gameManager == null || !_unlocked)
@@ -785,6 +823,7 @@ namespace DeForest.Factory
             MachineRecipeSO recipe = config.FindRecipe(entry.recipeId) ?? config.FindRecipeForMachine(entry.machineId);
             machine.ConfigureFromCatalog(entry, recipe);
             FactoryMachineVisualFactory.BuildInto(machine.gameObject, entry.machineId);
+            EnsurePickupCollider(machine.gameObject, new Vector3(2.4f, 1.8f, 1.6f), new Vector3(0f, 0.9f, 0f));
             _machines.Add(machine);
             if (registerOwned)
             {
@@ -815,6 +854,7 @@ namespace DeForest.Factory
 
             belt.ConfigureFromCatalog(entry);
             FactoryBeltVisualFactory.BuildInto(belt.gameObject, entry.beltId, entry.tier);
+            EnsurePickupCollider(belt.gameObject, new Vector3(1.2f, 0.6f, 4.2f), new Vector3(0f, 0.25f, 0f));
             _belts.Add(belt);
             if (registerOwned)
             {
@@ -822,6 +862,47 @@ namespace DeForest.Factory
             }
 
             return belt;
+        }
+
+        private void UnlinkMachineFromBelts(ProcessingMachine machine)
+        {
+            for (int i = 0; i < _belts.Count; i++)
+            {
+                if (_belts[i] != null)
+                {
+                    _belts[i].ClearMachineLink(machine);
+                }
+            }
+        }
+
+        private void UnlinkBeltFromOthers(ConveyorLine belt)
+        {
+            for (int i = 0; i < _belts.Count; i++)
+            {
+                ConveyorLine other = _belts[i];
+                if (other != null && other != belt)
+                {
+                    other.ClearBeltLink(belt);
+                }
+            }
+        }
+
+        private static void EnsurePickupCollider(GameObject root, Vector3 size, Vector3 center)
+        {
+            if (root == null)
+            {
+                return;
+            }
+
+            BoxCollider box = root.GetComponent<BoxCollider>();
+            if (box == null)
+            {
+                box = root.AddComponent<BoxCollider>();
+            }
+
+            box.isTrigger = false;
+            box.size = size;
+            box.center = center;
         }
 
         private void ClearRuntimeFactory()

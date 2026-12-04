@@ -109,6 +109,39 @@ namespace DeForest.Factory
 
         public void SetFilterType(FactoryItemType type) => filterType = type;
 
+        public void ClearMachineLink(ProcessingMachine machine)
+        {
+            if (machine == null)
+            {
+                return;
+            }
+
+            if (inputMachine == machine)
+            {
+                inputMachine = null;
+            }
+
+            if (outputMachine == machine)
+            {
+                outputMachine = null;
+            }
+        }
+
+        public void ClearBeltLink(ConveyorLine other)
+        {
+            if (other == null)
+            {
+                return;
+            }
+
+            if (splitOutputA == other) splitOutputA = null;
+            if (splitOutputB == other) splitOutputB = null;
+            if (mergeInputA == other) mergeInputA = null;
+            if (mergeInputB == other) mergeInputB = null;
+            if (rejectOutput == other) rejectOutput = null;
+            if (overflowOutput == other) overflowOutput = null;
+        }
+
         /// <summary>Assigns path waypoints used by EvaluatePath (straight = 2, curve = 3+).</summary>
         public void SetWaypointsRuntime(Transform[] points)
         {

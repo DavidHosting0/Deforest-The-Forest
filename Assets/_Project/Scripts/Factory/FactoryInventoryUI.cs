@@ -56,7 +56,7 @@ namespace DeForest.Factory
 
             if (hintText != null && string.IsNullOrEmpty(hintText.text))
             {
-                hintText.text = "Select to place · R/Q rotate · Click/E confirm · Esc cancel";
+                hintText.text = "Select to place (Bauhammer) · R/Q rotate · Click/E confirm · Esc cancel · Del/X pick up placed";
             }
         }
 
@@ -469,7 +469,7 @@ namespace DeForest.Factory
             titleText = CreateLabel(root.transform, "Title", "Factory Inventory", 30f, FontStyles.Bold);
             PlaceLabel(titleText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(24f, -18f), new Vector2(420f, 40f));
 
-            hintText = CreateLabel(root.transform, "Hint", "Select to place · R/Q rotate · Click/E confirm · Esc cancel", 14f, FontStyles.Normal);
+            hintText = CreateLabel(root.transform, "Hint", "Select to place (Bauhammer) · R/Q rotate · Click/E confirm · Esc cancel · Del/X pick up placed", 14f, FontStyles.Normal);
             hintText.color = new Color(0.7f, 0.8f, 0.74f, 1f);
             PlaceLabel(hintText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(24f, -56f), new Vector2(560f, 28f));
 

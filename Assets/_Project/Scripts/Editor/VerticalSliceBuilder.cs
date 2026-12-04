@@ -1873,11 +1873,11 @@ namespace DeforestTheForest.EditorTools
             TextMeshProUGUI hint = Label(
                 "Hint",
                 rootPanel.transform,
-                "Select to place · R/Q rotate · Click/E confirm · Esc cancel",
+                "Select to place (Bauhammer) · R/Q rotate · Click/E confirm · Esc cancel · Del/X pick up placed",
                 14f,
                 TextAlignmentOptions.Left,
                 UiTheme.TextSecondary);
-            Place(hint.rectTransform, TopLeft, TopLeft, new Vector2(24f, -56f), new Vector2(560f, 28f));
+            Place(hint.rectTransform, TopLeft, TopLeft, new Vector2(24f, -56f), new Vector2(640f, 28f));
 
             TextMeshProUGUI empty = Label(
                 "Empty",
@@ -1907,12 +1907,14 @@ namespace DeforestTheForest.EditorTools
                 ?? Object.FindAnyObjectByType<FactoryShopUI>();
             Camera viewCamera = controller != null ? controller.GetComponentInChildren<Camera>() : Camera.main;
 
+            ToolController tools = Object.FindAnyObjectByType<ToolController>();
             FactoryPlacementController placement = canvasObject.GetComponent<FactoryPlacementController>()
                 ?? canvasObject.AddComponent<FactoryPlacementController>();
             Apply(placement, so =>
             {
                 Set(so, "factoryManager", factoryManager);
                 Set(so, "playerController", controller);
+                Set(so, "toolController", tools);
                 Set(so, "viewCamera", viewCamera);
                 Set(so, "rainforestIntro", intro);
             });
@@ -1932,6 +1934,19 @@ namespace DeforestTheForest.EditorTools
                 Set(so, "titleText", title);
                 Set(so, "hintText", hint);
                 Set(so, "emptyText", empty);
+            });
+
+            FactoryDeconstructController deconstruct = canvasObject.GetComponent<FactoryDeconstructController>()
+                ?? canvasObject.AddComponent<FactoryDeconstructController>();
+            Apply(deconstruct, so =>
+            {
+                Set(so, "factoryManager", factoryManager);
+                Set(so, "placementController", placement);
+                Set(so, "factoryShopUi", shopUi);
+                Set(so, "inventoryUi", inventoryUi);
+                Set(so, "playerController", controller);
+                Set(so, "rainforestIntro", intro);
+                Set(so, "viewCamera", viewCamera);
             });
 
             if (shopUi != null)

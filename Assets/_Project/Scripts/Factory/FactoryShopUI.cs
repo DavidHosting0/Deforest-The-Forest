@@ -126,18 +126,41 @@ namespace DeForest.Factory
                 inventoryUi = FindAnyObjectByType<FactoryInventoryUI>();
             }
 
-            if (inventoryUi != null)
+            FactoryPlacementController placement = FindAnyObjectByType<FactoryPlacementController>();
+            if (placement == null)
             {
-                return;
+                placement = gameObject.AddComponent<FactoryPlacementController>();
+                placement.SetReferences(
+                    factoryManager,
+                    playerController,
+                    playerController != null ? playerController.GetComponentInChildren<Camera>() : Camera.main,
+                    rainforestIntro,
+                    FindAnyObjectByType<DeforestTheForest.Tools.ToolController>());
             }
 
-            inventoryUi = gameObject.AddComponent<FactoryInventoryUI>();
-            inventoryUi.SetReferences(
-                factoryManager,
-                FindAnyObjectByType<FactoryPlacementController>(),
-                playerController,
-                this,
-                rainforestIntro);
+            if (inventoryUi == null)
+            {
+                inventoryUi = gameObject.AddComponent<FactoryInventoryUI>();
+                inventoryUi.SetReferences(
+                    factoryManager,
+                    placement,
+                    playerController,
+                    this,
+                    rainforestIntro);
+            }
+
+            if (FindAnyObjectByType<FactoryDeconstructController>() == null)
+            {
+                FactoryDeconstructController deconstruct = gameObject.AddComponent<FactoryDeconstructController>();
+                deconstruct.SetReferences(
+                    factoryManager,
+                    placement,
+                    this,
+                    inventoryUi,
+                    playerController,
+                    rainforestIntro,
+                    playerController != null ? playerController.GetComponentInChildren<Camera>() : Camera.main);
+            }
         }
 
         private void Update()

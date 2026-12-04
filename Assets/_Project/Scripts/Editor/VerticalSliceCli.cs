@@ -310,7 +310,22 @@ namespace DeforestTheForest.EditorTools
                 return false;
             }
 
-            report.AppendLine("PASS: buy → B inventory stock → place ProcessingMachine");
+            BoxCollider pickupCol = saw.GetComponent<BoxCollider>();
+            report.AppendLine($"pickupCollider={(pickupCol != null)}");
+
+            bool picked = factory.TryPickupMachine(saw);
+            int stockAfterPickup = factory.GetInventoryMachineCount(machineId);
+            int placedAfterPickup = factory.Machines.Count;
+            report.AppendLine(
+                $"pickup ok={picked} stock={stockAfterPickup} placedCount={placedAfterPickup}");
+
+            if (!picked || stockAfterPickup != stockAfterPlace + 1 || placedAfterPickup != placedAfterPlace - 1)
+            {
+                report.AppendLine("FAIL: pickup did not return machine to inventory stock");
+                return false;
+            }
+
+            report.AppendLine("PASS: buy → place ProcessingMachine → Del pickup → stock");
             return true;
         }
 

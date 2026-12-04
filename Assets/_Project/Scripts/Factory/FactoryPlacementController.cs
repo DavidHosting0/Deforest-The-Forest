@@ -1,17 +1,20 @@
 using UnityEngine;
 using DeforestTheForest.Core;
 using DeforestTheForest.Player;
+using DeforestTheForest.Tools;
 using DeforestTheForest.UI;
 
 namespace DeForest.Factory
 {
     /// <summary>
     /// Free placement mode for factory inventory items: ground raycast, yaw rotate, confirm click/E.
+    /// Shows a Bauhammer viewmodel in-hand while placing.
     /// </summary>
     public class FactoryPlacementController : MonoBehaviour
     {
         [SerializeField] private FactoryManager factoryManager;
         [SerializeField] private FirstPersonController playerController;
+        [SerializeField] private ToolController toolController;
         [SerializeField] private Camera viewCamera;
         [SerializeField] private RainforestIntro rainforestIntro;
         [SerializeField] private float maxPlaceDistance = 40f;
@@ -26,6 +29,7 @@ namespace DeForest.Factory
         private float _yaw;
         private bool _hasValidHit;
         private Vector3 _hitPoint;
+        private bool _holdingBauhammer;
 
         /// <summary>True while any placement controller is aiming a ghost (blocks tool swing / E interact).</summary>
         public static bool IsAnyPlacing { get; private set; }
@@ -48,6 +52,11 @@ namespace DeForest.Factory
             if (playerController == null)
             {
                 playerController = FindAnyObjectByType<FirstPersonController>();
+            }
+
+            if (toolController == null)
+            {
+                toolController = FindAnyObjectByType<ToolController>();
             }
 
             if (rainforestIntro == null)
@@ -124,12 +133,21 @@ namespace DeForest.Factory
             FactoryManager manager,
             FirstPersonController controller,
             Camera camera,
-            RainforestIntro intro)
+            RainforestIntro intro,
+            ToolController tools = null)
         {
             factoryManager = manager;
             playerController = controller;
             viewCamera = camera;
             rainforestIntro = intro;
+            if (tools != null)
+            {
+                toolController = tools;
+            }
+            else if (toolController == null)
+            {
+                toolController = FindAnyObjectByType<ToolController>();
+            }
         }
 
         public bool BeginPlaceMachine(string machineId, string displayName = null)
@@ -175,6 +193,7 @@ namespace DeForest.Factory
         private void EndPlacementSession()
         {
             DestroyGhost();
+            ClearBauhammer();
             _active = false;
             IsAnyPlacing = false;
             _catalogId = null;
@@ -192,8 +211,40 @@ namespace DeForest.Factory
             _yaw = playerController != null ? playerController.transform.eulerAngles.y : 0f;
             _active = true;
             IsAnyPlacing = true;
+            ShowBauhammer();
             BuildGhost();
             return true;
+        }
+
+        private void ShowBauhammer()
+        {
+            if (toolController == null)
+            {
+                toolController = FindAnyObjectByType<ToolController>();
+            }
+
+            if (toolController == null)
+            {
+                return;
+            }
+
+            GameObject hammer = FactoryBauhammerVisual.Build();
+            toolController.SetViewModelOverride(hammer);
+            _holdingBauhammer = true;
+        }
+
+        private void ClearBauhammer()
+        {
+            if (!_holdingBauhammer)
+            {
+                return;
+            }
+
+            _holdingBauhammer = false;
+            if (toolController != null)
+            {
+                toolController.ClearViewModelOverride();
+            }
         }
 
         private void ConfirmPlacement()

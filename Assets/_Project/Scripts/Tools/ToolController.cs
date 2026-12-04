@@ -34,6 +34,7 @@ namespace DeforestTheForest.Tools
         private int _activeToolIndex = -1;
         private float _cooldownTimer;
         private bool _isSwinging;
+        private bool _viewModelOverride;
 
         public ToolDefinition ActiveTool => (_activeToolIndex >= 0 && _activeToolIndex < unlockedTools.Count)
             ? unlockedTools[_activeToolIndex]
@@ -108,13 +109,42 @@ namespace DeforestTheForest.Tools
             _activeToolIndex = index;
             ToolDefinition tool = ActiveTool;
 
-            if (toolRig != null)
+            if (toolRig != null && !_viewModelOverride)
             {
                 // Hands (and any tool without a view model) clear the socket so the player looks unequipped.
                 toolRig.EquipViewModel(tool != null ? tool.ViewModelPrefab : null);
             }
 
             OnToolEquipped?.Invoke(tool, _activeToolIndex);
+        }
+
+        /// <summary>
+        /// Temporarily swaps the hand view model (factory Bauhammer while placing). Does not change the active tool slot.
+        /// </summary>
+        public void SetViewModelOverride(GameObject runtimeViewModel)
+        {
+            _viewModelOverride = true;
+            if (toolRig != null)
+            {
+                toolRig.EquipRuntimeViewModel(runtimeViewModel);
+            }
+        }
+
+        public void ClearViewModelOverride()
+        {
+            if (!_viewModelOverride)
+            {
+                return;
+            }
+
+            _viewModelOverride = false;
+            if (toolRig == null)
+            {
+                return;
+            }
+
+            ToolDefinition tool = ActiveTool;
+            toolRig.EquipViewModel(tool != null ? tool.ViewModelPrefab : null);
         }
 
         public void UnlockTool(ToolDefinition newTool, bool autoEquip = true)
