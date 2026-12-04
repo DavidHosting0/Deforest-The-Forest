@@ -27,6 +27,8 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import terrain_landmarks as LM  # noqa: E402
 import terrain_species as SP  # noqa: E402
+import terrain_ground as GR  # noqa: E402
+import terrain_understory as US  # noqa: E402
 
 try:
     import bpy
@@ -828,6 +830,40 @@ def _attr_mat(name, attr, rough=0.9, emission=0.0):
     return mat
 
 
+def _ground_mat(tex_rgb):
+    """Terrain material: ground splat composite (generated coords = world xy / 6144) x faceted brightness attribute."""
+    n = tex_rgb.shape[0]
+    img = bpy.data.images.new("GroundSplatColor", n, n, alpha=False, float_buffer=False)
+    img.colorspace_settings.name = "Non-Color"
+    rgba = np.concatenate([tex_rgb, np.ones(tex_rgb.shape[:2] + (1,), dtype=np.float32)], axis=2)
+    img.pixels.foreach_set(rgba.ravel())
+    img.pack()
+    mat = bpy.data.materials.new("LowPolyFacetedTerrainMat")
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.inputs["Roughness"].default_value = 0.92
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    tex = nt.nodes.new("ShaderNodeTexImage")
+    tex.image = img
+    tex.interpolation = "Linear"
+    tex.extension = "EXTEND"
+    an = nt.nodes.new("ShaderNodeAttribute")
+    an.attribute_name = "TerrainFacetColor"
+    mix = nt.nodes.new("ShaderNodeMix")
+    mix.data_type = "RGBA"
+    mix.blend_type = "MULTIPLY"
+    mix.inputs[0].default_value = 1.0
+    nt.links.new(tc.outputs["Generated"], tex.inputs["Vector"])
+    nt.links.new(tex.outputs["Color"], mix.inputs[6])
+    nt.links.new(an.outputs["Color"], mix.inputs[7])
+    nt.links.new(mix.outputs[2], bsdf.inputs["Base Color"])
+    nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    return mat
+
+
 def _flat_mesh(name, verts, faces, mat, scene, colors=None):
     m = bpy.data.meshes.new(name + "Mesh")
     m.from_pydata(verts, [], faces)
@@ -1038,7 +1074,7 @@ def add_forest_placeholders(scene, trees, surf_z):
 
 
 def build_blender_terrain(gx, gz, h, rivers_out, trees, preview_dir, blend_out_path, render_3d=True, samples=24, res_scale=1.0,
-                          landmarks=(), only_landmark_renders=False):
+                          landmarks=(), only_landmark_renders=False, ground_maps=None, understory=None, only_ground_renders=False):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
 
@@ -1094,37 +1130,14 @@ def build_blender_terrain(gx, gz, h, rivers_out, trees, preview_dir, blend_out_p
     wx, wy = cen[:, 0], cen[:, 1]
     rng = np.random.default_rng(77)
 
-    stops = [0.0, 30.0, 60.0, 100.0, 130.0]
-    palette = np.array([[0.16, 0.40, 0.12], [0.21, 0.40, 0.12], [0.26, 0.39, 0.12], [0.20, 0.35, 0.11], [0.27, 0.32, 0.14]])
-    col = np.stack([np.interp(alt, stops, palette[:, c]) for c in range(3)], axis=1)
-    moor_w = np.clip(1.0 - np.hypot(wx + 850.0, wy - 760.0) / 950.0, 0.0, 1.0)[:, None] * 0.45
-    col = col * (1.0 - moor_w) + np.array([0.12, 0.28, 0.14])[None, :] * moor_w
-    ash_w = np.clip(1.0 - np.hypot(wx - 780.0, wy + 520.0) / 680.0, 0.0, 1.0)[:, None] * 0.5
-    col = col * (1.0 - ash_w) + np.array([0.21, 0.19, 0.15])[None, :] * ash_w
-    sand = np.clip((-1.8 - alt) / 2.7, 0.0, 1.0)[:, None]
-    col = col * (1.0 - sand) + np.array([0.60, 0.52, 0.34])[None, :] * sand
-    rock_w = np.maximum(smoothstep(23.0, 36.0, slope), smoothstep(128.0, 160.0, alt) * 0.9)[:, None]
-    cliff_shade = smoothstep(42.0, 60.0, slope)[:, None]
-    rock_col = np.array([0.20, 0.19, 0.22])[None, :] * (1.0 - cliff_shade) + np.array([0.10, 0.09, 0.11])[None, :] * cliff_shade
-    col = col * (1.0 - rock_w) + rock_col * rock_w
-    snow_w = (smoothstep(150.0, 176.0, alt) * (1.0 - smoothstep(44.0, 60.0, slope)))[:, None]
-    col = col * (1.0 - snow_w) + np.array([0.94, 0.96, 1.0])[None, :] * snow_w
-    col = np.clip(col + rng.normal(0.0, 0.045, size=(npoly, 1)), 0.0, 1.0)
-    for bp in SP.BURNT_PATCHES:
-        bw = (1.0 - smoothstep(bp["r"] - bp["soft"], bp["r"] + bp["soft"], np.hypot(wx - bp["x"], wy - bp["z"])))[:, None] * 0.92
-        col = col * (1.0 - bw) + np.array([0.06, 0.055, 0.055])[None, :] * bw
-    for lm in landmarks:
-        for pd in lm["pads"]:
-            dpad = np.hypot(wx - pd["x"], wy - pd["z"])
-            pw = (1.0 - smoothstep(pd["flat_radius_m"] * 0.85, pd["flat_radius_m"] * 1.45, dpad))[:, None] * 0.75
-            col = col * (1.0 - pw) + np.array([0.43, 0.35, 0.23])[None, :] * pw
+    col = np.repeat(np.clip(1.0 + rng.normal(0.0, 0.045, size=(npoly, 1)), 0.8, 1.2), 3, axis=1)
 
     loop_total = np.empty(npoly, dtype=np.int32)
     mesh.polygons.foreach_get("loop_total", loop_total)
     corner = np.repeat(np.concatenate([col, np.ones((npoly, 1))], axis=1), loop_total, axis=0).astype(np.float32)
     col_attr = mesh.color_attributes.new(name="TerrainFacetColor", type="FLOAT_COLOR", domain="CORNER")
     col_attr.data.foreach_set("color", corner.ravel())
-    mesh.materials.append(_attr_mat("LowPolyFacetedTerrainMat", "TerrainFacetColor", 0.92))
+    mesh.materials.append(_ground_mat(GR.render_texture(ground_maps, GROUND_CTX["h"])))
 
     bvh = BVHTree.FromObject(obj, bpy.context.evaluated_depsgraph_get())
 
@@ -1162,6 +1175,9 @@ def build_blender_terrain(gx, gz, h, rivers_out, trees, preview_dir, blend_out_p
 
     add_camp_marker_buildings(scene)
     add_forest_placeholders(scene, trees, surf_z)
+    if understory is not None:
+        uz = np.array([surf_z(float(x), float(z), float(y)) for x, z, y in zip(understory["x"], understory["z"], understory["y"])])
+        US.add_understory_to_scene(scene, understory, uz, _attr_mat("UnderstoryMat", "UnderCol", 0.95))
     lm_objs = LM.add_landmarks_to_scene(scene, landmarks, _attr_mat("LandmarkMat", "Col", 0.9)) if landmarks else {}
 
     world = bpy.data.worlds.new("AlpineSky")
@@ -1212,7 +1228,9 @@ def build_blender_terrain(gx, gz, h, rivers_out, trees, preview_dir, blend_out_p
         scene.render.filepath = os.path.join(preview_dir, out_file)
         bpy.ops.render.render(write_still=True)
 
-    if only_landmark_renders:
+    if only_ground_renders:
+        render_ground_shots(trees, understory, render_cam, surf_z, sun_obj, landmarks)
+    elif only_landmark_renders:
         render_cam("CamAerialSW", (-1750.0, -1900.0, 700.0), (350.0, 650.0, 60.0), 28.0, "terrain-species-render-aerial-sw.png")
         render_cam("CamAerialNE", (2850.0, 2000.0, 820.0), (500.0, 650.0, 60.0), 28.0, "terrain-species-render-aerial-ne.png")
         render_cam("CamHubLookNE", (-30.0, -110.0, 17.0), (650.0, 1000.0, 60.0), 24.0, "terrain-species-render-ground-hub.png")
@@ -1233,8 +1251,129 @@ def build_blender_terrain(gx, gz, h, rivers_out, trees, preview_dir, blend_out_p
             render_cam("CamWFClose_" + wf["id"], (wf["pool"][0] + ox * 170.0, wf["pool"][1] + oz * 170.0, pool_z + 62.0),
                        (mid[0] - ox * 30.0, mid[1] - oz * 30.0, mid_z - 4.0), 28.0, wf_files[wf["id"]] + "-close.png")
 
-    if landmarks:
+    if landmarks and not only_ground_renders:
         render_landmark_closeups(scene, landmarks, render_cam, surf_z, sun_obj, trees)
+
+
+GROUND_CTX = {}
+
+
+def render_ground_shots(trees, us, render_cam, surf_z, sun_obj, landmarks):
+    """Renders for the ground / forest-detail task (new filenames terrain-ground-* and terrain-forest-detail-*)."""
+    feats, hg, rivers, maps = GROUND_CTX["feats"], GROUND_CTX["h"], GROUND_CTX["rivers"], GROUND_CTX["maps"]
+    ld = Vector((0.0, 0.0, -1.0))
+    ld.rotate(sun_obj.rotation_euler)
+    sun_az = math.atan2(-ld.y, -ld.x)
+
+    def gh(x, z):
+        i = min(max(int(round((x + HALF_SIZE) / STEP)), 0), hg.shape[0] - 1)
+        j = min(max(int(round((z + HALF_SIZE) / STEP)), 0), hg.shape[0] - 1)
+        return float(hg[j, i])
+
+    def blockers(cx, cz, lx, lz, clearance=1.5):
+        mx, mz = 0.5 * (cx + lx), 0.5 * (cz + lz)
+        rad = 0.5 * math.hypot(cx - lx, cz - lz) + 12.0
+        near = np.where((np.abs(trees["x"] - mx) < rad) & (np.abs(trees["z"] - mz) < rad))[0]
+        vx, vz = cx - lx, cz - lz
+        vl2 = vx * vx + vz * vz + 1e-9
+        t = np.clip(((trees["x"][near] - lx) * vx + (trees["z"][near] - lz) * vz) / vl2, 0.0, 1.0)
+        dd = np.hypot(trees["x"][near] - (lx + t * vx), trees["z"][near] - (lz + t * vz))
+        return int(np.count_nonzero((dd < trees["radius"][near] * 0.9 + clearance) & (t > 0.03)))
+
+    def shot(tag, cx, cz, dist, up, az0, lens=32.0, tz=1.0, offsets=(0, 25, -25, 50, -50, 80, -80, 120, -120, 160, 180)):
+        z0 = surf_z(cx, cz, gh(cx, cz))
+        best = None
+        for da in offsets:
+            az = az0 + math.radians(da)
+            lx, lz = cx + math.cos(az) * dist, cz + math.sin(az) * dist
+            score = blockers(cx, cz, lx, lz) * 10.0 + abs(da) * 0.05
+            if best is None or score < best[0]:
+                best = (score, lx, lz)
+        _, lx, lz = best
+        lh = max(surf_z(lx, lz, gh(lx, lz)) + up, z0 + up * 0.6)
+        render_cam("CamGround_" + tag, (lx, lz, lh), (cx, cz, z0 + tz), lens, "%s.png" % tag)
+
+    render_cam("CamGroundAerialSW", (-1750.0, -1900.0, 700.0), (350.0, 650.0, 60.0), 28.0, "terrain-ground-aerial-sw.png")
+    render_cam("CamGroundAerialNE", (2850.0, 2000.0, 820.0), (500.0, 650.0, 60.0), 28.0, "terrain-ground-aerial-ne.png")
+    render_cam("CamGroundHub", (-30.0, -110.0, 17.0), (650.0, 1000.0, 60.0), 24.0, "terrain-ground-hub-look.png")
+    render_cam("CamGroundCampAerial", (-260.0, -330.0, 210.0), (60.0, 40.0, 10.0), 30.0, "terrain-ground-camp-area-aerial.png")
+
+    cuts = sorted(feats["cuts"], key=lambda c: -c["approx_area_m2"])
+    for k, c in enumerate(cuts[:2]):
+        shot("terrain-forest-detail-clearcut" + ("" if k == 0 else "-2"), c["x"], c["z"], 80.0 if k == 0 else 62.0, 22.0, sun_az + math.radians(40.0 + 70.0 * k), 30.0, 1.0)
+    if feats["glades"]:
+        counts = []
+        for g in feats["glades"]:
+            d = np.hypot(us["x"] - g["x"], us["z"] - g["z"])
+            counts.append(int(np.count_nonzero(d < max(g["radius_x_m"], g["radius_z_m"]) * 1.3)))
+        g = feats["glades"][int(np.argmax(counts))]
+        shot("terrain-forest-detail-glade", g["x"], g["z"], 50.0, 12.0, sun_az + math.radians(35.0), 30.0, 1.0)
+    trails = [t for t in feats["trails"] if t["kind"] == "haul_trail"]
+    if trails:
+        t = max(trails, key=lambda t: len(t["pts"]))
+        pts = t["pts"]
+        k = len(pts) // 2
+        p0, p1 = pts[max(k - 10, 0)], pts[min(k + 10, len(pts) - 1)]
+        az = math.atan2(p0[1] - p1[1], p0[0] - p1[0])
+        shot("terrain-forest-detail-trail", pts[k][0], pts[k][1], 46.0, 7.0, az, 38.0, 1.0, offsets=(0, 6, -6, 12, -12, 180, 174, 186))
+    best = None
+    for name, rv in rivers.items():
+        if rv["kind"] == "upper":
+            continue
+        pts = rv["pts"]
+        for frac in np.linspace(0.3, 0.85, 12):
+            k = int(len(pts) * frac)
+            x, z = pts[k][0], pts[k][1]
+            if gh(x, z) > 3.0 and (best is None or rv["w0"] > best[0]):
+                best = (rv["w0"], pts, k)
+    if best is not None:
+        _, pts, k = best
+        p0, p1 = pts[max(k - 3, 0)], pts[min(k + 3, len(pts) - 1)]
+        tx, tz_ = p1[0] - p0[0], p1[1] - p0[1]
+        tl = math.hypot(tx, tz_) + 1e-9
+        tx, tz_ = tx / tl, tz_ / tl
+        half_w = 0.5 * best[0]
+        sides = []
+        for sgn in (1.0, -1.0):
+            nx, nz = -tz_ * sgn, tx * sgn
+            sides.append((gh(pts[k][0] + nx * (half_w + 30.0), pts[k][1] + nz * (half_w + 30.0)), nx, nz))
+        _, nx, nz = max(sides)
+        bx, bz = pts[k][0] + nx * (half_w + 5.0), pts[k][1] + nz * (half_w + 5.0)
+        az = math.atan2(nz * 38.0 + tz_ * 26.0, nx * 38.0 + tx * 26.0)
+        shot("terrain-forest-detail-riverbank", bx, bz, 46.0, 7.0, az, 32.0, 0.0, offsets=(0, 15, -15, 30, -30, 45, -45))
+
+    snow = maps["detail"][..., 0].astype(np.float32)
+    blk = 64
+    sb = snow[:snow.shape[0] // blk * blk, :snow.shape[1] // blk * blk].reshape(snow.shape[0] // blk, blk, snow.shape[1] // blk, blk).mean(axis=(1, 3))
+    bi, bj = np.unravel_index(int(np.argmax(sb)), sb.shape)
+    sx, sz = -HALF_SIZE + (bj + 0.5) * blk * 1.5, -HALF_SIZE + (bi + 0.5) * blk * 1.5
+    ii, jj = int((sz + HALF_SIZE) / STEP), int((sx + HALF_SIZE) / STEP)
+    gy, gxx = np.gradient(hg[max(ii - 6, 0):ii + 7, max(jj - 6, 0):jj + 7])
+    down = math.atan2(-gy.mean(), -gxx.mean())
+    shot("terrain-ground-highland-scree-snow", sx, sz, 230.0, 80.0, down, 30.0, 6.0, offsets=(0, 30, -30, 60, -60))
+
+    targets = [("b2-hill-hardwood-maple", 2), ("b3-moor-cypress", 3), ("b5-oldgrowth-sequoia", 5), ("b6-burnt-forest", 6),
+               ("b7-plateau-softwood", 7), ("b1-lowland-softwood", 1), ("b4-rock-edge-softwood-resin", 4)]
+    for tag, biome_id in targets:
+        open_map = np.maximum(feats["cut_w"], feats["glade_w"])
+        oi = np.clip(((us["z"] + HALF_SIZE) / 1.5).astype(np.int64), 0, open_map.shape[0] - 1)
+        oj = np.clip(((us["x"] + HALF_SIZE) / 1.5).astype(np.int64), 0, open_map.shape[1] - 1)
+        in_open = open_map[oi, oj] > 4
+        sel = np.where((us["biome_id"] == biome_id) & (us["species_id"] != 4) & ~in_open)[0]
+        if sel.size < 30:
+            continue
+        cell = 45.0
+        ci = np.floor((us["x"][sel] + HALF_SIZE) / cell).astype(np.int64) * 100000 + np.floor((us["z"][sel] + HALF_SIZE) / cell).astype(np.int64)
+        uniq, inv, cnt = np.unique(ci, return_inverse=True, return_counts=True)
+        sc = np.zeros(uniq.shape[0])
+        for u_i in range(uniq.shape[0]):
+            m = sel[inv == u_i]
+            cxm, czm = float(np.mean(us["x"][m])), float(np.mean(us["z"][m]))
+            nt = np.count_nonzero((np.abs(trees["x"] - cxm) < 28.0) & (np.abs(trees["z"] - czm) < 28.0))
+            sc[u_i] = cnt[u_i] - 0.8 * nt if cnt[u_i] > 8 else -1e9
+        members = sel[inv == int(np.argmax(sc))]
+        cx, cz = float(np.mean(us["x"][members])), float(np.mean(us["z"][members]))
+        shot("terrain-ground-biome-" + tag, cx, cz, 34.0, 8.0, sun_az + math.radians(30.0), 34.0, 0.6)
 
 
 def render_biome_shots(trees, render_cam, surf_z, sun_obj):
@@ -1372,6 +1511,7 @@ def parse_args():
     p.add_argument("--preview-dir", default="/cursor/stores/bc-ac40aeae-6584-4e92-9ac3-8548fcc5d254/media/terrain")
     p.add_argument("--skip-renders", action="store_true")
     p.add_argument("--only-landmark-renders", action="store_true")
+    p.add_argument("--only-ground-renders", action="store_true")
     p.add_argument("--heightmap-only", action="store_true")
     p.add_argument("--samples", type=int, default=24)
     p.add_argument("--res-scale", type=float, default=1.0)
@@ -1389,10 +1529,29 @@ def main():
     print("[TerrainGen v3] Synthesizing tiered 2049x2049 open-world heightmap (6144 m)...")
     gx, gz, h, rivers_out, forest, slope, (landmarks, lm_checks), (biome, bfields) = build_height_grid()
     print("[TerrainGen v3] Height stats: min=%.2f max=%.2f mean=%.2f" % (h.min(), h.max(), h.mean()))
+    export_dir = os.path.join(repo_root, "Art", "Blender", "Export")
+    ctx = dict(h=h, gx=gx, gz=gz, slope=slope, forest=forest, biome=biome, landmarks=landmarks, rivers=rivers_out, lakes=LAKES,
+               water_y=WATER_Y, camp=CLEARING_CENTER, noise=fbm_2d, dist_to_polyline=dist_to_polyline, road_pts=FOREST_ROAD_PTS,
+               house_xz=STARTER_HOUSE_XZ)
+    feats = GR.plan_features(ctx)
+    print("[TerrainGen v3] Openings: %d glades, %d clear-cuts, %d trails" % (len(feats["glades"]), len(feats["cuts"]), len(feats["trails"])))
+    forest = np.clip(forest * (1.0 - feats["tree_clear"]), 0.0, 1.0)
+    ctx["forest"] = forest
     trees = SP.densify_forest(h, forest, biome, STEP, HALF_SIZE)
     print("[TerrainGen v3] Forest placeholders:", trees["x"].shape[0])
     sp_counts = SP.assign_species(trees, biome, bfields, STEP, HALF_SIZE)
-    write_species_outputs(trees, biome, sp_counts, os.path.join(repo_root, "Art", "Blender", "Export", "world_forest_species.json"))
+    write_species_outputs(trees, biome, sp_counts, os.path.join(export_dir, "world_forest_species.json"))
+
+    ctx["forest"] = np.clip(ctx["forest"], 0.0, 1.0)
+    ground_maps = GR.build_ground_maps(ctx, feats)
+    g_info = GR.export_ground(ground_maps, feats, export_dir, int(trees["x"].shape[0]))
+    print("[TerrainGen v3] Ground export:", json.dumps(g_info)[:600])
+    understory = US.place_understory(h, forest, slope, biome, bfields, feats, trees, STEP, HALF_SIZE)
+    u_tot, u_biome, u_peak, u_cuts = US.export_understory_json(os.path.join(export_dir, "world_forest_understory.json"), understory, feats, biome, STEP, HALF_SIZE, trees["x"].shape[0])
+    print("[TerrainGen v3] Understory items:", sum(u_tot.values()), json.dumps(u_tot), "peak per 64 m cell:", u_peak)
+    for c in u_cuts:
+        print("   clear-cut", c["id"], "area m2", c["approx_area_m2"], "stumps", c["stump_count"])
+    GROUND_CTX.update(feats=feats, h=h, rivers=rivers_out, maps=ground_maps)
 
     meta = export_heightmaps(h, rivers_out, forest, trees, out_png, out_bytes, out_meta)
     print("[TerrainGen v3] Tiers:", json.dumps(meta["tiers"]))
@@ -1402,6 +1561,7 @@ def main():
     write_landmarks_json(landmarks, lm_checks, os.path.join(repo_root, "Art", "Blender", "Export", "world_landmarks.json"))
     np.save("/tmp/world_height_grid.npy", h.astype(np.float32))
     np.save("/tmp/world_forest_density.npy", forest.astype(np.float16))
+    np.save("/tmp/world_forest_clear.npy", feats["tree_clear"].astype(np.float16))
     np.save("/tmp/world_biome_map.npy", biome)
 
     if args.heightmap_only or not HAVE_BPY:
@@ -1409,7 +1569,8 @@ def main():
         return
     build_blender_terrain(gx, gz, h, rivers_out, trees, args.preview_dir, blend_path,
                           render_3d=not args.skip_renders, samples=args.samples, res_scale=args.res_scale,
-                          landmarks=landmarks, only_landmark_renders=args.only_landmark_renders)
+                          landmarks=landmarks, only_landmark_renders=args.only_landmark_renders,
+                          ground_maps=ground_maps, understory=understory, only_ground_renders=args.only_ground_renders)
     print("[TerrainGen v3] Done.")
 
 

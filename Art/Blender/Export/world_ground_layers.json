@@ -1,0 +1,241 @@
+{
+ "version": 1,
+ "coordinate_system": "world x = east, z = north in metres, origin = map centre (range -3072..+3072); y = height in metres. Same frame as world_terrain_meta.json.",
+ "resolution": 4096,
+ "metres_per_pixel": 1.5,
+ "pixel_to_world": "x = -3072 + (col + 0.5) * 1.5 ; z = +3072 - (row + 0.5) * 1.5 for the PNG files (row 0 = north edge). Unity TerrainData alphamaps use (x, z) = (col, 4095 - row).",
+ "files": {
+  "control0": {
+   "file": "world_ground_splat0_4096.png",
+   "channels": {
+    "R": 0,
+    "G": 1,
+    "B": 2,
+    "A": 3
+   },
+   "meaning": "RGBA = weights of terrain layers 0..3 (uint8, 0..255). Import with alpha-is-transparency OFF, sRGB OFF."
+  },
+  "control1": {
+   "file": "world_ground_splat1_4096.png",
+   "channels": {
+    "R": 4,
+    "G": 5,
+    "B": 6,
+    "A": 7
+   },
+   "meaning": "RGBA = weights of terrain layers 4..7. All 8 weights of a pixel sum to exactly 255."
+  },
+  "detail": {
+   "file": "world_ground_detail_4096.png",
+   "channels": {
+    "R": "snow",
+    "G": "scree",
+    "B": "needle_litter",
+    "A": "moss_patches"
+   },
+   "meaning": "independent 0..255 coverage overlays, they do NOT sum with the 8 layers"
+  },
+  "biome_id": {
+   "file": "world_biome_id_4096.png",
+   "meaning": "R8 index: 0 = open sea, 1..7 = biome id of world_forest_species.json"
+  }
+ },
+ "layers": [
+  {
+   "index": 0,
+   "key": "forest_floor",
+   "unity_layer": "TerrainLayer_ForestFloor",
+   "texture": "LP_Grass.png",
+   "base_color_rgb": [
+    0.22,
+    0.4,
+    0.12
+   ],
+   "usage": "forest grass: start clearing, lowland, hill country, plateaus"
+  },
+  {
+   "index": 1,
+   "key": "moss",
+   "unity_layer": "TerrainLayer_Moss",
+   "texture": "LP_GrassDark.png",
+   "base_color_rgb": [
+    0.1,
+    0.27,
+    0.12
+   ],
+   "usage": "deep moss: old-growth forest, wet shaded ground, shore moss"
+  },
+  {
+   "index": 2,
+   "key": "bare_earth_mud",
+   "unity_layer": "TerrainLayer_BareEarth",
+   "texture": "LP_Dirt.png",
+   "base_color_rgb": [
+    0.34,
+    0.23,
+    0.14
+   ],
+   "usage": "mud / bare earth: clear-cuts, landmark pads, trail fringes, muddy glade patches"
+  },
+  {
+   "index": 3,
+   "key": "packed_trail",
+   "unity_layer": "TerrainLayer_PackedTrail",
+   "texture": "LP_Path.png",
+   "base_color_rgb": [
+    0.55,
+    0.45,
+    0.3
+   ],
+   "usage": "packed trails: forest road, haul trails and footpaths, house apron"
+  },
+  {
+   "index": 4,
+   "key": "rock",
+   "unity_layer": "TerrainLayer_Rock",
+   "texture": "LP_Rock.png",
+   "base_color_rgb": [
+    0.22,
+    0.21,
+    0.24
+   ],
+   "usage": "steep slopes (> 22 deg), rock edge, high ground (> 128 m)"
+  },
+  {
+   "index": 5,
+   "key": "swamp_peat",
+   "unity_layer": "TerrainLayer_SwampPeat",
+   "texture": "LP_SwampPeat.png",
+   "base_color_rgb": [
+    0.17,
+    0.2,
+    0.09
+   ],
+   "usage": "moor / swamp wet peat"
+  },
+  {
+   "index": 6,
+   "key": "riverbed_gravel",
+   "unity_layer": "TerrainLayer_Riverbed",
+   "texture": "LP_Riverbed.png",
+   "base_color_rgb": [
+    0.52,
+    0.48,
+    0.36
+   ],
+   "usage": "river and lake banks, gravel bars, shallow beds"
+  },
+  {
+   "index": 7,
+   "key": "charred_ash",
+   "unity_layer": "TerrainLayer_CharredAsh",
+   "texture": "LP_CharredAsh.png",
+   "base_color_rgb": [
+    0.14,
+    0.125,
+    0.12
+   ],
+   "usage": "burnt forest scars 6A / 6B"
+  }
+ ],
+ "detail_layers": [
+  {
+   "channel": "R",
+   "key": "snow",
+   "base_color_rgb": [
+    0.94,
+    0.96,
+    1.0
+   ],
+   "suggested_unity": "extra TerrainLayer L8 or shader overlay, alpha = coverage"
+  },
+  {
+   "channel": "G",
+   "key": "scree",
+   "base_color_rgb": [
+    0.4,
+    0.39,
+    0.4
+   ],
+   "suggested_unity": "extra TerrainLayer L9 (rock chips) or Rock layer with lighter tint"
+  },
+  {
+   "channel": "B",
+   "key": "needle_litter",
+   "base_color_rgb": [
+    0.42,
+    0.26,
+    0.11
+   ],
+   "suggested_unity": "extra TerrainLayer L10 (brown needle floor) under conifers"
+  },
+  {
+   "channel": "A",
+   "key": "moss_patches",
+   "base_color_rgb": [
+    0.12,
+    0.36,
+    0.1
+   ],
+   "suggested_unity": "extra TerrainLayer L11 or Moss layer boost, alpha = coverage"
+  }
+ ],
+ "biome_base_mix": {
+  "1": {
+   "forest_floor": 1.0
+  },
+  "2": {
+   "forest_floor": 0.82,
+   "moss": 0.18
+  },
+  "3": {
+   "swamp_peat": 0.7,
+   "moss": 0.15,
+   "forest_floor": 0.15
+  },
+  "4": {
+   "rock": 0.4,
+   "forest_floor": 0.6
+  },
+  "5": {
+   "moss": 0.78,
+   "forest_floor": 0.22
+  },
+  "6": {
+   "charred_ash": 0.66,
+   "bare_earth_mud": 0.18,
+   "forest_floor": 0.1,
+   "rock": 0.06
+  },
+  "7": {
+   "forest_floor": 0.9,
+   "moss": 0.1
+  }
+ },
+ "rules_in_order": [
+  "1 base: weights = sum over biomes of softBiome_k * BIOME_BASE_k (softBiome = biome one-hot box-blurred 9x9 samples = 27 m); the Moss weight is multiplied by (0.5 + noise18m), the Charred ash weight by (0.55 + 0.9 * noise18m) and the vector is renormalised",
+  "2 shore moss (B1/B2/B7 only): lerp towards Moss by 0.45 * (1 - smoothstep(4, 30, distToWater)) * (0.5 + 0.5 * noise18m)",
+  "3 rock: a = max(smoothstep(22, 34, slopeDeg), 0.9 * smoothstep(128, 160, heightM)) * clamp(0.85 + 0.3 * noise6m); lerp towards Rock by a",
+  "4 river and lake banks: a = (1 - smoothstep(1.5, 9, distToWater)) * (1 - smoothstep(26, 40, slopeDeg)); lerp towards Riverbed gravel by a (distToWater < 0 inside water, so the bed is gravel)",
+  "5 mud on landmark pads: lerp towards BareEarth by 0.85 * padMask; start house apron: lerp towards PackedTrail by 0.7 * (1 - smoothstep(8, 16, distToHouse)); start clearing mud patches: lerp towards BareEarth by 0.3 * smoothstep(0.45, 0.75, noise18m) inside radius 48 m of the clearing centre",
+  "6 clear-cuts: lerp towards BareEarth by 0.88 * cutMask (cutMask is 1 in the cut, soft edge 25 %); glades: lerp towards BareEarth by 0.22 * gladeMask * smoothstep(0.4, 0.7, noise6m)",
+  "7 trails: fringe = smoothstep(0.05, 0.55, trail) lerps towards BareEarth (mud) by 0.75 * fringe; core = smoothstep(0.55, 0.9, trail) lerps towards PackedTrail by 0.92 * core * (1 - 0.35 * softBiome_3) (wetter, muddier trails in the moor)",
+  "8 final: clamp to >= 0 and renormalise so the 8 weights sum to 1; stored as uint8 with the 255 sum enforced on the largest channel",
+  "detail snow = smoothstep(150, 176, h) * (1 - smoothstep(44, 60, slope)) * clamp(0.7 + 0.6 * noise6m)",
+  "detail scree = [smoothstep(88, 120, h) * smoothstep(17, 26, slope) * (1 - smoothstep(36, 48, slope)) + 0.5 * softBiome_4 * smoothstep(20, 30, slope) * (1 - smoothstep(34, 46, slope))] * (1 - 0.9 * snow) * clamp(0.6 + 0.8 * noise6m)",
+  "detail needle litter = (0.8 B1 + 0.9 B4 + 0.9 B7 + 0.5 B5 + 0.25 B2) * smoothstep(0.1, 0.5, forestDensity) * (1 - mud - trail - rock - gravel - peat weights) * (0.55 + 0.45 * noise18m)",
+  "detail moss patches = (0.55 B5 + 0.45 B3 + 0.12 B2 + 0.04 B1) * (0.2 + 0.8 * smoothstep(0.45, 0.7, noise18m)) * (1 - rock - mud - trail weights)"
+ ],
+ "inputs": "heightM and slopeDeg come from world_heightmap_16bit.png (3 m grid, slope = atan(|grad h|)); biome from world_biome_id_4096.png; distToWater is the distance to the river/lake polylines minus their half width (negative in water); trail, cutMask, gladeMask and padMask are baked into the control maps; noise terms (noiseNm) are value noise with N metre cells and are baked, they do not need to be reproduced.",
+ "unity_notes": [
+  "Built-in Terrain shows 4 layers per RGBA control texture: control0 + control1 = 8 layers = 2 passes (world-map-design.md section 3.2).",
+  "4096 px = 1.5 m per pixel. Downsample to 2048 (3 m) or 1024 (6 m, the design alphamap size) when baking into TerrainData; box filter is fine.",
+  "Dynamic wear: TerrainWearSystem keeps shifting L0/L1 -> L2 (cleared exposure) and any ground -> L3 (trail wear) at runtime on top of this baseline."
+ ],
+ "forest_openings": {
+  "glades": 64,
+  "clear_cuts": 14,
+  "trails": 21,
+  "tree_count": 100000
+ }
+}

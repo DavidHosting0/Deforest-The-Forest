@@ -185,6 +185,25 @@ def densify_forest(h, forest, biome, step, half, target=TREE_TARGET, seed=4242, 
     return dict(x=px, z=pz, y=py, height=np.full(n, 12.0), radius=np.full(n, 5.0), high=np.zeros(n), rot=rng.random(n) * 6.2831853)
 
 
+def pick_species(b, y, ridge_w, p2_w, u, v):
+    """Species id per tree from biome id, ground height and two uniform randoms (the rules of BIOME_RULES)."""
+    sp = np.zeros(b.shape[0], dtype=np.int8)
+    sp[b == 1] = 2
+    sp[b == 3] = 5
+    sp[b == 6] = 1
+    sp[b == 7] = 2
+    m4 = b == 4
+    sp[m4] = np.where(u[m4] < 0.60, 2, 3)
+    m5 = b == 5
+    sp[m5] = np.where(u[m5] < 0.95, 7, 8)
+    m2 = b == 2
+    p_maple = np.clip(0.50 * ridge_w + 0.45 * p2_w, 0.0, 0.60) + 0.03
+    p_resin = 0.22 + 0.18 * (1.0 - smoothstep(26.0, 48.0, y))
+    pick = np.where(u < p_maple, 6, np.where(v < p_resin, 3, 4))
+    sp[m2] = pick[m2]
+    return sp
+
+
 def assign_species(trees, biome, fields, step, half, seed=9917):
     """Adds species/biome per cone and re-sizes the cones by species height. Returns counts per biome and species."""
     n = trees["x"].shape[0]
@@ -195,23 +214,8 @@ def assign_species(trees, biome, fields, step, half, seed=9917):
     b = biome[iz, ix].astype(np.int8)
     y = trees["y"]
     u = rng.random(n)
-    sp = np.zeros(n, dtype=np.int8)
-
-    sp[b == 1] = 2
-    sp[b == 3] = 5
-    sp[b == 6] = 1
-    sp[b == 7] = 2
-    m4 = b == 4
-    sp[m4] = np.where(u[m4] < 0.60, 2, 3)
-    m5 = b == 5
-    sp[m5] = np.where(u[m5] < 0.95, 7, 8)
-
-    m2 = b == 2
-    p_maple = np.clip(0.50 * fields["ridge_w"][iz, ix] + 0.45 * fields["p2_w"][iz, ix], 0.0, 0.60) + 0.03
-    p_resin = 0.22 + 0.18 * (1.0 - smoothstep(26.0, 48.0, y))
     v = rng.random(n)
-    pick = np.where(u < p_maple, 6, np.where(v < p_resin, 3, 4))
-    sp[m2] = pick[m2]
+    sp = pick_species(b, y, fields["ridge_w"][iz, ix], fields["p2_w"][iz, ix], u, v)
 
     species_h = np.array([0.0] + [SPECIES[i]["height_m"] for i in range(1, 9)])
     crown = np.array([0.0] + [SPECIES[i]["crown"] for i in range(1, 9)])
@@ -258,8 +262,12 @@ def export_species_json(path, trees, biome, counts, step, half, burnt=BURNT_PATC
         bi_rows.append("".join(brow))
         sp_rows.append("".join(srow))
 
+    cid = iz_cell * cells + ix_cell
+    order = np.argsort(cid, kind="stable")
+    cell_start = np.searchsorted(cid[order], np.arange(cells * cells + 1)).tolist()
+
     def col(a, nd):
-        return [round(float(v), nd) for v in a]
+        return [round(float(v), nd) for v in np.asarray(a)[order]]
 
     data = {
         "version": 1,
@@ -281,12 +289,14 @@ def export_species_json(path, trees, biome, counts, step, half, burnt=BURNT_PATC
             "biome_id_rows": bi_rows, "dominant_species_id_rows": sp_rows,
             "note": "digits: biome id (1..7) per cell centre / dominant tree species id (1..8, 0 = no trees in the cell)",
         },
+        "cell_start": cell_start,
         "trees": {
-            "note": "Per-tree columnar arrays of equal length: one entry per forest cone placeholder (finite, no regrowth).",
+            "note": "Per-tree columnar arrays of equal length: one entry per forest cone placeholder (finite, no regrowth). Sorted by 64 m cell "
+                    "(cell index = row * 96 + col): cell_start[i]..cell_start[i+1] slices the arrays for cell i.",
             "x": col(trees["x"], 1), "z": col(trees["z"], 1), "y": col(trees["y"], 1),
-            "species_id": [int(v) for v in trees["species"]], "biome_id": [int(v) for v in trees["biome"]],
+            "species_id": [int(v) for v in trees["species"][order]], "biome_id": [int(v) for v in trees["biome"][order]],
             "height_m": col(trees["height"], 1), "crown_radius_m": col(trees["radius"], 1),
-            "yaw_deg": [int(round(math.degrees(float(v)))) % 360 for v in trees["rot"]],
+            "yaw_deg": [int(round(math.degrees(float(v)))) % 360 for v in trees["rot"][order]],
         },
     }
     with open(path, "w", encoding="utf-8") as f:
