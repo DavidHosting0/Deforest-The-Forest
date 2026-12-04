@@ -1,0 +1,43 @@
+{
+  "assetName": "Bollard",
+  "source": "tripo",
+  "tripo": {
+    "taskId": "01a2427f-3ff8-7f22-9d54-e6aa4b14f98f",
+    "modelId": "01a24280-d861-7ccf-a250-61113b8aa039",
+    "prompt": "Low-poly stylized industrial protective safety bollard post with yellow and black hazard stripes on square bolted dark steel base",
+    "model_version": "Nexus-v2.0-20260801",
+    "family": "smart_mesh",
+    "texture_quality": "detailed",
+    "delight": true,
+    "pbr": true,
+    "quad": false
+  },
+  "author": "cursor-agent (garage-models-tripo)",
+  "created": "2026-12-04",
+  "license": "Project Generated",
+  "notes": "Post-processed by tools/blender/prep_garage_assets.py: flat low-poly, 2935 tris (LOD1 2918 tris), Unity-oriented.",
+  "prep": {
+    "source_triangles": 24222,
+    "final_triangles": 2935,
+    "lod1_triangles": 2918,
+    "size_m_xyz_blender": [
+      0.482,
+      0.481,
+      1.005
+    ],
+    "size_m_xyz_unity": [
+      0.482,
+      1.005,
+      0.481
+    ],
+    "child_nodes": [],
+    "texture_px": 2048,
+    "details": {
+      "bollard_size": [
+        0.48,
+        0.48,
+        1.05
+      ]
+    }
+  }
+}

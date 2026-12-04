@@ -1,0 +1,580 @@
+{
+  "schemaVersion": 1,
+  "coordinateSystem": "Unity left-handed Y-up metres (complex centered at origin, front road faces -Z, drive-in toward +Z)",
+  "overallFootprint": {
+    "width_x_m": 40.5,
+    "depth_z_m": 18.0,
+    "max_height_y_m": 10.0,
+    "boundsMin_unity": [
+      -20.5,
+      0.0,
+      -8.9
+    ],
+    "boundsMax_unity": [
+      20.0,
+      10.0,
+      9.1
+    ]
+  },
+  "placements": {
+    "GarageBuilding": {
+      "position_unity": [
+        -6.0,
+        0.0,
+        0.0
+      ],
+      "rotationY_deg": 0.0
+    },
+    "GarageBayDoors": [
+      {
+        "slot": "Bay1",
+        "position_unity": [
+          -12.2,
+          0.0,
+          -4.25
+        ],
+        "rotationY_deg": 0.0
+      },
+      {
+        "slot": "Bay2",
+        "position_unity": [
+          -7.4,
+          0.0,
+          -4.25
+        ],
+        "rotationY_deg": 0.0
+      },
+      {
+        "slot": "Bay3",
+        "position_unity": [
+          -2.6,
+          0.0,
+          -4.25
+        ],
+        "rotationY_deg": 0.0
+      },
+      {
+        "slot": "Bay4",
+        "position_unity": [
+          2.2,
+          0.0,
+          -4.25
+        ],
+        "rotationY_deg": 0.0
+      }
+    ],
+    "FuelCanopy": {
+      "position_unity": [
+        14.2,
+        0.0,
+        -1.8
+      ],
+      "rotationY_deg": 0.0
+    },
+    "FuelPumps": [
+      {
+        "slot": "PumpSlot_1",
+        "position_unity": [
+          11.681,
+          0.24,
+          -3.3
+        ],
+        "rotationY_deg": 90.0
+      },
+      {
+        "slot": "PumpSlot_2",
+        "position_unity": [
+          11.681,
+          0.24,
+          -0.3
+        ],
+        "rotationY_deg": 90.0
+      },
+      {
+        "slot": "PumpSlot_3",
+        "position_unity": [
+          18.302,
+          0.24,
+          -3.3
+        ],
+        "rotationY_deg": -90.0
+      },
+      {
+        "slot": "PumpSlot_4",
+        "position_unity": [
+          18.302,
+          0.24,
+          -0.3
+        ],
+        "rotationY_deg": -90.0
+      }
+    ],
+    "DieselSilo": {
+      "position_unity": [
+        17.5,
+        0.0,
+        6.6
+      ],
+      "rotationY_deg": 0.0
+    },
+    "HelipadDeck": {
+      "position_unity": [
+        -4.1,
+        6.8,
+        0.4
+      ],
+      "rotationY_deg": 0.0
+    },
+    "HeliPumpUnit": {
+      "position_unity": [
+        -8.75,
+        7.41,
+        -4.2
+      ],
+      "rotationY_deg": 0.0
+    },
+    "Windsock": {
+      "position_unity": [
+        -18.5,
+        6.8,
+        4.8
+      ],
+      "rotationY_deg": 0.0
+    },
+    "Beacons": [
+      {
+        "location": "BuildingRoofFrontLeft",
+        "position_unity": [
+          -14.2,
+          7.95,
+          -5.45
+        ]
+      },
+      {
+        "location": "BuildingRoofFrontRight",
+        "position_unity": [
+          6.0,
+          7.95,
+          -5.45
+        ]
+      },
+      {
+        "location": "HelipadNorthEast",
+        "position_unity": [
+          1.7,
+          8.15,
+          6.2
+        ]
+      },
+      {
+        "location": "FuelCanopyFrontRight",
+        "position_unity": [
+          19.2,
+          5.45,
+          -7.9
+        ]
+      },
+      {
+        "location": "DieselSiloTop",
+        "position_unity": [
+          17.5,
+          10.0,
+          6.6
+        ]
+      }
+    ],
+    "Bollards": [
+      {
+        "location": "CanopyFrontLeft",
+        "position_unity": [
+          8.6,
+          0.0,
+          -9.0
+        ]
+      },
+      {
+        "location": "CanopyFrontCenter",
+        "position_unity": [
+          14.2,
+          0.0,
+          -9.0
+        ]
+      },
+      {
+        "location": "CanopyFrontRight",
+        "position_unity": [
+          19.8,
+          0.0,
+          -9.0
+        ]
+      },
+      {
+        "location": "CanopyRearLeft",
+        "position_unity": [
+          8.6,
+          0.0,
+          5.4
+        ]
+      },
+      {
+        "location": "CanopyRearRight",
+        "position_unity": [
+          19.8,
+          0.0,
+          5.4
+        ]
+      },
+      {
+        "location": "SiloGuardFront",
+        "position_unity": [
+          14.6,
+          0.0,
+          3.7
+        ]
+      }
+    ]
+  },
+  "truckEntryPoints": [
+    {
+      "id": "Bay1_Entry",
+      "type": "workshop_bay",
+      "approach_unity": [
+        -12.2,
+        0.0,
+        -9.0
+      ],
+      "threshold_unity": [
+        -12.2,
+        0.0,
+        -4.25
+      ],
+      "park_unity": [
+        -12.2,
+        0.0,
+        1.2
+      ],
+      "clearWidth_m": 4.45,
+      "clearHeight_m": 5.7
+    },
+    {
+      "id": "Bay2_Entry",
+      "type": "workshop_bay",
+      "approach_unity": [
+        -7.4,
+        0.0,
+        -9.0
+      ],
+      "threshold_unity": [
+        -7.4,
+        0.0,
+        -4.25
+      ],
+      "park_unity": [
+        -7.4,
+        0.0,
+        1.2
+      ],
+      "clearWidth_m": 4.45,
+      "clearHeight_m": 5.7
+    },
+    {
+      "id": "Bay3_Entry",
+      "type": "workshop_bay",
+      "approach_unity": [
+        -2.6,
+        0.0,
+        -9.0
+      ],
+      "threshold_unity": [
+        -2.6,
+        0.0,
+        -4.25
+      ],
+      "park_unity": [
+        -2.6,
+        0.0,
+        1.2
+      ],
+      "clearWidth_m": 4.45,
+      "clearHeight_m": 5.7
+    },
+    {
+      "id": "Bay4_Entry",
+      "type": "workshop_bay",
+      "approach_unity": [
+        2.2,
+        0.0,
+        -9.0
+      ],
+      "threshold_unity": [
+        2.2,
+        0.0,
+        -4.25
+      ],
+      "park_unity": [
+        2.2,
+        0.0,
+        1.2
+      ],
+      "clearWidth_m": 4.45,
+      "clearHeight_m": 5.7
+    },
+    {
+      "id": "FuelLane_1",
+      "type": "fuel_drive_through",
+      "entrySouth_unity": [
+        13.34,
+        0.0,
+        -10.3
+      ],
+      "stopCenter_unity": [
+        13.34,
+        0.0,
+        -1.8
+      ],
+      "exitNorth_unity": [
+        13.34,
+        0.0,
+        6.7
+      ],
+      "clearWidth_m": 3.6,
+      "clearHeight_m": 4.6
+    },
+    {
+      "id": "FuelLane_2",
+      "type": "fuel_drive_through",
+      "entrySouth_unity": [
+        16.64,
+        0.0,
+        -10.3
+      ],
+      "stopCenter_unity": [
+        16.64,
+        0.0,
+        -1.8
+      ],
+      "exitNorth_unity": [
+        16.64,
+        0.0,
+        6.7
+      ],
+      "clearWidth_m": 3.6,
+      "clearHeight_m": 4.6
+    }
+  ],
+  "interactionPoints": {
+    "officeLaptop": {
+      "nodePath": "GarageBuilding/OfficeLaptop",
+      "screenNodePath": "GarageBuilding/OfficeLaptop/LaptopScreen",
+      "world_unity": [
+        -17.4,
+        0.82,
+        -4.7
+      ],
+      "playerStand_unity": [
+        -17.4,
+        0.0,
+        -6.9
+      ],
+      "radius_m": 2.2
+    },
+    "fuelPumps": [
+      {
+        "slot": "PumpSlot_1",
+        "nodePath": "FuelCanopy/PumpSlot_1",
+        "world_unity": [
+          11.681,
+          0.24,
+          -3.3
+        ],
+        "radius_m": 3.2
+      },
+      {
+        "slot": "PumpSlot_2",
+        "nodePath": "FuelCanopy/PumpSlot_2",
+        "world_unity": [
+          11.681,
+          0.24,
+          -0.3
+        ],
+        "radius_m": 3.2
+      },
+      {
+        "slot": "PumpSlot_3",
+        "nodePath": "FuelCanopy/PumpSlot_3",
+        "world_unity": [
+          18.302,
+          0.24,
+          -3.3
+        ],
+        "radius_m": 3.2
+      },
+      {
+        "slot": "PumpSlot_4",
+        "nodePath": "FuelCanopy/PumpSlot_4",
+        "world_unity": [
+          18.302,
+          0.24,
+          -0.3
+        ],
+        "radius_m": 3.2
+      }
+    ],
+    "dieselSilo": {
+      "gaugeNodePath": "DieselSilo/SiloGauge",
+      "world_unity": [
+        17.5,
+        0.0,
+        6.6
+      ],
+      "radius_m": 4.0
+    },
+    "heliPad": {
+      "touchdown_unity": [
+        -4.1,
+        7.41,
+        0.4
+      ],
+      "landingDiameter_m": 9.5
+    },
+    "heliPump": {
+      "anchorNodePath": "HelipadDeck/HeliPumpAnchor",
+      "world_unity": [
+        -8.75,
+        7.41,
+        -4.2
+      ],
+      "radius_m": 3.5
+    }
+  },
+  "partSizes": {
+    "GarageBuilding": {
+      "size_m_xyz_unity": [
+        28.845,
+        9.798,
+        14.8
+      ],
+      "triangles_lod0": 10975,
+      "triangles_lod1": 4014,
+      "childNodes": [
+        "Bay1",
+        "Bay2",
+        "Bay3",
+        "Bay4",
+        "OfficeLaptop",
+        "LaptopScreen"
+      ]
+    },
+    "GarageBayDoor": {
+      "size_m_xyz_unity": [
+        4.8,
+        5.9,
+        0.55
+      ],
+      "triangles_lod0": 4200,
+      "triangles_lod1": 1400,
+      "childNodes": [
+        "DoorPanel"
+      ]
+    },
+    "FuelCanopy": {
+      "size_m_xyz_unity": [
+        11.198,
+        5.596,
+        14.15
+      ],
+      "triangles_lod0": 9535,
+      "triangles_lod1": 3200,
+      "childNodes": [
+        "PumpSlot_1",
+        "PumpSlot_2",
+        "PumpSlot_3",
+        "PumpSlot_4"
+      ]
+    },
+    "FuelPump": {
+      "size_m_xyz_unity": [
+        1.2,
+        2.1,
+        0.62
+      ],
+      "triangles_lod0": 4199,
+      "triangles_lod1": 1399,
+      "childNodes": [
+        "Display",
+        "Nozzle"
+      ]
+    },
+    "DieselSilo": {
+      "size_m_xyz_unity": [
+        5.496,
+        10.003,
+        5.498
+      ],
+      "triangles_lod0": 8284,
+      "triangles_lod1": 2708,
+      "childNodes": [
+        "SiloGauge"
+      ]
+    },
+    "HelipadDeck": {
+      "size_m_xyz_unity": [
+        12.204,
+        1.35,
+        12.198
+      ],
+      "triangles_lod0": 6999,
+      "triangles_lod1": 2399,
+      "childNodes": [
+        "HeliPumpAnchor"
+      ]
+    },
+    "HeliPumpUnit": {
+      "size_m_xyz_unity": [
+        1.347,
+        1.646,
+        1.44
+      ],
+      "triangles_lod0": 4598,
+      "triangles_lod1": 3162,
+      "childNodes": [
+        "HoseNozzle",
+        "HoseReel"
+      ]
+    },
+    "Windsock": {
+      "size_m_xyz_unity": [
+        0.582,
+        3.8,
+        2.783
+      ],
+      "triangles_lod0": 2399,
+      "triangles_lod1": 883,
+      "childNodes": [
+        "Sock"
+      ]
+    },
+    "Beacon": {
+      "size_m_xyz_unity": [
+        0.442,
+        0.55,
+        0.455
+      ],
+      "triangles_lod0": 2399,
+      "triangles_lod1": 871,
+      "childNodes": [
+        "Lamp"
+      ]
+    },
+    "Bollard": {
+      "size_m_xyz_unity": [
+        0.482,
+        1.005,
+        0.481
+      ],
+      "triangles_lod0": 2935,
+      "triangles_lod1": 2918,
+      "childNodes": []
+    }
+  }
+}

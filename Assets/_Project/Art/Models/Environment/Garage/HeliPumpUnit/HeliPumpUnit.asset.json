@@ -1,0 +1,46 @@
+{
+  "assetName": "HeliPumpUnit",
+  "source": "tripo",
+  "tripo": {
+    "taskId": "01a2427d-66c1-77ff-af87-8f2fdc3054f5",
+    "modelId": "01a2427e-9c68-799a-801e-bcb2f2c31f21",
+    "prompt": "Low-poly stylized compact rooftop helicopter refueling skid unit with circular black hose reel drum, red refueling nozzle, dark steel frame, orange accent panel, hazard base",
+    "model_version": "Nexus-v2.0-20260801",
+    "family": "smart_mesh",
+    "texture_quality": "detailed",
+    "delight": true,
+    "pbr": true,
+    "quad": false
+  },
+  "author": "cursor-agent (garage-models-tripo)",
+  "created": "2026-12-04",
+  "license": "Project Generated",
+  "notes": "Post-processed by tools/blender/prep_garage_assets.py: flat low-poly, 4598 tris (LOD1 3162 tris), Unity-oriented.",
+  "prep": {
+    "source_triangles": 25808,
+    "final_triangles": 4598,
+    "lod1_triangles": 3162,
+    "size_m_xyz_blender": [
+      1.347,
+      1.44,
+      1.646
+    ],
+    "size_m_xyz_unity": [
+      1.347,
+      1.646,
+      1.44
+    ],
+    "child_nodes": [
+      "HoseNozzle",
+      "HoseReel"
+    ],
+    "texture_px": 2048,
+    "details": {
+      "heli_pump_size": [
+        1.35,
+        1.45,
+        1.65
+      ]
+    }
+  }
+}

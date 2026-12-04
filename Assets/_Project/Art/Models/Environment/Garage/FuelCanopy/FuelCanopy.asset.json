@@ -1,0 +1,74 @@
+{
+  "assetName": "FuelCanopy",
+  "source": "tripo",
+  "tripo": {
+    "taskId": "01a24282-d6e7-79b6-83bf-67fa8f8003e5",
+    "modelId": "01a24284-e27e-708c-8da7-731f6c58417d",
+    "prompt": "Low-poly stylized empty 2-lane truck diesel fuel station canopy structure, orange wood and dark steel roof fascia, yellow-black hazard edge, 4 steel pillars on concrete islands, overhead pipes, no pumps",
+    "model_version": "Nexus-v2.0-20260801",
+    "family": "smart_mesh",
+    "texture_quality": "detailed",
+    "delight": true,
+    "pbr": true,
+    "quad": false
+  },
+  "author": "cursor-agent (garage-models-tripo)",
+  "created": "2026-12-04",
+  "license": "Project Generated",
+  "notes": "Post-processed by tools/blender/prep_garage_assets.py: flat low-poly, 9535 tris (LOD1 3200 tris), Unity-oriented.",
+  "prep": {
+    "source_triangles": 25258,
+    "final_triangles": 9535,
+    "lod1_triangles": 3200,
+    "size_m_xyz_blender": [
+      11.198,
+      14.15,
+      5.596
+    ],
+    "size_m_xyz_unity": [
+      11.198,
+      5.596,
+      14.15
+    ],
+    "child_nodes": [
+      "PumpSlot_1",
+      "PumpSlot_2",
+      "PumpSlot_3",
+      "PumpSlot_4"
+    ],
+    "texture_px": 2048,
+    "details": {
+      "canopy_size": [
+        11.2,
+        13.5,
+        5.6
+      ],
+      "pump_slots": {
+        "PumpSlot_1": [
+          -2.518817162513733,
+          -1.5,
+          0.24
+        ],
+        "PumpSlot_2": [
+          -2.518817162513733,
+          1.5,
+          0.24
+        ],
+        "PumpSlot_3": [
+          4.102409934997558,
+          -1.5,
+          0.24
+        ],
+        "PumpSlot_4": [
+          4.102409934997558,
+          1.5,
+          0.24
+        ]
+      },
+      "lane_x": [
+        -0.86,
+        2.44
+      ]
+    }
+  }
+}

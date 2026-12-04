@@ -1,0 +1,63 @@
+{
+  "assetName": "GarageBuilding",
+  "source": "tripo",
+  "tripo": {
+    "taskId": "01a2427e-24cc-73a0-8ed7-588c4abef181",
+    "modelId": "01a2427f-af09-7b58-8b4c-eaa7d824e31c",
+    "prompt": "Image-to-model from garage-building-reference building crop (low-poly flat-shaded 4-bay timber & steel workshop with left office, stairs, roof deck railings)",
+    "model_version": "Nexus-v2.0-20260801",
+    "family": "smart_mesh",
+    "texture_quality": "detailed",
+    "delight": true,
+    "pbr": true,
+    "quad": false
+  },
+  "author": "cursor-agent (garage-models-tripo)",
+  "created": "2026-12-04",
+  "license": "Project Generated",
+  "notes": "Post-processed by tools/blender/prep_garage_assets.py: flat low-poly, 10975 tris (LOD1 4014 tris), Unity-oriented.",
+  "prep": {
+    "source_triangles": 18443,
+    "final_triangles": 10975,
+    "lod1_triangles": 4014,
+    "size_m_xyz_blender": [
+      28.845,
+      14.8,
+      9.798
+    ],
+    "size_m_xyz_unity": [
+      28.845,
+      9.798,
+      14.8
+    ],
+    "child_nodes": [
+      "Bay1",
+      "Bay2",
+      "Bay3",
+      "Bay4",
+      "OfficeLaptop",
+      "LaptopScreen"
+    ],
+    "texture_px": 2048,
+    "details": {
+      "bay_centers_x": [
+        -6.2,
+        -1.4,
+        3.4,
+        8.2
+      ],
+      "bay_front_y": -4.25,
+      "bay_clear_size": [
+        4.45,
+        10.6,
+        5.7
+      ],
+      "roof_deck_z": 6.8,
+      "office_laptop_loc": [
+        -11.4,
+        -4.7,
+        0.82
+      ]
+    }
+  }
+}
