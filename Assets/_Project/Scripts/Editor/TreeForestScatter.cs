@@ -1,23 +1,23 @@
 using System.Collections.Generic;
 using System.Text;
+using DeforestTheForest.TreesAndLogs;
+using DeforestTheForest.World;
 using UnityEditor;
 using UnityEngine;
 
 namespace DeforestTheForest.EditorTools
 {
     /// <summary>
-    /// Deterministic weighted scatter of the 9 Tripo tree types x 4 palettes over the jungle terrain.
-    /// Prototype index = treeIndex * 4 + paletteIndex, which ForestZoneStreamer.chopTreePrefabs mirrors.
+    /// Deterministic biome-weighted finite scatter of the 9 Tripo tree types x 4 palettes + 4 charred_dead variants.
+    /// Prototype index matches ForestZoneStreamer.chopTreePrefabs:
+    /// 0..35 = regular (treeIndex * 4 + paletteIndex), 36..39 = charred_dead.
     /// </summary>
     internal static class TreeForestScatter
     {
-        private const int MaxTrees = 100000;
+        public const int TargetFiniteTrees = 61000;
         private const int Seed = 20260804;
         private const int SequoiaLandmarks = 26;
         private const float SpacingCell = 5f;
-
-        // Palette share when a tree does not follow its regional palette.
-        private static readonly float[] PaletteMix = { 0.40f, 0.15f, 0.15f, 0.30f };
 
         public static readonly StringBuilder LastSummary = new StringBuilder();
 
@@ -26,8 +26,9 @@ namespace DeforestTheForest.EditorTools
             TreeVariantBuilder.EnsureAll(false);
             string[] ids = TreeVariantCatalog.TreeIds;
             string[] palettes = TreeVariantCatalog.Palettes;
-            TreePrototype[] prototypes = new TreePrototype[ids.Length * palettes.Length];
+            TreePrototype[] prototypes = new TreePrototype[TreeVariantCatalog.TotalPrototypeCount];
             float[] heights = new float[ids.Length];
+
             for (int t = 0; t < ids.Length; t++)
             {
                 for (int p = 0; p < palettes.Length; p++)
@@ -42,42 +43,57 @@ namespace DeforestTheForest.EditorTools
                     prototypes[TreeVariantCatalog.PrototypeIndex(t, p)] = new TreePrototype { prefab = prefab, bendFactor = 0f };
                     if (p == 0)
                     {
-                        heights[t] = prefab.GetComponent<DeforestTheForest.TreesAndLogs.TreeVariantInfo>().HeightMeters;
+                        TreeVariantInfo info = prefab.GetComponent<TreeVariantInfo>();
+                        heights[t] = info != null ? info.HeightMeters : 12f;
                     }
                 }
+            }
+
+            for (int c = 0; c < TreeVariantCatalog.CharredTreeIds.Length; c++)
+            {
+                string id = TreeVariantCatalog.CharredTreeIds[c];
+                GameObject prefab = TreeVariantBuilder.LoadVariantPrefab(id, TreeVariantCatalog.CharredPalette);
+                if (prefab == null)
+                {
+                    Debug.LogWarning($"[Deforest] Tripo charred prefab {id}_{TreeVariantCatalog.CharredPalette} missing; falling back to regular palette.");
+                    prefab = TreeVariantBuilder.LoadVariantPrefab(id, palettes[0]);
+                }
+
+                if (prefab == null)
+                {
+                    return false;
+                }
+
+                prototypes[TreeVariantCatalog.RegularPrototypeCount + c] = new TreePrototype { prefab = prefab, bendFactor = 0f };
             }
 
             data.treePrototypes = prototypes;
 
             System.Random random = new System.Random(Seed);
-            List<TreeInstance> instances = new List<TreeInstance>(MaxTrees);
+            List<TreeInstance> instances = new List<TreeInstance>(TargetFiniteTrees);
             Spacing spacing = new Spacing(terrainSize, SpacingCell);
             int[] perType = new int[ids.Length];
-            int[] perPalette = new int[palettes.Length];
-
-            float totalWeight = 0f;
-            for (int t = 0; t < ids.Length; t++)
-            {
-                totalWeight += TreeVariantCatalog.Weights[t];
-            }
+            int[] perPalette = new int[palettes.Length + 1];
+            int[] perBiome = new int[BiomeWorldTreeUtility.BiomeCount];
 
             Context ctx = new Context
             {
                 Data = data,
                 TerrainSize = terrainSize,
                 ClearingCenter = clearingCenter,
-                ClearingRadius = clearingFlatRadius + 6f,
+                ClearingRadius = clearingFlatRadius + 9f,
                 Instances = instances,
                 Random = random,
                 Spacing = spacing,
                 Heights = heights,
                 PerType = perType,
-                PerPalette = perPalette
+                PerPalette = perPalette,
+                PerBiome = perBiome
             };
 
-            PlaceSequoiaLandmarks(ctx);
+            PlaceAncientSequoiaLandmarks(ctx);
 
-            float[] steps = { 11f, 7f, 5.2f };
+            float[] steps = { 10f, 6.2f, 4.4f, 3.5f };
             for (int s = 0; s < steps.Length; s++)
             {
                 float step = steps[s];
@@ -86,31 +102,31 @@ namespace DeforestTheForest.EditorTools
                 {
                     for (int cx = 0; cx < cells; cx++)
                     {
-                        if (instances.Count >= MaxTrees)
+                        if (instances.Count >= TargetFiniteTrees)
                         {
                             break;
                         }
 
-                        float wx = -terrainSize * 0.5f + (cx + 0.5f) * step + ((float)random.NextDouble() - 0.5f) * step * 0.55f;
-                        float wz = -terrainSize * 0.5f + (cz + 0.5f) * step + ((float)random.NextDouble() - 0.5f) * step * 0.55f;
-                        TryAdd(ctx, PickType(random, totalWeight), wx, wz);
+                        float wx = -terrainSize * 0.5f + (cx + 0.5f) * step + ((float)random.NextDouble() - 0.5f) * step * 0.6f;
+                        float wz = -terrainSize * 0.5f + (cz + 0.5f) * step + ((float)random.NextDouble() - 0.5f) * step * 0.6f;
+                        TryAddBiomeWeighted(ctx, wx, wz);
                     }
                 }
             }
 
             int guard = 0;
-            while (instances.Count < MaxTrees && guard < 420000)
+            while (instances.Count < TargetFiniteTrees && guard < 900000)
             {
                 guard++;
-                float wx = Mathf.Lerp(-terrainSize * 0.48f, terrainSize * 0.48f, (float)random.NextDouble());
-                float wz = Mathf.Lerp(-terrainSize * 0.48f, terrainSize * 0.48f, (float)random.NextDouble());
-                TryAdd(ctx, PickType(random, totalWeight), wx, wz);
+                float wx = Mathf.Lerp(-terrainSize * 0.485f, terrainSize * 0.485f, (float)random.NextDouble());
+                float wz = Mathf.Lerp(-terrainSize * 0.485f, terrainSize * 0.485f, (float)random.NextDouble());
+                TryAddBiomeWeighted(ctx, wx, wz);
             }
 
             data.SetTreeInstances(instances.ToArray(), true);
 
             LastSummary.Clear();
-            LastSummary.AppendLine($"Tripo forest: {instances.Count} trees");
+            LastSummary.AppendLine($"Tripo biome forest: {instances.Count} finite trees");
             for (int t = 0; t < ids.Length; t++)
             {
                 LastSummary.AppendLine($"  {ids[t]}: {perType[t]} ({100f * perType[t] / Mathf.Max(1, instances.Count):0.0}%)");
@@ -119,6 +135,12 @@ namespace DeforestTheForest.EditorTools
             for (int p = 0; p < palettes.Length; p++)
             {
                 LastSummary.AppendLine($"  palette {palettes[p]}: {perPalette[p]} ({100f * perPalette[p] / Mathf.Max(1, instances.Count):0.0}%)");
+            }
+
+            LastSummary.AppendLine($"  palette {TreeVariantCatalog.CharredPalette}: {perPalette[palettes.Length]} ({100f * perPalette[palettes.Length] / Mathf.Max(1, instances.Count):0.0}%)");
+            for (int b = 0; b < perBiome.Length; b++)
+            {
+                LastSummary.AppendLine($"  biome {(BiomeType)b}: {perBiome[b]}");
             }
 
             Debug.Log("[Deforest] " + LastSummary);
@@ -137,68 +159,68 @@ namespace DeforestTheForest.EditorTools
             public float[] Heights;
             public int[] PerType;
             public int[] PerPalette;
+            public int[] PerBiome;
         }
 
-        private static int PickType(System.Random random, float totalWeight)
+        private static bool IsExcluded(Context ctx, float wx, float wz)
         {
-            float target = (float)random.NextDouble() * totalWeight;
-            float acc = 0f;
-            int last = 0;
-            for (int t = 0; t < TreeVariantCatalog.Weights.Length; t++)
+            if (Vector2.Distance(new Vector2(wx, wz), ctx.ClearingCenter) < ctx.ClearingRadius)
             {
-                if (TreeVariantCatalog.Weights[t] <= 0f)
+                return true;
+            }
+
+            if (WorldBiomeMap.InStarterHouseArea(wx, wz, 6f))
+            {
+                return true;
+            }
+
+            if (Vector2.Distance(new Vector2(wx, wz), new Vector2(JungleEnvironmentBuilder.ShopSellWagonXz.x, JungleEnvironmentBuilder.ShopSellWagonXz.z)) < 8f
+                || Vector2.Distance(new Vector2(wx, wz), new Vector2(JungleEnvironmentBuilder.ShopIndustryXz.x, JungleEnvironmentBuilder.ShopIndustryXz.z)) < 8f
+                || Vector2.Distance(new Vector2(wx, wz), new Vector2(JungleEnvironmentBuilder.ShopGarageXz.x, JungleEnvironmentBuilder.ShopGarageXz.z)) < 8f
+                || Vector2.Distance(new Vector2(wx, wz), new Vector2(JungleEnvironmentBuilder.ShopSellBoothXz.x, JungleEnvironmentBuilder.ShopSellBoothXz.z)) < 8f)
+            {
+                return true;
+            }
+
+            if (WorldBiomeMap.ForestRoadDistance(wx, wz) < 5.5f)
+            {
+                return true;
+            }
+
+            if (WorldBiomeMap.TrySampleWaterSurface(wx, wz, out _) || WorldBiomeMap.SampleRiverSignedDist(wx, wz) < 3.5f)
+            {
+                return true;
+            }
+
+            if (WorldBiomeMap.DistanceToNearestCrossing(wx, wz, out _) < 22f)
+            {
+                return true;
+            }
+
+            if (WorldBiomeMap.SamplePlateauBlend(wx, wz) > 0.55f || WorldBiomeMap.SampleRampMask(wx, wz) > 0.2f)
+            {
+                return true;
+            }
+
+            return false;
+        }
+
+        private static void PlaceAncientSequoiaLandmarks(Context ctx)
+        {
+            List<Vector2> placed = new List<Vector2>();
+            int guard = 0;
+            while (placed.Count < SequoiaLandmarks && guard < 12000)
+            {
+                guard++;
+                float wx = Mathf.Lerp(-ctx.TerrainSize * 0.44f, ctx.TerrainSize * 0.44f, (float)ctx.Random.NextDouble());
+                float wz = Mathf.Lerp(-ctx.TerrainSize * 0.44f, ctx.TerrainSize * 0.44f, (float)ctx.Random.NextDouble());
+                Vector2 pos = new Vector2(wx, wz);
+                if (Vector2.Distance(pos, ctx.ClearingCenter) < 110f)
                 {
                     continue;
                 }
 
-                last = t;
-                acc += TreeVariantCatalog.Weights[t];
-                if (target <= acc)
-                {
-                    return t;
-                }
-            }
-
-            return last;
-        }
-
-        private static int PickPalette(Context ctx, System.Random random, float wx, float wz)
-        {
-            if (random.NextDouble() < 0.30)
-            {
-                float roll = (float)random.NextDouble();
-                float acc = 0f;
-                for (int p = 0; p < PaletteMix.Length; p++)
-                {
-                    acc += PaletteMix[p];
-                    if (roll <= acc)
-                    {
-                        return p;
-                    }
-                }
-
-                return 0;
-            }
-
-            // Large regional patches: dark evergreen lowlands, summer green belts, autumn pockets.
-            float n = Noise(wx, wz, 1f / 85f, 2, 31f);
-            if (n < 0.43f) return 3;
-            if (n < 0.545f) return 0;
-            if (n < 0.62f) return 1;
-            return 2;
-        }
-
-        private static void PlaceSequoiaLandmarks(Context ctx)
-        {
-            List<Vector2> placed = new List<Vector2>();
-            int guard = 0;
-            while (placed.Count < SequoiaLandmarks && guard < 6000)
-            {
-                guard++;
-                float wx = Mathf.Lerp(-ctx.TerrainSize * 0.42f, ctx.TerrainSize * 0.42f, (float)ctx.Random.NextDouble());
-                float wz = Mathf.Lerp(-ctx.TerrainSize * 0.42f, ctx.TerrainSize * 0.42f, (float)ctx.Random.NextDouble());
-                Vector2 pos = new Vector2(wx, wz);
-                if (Vector2.Distance(pos, ctx.ClearingCenter) < 110f)
+                if (WorldBiomeMap.SamplePrimaryBiome(wx, wz) != BiomeType.AncientForest)
                 {
                     continue;
                 }
@@ -206,24 +228,65 @@ namespace DeforestTheForest.EditorTools
                 bool far = true;
                 for (int i = 0; i < placed.Count && far; i++)
                 {
-                    far = Vector2.Distance(placed[i], pos) > 85f;
+                    far = Vector2.Distance(placed[i], pos) > 75f;
                 }
 
-                if (far && TryAdd(ctx, TreeVariantCatalog.SequoiaIndex, wx, wz, 13f, maxSlope: 28f))
+                if (far)
                 {
-                    placed.Add(pos);
+                    BiomeTreeChoice choice = new BiomeTreeChoice
+                    {
+                        Group = BiomeTreeGroup.AncientSequoia,
+                        TreeId = "sequoia_tall",
+                        Palette = "deep_dark_green",
+                        Weight = 1f
+                    };
+                    if (TryAddChoice(ctx, choice, BiomeType.AncientForest, wx, wz, 13f, maxSlope: 28f))
+                    {
+                        placed.Add(pos);
+                    }
                 }
             }
         }
 
-        private static bool TryAdd(Context ctx, int type, float wx, float wz, float gapOverride = 0f, float maxSlope = 42f)
+        private static bool TryAddBiomeWeighted(Context ctx, float wx, float wz)
         {
-            if (ctx.Instances.Count >= MaxTrees)
+            if (ctx.Instances.Count >= TargetFiniteTrees)
             {
                 return false;
             }
 
-            if (Vector2.Distance(new Vector2(wx, wz), ctx.ClearingCenter) < ctx.ClearingRadius)
+            float density = BiomeWorldTreeUtility.SampleDensityAt(wx, wz);
+            if (density <= 0.02f)
+            {
+                return false;
+            }
+
+            float acceptProb = Mathf.Clamp01(density / 1.1f);
+            if ((float)ctx.Random.NextDouble() > acceptProb)
+            {
+                return false;
+            }
+
+            BiomeType primary = WorldBiomeMap.SamplePrimaryBiome(wx, wz);
+            BiomeTreeChoice choice = BiomeWorldTreeUtility.PickChoiceAt(
+                wx,
+                wz,
+                (float)ctx.Random.NextDouble(),
+                (float)ctx.Random.NextDouble());
+
+            return TryAddChoice(ctx, choice, primary, wx, wz);
+        }
+
+        private static bool TryAddChoice(
+            Context ctx,
+            BiomeTreeChoice choice,
+            BiomeType biome,
+            float wx,
+            float wz,
+            float gapOverride = 0f,
+            float maxSlope = 40f)
+        {
+            if (ctx.Instances.Count >= TargetFiniteTrees || IsExcluded(ctx, wx, wz))
             {
                 return false;
             }
@@ -240,45 +303,52 @@ namespace DeforestTheForest.EditorTools
                 return false;
             }
 
-            float gap = gapOverride > 0f ? gapOverride : Mathf.Clamp(ctx.Heights[type] * 0.55f, 4.5f, 7f);
-            if (!ctx.Spacing.Fits(wx, wz, gap))
+            int proto = TreeVariantCatalog.PrototypeIndexFor(choice.TreeId, choice.Palette);
+            if (proto < 0)
             {
                 return false;
             }
 
-            int palette = PickPalette(ctx, ctx.Random, wx, wz);
-            float scale = Mathf.Lerp(0.85f, 1.2f, (float)ctx.Random.NextDouble());
+            int treeIdx = TreeVariantCatalog.TreeIndexFromPrototype(proto);
+            float baseGap = gapOverride > 0f
+                ? gapOverride
+                : Mathf.Clamp(ctx.Heights[treeIdx] * 0.34f, 3.0f, 4.8f);
+            if (biome == BiomeType.SwampMoor || biome == BiomeType.StonyRocky)
+            {
+                baseGap = Mathf.Max(baseGap, 4.6f);
+            }
+
+            if (!ctx.Spacing.Fits(wx, wz, baseGap))
+            {
+                return false;
+            }
+
+            float scale = BiomeWorldTreeUtility.RollScale(choice, (float)ctx.Random.NextDouble());
             ctx.Instances.Add(new TreeInstance
             {
                 position = new Vector3(u, 0f, v),
-                prototypeIndex = TreeVariantCatalog.PrototypeIndex(type, palette),
+                prototypeIndex = proto,
                 widthScale = scale,
                 heightScale = scale,
                 rotation = (float)ctx.Random.NextDouble() * Mathf.PI * 2f,
                 color = Color.white,
                 lightmapColor = Color.white
             });
-            ctx.Spacing.Add(wx, wz, gap);
-            ctx.PerType[type]++;
-            ctx.PerPalette[palette]++;
-            return true;
-        }
 
-        private static float Noise(float x, float z, float frequency, int octaves, float seed)
-        {
-            float sum = 0f;
-            float amplitude = 1f;
-            float norm = 0f;
-            float f = frequency;
-            for (int i = 0; i < octaves; i++)
+            ctx.Spacing.Add(wx, wz, baseGap);
+            ctx.PerType[treeIdx]++;
+            if (TreeVariantCatalog.IsCharredPrototype(proto))
             {
-                sum += Mathf.PerlinNoise(x * f + seed + 500f, z * f + seed + 500f) * amplitude;
-                norm += amplitude;
-                amplitude *= 0.5f;
-                f *= 2f;
+                ctx.PerPalette[TreeVariantCatalog.Palettes.Length]++;
+            }
+            else
+            {
+                ctx.PerPalette[proto % TreeVariantCatalog.Palettes.Length]++;
             }
 
-            return sum / norm;
+            int bIdx = Mathf.Clamp((int)biome, 0, ctx.PerBiome.Length - 1);
+            ctx.PerBiome[bIdx]++;
+            return true;
         }
 
         private sealed class Spacing
@@ -322,7 +392,9 @@ namespace DeforestTheForest.EditorTools
                         for (int i = 0; i < bucket.Count; i++)
                         {
                             int id = bucket[i];
-                            float need = Mathf.Max(gap, _gaps[id]) > 12f ? Mathf.Max(gap, _gaps[id]) * 0.8f : Mathf.Max(3.2f, Mathf.Min(gap, _gaps[id]));
+                            float need = Mathf.Max(gap, _gaps[id]) > 12f
+                                ? Mathf.Max(gap, _gaps[id]) * 0.8f
+                                : Mathf.Max(2.6f, Mathf.Min(gap, _gaps[id]));
                             if ((new Vector2(x, z) - _points[id]).sqrMagnitude < need * need)
                             {
                                 return false;

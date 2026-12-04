@@ -26,8 +26,8 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 01107b9a064c59e43b44637dc36c82da, type: 2}
   machines:
   - machineId: kreissaege_station
-    displayName: Kreissäge-Station
-    description: Circular saw station: raw logs -> boards/planks (2s / 2 logs / $10).
+    displayName: "Kreiss\xE4ge-Station"
+    description: "Circular saw station: raw logs \u2192 boards/planks (2s / 2 logs / $10)."
     recipeId: planks
     basePurchaseCost: 400
     baseUpgradeCost: 160
@@ -38,7 +38,7 @@ MonoBehaviour:
     icon: {fileID: 0}
   - machineId: holzspalter
     displayName: Holzspalter
-    description: Hydraulic wood splitter: thick logs -> firewood (1.5s / 1 log / $3).
+    description: "Hydraulic wood splitter: thick logs \u2192 firewood (1.5s / 1 log / $3)."
     recipeId: firewood
     basePurchaseCost: 250
     baseUpgradeCost: 100
@@ -48,8 +48,8 @@ MonoBehaviour:
     isAutoSeller: 0
     icon: {fileID: 0}
   - machineId: haecksler
-    displayName: Häcksler
-    description: Wood chipper: branches/bark scrap -> wood chips (1.2s / 1 scrap / $1.5).
+    displayName: "H\xE4cksler"
+    description: "Wood chipper: branches/bark scrap \u2192 wood chips (1.2s / 1 scrap / $1.5)."
     recipeId: wood_chips
     basePurchaseCost: 350
     baseUpgradeCost: 120
@@ -60,7 +60,7 @@ MonoBehaviour:
     icon: {fileID: 0}
   - machineId: entrinder
     displayName: Entrinder
-    description: Log debarker: raw log -> debarked log + bark pile (4s / 1 log / $8).
+    description: "Log debarker: raw log \u2192 debarked log + bark pile (4s / 1 log / $8)."
     recipeId: debark
     basePurchaseCost: 150
     baseUpgradeCost: 80
@@ -124,8 +124,8 @@ MonoBehaviour:
     maxItemsOnBelt: 8
     icon: {fileID: 0}
   - beltId: belt_curve_90
-    displayName: Conveyor Curve 90
-    description: Modular 90 degree curve belt section.
+    displayName: "Conveyor Curve 90\xB0"
+    description: "Modular 90\xB0 curve belt section."
     tier: 6
     basePurchaseCost: 95
     speedUnitsPerSecond: 1.4
@@ -194,3 +194,15 @@ MonoBehaviour:
     saleValue: 40
   - itemType: 8
     saleValue: 1.5
+  - itemType: 9
+    saleValue: 6
+  - itemType: 10
+    saleValue: 14
+  - itemType: 11
+    saleValue: 12
+  - itemType: 12
+    saleValue: 3
+  - itemType: 13
+    saleValue: 18
+  - itemType: 14
+    saleValue: 10

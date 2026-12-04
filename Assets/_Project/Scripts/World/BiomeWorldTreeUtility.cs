@@ -42,7 +42,7 @@ namespace DeforestTheForest.World
     }
 
     /// <summary>
-    /// Pure helper: maps <c>WorldBiomeMap.BiomeType</c> to biome tree groups, shape/palette weights, scale ranges,
+    /// Pure helper: maps <c>BiomeType</c> to biome tree groups, shape/palette weights, scale ranges,
     /// density, and the six biome TreeDefinition keys. No scene or asset access, so it works at editor bake time
     /// (TreeForestScatter) and at runtime (ForestZoneStreamer) identically.
     /// </summary>
@@ -230,23 +230,23 @@ namespace DeforestTheForest.World
 
         // ---- biome lookups ----
 
-        public static IReadOnlyList<BiomeTreeChoice> GetChoices(WorldBiomeMap.BiomeType biome)
+        public static IReadOnlyList<BiomeTreeChoice> GetChoices(BiomeType biome)
         {
             return ChoicesByBiome[ClampBiome(biome)];
         }
 
-        public static float GetDensityMultiplier(WorldBiomeMap.BiomeType biome)
+        public static float GetDensityMultiplier(BiomeType biome)
         {
             return Density[ClampBiome(biome)];
         }
 
-        public static int GetTargetTreeCount(WorldBiomeMap.BiomeType biome)
+        public static int GetTargetTreeCount(BiomeType biome)
         {
             return TargetTrees[ClampBiome(biome)];
         }
 
         /// <summary>The group that dominates a biome (first choice's group).</summary>
-        public static BiomeTreeGroup GetDominantGroup(WorldBiomeMap.BiomeType biome)
+        public static BiomeTreeGroup GetDominantGroup(BiomeType biome)
         {
             List<BiomeTreeChoice> list = ChoicesByBiome[ClampBiome(biome)];
             BiomeTreeGroup best = list[0].Group;
@@ -270,7 +270,7 @@ namespace DeforestTheForest.World
         }
 
         /// <summary>Picks a (tree, palette) for a biome from a uniform sample <paramref name="u"/> in [0,1).</summary>
-        public static BiomeTreeChoice PickChoice(WorldBiomeMap.BiomeType biome, float u)
+        public static BiomeTreeChoice PickChoice(BiomeType biome, float u)
         {
             int b = ClampBiome(biome);
             List<BiomeTreeChoice> list = ChoicesByBiome[b];
@@ -292,12 +292,12 @@ namespace DeforestTheForest.World
         public static BiomeTreeChoice PickChoiceAt(float wx, float wz, float uBiome, float uChoice)
         {
             var sample = WorldBiomeMap.SampleBiome(wx, wz);
-            WorldBiomeMap.BiomeType biome = PickBiomeFromWeights(sample.Weights, uBiome, sample.Primary);
+            BiomeType biome = PickBiomeFromWeights(sample.Weights, uBiome, sample.Primary);
             return PickChoice(biome, uChoice);
         }
 
         /// <summary>Weighted biome pick from the 9-entry blend weights; falls back to <paramref name="fallback"/> when all weights are 0.</summary>
-        public static WorldBiomeMap.BiomeType PickBiomeFromWeights(float[] weights, float u, WorldBiomeMap.BiomeType fallback)
+        public static BiomeType PickBiomeFromWeights(float[] weights, float u, BiomeType fallback)
         {
             if (weights == null || weights.Length == 0)
             {
@@ -323,7 +323,7 @@ namespace DeforestTheForest.World
                 acc += Mathf.Max(0f, weights[i]);
                 if (target <= acc)
                 {
-                    return (WorldBiomeMap.BiomeType)i;
+                    return (BiomeType)i;
                 }
             }
 
@@ -360,9 +360,9 @@ namespace DeforestTheForest.World
             return string.Equals(palette, CharredDeadPalette, System.StringComparison.Ordinal);
         }
 
-        public static bool IsCharredBiome(WorldBiomeMap.BiomeType biome)
+        public static bool IsCharredBiome(BiomeType biome)
         {
-            return biome == WorldBiomeMap.BiomeType.BurntForest;
+            return biome == BiomeType.BurntForest;
         }
 
         /// <summary>Palette index in <see cref="Palettes"/>: 0..3 regular, 4 = charred_dead. -1 when unknown.</summary>
@@ -429,7 +429,7 @@ namespace DeforestTheForest.World
             return group == BiomeTreeGroup.AncientSequoia ? 2 : 0;
         }
 
-        private static int ClampBiome(WorldBiomeMap.BiomeType biome)
+        private static int ClampBiome(BiomeType biome)
         {
             return Mathf.Clamp((int)biome, 0, BiomeCount - 1);
         }

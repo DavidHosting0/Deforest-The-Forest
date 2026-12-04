@@ -14,11 +14,11 @@ namespace DeforestTheForest.World
     /// </summary>
     public static class RuntimeTerrainProvider
     {
-        private static readonly HashSet<int> Clones = new HashSet<int>();
+        private static readonly HashSet<TerrainData> Clones = new HashSet<TerrainData>();
 
         public static bool IsRuntimeClone(TerrainData data)
         {
-            return data != null && (Clones.Contains(data.GetInstanceID()) || data.name.EndsWith("(Clone)", StringComparison.Ordinal));
+            return data != null && (Clones.Contains(data) || data.name.EndsWith("(Clone)", StringComparison.Ordinal));
         }
 
         /// <summary>Marks a clone created elsewhere (for example by the zone streamer) as the shared runtime clone.</summary>
@@ -26,7 +26,7 @@ namespace DeforestTheForest.World
         {
             if (data != null)
             {
-                Clones.Add(data.GetInstanceID());
+                Clones.Add(data);
             }
         }
 
@@ -40,7 +40,7 @@ namespace DeforestTheForest.World
             TerrainData current = terrain.terrainData;
             if (IsRuntimeClone(current))
             {
-                Clones.Add(current.GetInstanceID());
+                Clones.Add(current);
                 return current;
             }
 
@@ -52,7 +52,7 @@ namespace DeforestTheForest.World
                 collider.terrainData = clone;
             }
 
-            Clones.Add(clone.GetInstanceID());
+            Clones.Add(clone);
             return clone;
         }
     }
@@ -88,8 +88,8 @@ namespace DeforestTheForest.World
         private readonly HashSet<int> _dirtySet = new HashSet<int>();
         private readonly Queue<int> _dirtyQueue = new Queue<int>();
         private readonly Dictionary<int, byte[]> _baseline = new Dictionary<int, byte[]>();
-        private readonly Dictionary<int, Vector3> _vehicleLast = new Dictionary<int, Vector3>();
-        private readonly List<int> _vehicleStale = new List<int>();
+        private readonly Dictionary<VehicleAgent, Vector3> _vehicleLast = new Dictionary<VehicleAgent, Vector3>();
+        private readonly List<VehicleAgent> _vehicleStale = new List<VehicleAgent>();
 
         private float[,,] _patch;
         private float _originX = -WorldBiomeMap.HalfSize;
@@ -127,6 +127,22 @@ namespace DeforestTheForest.World
             }
 
             RefreshBounds();
+        }
+
+        private void OnEnable()
+        {
+            ResourceNodeStreamer.AnyNodeCleared += HandleNodeCleared;
+        }
+
+        private void OnDisable()
+        {
+            ResourceNodeStreamer.AnyNodeCleared -= HandleNodeCleared;
+        }
+
+        private void HandleNodeCleared(Vector3 worldPosition, float clearedRadius, int nodeIndex)
+        {
+            float r = clearedRadius > 0.05f ? clearedRadius : Trail.clearedStampRadius;
+            StampClearedGround(worldPosition, r, Trail.clearedExposureStrength);
         }
 
         private void OnDestroy()
@@ -683,7 +699,7 @@ namespace DeforestTheForest.World
             }
 
             _vehicleStale.Clear();
-            foreach (int key in _vehicleLast.Keys)
+            foreach (VehicleAgent key in _vehicleLast.Keys)
             {
                 _vehicleStale.Add(key);
             }
@@ -696,10 +712,9 @@ namespace DeforestTheForest.World
                     continue;
                 }
 
-                int id = v.GetInstanceID();
-                _vehicleStale.Remove(id);
+                _vehicleStale.Remove(v);
                 Vector3 pos = v.transform.position;
-                if (_vehicleLast.TryGetValue(id, out Vector3 last))
+                if (_vehicleLast.TryGetValue(v, out Vector3 last))
                 {
                     float speed = Vector3.Distance(new Vector3(pos.x, 0f, pos.z), new Vector3(last.x, 0f, last.z)) / dt;
                     if (speed >= p.vehicleMinSpeed && IsStampable(pos))
@@ -709,7 +724,7 @@ namespace DeforestTheForest.World
                     }
                 }
 
-                _vehicleLast[id] = pos;
+                _vehicleLast[v] = pos;
             }
 
             for (int i = 0; i < _vehicleStale.Count; i++)

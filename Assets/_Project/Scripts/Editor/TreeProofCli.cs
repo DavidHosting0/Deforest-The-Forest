@@ -404,7 +404,7 @@ namespace DeforestTheForest.EditorTools
                     float tanHalf = Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad);
                     for (int i = 0; i < trees.Length; i++)
                     {
-                        int type = trees[i].prototypeIndex / 4;
+                        int type = TreeVariantCatalog.TreeIndexFromPrototype(trees[i].prototypeIndex);
                         Vector3 world = origin + new Vector3(trees[i].position.x * data.size.x, trees[i].position.y * data.size.y, trees[i].position.z * data.size.z);
                         float dist = Vector3.Distance(world, cam.transform.position);
                         if (dist > effectiveTreeDist)
@@ -898,7 +898,7 @@ namespace DeforestTheForest.EditorTools
                 best = float.MaxValue;
                 for (int i = 0; i < trees.Length; i++)
                 {
-                    int type = trees[i].prototypeIndex / 4;
+                    int type = TreeVariantCatalog.TreeIndexFromPrototype(trees[i].prototypeIndex);
                     if (type == 5 || type == 7)
                     {
                         continue;

@@ -413,11 +413,11 @@ namespace DeforestTheForest.EditorTools
                     var sample = WorldBiomeMap.SampleBiome(wx, wz);
                     int primary = (int)sample.Primary;
                     float[] weights = sample.Weights;
-                    if (sample.Primary == WorldBiomeMap.BiomeType.StarterClearing
-                        || sample.Primary == WorldBiomeMap.BiomeType.RiverChannel
-                        || (sample.Primary == WorldBiomeMap.BiomeType.ElevatedPlateau && sample.PlateauBlend > 0.5f)
-                        || (weights != null && weights.Length > (int)WorldBiomeMap.BiomeType.RiverChannel
-                            && weights[(int)WorldBiomeMap.BiomeType.RiverChannel] > 0.6f))
+                    if (sample.Primary == BiomeType.StarterClearing
+                        || sample.Primary == BiomeType.RiverChannel
+                        || (sample.Primary == BiomeType.ElevatedPlateau && sample.PlateauBlend > 0.5f)
+                        || (weights != null && weights.Length > (int)BiomeType.RiverChannel
+                            && weights[(int)BiomeType.RiverChannel] > 0.6f))
                     {
                         continue;
                     }
@@ -486,7 +486,7 @@ namespace DeforestTheForest.EditorTools
 
             for (int b = 0; b < WorldBiomeCount; b++)
             {
-                summary.AppendLine($"  biome {(WorldBiomeMap.BiomeType)b}: {perBiome[b]}");
+                summary.AppendLine($"  biome {(BiomeType)b}: {perBiome[b]}");
             }
 
             Debug.Log(summary.ToString());
@@ -546,33 +546,33 @@ namespace DeforestTheForest.EditorTools
             return total > 0.0001f ? acc / total : affinity[Mathf.Clamp(primary, 0, affinity.Length - 1)];
         }
 
-        private static int PickVariant(ResourceNodeType type, WorldBiomeMap.BiomeType biome, System.Random random)
+        private static int PickVariant(ResourceNodeType type, BiomeType biome, System.Random random)
         {
             double r = random.NextDouble();
             switch (type)
             {
                 case ResourceNodeType.StoneBoulder:
-                    if (biome == WorldBiomeMap.BiomeType.BurntForest) return 2;
-                    if (biome == WorldBiomeMap.BiomeType.HillyHardwood || biome == WorldBiomeMap.BiomeType.AncientForest || biome == WorldBiomeMap.BiomeType.SwampMoor)
+                    if (biome == BiomeType.BurntForest) return 2;
+                    if (biome == BiomeType.HillyHardwood || biome == BiomeType.AncientForest || biome == BiomeType.SwampMoor)
                         return r < 0.6 ? 1 : 0;
                     return r < 0.12 ? 1 : 0;
                 case ResourceNodeType.FallenDeadLog:
-                    if (biome == WorldBiomeMap.BiomeType.BurntForest) return 2;
-                    if (biome == WorldBiomeMap.BiomeType.SwampMoor) return 1;
+                    if (biome == BiomeType.BurntForest) return 2;
+                    if (biome == BiomeType.SwampMoor) return 1;
                     return r < 0.2 ? 1 : 0;
                 case ResourceNodeType.UndergrowthBush:
-                    if (biome == WorldBiomeMap.BiomeType.SwampMoor) return 2;
-                    if (biome == WorldBiomeMap.BiomeType.HillyHardwood) return r < 0.6 ? 1 : 0;
+                    if (biome == BiomeType.SwampMoor) return 2;
+                    if (biome == BiomeType.HillyHardwood) return r < 0.6 ? 1 : 0;
                     return r < 0.1 ? 1 : 0;
                 case ResourceNodeType.SwampPeatMound:
                     return r < 0.25 ? 1 : 0;
                 case ResourceNodeType.MushroomMoss:
-                    if (biome == WorldBiomeMap.BiomeType.SwampMoor) return 2;
-                    if (biome == WorldBiomeMap.BiomeType.AncientForest) return r < 0.5 ? 1 : 0;
+                    if (biome == BiomeType.SwampMoor) return 2;
+                    if (biome == BiomeType.AncientForest) return r < 0.5 ? 1 : 0;
                     return r < 0.3 ? 1 : 0;
                 default:
-                    if (biome == WorldBiomeMap.BiomeType.BurntForest) return 1;
-                    if (biome == WorldBiomeMap.BiomeType.SwampMoor) return 2;
+                    if (biome == BiomeType.BurntForest) return 1;
+                    if (biome == BiomeType.SwampMoor) return 2;
                     return 0;
             }
         }

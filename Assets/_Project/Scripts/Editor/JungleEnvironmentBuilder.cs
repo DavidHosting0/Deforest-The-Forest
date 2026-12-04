@@ -11,7 +11,7 @@ namespace DeforestTheForest.EditorTools
     internal static class JungleEnvironmentBuilder
     {
         public const string TerrainObjectName = "JungleTerrain";
-        public const string SceneStamp = "JungleBuild_v21_StarterHouseHub";
+        public const string SceneStamp = "JungleBuild_v22_WorldMapOverhaul";
         private const string MeshFolder = VerticalSliceBuilder.Root + "/Prefabs/Environment/Meshes";
 
         private const string ArtRoot = VerticalSliceBuilder.Root + "/Art";
@@ -540,35 +540,7 @@ namespace DeforestTheForest.EditorTools
 
         private static void WriteTerrainContents(TerrainData data)
         {
-            data.heightmapResolution = HeightmapResolution;
-            data.size = new Vector3(TerrainSize, TerrainHeight, TerrainSize);
-
-            float[,] heights = new float[HeightmapResolution, HeightmapResolution];
-            float step = TerrainSize / (HeightmapResolution - 1);
-            for (int zi = 0; zi < HeightmapResolution; zi++)
-            {
-                for (int xi = 0; xi < HeightmapResolution; xi++)
-                {
-                    float wx = -TerrainSize * 0.5f + xi * step;
-                    float wz = -TerrainSize * 0.5f + zi * step;
-                    heights[zi, xi] = Mathf.Clamp01((HeightMeters(wx, wz) + BaseOffset) / TerrainHeight);
-                }
-            }
-
-            data.SetHeights(0, 0, heights);
-
-            // Flat low-poly palette (matches Blender LP_Ground_* / logging-camp style ref).
-            data.terrainLayers = new[]
-            {
-                MakeLayer("TerrainLayer_ForestFloor", GroundTextureFolder + "LP_Grass.png", null, 8f, 0f, 0f),
-                MakeLayer("TerrainLayer_Moss", GroundTextureFolder + "LP_GrassDark.png", null, 8f, 0f, 0f),
-                MakeLayer("TerrainLayer_Mud", GroundTextureFolder + "LP_Dirt.png", null, 10f, 0f, 0f),
-                MakeLayer("TerrainLayer_RootsMulch", GroundTextureFolder + "LP_Path.png", null, 10f, 0f, 0f),
-                MakeLayer("TerrainLayer_Rock", GroundTextureFolder + "LP_Rock.png", null, 12f, 0f, 0f)
-            };
-
-            data.alphamapResolution = AlphamapResolution;
-            data.SetAlphamaps(0, 0, BuildSplatmap(data));
+            WorldBiomeTerrainBuilder.WriteTerrain(data, false);
 
             ScatterTrees(data);
 
@@ -1608,6 +1580,20 @@ namespace DeforestTheForest.EditorTools
                     {
                         float wx = -TerrainSize * 0.5f + (x + 0.5f) * step;
                         float wz = -TerrainSize * 0.5f + (z + 0.5f) * step;
+                        if (DeforestTheForest.World.WorldBiomeMap.TrySampleWaterSurface(wx, wz, out _)
+                            || DeforestTheForest.World.WorldBiomeMap.SampleRiverSignedDist(wx, wz) < 2.2f
+                            || DeforestTheForest.World.WorldBiomeMap.SampleRampMask(wx, wz) > 0.35f)
+                        {
+                            continue;
+                        }
+
+                        var biome = DeforestTheForest.World.WorldBiomeMap.SamplePrimaryBiome(wx, wz);
+                        if (biome == DeforestTheForest.World.BiomeType.BurntForest
+                            || biome == DeforestTheForest.World.BiomeType.StonyRocky)
+                        {
+                            continue;
+                        }
+
                         float distance = Vector2.Distance(new Vector2(wx, wz), ClearingCenter);
 
                         if (p == 0)

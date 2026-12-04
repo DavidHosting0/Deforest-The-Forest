@@ -50,6 +50,14 @@ namespace DeforestTheForest.EditorTools
                 }
             }
 
+            for (int c = 0; c < TreeVariantCatalog.CharredTreeIds.Length; c++)
+            {
+                if (AssetDatabase.LoadAssetAtPath<GameObject>(TreeVariantCatalog.VariantPrefabPath(TreeVariantCatalog.CharredTreeIds[c], TreeVariantCatalog.CharredPalette)) == null)
+                {
+                    return false;
+                }
+            }
+
             return true;
         }
 
@@ -161,6 +169,12 @@ namespace DeforestTheForest.EditorTools
                     string palette = TreeVariantCatalog.Palettes[p];
                     Material material = BuildMaterial(id, palette);
                     BuildVariantPrefab(id, palette, fbx, lod1, lod2, lod3, material, spec, unit, measure, prisms);
+                }
+
+                if (Array.IndexOf(TreeVariantCatalog.CharredTreeIds, id) >= 0)
+                {
+                    Material charredMat = BuildMaterial(id, TreeVariantCatalog.CharredPalette);
+                    BuildVariantPrefab(id, TreeVariantCatalog.CharredPalette, fbx, lod1, lod2, lod3, charredMat, spec, unit, measure, prisms);
                 }
 
                 Object.DestroyImmediate(probe);
@@ -533,6 +547,20 @@ namespace DeforestTheForest.EditorTools
                         }
 
                         ok &= VerifyPrefab(prefab, id, palette, spec, report, p == 0);
+                    }
+
+                    if (Array.IndexOf(TreeVariantCatalog.CharredTreeIds, id) >= 0)
+                    {
+                        GameObject charredPrefab = LoadVariantPrefab(id, TreeVariantCatalog.CharredPalette);
+                        if (charredPrefab == null)
+                        {
+                            report.AppendLine($"FAIL {id}_{TreeVariantCatalog.CharredPalette}: prefab missing");
+                            ok = false;
+                        }
+                        else
+                        {
+                            ok &= VerifyPrefab(charredPrefab, id, TreeVariantCatalog.CharredPalette, spec, report, false);
+                        }
                     }
                 }
             }

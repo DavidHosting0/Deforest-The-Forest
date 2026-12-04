@@ -130,7 +130,7 @@ namespace DeforestTheForest.EditorTools
 
             TerrainData data = terrain.terrainData;
             TreePrototype[] prototypes = data.treePrototypes;
-            int expected = TreeVariantCatalog.TreeIds.Length * TreeVariantCatalog.Palettes.Length;
+            int expected = TreeVariantCatalog.TotalPrototypeCount;
             report.AppendLine($"terrain prototypes={prototypes.Length} (expect {expected}) trees={data.treeInstanceCount}");
             if (prototypes.Length != expected)
             {
@@ -165,7 +165,7 @@ namespace DeforestTheForest.EditorTools
             for (int i = 0; i < chop.arraySize; i++)
             {
                 GameObject template = chop.GetArrayElementAtIndex(i).objectReferenceValue as GameObject;
-                string wantId = TreeVariantCatalog.TreeIds[i / TreeVariantCatalog.Palettes.Length];
+                string wantId = TreeVariantCatalog.TreeIds[TreeVariantCatalog.TreeIndexFromPrototype(i)];
                 if (template == null || template.name != "ChopTree_" + wantId)
                 {
                     report.AppendLine($"FAIL: chopTreePrefabs[{i}] expected ChopTree_{wantId} got {(template != null ? template.name : "null")}");
@@ -213,11 +213,19 @@ namespace DeforestTheForest.EditorTools
 
             TreeInstance[] instances = data.treeInstances;
             int[] perType = new int[TreeVariantCatalog.TreeIds.Length];
-            int[] perPalette = new int[TreeVariantCatalog.Palettes.Length];
+            int[] perPalette = new int[TreeVariantCatalog.Palettes.Length + 1];
             for (int i = 0; i < instances.Length; i++)
             {
-                perType[instances[i].prototypeIndex / TreeVariantCatalog.Palettes.Length]++;
-                perPalette[instances[i].prototypeIndex % TreeVariantCatalog.Palettes.Length]++;
+                int proto = instances[i].prototypeIndex;
+                perType[TreeVariantCatalog.TreeIndexFromPrototype(proto)]++;
+                if (TreeVariantCatalog.IsCharredPrototype(proto))
+                {
+                    perPalette[TreeVariantCatalog.Palettes.Length]++;
+                }
+                else if (proto >= 0 && proto < TreeVariantCatalog.RegularPrototypeCount)
+                {
+                    perPalette[proto % TreeVariantCatalog.Palettes.Length]++;
+                }
             }
 
             for (int t = 0; t < perType.Length; t++)
@@ -225,10 +233,12 @@ namespace DeforestTheForest.EditorTools
                 report.AppendLine($"  {TreeVariantCatalog.TreeIds[t]}: {perType[t]}");
             }
 
-            for (int p = 0; p < perPalette.Length; p++)
+            for (int p = 0; p < TreeVariantCatalog.Palettes.Length; p++)
             {
                 report.AppendLine($"  palette {TreeVariantCatalog.Palettes[p]}: {perPalette[p]}");
             }
+
+            report.AppendLine($"  palette {TreeVariantCatalog.CharredPalette}: {perPalette[TreeVariantCatalog.Palettes.Length]}");
 
             return ok;
         }

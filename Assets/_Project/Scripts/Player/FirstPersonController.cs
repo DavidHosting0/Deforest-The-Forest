@@ -310,7 +310,8 @@ namespace DeforestTheForest.Player
             }
 
             float moveSpeedMult = upgradeManager != null ? upgradeManager.CurrentStats.MoveSpeedMultiplier : 1f;
-            float targetSpeed = (_isSprinting ? sprintSpeed : walkSpeed) * moveSpeedMult * _externalSpeedMultiplier;
+            float surfaceMult = DeforestTheForest.World.WorldTerrainQuery.GetSurfaceSpeedMultiplier(transform.position, isVehicle: false);
+            float targetSpeed = (_isSprinting ? sprintSpeed : walkSpeed) * moveSpeedMult * _externalSpeedMultiplier * surfaceMult;
             Vector3 targetPlanar = moveDir * targetSpeed;
             _planarVelocity = targetPlanar;
 

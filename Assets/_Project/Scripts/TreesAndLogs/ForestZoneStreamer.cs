@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using UnityEngine;
 using DeforestTheForest.EconomyAndUpgrades;
+using DeforestTheForest.World;
 
 namespace DeforestTheForest.TreesAndLogs
 {
@@ -45,12 +46,18 @@ namespace DeforestTheForest.TreesAndLogs
         [SerializeField] private GameObject mahoganyPrefab;
         [Tooltip("Optional chop-tree prefabs aligned with TerrainData.treePrototypes order (low-poly pack).")]
         [SerializeField] private GameObject[] chopTreePrefabs;
+        [Tooltip("Optional 6 TreeDefinition assets ordered by BiomeTreeGroup (Softwood, Hardwood, ResinTree, SwampCypress, AncientSequoia, CharredDead).")]
+        [SerializeField] private TreeDefinition[] biomeTreeDefinitions;
+        [SerializeField] private ResourceNodeStreamer resourceNodeStreamer;
         [SerializeField] private Terrain terrain;
         [SerializeField] private GameManager gameManager;
         [SerializeField] private Transform player;
         [SerializeField] private double xpPerFelledTree = 18d;
 
-        public const int ClearGoal = 100000;
+        public const int DefaultClearGoal = 61000;
+        public static int ClearGoal => Instance != null && Instance._instances != null && Instance._instances.Length > 0
+            ? Instance._instances.Length
+            : DefaultClearGoal;
 
         private readonly List<LiveChop> _live = new List<LiveChop>();
         private readonly HashSet<int> _liveIds = new HashSet<int>();
@@ -357,15 +364,44 @@ namespace DeforestTheForest.TreesAndLogs
 
             if (tree != null)
             {
+                int matchedProto = -1;
                 for (int i = 0; i < _live.Count; i++)
                 {
                     LiveChop live = _live[i];
                     if (live.Object == tree.gameObject)
                     {
                         live.Felled = true;
+                        matchedProto = live.PrototypeIndex;
                         _live[i] = live;
                         _felledTerrainIndices.Add(live.Index);
                         break;
+                    }
+                }
+
+                Vector3 treePos = tree.transform.position;
+                TerrainWearSystem.NotifyTreeCleared(treePos);
+
+                if (matchedProto >= 0)
+                {
+                    BiomeTreeGroup group = ResolveBiomeTreeGroup(matchedProto, treePos.x, treePos.z);
+                    if (gameManager != null)
+                    {
+                        ResourceYield[] bonuses = BiomeWorldTreeUtility.GetFellBonusYields(group);
+                        for (int b = 0; b < bonuses.Length; b++)
+                        {
+                            int amount = Mathf.Max(1, bonuses[b].minAmount);
+                            gameManager.AddResource(bonuses[b].itemId, amount);
+                        }
+                    }
+
+                    int debrisCount = BiomeWorldTreeUtility.GetDebrisPilesOnFell(group);
+                    if (debrisCount > 0)
+                    {
+                        ResourceNodeStreamer streamer = resourceNodeStreamer != null ? resourceNodeStreamer : ResourceNodeStreamer.Instance;
+                        if (streamer != null)
+                        {
+                            streamer.SpawnRuntimeDebrisPiles(treePos, debrisCount);
+                        }
                     }
                 }
             }
@@ -666,8 +702,9 @@ namespace DeforestTheForest.TreesAndLogs
                     Transform stumpT = root.transform.Find("Stump");
                     GameObject stump = stumpT != null ? stumpT.gameObject : null;
                     ChopableTree template = ResolveTemplate(visualPrefab, prototypeIndex);
+                    TreeDefinition biomeDef = ResolveBiomeDefinition(prototypeIndex, x, z);
                     ResolveInstanceMetrics(visualPrefab, inst, out float worldHeight, out float trunkRadius);
-                    chop.Bind(template, pivot, body, stump, worldHeight, trunkRadius);
+                    chop.Bind(template, pivot, body, stump, worldHeight, trunkRadius, biomeDef);
                     chop.SetPhysicsEnabled(false);
                 }
             }
@@ -746,10 +783,50 @@ namespace DeforestTheForest.TreesAndLogs
             SnapVisualFootToGround(visual);
 
             chop = root.AddComponent<ChopableTree>();
+            TreeDefinition biomeDef = ResolveBiomeDefinition(prototypeIndex, x, z);
             ResolveInstanceMetrics(visualPrefab, inst, out float worldHeight, out float trunkRadius);
-            chop.Bind(template, pivot.transform, body, stump, worldHeight, trunkRadius);
+            chop.Bind(template, pivot.transform, body, stump, worldHeight, trunkRadius, biomeDef);
             chop.SetPhysicsEnabled(false);
             return root;
+        }
+
+        private TreeDefinition ResolveBiomeDefinition(int prototypeIndex, float wx, float wz)
+        {
+            if (biomeTreeDefinitions == null || biomeTreeDefinitions.Length == 0)
+            {
+                return null;
+            }
+
+            BiomeTreeGroup group = ResolveBiomeTreeGroup(prototypeIndex, wx, wz);
+            int idx = (int)group;
+            return idx >= 0 && idx < biomeTreeDefinitions.Length ? biomeTreeDefinitions[idx] : null;
+        }
+
+        private static BiomeTreeGroup ResolveBiomeTreeGroup(int prototypeIndex, float wx, float wz)
+        {
+            if (prototypeIndex >= 36)
+            {
+                return BiomeTreeGroup.CharredDead;
+            }
+
+            int treeIdx = prototypeIndex >= 0 ? prototypeIndex / 4 : 0;
+            BiomeType biome = WorldBiomeMap.SamplePrimaryBiome(wx, wz);
+            switch (biome)
+            {
+                case BiomeType.BurntForest:
+                    return BiomeTreeGroup.CharredDead;
+                case BiomeType.SwampMoor:
+                    return BiomeTreeGroup.SwampCypress;
+                case BiomeType.AncientForest:
+                    return BiomeTreeGroup.AncientSequoia;
+                case BiomeType.HillyHardwood:
+                    // layered_cloud (4) and windswept_lean (7) yield resin in hilly hardwood
+                    return (treeIdx == 4 || treeIdx == 7) ? BiomeTreeGroup.ResinTree : BiomeTreeGroup.Hardwood;
+                case BiomeType.StonyRocky:
+                    return treeIdx == 7 ? BiomeTreeGroup.ResinTree : BiomeTreeGroup.Softwood;
+                default:
+                    return BiomeTreeGroup.Softwood;
+            }
         }
 
         /// <summary>
@@ -1132,12 +1209,10 @@ namespace DeforestTheForest.TreesAndLogs
                 return;
             }
 
-            TerrainData runtimeData = Instantiate(terrain.terrainData);
-            terrain.terrainData = runtimeData;
-            TerrainCollider tc = terrain.GetComponent<TerrainCollider>();
-            if (tc != null)
+            TerrainData runtimeData = RuntimeTerrainProvider.GetOrCreate(terrain);
+            if (runtimeData == null)
             {
-                tc.terrainData = runtimeData;
+                return;
             }
 
             _instances = runtimeData.treeInstances;

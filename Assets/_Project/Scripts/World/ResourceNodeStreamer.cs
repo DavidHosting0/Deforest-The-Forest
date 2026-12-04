@@ -957,9 +957,74 @@ namespace DeforestTheForest.World
             OnHarvestedCountChanged?.Invoke(_harvestedCount, _state.Length);
         }
 
+        public void SpawnRuntimeDebrisPiles(Vector3 center, int count)
+        {
+            if (count <= 0 || !_initialized)
+            {
+                return;
+            }
+
+            VisualSet debrisSet = null;
+            foreach (VisualSet set in _visuals.Values)
+            {
+                if (set.Definition != null && set.Definition.NodeType == ResourceNodeType.DebrisBarkPile)
+                {
+                    debrisSet = set;
+                    break;
+                }
+            }
+
+            if (debrisSet == null)
+            {
+                return;
+            }
+
+            for (int i = 0; i < count; i++)
+            {
+                float angle = i * 2.1f + (center.x + center.z) * 0.1f;
+                float px = center.x + Mathf.Cos(angle) * 2.2f;
+                float pz = center.z + Mathf.Sin(angle) * 2.2f;
+                float py = WorldTerrainQuery.GetGroundHeight(px, pz);
+                if (float.IsNaN(py))
+                {
+                    py = center.y;
+                }
+
+                HarvestableNode node = AcquireNode(VisualKey(0, debrisSet.VariantIndex), debrisSet, debrisSet.Definition);
+                if (node == null)
+                {
+                    continue;
+                }
+
+                Transform t = node.transform;
+                t.SetParent(_liveFolder, false);
+                t.SetPositionAndRotation(new Vector3(px, py, pz), Quaternion.Euler(0f, angle * Mathf.Rad2Deg, 0f));
+                t.localScale = Vector3.one;
+                node.gameObject.SetActive(true);
+                node.Bind(debrisSet.Definition, -1, debrisSet.VariantIndex, 1f, gameManager);
+                node.OnDepleted -= HandleNodeDepleted;
+                node.OnReleaseReady -= HandleNodeReleaseReady;
+                node.OnDepleted += HandleNodeDepleted;
+                node.OnReleaseReady += HandleNodeReleaseReady;
+                node.SetPhysicsEnabled(true);
+            }
+        }
+
         private void HandleNodeReleaseReady(HarvestableNode node)
         {
-            if (node != null && _liveByIndex.TryGetValue(node.NodeIndex, out LiveEntry entry) && entry.Node == node)
+            if (node == null)
+            {
+                return;
+            }
+
+            if (node.NodeIndex < 0)
+            {
+                node.ResetForPool();
+                Destroy(node.gameObject);
+                return;
+            }
+
+            if (_liveByIndex.TryGetValue(node.NodeIndex, out LiveEntry entry) && entry.Node == node)
             {
                 ReleaseLive(entry);
             }

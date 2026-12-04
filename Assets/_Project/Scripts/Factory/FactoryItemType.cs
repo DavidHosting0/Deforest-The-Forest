@@ -15,7 +15,13 @@ namespace DeForest.Factory
         Paper = 5,
         Furniture = 6,
         BioFuel = 7,
-        WoodChips = 8
+        WoodChips = 8,
+        Stone = 9,
+        ResinSap = 10,
+        PeatBiomass = 11,
+        BranchesBark = 12,
+        CharcoalWood = 13,
+        MushroomsMoss = 14
     }
 
     /// <summary>Stable string ids shared with GameManager resource inventory.</summary>
@@ -29,6 +35,12 @@ namespace DeForest.Factory
         public const string Furniture = "furniture";
         public const string BioFuel = "bio_fuel";
         public const string WoodChips = "wood_chips";
+        public const string Stone = "stone";
+        public const string ResinSap = "resin_sap";
+        public const string PeatBiomass = "peat_biomass";
+        public const string BranchesBark = "branches_bark";
+        public const string CharcoalWood = "charcoal_wood";
+        public const string MushroomsMoss = "mushrooms_moss";
 
         public static string ToResourceId(FactoryItemType type)
         {
@@ -42,6 +54,12 @@ namespace DeForest.Factory
                 case FactoryItemType.Furniture: return Furniture;
                 case FactoryItemType.BioFuel: return BioFuel;
                 case FactoryItemType.WoodChips: return WoodChips;
+                case FactoryItemType.Stone: return Stone;
+                case FactoryItemType.ResinSap: return ResinSap;
+                case FactoryItemType.PeatBiomass: return PeatBiomass;
+                case FactoryItemType.BranchesBark: return BranchesBark;
+                case FactoryItemType.CharcoalWood: return CharcoalWood;
+                case FactoryItemType.MushroomsMoss: return MushroomsMoss;
                 default: return string.Empty;
             }
         }
@@ -63,6 +81,12 @@ namespace DeForest.Factory
                 case Furniture: return FactoryItemType.Furniture;
                 case BioFuel: return FactoryItemType.BioFuel;
                 case WoodChips: return FactoryItemType.WoodChips;
+                case Stone: return FactoryItemType.Stone;
+                case ResinSap: return FactoryItemType.ResinSap;
+                case PeatBiomass: return FactoryItemType.PeatBiomass;
+                case BranchesBark: return FactoryItemType.BranchesBark;
+                case CharcoalWood: return FactoryItemType.CharcoalWood;
+                case MushroomsMoss: return FactoryItemType.MushroomsMoss;
                 default: return FactoryItemType.None;
             }
         }
@@ -79,6 +103,12 @@ namespace DeForest.Factory
                 case FactoryItemType.Furniture: return "Furniture";
                 case FactoryItemType.BioFuel: return "Bio-Fuel";
                 case FactoryItemType.WoodChips: return "Wood Chips";
+                case FactoryItemType.Stone: return "Stone";
+                case FactoryItemType.ResinSap: return "Resin Sap";
+                case FactoryItemType.PeatBiomass: return "Peat Biomass";
+                case FactoryItemType.BranchesBark: return "Branches & Bark";
+                case FactoryItemType.CharcoalWood: return "Charcoal Wood";
+                case FactoryItemType.MushroomsMoss: return "Mushrooms & Moss";
                 default: return "None";
             }
         }

@@ -118,12 +118,16 @@ namespace DeforestTheForest.TreesAndLogs
             }
         }
 
-        public void Bind(ChopableTree template, Transform pivot, Rigidbody body, GameObject stump, float worldHeightOverride = 0f, float trunkRadiusOverride = 0f)
+        public void Bind(ChopableTree template, Transform pivot, Rigidbody body, GameObject stump, float worldHeightOverride = 0f, float trunkRadiusOverride = 0f, TreeDefinition definitionOverride = null)
         {
             if (template != null)
             {
-                treeDefinition = template.treeDefinition;
+                treeDefinition = definitionOverride != null ? definitionOverride : template.treeDefinition;
                 audioChannel = template.audioChannel;
+            }
+            else if (definitionOverride != null)
+            {
+                treeDefinition = definitionOverride;
             }
 
             trunkPivot = pivot != null ? pivot : transform;

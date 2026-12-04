@@ -141,9 +141,39 @@ namespace DeforestTheForest.World
             return string.Join(",", ids);
         }
 
-        public static void ImportState(string csv)
+        public static void ResetAll()
         {
             PendingBuilt.Clear();
+            for (int i = 0; i < Sites.Count; i++)
+            {
+                RiverBridgeSite site = Sites[i];
+                if (site == null)
+                {
+                    continue;
+                }
+
+                if (site.IsBuilt)
+                {
+                    WorldTerrainQuery.UnregisterBridge(site.crossingId);
+                }
+
+                site.IsBuilt = false;
+                if (site._deck != null)
+                {
+                    Destroy(site._deck);
+                    site._deck = null;
+                }
+
+                if (site._marker != null)
+                {
+                    site._marker.SetActive(true);
+                }
+            }
+        }
+
+        public static void ImportState(string csv)
+        {
+            ResetAll();
             if (string.IsNullOrEmpty(csv))
             {
                 return;
