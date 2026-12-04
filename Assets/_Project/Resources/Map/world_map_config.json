@@ -1,0 +1,225 @@
+{
+  "version": 1,
+  "bakedMap6144": {
+    "worldSize": 6144.0,
+    "originX": -3072.0,
+    "originZ": -3072.0,
+    "waterY": -4.5,
+    "minHeightM": -21.87280176444092,
+    "maxHeightM": 221.99999999999994,
+    "clearingCenterX": 3.0,
+    "clearingCenterZ": -6.0,
+    "starterHouseX": -6.0,
+    "starterHouseZ": 4.0,
+    "landmarks": [
+      {
+        "id": "T1",
+        "type": "lookout_tower",
+        "name": "Hill Country Lookout",
+        "variant": "hill_top",
+        "x": -177.0,
+        "z": -2043.0,
+        "groundY": 87.979,
+        "yawDeg": 5.0
+      },
+      {
+        "id": "T2",
+        "type": "lookout_tower",
+        "name": "Cascade Plateau Rim Lookout",
+        "variant": "plateau_rim",
+        "x": 1968.0,
+        "z": 1542.0,
+        "groundY": 116.992,
+        "yawDeg": 231.8
+      },
+      {
+        "id": "T3",
+        "type": "lookout_tower",
+        "name": "Skywall Spur Lookout",
+        "variant": "summit_spur",
+        "x": 1365.0,
+        "z": 279.0,
+        "groundY": 117.931,
+        "yawDeg": 258.2
+      },
+      {
+        "id": "C1",
+        "type": "hunter_cabin",
+        "name": "Moor River Hunter Cabin",
+        "variant": "log_cabin",
+        "x": -243.0,
+        "z": 129.0,
+        "groundY": 14.04,
+        "yawDeg": 20.5
+      },
+      {
+        "id": "C2",
+        "type": "hunter_cabin",
+        "name": "Ember Brook Hunter Cabin",
+        "variant": "log_cabin",
+        "x": 999.0,
+        "z": -1014.0,
+        "groundY": 13.881,
+        "yawDeg": 246.2
+      },
+      {
+        "id": "R1",
+        "type": "ruined_watchtower",
+        "name": "Timbercrest Ruined Watchtower",
+        "variant": "broken_round_tower",
+        "x": 141.0,
+        "z": -1650.0,
+        "groundY": 108.355,
+        "yawDeg": 355.2
+      },
+      {
+        "id": "K1",
+        "type": "charcoal_kiln_shed",
+        "name": "Camp Charcoal Kiln & Woodcutter Shed",
+        "variant": "kiln_with_shed",
+        "x": -210.0,
+        "z": -255.0,
+        "groundY": 14.087,
+        "yawDeg": 40.5
+      },
+      {
+        "id": "M1",
+        "type": "stone_cairn",
+        "name": "Moor Edge Cairn",
+        "variant": "pile",
+        "x": -1008.0,
+        "z": 702.0,
+        "groundY": 39.988,
+        "yawDeg": 110.1
+      },
+      {
+        "id": "M2",
+        "type": "stone_cairn",
+        "name": "Moor Boundary Marker",
+        "variant": "marker_stone",
+        "x": -204.0,
+        "z": 339.0,
+        "groundY": 13.495,
+        "yawDeg": 318.0
+      },
+      {
+        "id": "W1",
+        "type": "wooden_footbridge",
+        "name": "Cascade Plateau Footbridge",
+        "variant": "plank_footbridge",
+        "x": 1259.01,
+        "z": 1401.12,
+        "groundY": 111.152,
+        "yawDeg": 140.0
+      },
+      {
+        "id": "S1",
+        "type": "stone_bridge",
+        "name": "Ash Creek Stone Bridge",
+        "variant": "arched_stone_bridge",
+        "x": 287.79,
+        "z": -136.73,
+        "groundY": -0.85,
+        "yawDeg": 218.9
+      }
+    ],
+    "waterfalls": [
+      {
+        "id": "WF1",
+        "name": "Great Cascade Falls",
+        "x": 960.5887450304572,
+        "z": 1160.5887450304572,
+        "poolX": 899.777561848414,
+        "poolZ": 1099.777561848414,
+        "dropM": 54.0
+      },
+      {
+        "id": "WF2",
+        "name": "Moorfall Gorge",
+        "x": -1431.8019484660535,
+        "z": 1331.8019484660535,
+        "poolX": -1370.9907652840106,
+        "poolZ": 1270.9907652840106,
+        "dropM": 36.5
+      }
+    ],
+    "peaks": [
+      {
+        "name": "Skywall Horn",
+        "x": 1340.0,
+        "z": 220.0,
+        "peakM": 221.99999999999994
+      },
+      {
+        "name": "Ironback Twin-Spine",
+        "x": -220.0,
+        "z": 1840.0,
+        "peakM": 198.8004257118653
+      },
+      {
+        "name": "NE Alpine Range",
+        "x": 2060.0,
+        "z": 2420.0,
+        "peakM": 221.99999999999994
+      },
+      {
+        "name": "SE Isolated Peak",
+        "x": 2180.0,
+        "z": -1950.0,
+        "peakM": 159.3659198980329
+      },
+      {
+        "name": "Timbercrest Escarpment",
+        "x": -120.0,
+        "z": -1280.0,
+        "peakM": 201.51804669721906
+      },
+      {
+        "name": "Moorhorn Ridge",
+        "x": -1680.0,
+        "z": 520.0,
+        "peakM": 142.45883801744904
+      }
+    ],
+    "biomes": [
+      {
+        "id": 1,
+        "name": "Softwood Lowlands (Biome 1)"
+      },
+      {
+        "id": 2,
+        "name": "Hilly Hardwood Terrain (Biome 2)"
+      },
+      {
+        "id": 3,
+        "name": "Swamp / Moor (Biome 3)"
+      },
+      {
+        "id": 4,
+        "name": "Stony / Rocky edge (Biome 4)"
+      },
+      {
+        "id": 5,
+        "name": "Ancient Old-Growth Forest, southwest (Biome 5)"
+      },
+      {
+        "id": 6,
+        "name": "Burnt / Dead Forest scars (Biome 6)"
+      },
+      {
+        "id": 7,
+        "name": "Elevated Plateaus, rim and top (Biome 7)"
+      }
+    ]
+  },
+  "legacyMap1400": {
+    "worldSize": 1400.0,
+    "originX": -700.0,
+    "originZ": -700.0,
+    "waterY": -4.5,
+    "clearingCenterX": 3.0,
+    "clearingCenterZ": -6.0,
+    "starterHouseX": -6.0,
+    "starterHouseZ": 4.0
+  }
+}
