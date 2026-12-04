@@ -630,7 +630,7 @@ namespace DeforestTheForest.TreesAndLogs
                 root.transform.SetParent(_folder, false);
                 root.transform.SetPositionAndRotation(new Vector3(x, y, z), worldRot);
                 root.SetActive(true);
-                ApplyInstanceScale(root, inst.widthScale, inst.heightScale);
+                ApplyInstanceScale(root, inst.widthScale, inst.heightScale, visualPrefab.GetComponent<TreeVariantInfo>() != null);
                 Transform pivotVisual = root.transform.Find("TrunkPivot");
                 if (pivotVisual != null && pivotVisual.childCount > 0)
                 {
@@ -649,7 +649,8 @@ namespace DeforestTheForest.TreesAndLogs
                     Transform stumpT = root.transform.Find("Stump");
                     GameObject stump = stumpT != null ? stumpT.gameObject : null;
                     ChopableTree template = ResolveTemplate(visualPrefab, prototypeIndex);
-                    chop.Bind(template, pivot, body, stump, inst.heightScale);
+                    ResolveInstanceMetrics(visualPrefab, inst, out float worldHeight, out float trunkRadius);
+                    chop.Bind(template, pivot, body, stump, worldHeight, trunkRadius);
                     chop.SetPhysicsEnabled(false);
                 }
             }
@@ -705,7 +706,7 @@ namespace DeforestTheForest.TreesAndLogs
                 {
                     stump = Instantiate(stumpSource.gameObject, root.transform);
                     stump.name = "Stump";
-                    float stumpScale = Mathf.Clamp(inst.widthScale / 11f, 0.65f, 1.8f);
+                    float stumpScale = StumpScaleFor(visualPrefab.GetComponent<TreeVariantInfo>() != null, inst.widthScale);
                     stump.transform.localScale = Vector3.Scale(stumpSource.localScale, new Vector3(stumpScale, stumpScale, stumpScale));
                     stump.SetActive(false);
                 }
@@ -727,9 +728,33 @@ namespace DeforestTheForest.TreesAndLogs
             SnapVisualFootToGround(visual);
 
             chop = root.AddComponent<ChopableTree>();
-            chop.Bind(template, pivot.transform, body, stump, inst.heightScale);
+            ResolveInstanceMetrics(visualPrefab, inst, out float worldHeight, out float trunkRadius);
+            chop.Bind(template, pivot.transform, body, stump, worldHeight, trunkRadius);
             chop.SetPhysicsEnabled(false);
             return root;
+        }
+
+        /// <summary>
+        /// Legacy prototypes encode world height in heightScale; Tripo variants are authored in metres, so
+        /// their height/trunk radius come from TreeVariantInfo times the instance scale.
+        /// </summary>
+        private static void ResolveInstanceMetrics(GameObject visualPrefab, TreeInstance inst, out float worldHeight, out float trunkRadius)
+        {
+            TreeVariantInfo info = visualPrefab != null ? visualPrefab.GetComponent<TreeVariantInfo>() : null;
+            if (info == null)
+            {
+                worldHeight = inst.heightScale;
+                trunkRadius = 0f;
+                return;
+            }
+
+            worldHeight = info.HeightMeters * inst.heightScale;
+            trunkRadius = info.TrunkRadiusMeters * inst.widthScale;
+        }
+
+        private static float StumpScaleFor(bool variant, float widthScale)
+        {
+            return variant ? Mathf.Max(0.3f, widthScale) : Mathf.Clamp(widthScale / 11f, 0.65f, 1.8f);
         }
 
         /// <summary>
@@ -960,7 +985,7 @@ namespace DeforestTheForest.TreesAndLogs
             return templateObject != null ? templateObject.GetComponent<ChopableTree>() : null;
         }
 
-        private static void ApplyInstanceScale(GameObject root, float widthScale, float heightScale)
+        private static void ApplyInstanceScale(GameObject root, float widthScale, float heightScale, bool variant)
         {
             Transform pivot = root.transform.Find("TrunkPivot");
             if (pivot != null && pivot.childCount > 0)
@@ -971,7 +996,7 @@ namespace DeforestTheForest.TreesAndLogs
             Transform stump = root.transform.Find("Stump");
             if (stump != null)
             {
-                float stumpScale = Mathf.Clamp(widthScale / 11f, 0.65f, 1.8f);
+                float stumpScale = StumpScaleFor(variant, widthScale);
                 stump.localScale = new Vector3(stumpScale, stumpScale, stumpScale);
             }
         }

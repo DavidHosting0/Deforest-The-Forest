@@ -11,7 +11,7 @@ namespace DeforestTheForest.EditorTools
     internal static class JungleEnvironmentBuilder
     {
         public const string TerrainObjectName = "JungleTerrain";
-        public const string SceneStamp = "JungleBuild_v19_NoClearingPlate";
+        public const string SceneStamp = "JungleBuild_v20_TripoTrees";
         private const string MeshFolder = VerticalSliceBuilder.Root + "/Prefabs/Environment/Meshes";
 
         private const string ArtRoot = VerticalSliceBuilder.Root + "/Art";
@@ -204,6 +204,30 @@ namespace DeforestTheForest.EditorTools
             _terrain.treeMaximumFullLODCount = 4500;
             _terrain.detailObjectDistance = 120f;
             _terrain.detailObjectDensity = 1f;
+            DisableTerrainTreeColliders(terrainObject.GetComponent<TerrainCollider>());
+        }
+
+        // Tree prototypes carry trunk capsules for ForestZoneStreamer; the terrain must not turn all 100k into physics bodies.
+        private static void DisableTerrainTreeColliders(TerrainCollider collider)
+        {
+            if (collider == null)
+            {
+                return;
+            }
+
+            SerializedObject so = new SerializedObject(collider);
+            SerializedProperty flag = so.FindProperty("m_EnableTreeColliders");
+            if (flag != null)
+            {
+                flag.boolValue = false;
+                so.ApplyModifiedPropertiesWithoutUndo();
+            }
+        }
+
+        public static bool TerrainTreeCollidersEnabled(TerrainCollider collider)
+        {
+            SerializedProperty flag = collider != null ? new SerializedObject(collider).FindProperty("m_EnableTreeColliders") : null;
+            return flag != null && flag.boolValue;
         }
 
         public static void TunePlacedTerrain()
@@ -223,6 +247,7 @@ namespace DeforestTheForest.EditorTools
             terrain.treeMaximumFullLODCount = 4500;
             terrain.detailObjectDistance = 120f;
             terrain.detailObjectDensity = 1f;
+            DisableTerrainTreeColliders(terrain.GetComponent<TerrainCollider>());
             EditorUtility.SetDirty(terrain);
         }
 
@@ -524,6 +549,13 @@ namespace DeforestTheForest.EditorTools
 
         private static void ScatterTrees(TerrainData data)
         {
+            if (TreeForestScatter.TryScatter(data, TerrainSize, ClearingCenter, ClearingFlatRadius))
+            {
+                ScatterGroundCover(data);
+                ScatterLowPolyDressing(data, new System.Random(1337));
+                return;
+            }
+
             TreeSpec[] specs = BuildTreeSpecs();
             TreePrototype[] prototypes = new TreePrototype[specs.Length];
             for (int i = 0; i < specs.Length; i++)
