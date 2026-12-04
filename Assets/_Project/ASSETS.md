@@ -3,6 +3,29 @@
 One place for everything, simple rules, checked by a tool. The index of what exists is
 [ASSET_CATALOG.md](ASSET_CATALOG.md) (generated, never edit by hand).
 
+## Hard rule: every asset is committed with its .meta
+
+Unity references scripts, materials, textures and prefabs by the GUID stored in the `.meta` next to each file and folder.
+A missing or regenerated `.meta` breaks scenes and prefabs for everybody ("missing script", pink materials).
+
+- Every file and folder under `Assets/` is committed together with its `.meta`. Never commit an asset without it.
+- Never delete a `.meta`. Never regenerate GUIDs (no "delete and re-import", no copying an asset out and back in).
+- To move or rename, use `git mv` on the file and its `.meta` together.
+- Run `tools/check-asset-metas.ps1` (Windows) or `tools/check-asset-metas.sh` before every push. CI runs the same check on every PR.
+- Project settings stay on **Version Control Mode = Visible Meta Files** and **Asset Serialization = Force Text**.
+- AI agents must follow this rule exactly like humans (see `AGENTS.md`).
+
+## Step 1 for everyone (including Carlo): install the git hook
+
+One time per clone, from the repository root:
+
+```
+powershell -ExecutionPolicy Bypass -File tools/install-git-hooks.ps1     # Windows
+bash tools/install-git-hooks.sh                                          # macOS / Linux / Git Bash
+```
+
+The pre-commit hook then refuses a commit that adds an asset without its `.meta` (or a `.meta` without its asset, or deletes one
+without the other). Run the full check any time with `tools/check-asset-metas.ps1` / `tools/check-asset-metas.sh`.
 ## Folder map (`Assets/_Project/`)
 
 | Folder | What goes there |
@@ -76,10 +99,10 @@ Art/Models/Environment/Trees/<TreeId>/
 
 - [ ] Asset is in its own `Art/Models/<Category>/<AssetName>/` folder, names are PascalCase, textures have suffixes
 - [ ] `<AssetName>.asset.json` exists with Tripo task/model ids
-- [ ] Every new file and folder has its `.meta`, and it is `git add`ed
+- [ ] Git hook installed (step 1). Every new file and folder has its `.meta`, and it is `git add`ed; `tools/check-asset-metas` passes
 - [ ] Prefab/material exist and use the model (no unreferenced files)
 - [ ] `Rebuild Asset Catalog` ran, no new Errors, `ASSET_CATALOG.md` committed
-- [ ] No Unity noise: `ProjectSettings/*.asset`, `Logs/`, `Library/`, accidental `Mat_LP_Fac*` regenerations
+- [ ] No Unity noise: unintended `ProjectSettings/*.asset` changes, `Logs/`, `Library/`, accidental `Mat_LP_Fac*` regenerations
 
 ## The catalog tool
 
@@ -92,7 +115,7 @@ Art/Models/Environment/Trees/<TreeId>/
 ```
 
   Exit code 0 = ok, 1 = rule errors, 2 = exception. Flags: `-assetCatalogValidate` (fail on Errors),
-  `-assetCatalogStrict` (also fail on Legacy), `-assetCatalogWriteBaseline` (regenerate the meta baseline).
+  `-assetCatalogStrict` (also fail on Legacy), `-assetCatalogWriteBaseline` (legacy escape hatch; the baseline must stay empty, do not use it).
 - Severities: **Error** (fails validation: missing/uncommitted `.meta`, file outside the convention, bad name, bad `.asset.json`),
   **Warn** (missing `.asset.json`, unreferenced file, missing main model), **Legacy** (same problems, but in a legacy location; warn-only).
 
@@ -105,8 +128,7 @@ Kept in place because builder scripts and scenes use these paths; the tool repor
 - `Art/Textures/{Bark,Foliage,Ground,Lighting,Quaternius}`: third-party names such as `Bark012_1K-JPG_Color`
 - `Art/Environment`, `Art/Trees`, `Art/FactoryMachines`, `Art/Vehicles`, `Art/UI`: pre-convention art folders
 - Flat `Materials/*.mat` and builder-generated `Prefabs/`, `Data/`: written by `VerticalSliceBuilder` / `JungleEnvironmentBuilder`; flat `Mat_*` is tolerated
-- Assets listed in `Docs/AssetMetaBaseline.txt`: committed without `.meta` (GUIDs exist only in local Unity projects). Commit them
-  from the project whose GUIDs scenes reference, then delete their lines from the baseline.
+- `Docs/AssetMetaBaseline.txt` is empty: every `.meta` is committed with its real GUID. Never add lines to it; commit the `.meta` instead.
 
 To migrate a legacy folder: move it with `git mv` (file and `.meta` together), update the builder path constants, rebuild, check
 compile, remove it from `LegacyPrefixes` in `AssetCatalogBuilder.cs`.

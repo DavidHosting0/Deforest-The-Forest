@@ -1,0 +1,17 @@
+name: asset-meta-check
+
+on:
+  pull_request:
+  push:
+    branches:
+      - "cursor/**"
+      - main
+      - cursor/integration-playtest
+
+jobs:
+  meta-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Every asset has its .meta; no orphan or ignored .meta; Force Text and Visible Meta Files
+        run: bash tools/check-asset-metas.sh
