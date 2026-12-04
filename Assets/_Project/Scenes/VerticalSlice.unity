@@ -24955,14 +24955,14 @@ Terrain:
   m_Enabled: 1
   serializedVersion: 6
   m_TerrainData: {fileID: 15600000, guid: ca8df38a4e8c1554580b66d720454844, type: 2}
-  m_TreeDistance: 260
-  m_TreeBillboardDistance: 260
+  m_TreeDistance: 450
+  m_TreeBillboardDistance: 220
   m_TreeCrossFadeLength: 0
   m_TreeMaximumFullLODCount: 4500
   m_DetailObjectDistance: 80
   m_DetailObjectDensity: 0.75
   m_HeightmapPixelError: 5
-  m_SplatMapDistance: 420
+  m_SplatMapDistance: 1200
   m_HeightmapMinimumLODSimplification: 0
   m_HeightmapMaximumLOD: 0
   m_ShadowCastingMode: 2

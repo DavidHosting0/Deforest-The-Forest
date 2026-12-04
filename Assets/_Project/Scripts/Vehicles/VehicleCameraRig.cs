@@ -112,7 +112,8 @@ namespace DeforestTheForest.Vehicles
                 _idleTimer = 0f;
                 _hasSmoothed = false;
                 _smoothedLookAhead = Vector3.zero;
-                SetMode(VehicleCameraMode.Chase);
+                // Start in cabin ego view so the player is inside the Führerhaus facing the nose.
+                SetMode(VehicleCameraMode.Cockpit);
             }
             else
             {
@@ -271,7 +272,79 @@ namespace DeforestTheForest.Vehicles
                 _resolvedProfile.bellyDistance = bellyDistance;
             }
 
+            // Prefer real cabin seat geometry over roof-level preset anchors.
+            if (TryBuildCockpitFromCabin(out Vector3 cabinAnchor, out float cabinPitch))
+            {
+                _resolvedProfile.cockpitAnchorOffset = cabinAnchor;
+                _resolvedProfile.cockpitPitchDegrees = cabinPitch;
+            }
+
             return _resolvedProfile;
+        }
+
+        /// <summary>
+        /// Places ego cam at SeatCushion/Seat eye height inside the Führerhaus, oriented with drive nose.
+        /// Returns cockpit offset in vehicle local space with +Z meaning "toward vehicle forward sign +1"
+        /// (VehicleCameraRig multiplies Z by DriveForwardSign at runtime).
+        /// </summary>
+        private bool TryBuildCockpitFromCabin(out Vector3 localAnchor, out float pitchDegrees)
+        {
+            localAnchor = Vector3.zero;
+            pitchDegrees = -6f;
+
+            Transform seat = FindDescendant(transform, "SeatCushion")
+                             ?? FindDescendant(transform, "Seat")
+                             ?? FindDescendant(transform, "CabinFloor");
+            if (seat == null)
+            {
+                return false;
+            }
+
+            float forwardSign = _agent != null ? _agent.DriveForwardSign : 1f;
+            Vector3 seatLocal = transform.InverseTransformPoint(seat.position);
+
+            // Eye height above cushion / floor; nudge slightly toward the nose.
+            float eyeY = seat.name.IndexOf("Floor", StringComparison.OrdinalIgnoreCase) >= 0 ? 1.15f : 0.58f;
+            float towardNoseLocalZ = -0.12f * forwardSign; // seatLocal is raw; runtime multiplies profile.z by forwardSign
+            // Store Z as magnitude toward nose in the profile's pre-sign space: profile.z * forwardSign ≈ seatLocal.z + towardNose
+            // => profile.z ≈ seatLocal.z * forwardSign + towardNose * forwardSign = (seatLocal.z - 0.12) * forwardSign? 
+            // Simpler: write absolute local eye position into profile and skip sign multiply for seat-sourced anchors
+            // by encoding z already as the final local Z / forwardSign.
+            float finalLocalZ = seatLocal.z + (-0.12f * forwardSign);
+            float profileZ = Mathf.Abs(forwardSign) > 0.01f ? finalLocalZ / forwardSign : finalLocalZ;
+
+            localAnchor = new Vector3(seatLocal.x * 0.35f, seatLocal.y + eyeY, profileZ);
+            // Clamp into plausible cabin box so we never sit on the roof again.
+            localAnchor.y = Mathf.Clamp(localAnchor.y, 1.15f, 2.45f);
+            localAnchor.z = Mathf.Clamp(localAnchor.z, -2.5f, 2.5f);
+            pitchDegrees = -5f;
+            return true;
+        }
+
+        private static Transform FindDescendant(Transform root, string exactName)
+        {
+            if (root == null)
+            {
+                return null;
+            }
+
+            for (int i = 0; i < root.childCount; i++)
+            {
+                Transform child = root.GetChild(i);
+                if (string.Equals(child.name, exactName, StringComparison.Ordinal)
+                    || child.name.StartsWith(exactName + ".", StringComparison.Ordinal))
+                {
+                    return child;
+                }
+
+                Transform nested = FindDescendant(child, exactName);
+                if (nested != null)
+                {
+                    return nested;
+                }
+            }
+
+            return null;
         }
 
         private VehicleCameraProfile ComputeFallbackProfileFromLocalBounds()
@@ -282,8 +355,9 @@ namespace DeforestTheForest.Vehicles
             float span = Mathf.Max(size.z, size.x * 1.15f);
             float dist = Mathf.Clamp(span * 1.45f, 5.8f, 14.5f);
             float pivotY = Mathf.Clamp(localBounds.max.y * 0.85f, 1.6f, 3.6f);
-            float cockpitY = Mathf.Clamp(localBounds.max.y + 0.15f, 2.0f, 4.2f);
-            float cockpitZ = Mathf.Clamp(center.z + size.z * 0.22f, -1.5f, localBounds.max.z);
+            // Inside the cabin volume, not on the roof.
+            float cockpitY = Mathf.Clamp(Mathf.Lerp(localBounds.min.y, localBounds.max.y, 0.62f), 1.2f, 2.4f);
+            float cockpitZ = Mathf.Clamp(center.z - size.z * 0.08f, -1.2f, 1.2f);
 
             return new VehicleCameraProfile
             {
@@ -292,8 +366,8 @@ namespace DeforestTheForest.Vehicles
                 chaseDistance = dist,
                 chasePitchDegrees = chasePitchDegrees,
                 lookAheadDistance = 1.4f,
-                cockpitAnchorOffset = new Vector3(0f, cockpitY, cockpitZ),
-                cockpitPitchDegrees = -7f,
+                cockpitAnchorOffset = new Vector3(0f, cockpitY, Mathf.Abs(cockpitZ) < 0.05f ? 0.35f : Mathf.Abs(cockpitZ)),
+                cockpitPitchDegrees = -6f,
                 bellyAnchorOffset = new Vector3(0f, 0.35f, center.z),
                 bellyDistance = bellyDistance
             };
@@ -377,21 +451,37 @@ namespace DeforestTheForest.Vehicles
                     }
                 }
 
-                Vector3 localAnchor = new Vector3(
-                    profile.cockpitAnchorOffset.x,
-                    profile.cockpitAnchorOffset.y,
-                    profile.cockpitAnchorOffset.z * forwardSign);
-                Vector3 camPos = transform.TransformPoint(localAnchor);
+                Vector3 camPos;
+                Transform seat = FindDescendant(transform, "SeatCushion")
+                                 ?? FindDescendant(transform, "Seat")
+                                 ?? FindDescendant(transform, "CabinFloor");
+                if (seat != null)
+                {
+                    // Sit in the Führerhaus: eye height above cushion, slight nudge toward nose.
+                    float eye = seat.name.IndexOf("Floor", StringComparison.OrdinalIgnoreCase) >= 0 ? 1.15f : 0.58f;
+                    camPos = seat.position + transform.up * eye + flatForward * 0.12f;
+                }
+                else
+                {
+                    Vector3 localAnchor = new Vector3(
+                        profile.cockpitAnchorOffset.x,
+                        profile.cockpitAnchorOffset.y,
+                        profile.cockpitAnchorOffset.z * forwardSign);
+                    camPos = transform.TransformPoint(localAnchor);
+                }
+
                 float floorY = SampleFloorHeight(camPos) + terrainClearance;
                 if (camPos.y < floorY)
                 {
                     camPos.y = floorY;
                 }
 
-                Vector3 chassisForward = transform.TransformDirection(new Vector3(0f, 0f, forwardSign));
+                Vector3 chassisForward = flatForward.sqrMagnitude > 0.001f
+                    ? flatForward
+                    : transform.TransformDirection(new Vector3(0f, 0f, forwardSign));
                 if (chassisForward.sqrMagnitude < 0.001f)
                 {
-                    chassisForward = flatForward;
+                    chassisForward = transform.forward;
                 }
 
                 Quaternion chassisBasis = Quaternion.LookRotation(chassisForward.normalized, transform.up);

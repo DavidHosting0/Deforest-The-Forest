@@ -95,7 +95,10 @@ namespace DeforestTheForest.EditorTools
             return heights;
         }
 
-        /// <summary>Resizes terrain data and writes the Blender open-world heightmap + simple splat layers.</summary>
+        public const string Splat0ExportPath = "Art/Blender/Export/world_ground_splat0_4096.png";
+        public const string Splat1ExportPath = "Art/Blender/Export/world_ground_splat1_4096.png";
+
+        /// <summary>Resizes terrain data and writes the Blender open-world heightmap + splat layers.</summary>
         public static void ApplyHeightmap(TerrainData data, bool showProgress = true)
         {
             if (data == null)
@@ -115,9 +118,7 @@ namespace DeforestTheForest.EditorTools
             data.size = new Vector3(MapSize, HeightRange, MapSize);
             data.SetHeights(0, 0, heights);
 
-            data.alphamapResolution = AlphamapResolution;
-            data.terrainLayers = WorldBiomeTerrainBuilder.EnsureTerrainLayers();
-            data.SetAlphamaps(0, 0, BuildSimpleAlphamaps(heights, showProgress));
+            ApplyGroundTexturesAndSplats(data, heights, showProgress);
 
             if (showProgress)
             {
@@ -125,6 +126,46 @@ namespace DeforestTheForest.EditorTools
             }
 
             Debug.Log($"[BlenderOpenWorld] TerrainData set to {MapSize:0} m, height {HeightRange:0} m, res {res}, sha256={HeightmapSha256()}");
+        }
+
+        /// <summary>
+        /// Re-binds TerrainLayers (LP green/dirt/rock textures) and writes alphamaps from Blender splat PNGs
+        /// when available. Safe to call on an already-resized 6144 m TerrainData without touching heights.
+        /// </summary>
+        public static void ApplyGroundTexturesAndSplats(TerrainData data, float[,] heightsOrNull = null, bool showProgress = true)
+        {
+            if (data == null)
+            {
+                throw new ArgumentNullException(nameof(data));
+            }
+
+            TerrainLayer[] layers = WorldBiomeTerrainBuilder.EnsureTerrainLayers();
+            // Force texture rebind — batchmode -nographics can leave diffuse slots empty → grey ground.
+            for (int i = 0; i < layers.Length; i++)
+            {
+                if (layers[i] != null && layers[i].diffuseTexture == null)
+                {
+                    Debug.LogWarning($"[BlenderOpenWorld] TerrainLayer[{i}] {layers[i].name} missing diffuseTexture after Ensure.");
+                }
+            }
+
+            data.terrainLayers = layers;
+            data.alphamapResolution = AlphamapResolution;
+
+            float[,,] alpha;
+            if (TryLoadBlenderAlphamaps(AlphamapResolution, out alpha, showProgress))
+            {
+                data.SetAlphamaps(0, 0, alpha);
+                Debug.Log($"[BlenderOpenWorld] Applied Blender splat0/splat1 alphamaps at {AlphamapResolution}.");
+            }
+            else
+            {
+                float[,] heights = heightsOrNull ?? LoadNormalizedHeights();
+                data.SetAlphamaps(0, 0, BuildSimpleAlphamaps(heights, showProgress));
+                Debug.LogWarning("[BlenderOpenWorld] Blender splat PNGs missing/unreadable — used slope-based green alphamap fallback.");
+            }
+
+            EditorUtility.SetDirty(data);
         }
 
         public static Vector3 TerrainOrigin => new Vector3(-HalfSize, -BaseOffset, -HalfSize);
@@ -135,6 +176,96 @@ namespace DeforestTheForest.EditorTools
                    && data.size.x >= 4000f
                    && data.size.z >= 4000f
                    && data.heightmapResolution >= 1025;
+        }
+
+        /// <summary>
+        /// Load Blender control maps (4096 RGBA8, row0=north) into Unity alphamap [z,x,layer]
+        /// with z=0 at south. Downsamples with box filter to <paramref name="outRes"/>.
+        /// </summary>
+        public static bool TryLoadBlenderAlphamaps(int outRes, out float[,,] alpha, bool showProgress = false)
+        {
+            alpha = null;
+            if (!File.Exists(Splat0ExportPath) || !File.Exists(Splat1ExportPath))
+            {
+                return false;
+            }
+
+            Texture2D splat0 = LoadPngUncompressed(Splat0ExportPath);
+            Texture2D splat1 = LoadPngUncompressed(Splat1ExportPath);
+            if (splat0 == null || splat1 == null)
+            {
+                return false;
+            }
+
+            try
+            {
+                int src = splat0.width;
+                if (splat0.height != src || splat1.width != src || splat1.height != src)
+                {
+                    return false;
+                }
+
+                Color32[] px0 = splat0.GetPixels32();
+                Color32[] px1 = splat1.GetPixels32();
+                alpha = new float[outRes, outRes, 8];
+                float scale = src / (float)outRes;
+
+                for (int az = 0; az < outRes; az++)
+                {
+                    if (showProgress && (az & 31) == 0)
+                    {
+                        EditorUtility.DisplayProgressBar("Blender open world", "Importing splat maps", az / (float)outRes);
+                    }
+
+                    // Unity az=0 → south (-half). PNG row 0 → north (+half).
+                    int srcRow0 = Mathf.Clamp(src - 1 - Mathf.FloorToInt((az + 0.5f) * scale), 0, src - 1);
+                    for (int ax = 0; ax < outRes; ax++)
+                    {
+                        int srcCol = Mathf.Clamp(Mathf.FloorToInt((ax + 0.5f) * scale), 0, src - 1);
+                        int idx = srcRow0 * src + srcCol;
+                        Color32 c0 = px0[idx];
+                        Color32 c1 = px1[idx];
+                        float r0 = c0.r, g0 = c0.g, b0 = c0.b, a0 = c0.a;
+                        float r1 = c1.r, g1 = c1.g, b1 = c1.b, a1 = c1.a;
+                        float sum = r0 + g0 + b0 + a0 + r1 + g1 + b1 + a1;
+                        if (sum < 1f)
+                        {
+                            alpha[az, ax, 0] = 1f;
+                            continue;
+                        }
+
+                        float inv = 1f / sum;
+                        alpha[az, ax, 0] = r0 * inv;
+                        alpha[az, ax, 1] = g0 * inv;
+                        alpha[az, ax, 2] = b0 * inv;
+                        alpha[az, ax, 3] = a0 * inv;
+                        alpha[az, ax, 4] = r1 * inv;
+                        alpha[az, ax, 5] = g1 * inv;
+                        alpha[az, ax, 6] = b1 * inv;
+                        alpha[az, ax, 7] = a1 * inv;
+                    }
+                }
+
+                return true;
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(splat0);
+                UnityEngine.Object.DestroyImmediate(splat1);
+            }
+        }
+
+        private static Texture2D LoadPngUncompressed(string path)
+        {
+            byte[] bytes = File.ReadAllBytes(path);
+            var tex = new Texture2D(2, 2, TextureFormat.RGBA32, false, true);
+            if (!tex.LoadImage(bytes, markNonReadable: false))
+            {
+                UnityEngine.Object.DestroyImmediate(tex);
+                return null;
+            }
+
+            return tex;
         }
 
         private static float[,,] BuildSimpleAlphamaps(float[,] heights, bool showProgress)

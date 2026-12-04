@@ -608,8 +608,127 @@ namespace DeforestTheForest.EditorTools
             return alpha;
         }
 
+        /// <summary>
+        /// Dense low-poly forest for the 6144 m open world. Places trees heavily near Softwood Lowlands /
+        /// starter clearing (where the player is), then a thinner canopy across the rest of the map.
+        /// Does not depend on Tripo variants or WorldBiomeMap density (those under-filled the open world).
+        /// </summary>
+        public static int ScatterDenseOpenWorldForest(TerrainData data, float focusRadius = 900f)
+        {
+            if (data == null)
+            {
+                return 0;
+            }
+
+            TreeSpec[] specs = BuildTreeSpecs();
+            TreePrototype[] prototypes = new TreePrototype[specs.Length];
+            int missing = 0;
+            for (int i = 0; i < specs.Length; i++)
+            {
+                string wrapperName = "BgTree_" + specs[i].Model;
+                GameObject wrapper = LoadEnvironmentPrefab(wrapperName);
+                if (wrapper == null)
+                {
+                    missing++;
+                }
+
+                prototypes[i] = new TreePrototype { prefab = wrapper, bendFactor = 0f };
+            }
+
+            if (missing == specs.Length)
+            {
+                Debug.LogError("[Deforest] No BgTree_* prefabs found — cannot scatter open-world forest.");
+                return 0;
+            }
+
+            data.treePrototypes = prototypes;
+
+            System.Random random = new System.Random(20261205);
+            var instances = new List<TreeInstance>(80000);
+            TreeSpacing spacing = new TreeSpacing(3.6f);
+
+            // Dense ring around Softwood Lowlands / clearing — what the player actually sees.
+            PlaceOpenWorldRing(data, instances, random, specs, spacing, ClearingCenter, focusRadius, step: 7.5f);
+            PlaceOpenWorldRing(data, instances, random, specs, spacing, ClearingCenter, focusRadius * 0.55f, step: 5.5f);
+
+            // Broader open-world canopy (thinner).
+            PlaceOnGridWeighted(data, instances, random, specs, spacing, evergreenOnly: true, step: 18f);
+            PlaceOnGridWeighted(data, instances, random, specs, spacing, evergreenOnly: false, step: 22f);
+
+            data.SetTreeInstances(instances.ToArray(), true);
+            ScatterGroundCover(data);
+            Debug.Log($"[Deforest] Open-world forest: {instances.Count} terrain trees (focusRadius={focusRadius:0}m, missingPrefabs={missing}).");
+            EditorUtility.SetDirty(data);
+            return instances.Count;
+        }
+
+        private static void PlaceOpenWorldRing(
+            TerrainData data,
+            List<TreeInstance> instances,
+            System.Random random,
+            TreeSpec[] specs,
+            TreeSpacing spacing,
+            Vector2 center,
+            float radius,
+            float step)
+        {
+            float totalWeight = 0f;
+            for (int i = 0; i < specs.Length; i++)
+            {
+                if (!specs[i].Deciduous)
+                {
+                    totalWeight += Mathf.Max(0.01f, specs[i].Weight);
+                }
+            }
+
+            int cells = Mathf.Max(8, Mathf.FloorToInt((radius * 2f) / step));
+            for (int cz = 0; cz < cells; cz++)
+            {
+                for (int cx = 0; cx < cells; cx++)
+                {
+                    if (instances.Count >= 90000)
+                    {
+                        return;
+                    }
+
+                    float wx = center.x - radius + (cx + 0.5f) * step;
+                    float wz = center.y - radius + (cz + 0.5f) * step;
+                    wx += ((float)random.NextDouble() - 0.5f) * step * 0.6f;
+                    wz += ((float)random.NextDouble() - 0.5f) * step * 0.6f;
+                    if (Vector2.Distance(new Vector2(wx, wz), center) > radius)
+                    {
+                        continue;
+                    }
+
+                    // Keep starter clearing open.
+                    if (Vector2.Distance(new Vector2(wx, wz), ClearingCenter) < ClearingFlatRadius + 8f)
+                    {
+                        continue;
+                    }
+
+                    float worldY = data.GetHeight(
+                        Mathf.RoundToInt(((wx + TerrainSize * 0.5f) / TerrainSize) * (data.heightmapResolution - 1)),
+                        Mathf.RoundToInt(((wz + TerrainSize * 0.5f) / TerrainSize) * (data.heightmapResolution - 1))) - BaseOffset;
+                    if (worldY < -2.5f)
+                    {
+                        continue;
+                    }
+
+                    int proto = PickTreeProto(specs, totalWeight, deciduousOnly: false, (float)random.NextDouble());
+                    TryAddTree(data, instances, random, specs, spacing, proto, wx, wz);
+                }
+            }
+        }
+
         private static void ScatterTrees(TerrainData data)
         {
+            // Open-world extents: prefer dense low-poly canopy that does not depend on Tripo density sampling.
+            if (TerrainSize >= 4000f)
+            {
+                ScatterDenseOpenWorldForest(data);
+                return;
+            }
+
             if (TreeForestScatter.TryScatter(data, TerrainSize, ClearingCenter, ClearingFlatRadius))
             {
                 ScatterGroundCover(data);

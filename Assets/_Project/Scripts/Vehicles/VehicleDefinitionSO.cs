@@ -181,8 +181,8 @@ namespace DeforestTheForest.Vehicles
             chaseDistance = 8.5f,
             chasePitchDegrees = 15f,
             lookAheadDistance = 1.5f,
-            cockpitAnchorOffset = new Vector3(0f, 3.0f, 1.5f),
-            cockpitPitchDegrees = -7f,
+            cockpitAnchorOffset = new Vector3(0f, 1.7f, 0.45f),
+            cockpitPitchDegrees = -6f,
             bellyAnchorOffset = new Vector3(0f, 0.35f, 0.85f),
             bellyDistance = 6.5f
         };
@@ -398,27 +398,28 @@ namespace DeforestTheForest.Vehicles
             switch (id)
             {
                 case "Pickup":
-                    return MakeCam(new Vector3(0f, 1.85f, 0.15f), 6.2f, 14f, 1.4f, new Vector3(0f, 2.55f, 0.65f), -7f);
+                    // Cockpit inside cabin (SeatCushion ~y1.07/z-0.35); nose is -Z after FBX import.
+                    return MakeCam(new Vector3(0f, 1.85f, 0.15f), 6.2f, 14f, 1.4f, new Vector3(0f, 1.62f, 0.35f), -6f);
                 case "Tractor":
-                    return MakeCam(new Vector3(0f, 1.95f, 0.10f), 6.8f, 15f, 1.3f, new Vector3(0f, 2.52f, 1.15f), -7f);
+                    return MakeCam(new Vector3(0f, 1.95f, 0.10f), 6.8f, 15f, 1.3f, new Vector3(0f, 1.85f, 0.55f), -6f);
                 case "Skidder":
-                    return MakeCam(new Vector3(0f, 1.85f, -0.10f), 7.2f, 16f, 1.3f, new Vector3(0f, 2.42f, 0.70f), -7f);
+                    return MakeCam(new Vector3(0f, 1.85f, -0.10f), 7.2f, 16f, 1.3f, new Vector3(0f, 1.78f, 0.40f), -6f);
                 case "LogTruck":
-                    return MakeCam(new Vector3(0f, 2.40f, 0.00f), 8.2f, 15f, 1.6f, new Vector3(0f, 3.26f, 2.05f), -8f);
+                    return MakeCam(new Vector3(0f, 2.40f, 0.00f), 8.2f, 15f, 1.6f, new Vector3(0f, 2.35f, 0.85f), -7f);
                 case "Forwarder":
-                    return MakeCam(new Vector3(0f, 2.85f, 0.10f), 9.6f, 16f, 1.5f, new Vector3(0f, 3.75f, 2.75f), -8f);
+                    return MakeCam(new Vector3(0f, 2.85f, 0.10f), 9.6f, 16f, 1.5f, new Vector3(0f, 2.45f, 0.90f), -7f);
                 case "Harvester":
-                    return MakeCam(new Vector3(0f, 3.15f, -0.35f), 10.2f, 17f, 1.5f, new Vector3(-0.25f, 4.05f, 0.25f), -9f);
+                    return MakeCam(new Vector3(0f, 3.15f, -0.35f), 10.2f, 17f, 1.5f, new Vector3(-0.15f, 2.55f, 0.35f), -7f);
                 case "ChipperTruck":
-                    return MakeCam(new Vector3(0f, 2.45f, 0.00f), 8.8f, 15f, 1.6f, new Vector3(0f, 3.28f, 2.35f), -8f);
+                    return MakeCam(new Vector3(0f, 2.45f, 0.00f), 8.8f, 15f, 1.6f, new Vector3(0f, 2.25f, 0.85f), -7f);
                 case "LongLogTruck":
-                    return MakeCam(new Vector3(0f, 2.70f, -0.25f), 11.6f, 16f, 1.8f, new Vector3(0f, 3.55f, 3.85f), -8f);
+                    return MakeCam(new Vector3(0f, 2.70f, -0.25f), 11.6f, 16f, 1.8f, new Vector3(0f, 2.35f, 1.10f), -7f);
                 case "HeavyLogTruck":
-                    return MakeCam(new Vector3(0f, 2.80f, -0.25f), 12.2f, 16f, 1.8f, new Vector3(0f, 3.68f, 4.10f), -8f);
+                    return MakeCam(new Vector3(0f, 2.80f, -0.25f), 12.2f, 16f, 1.8f, new Vector3(0f, 2.40f, 1.15f), -7f);
                 case "MobileSawmill":
-                    return MakeCam(new Vector3(0f, 2.95f, -0.30f), 10.6f, 16f, 1.4f, new Vector3(0.40f, 3.82f, 1.75f), -8f);
+                    return MakeCam(new Vector3(0f, 2.95f, -0.30f), 10.6f, 16f, 1.4f, new Vector3(0.25f, 2.45f, 0.70f), -7f);
                 case "BiomassTruck":
-                    return MakeCam(new Vector3(0f, 2.65f, 0.00f), 9.4f, 15f, 1.6f, new Vector3(0f, 3.52f, 2.85f), -8f);
+                    return MakeCam(new Vector3(0f, 2.65f, 0.00f), 9.4f, 15f, 1.6f, new Vector3(0f, 2.30f, 0.95f), -7f);
                 case "Skycrane":
                     return new VehicleCameraProfile
                     {
@@ -433,23 +434,23 @@ namespace DeforestTheForest.Vehicles
                         bellyDistance = 6.5f
                     };
                 case "TankerTruck":
-                    return MakeCam(new Vector3(0f, 2.55f, 0.00f), 9.5f, 15f, 1.6f, new Vector3(0f, 3.38f, 3.30f), -8f);
+                    return MakeCam(new Vector3(0f, 2.55f, 0.00f), 9.5f, 15f, 1.6f, new Vector3(0f, 2.25f, 1.00f), -7f);
                 case "ContainerTruck":
-                    return MakeCam(new Vector3(0f, 2.85f, -0.10f), 10.8f, 16f, 1.7f, new Vector3(0f, 3.74f, 3.55f), -8f);
+                    return MakeCam(new Vector3(0f, 2.85f, -0.10f), 10.8f, 16f, 1.7f, new Vector3(0f, 2.40f, 1.05f), -7f);
                 case "pickup_truck":
-                    return MakeCam(new Vector3(0f, 1.65f, 0.00f), 5.8f, 14f, 1.3f, new Vector3(0f, 2.10f, 0.35f), -7f);
+                    return MakeCam(new Vector3(0f, 1.65f, 0.00f), 5.8f, 14f, 1.3f, new Vector3(0f, 1.58f, 0.30f), -6f);
                 case "flatbed_hauler":
-                    return MakeCam(new Vector3(0f, 1.85f, 0.00f), 7.0f, 15f, 1.4f, new Vector3(0f, 2.25f, 1.35f), -7f);
+                    return MakeCam(new Vector3(0f, 1.85f, 0.00f), 7.0f, 15f, 1.4f, new Vector3(0f, 1.72f, 0.55f), -6f);
                 case "heavy_logging_truck":
-                    return MakeCam(new Vector3(0f, 2.05f, 0.00f), 8.4f, 15f, 1.6f, new Vector3(0f, 2.45f, 1.55f), -8f);
+                    return MakeCam(new Vector3(0f, 2.05f, 0.00f), 8.4f, 15f, 1.6f, new Vector3(0f, 1.95f, 0.70f), -7f);
                 case "chainsaw_skidder":
-                    return MakeCam(new Vector3(0f, 1.65f, 0.00f), 6.2f, 15f, 1.3f, new Vector3(0f, 2.00f, 0.25f), -7f);
+                    return MakeCam(new Vector3(0f, 1.65f, 0.00f), 6.2f, 15f, 1.3f, new Vector3(0f, 1.55f, 0.25f), -6f);
                 case "forest_harvester":
-                    return MakeCam(new Vector3(0f, 1.90f, 0.00f), 6.8f, 16f, 1.3f, new Vector3(0f, 2.30f, 0.15f), -8f);
+                    return MakeCam(new Vector3(0f, 1.90f, 0.00f), 6.8f, 16f, 1.3f, new Vector3(0f, 1.85f, 0.20f), -7f);
                 case "feller_buncher":
-                    return MakeCam(new Vector3(0f, 2.05f, 0.00f), 7.0f, 16f, 1.3f, new Vector3(0f, 2.50f, 0.05f), -8f);
+                    return MakeCam(new Vector3(0f, 2.05f, 0.00f), 7.0f, 16f, 1.3f, new Vector3(0f, 1.95f, 0.15f), -7f);
                 case "mega_saw_crawler":
-                    return MakeCam(new Vector3(0f, 2.25f, 0.00f), 8.2f, 16f, 1.4f, new Vector3(0f, 2.75f, 0.35f), -8f);
+                    return MakeCam(new Vector3(0f, 2.25f, 0.00f), 8.2f, 16f, 1.4f, new Vector3(0f, 2.15f, 0.25f), -7f);
                 default:
                     return VehicleCameraProfile.DefaultFallback;
             }

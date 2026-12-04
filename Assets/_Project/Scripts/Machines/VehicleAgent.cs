@@ -1707,18 +1707,8 @@ namespace DeforestTheForest.Machines
         /// </summary>
         private float ResolveDriveForwardSign()
         {
-            // VehicleVisualFactory already rotates Blender children ~180 deg around Y to face +Z.
-            for (int i = 0; i < transform.childCount; i++)
-            {
-                Transform child = transform.GetChild(i);
-                if (child != null && (child.name.StartsWith("Vehicle_", StringComparison.Ordinal) || child.name.Contains("LowPoly")))
-                {
-                    if (Mathf.Abs(child.localRotation.y) > 0.7f)
-                    {
-                        return 1f;
-                    }
-                }
-            }
+            // Do NOT early-return from Blender LowPoly yaw-180 visuals — that forced +1 and
+            // reversed W/S on garage FBX vehicles whose nose is actually -Z after import.
 
             Transform noseHint = FindPartNamed(transform, "Hood");
             if (noseHint == null)
