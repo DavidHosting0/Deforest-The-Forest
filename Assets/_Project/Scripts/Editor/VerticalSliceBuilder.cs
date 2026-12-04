@@ -1380,7 +1380,9 @@ namespace DeforestTheForest.EditorTools
             go.transform.position = anchor.position;
             BoxCollider box = go.AddComponent<BoxCollider>();
             box.isTrigger = true;
-            box.size = new Vector3(2.6f, 2.2f, 1.4f);
+            // Thin slab on the counter face: the focus ray starts outside it and reaches it before the counter mesh collider.
+            box.center = new Vector3(0f, 0.25f, 0.225f);
+            box.size = new Vector3(2.6f, 1.4f, 0.65f);
             return go;
         }
         private static CampShop BuildCampShop(EconomyManager economy, ToolController tools, GameObject handCartPrefab)

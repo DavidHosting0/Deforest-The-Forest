@@ -91,6 +91,19 @@ namespace DeforestTheForest.EditorTools
                 all &= reached;
             }
 
+            int mask = LayerMask.GetMask("Default", "Tree", "Log", "Interactable");
+            (string shopName, float x)[] shops = { ("CampShop", -2.0f), ("UpgradeShop", 0.6f) };
+            foreach ((string shopName, float x) in shops)
+            {
+                GameObject shop = GameObject.Find(shopName);
+                Vector3 eye = house.transform.TransformPoint(new Vector3(x, 1.12f + 1.62f, 1.9f));
+                Vector3 aim = house.transform.TransformPoint(new Vector3(x, 2.2f, 3.0f));
+                bool hitOk = Physics.Raycast(eye, (aim - eye).normalized, out RaycastHit hit, 3.2f, mask, QueryTriggerInteraction.Collide)
+                    && shop != null && hit.collider.transform.IsChildOf(shop.transform);
+                report.AppendLine($"{(hitOk ? "OK  " : "MISS")} interaction ray hits {shopName}: {(hit.collider != null ? hit.collider.name : "nothing")} d={hit.distance:F2} localHit={house.transform.InverseTransformPoint(hit.point):F2} eyeLocal={house.transform.InverseTransformPoint(eye):F2} boxLocalCenter={(shop != null ? house.transform.InverseTransformPoint(shop.GetComponent<BoxCollider>().bounds.center) : Vector3.zero):F2} boxSize={(shop != null ? shop.GetComponent<BoxCollider>().bounds.size : Vector3.zero):F2}");
+                all &= hitOk;
+            }
+
             Leg[] walls =
             {
                 new Leg { Name = "through counter to staff side", LocalTarget = new Vector3(-2.0f, 0f, 5.5f) },
