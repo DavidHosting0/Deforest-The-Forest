@@ -52,6 +52,12 @@ namespace DeforestTheForest.Machines
         [SerializeField] [Range(0.2f, 0.8f)] private float reverseSpeedFraction = 0.4f;
         [SerializeField] private float groundProbeHeight = 2.5f;
         [SerializeField] private float groundOffset = 0.05f;
+        [Tooltip("How quickly the chassis pitches/rolls to match the ground normal.")]
+        [SerializeField] private float groundAlignSpeed = 10f;
+        [Tooltip("Extra friction when parked / coasting on shallow slopes (units/sec²).")]
+        [SerializeField] private float slopeFriction = 6f;
+        [Tooltip("Minimum slope grade (0-1 ≈ sin of incline) before parked vehicles start rolling.")]
+        [SerializeField] [Range(0.02f, 0.35f)] private float slopeRollThreshold = 0.06f;
         [SerializeField] private Vector3 exitOffset = new Vector3(1.6f, 0f, 0f);
 
         [Header("Cargo")]
@@ -86,6 +92,9 @@ namespace DeforestTheForest.Machines
         private float _driveSpeed;
         private float _driveForwardSign = 1f;
         private bool _driveAxisReady;
+        private Vector3 _groundNormal = Vector3.up;
+        private bool _grounded;
+        private Vector3 _worldVelocity;
 
         public static VehicleAgent ActiveTow => _activeTow;
         public static VehicleAgent ActiveDriver => _activeDriver;
@@ -198,6 +207,13 @@ namespace DeforestTheForest.Machines
                     FellTick();
                 }
 
+                return;
+            }
+
+            // Parked / unoccupied driveables still settle onto terrain and roll downhill.
+            if (IsDriveable)
+            {
+                ParkedPhysicsTick();
                 return;
             }
 
@@ -443,8 +459,10 @@ namespace DeforestTheForest.Machines
             _fellTimer = 0.15f;
             _driveSpeed = 0f;
 
+            // Always re-resolve nose + seat yaw — prefab-wired seatPoint used to skip ApplySeatFacing.
             EnsureSeat();
-            EnsureDriveAxis();
+            EnsureDriveAxis(force: true);
+            ApplySeatFacing();
             if (_driverCc != null)
             {
                 _driverCc.enabled = false;
@@ -533,6 +551,8 @@ namespace DeforestTheForest.Machines
             float reverseMax = maxSpeed * reverseSpeedFraction;
             float dt = Time.deltaTime;
 
+            SampleGround(transform.position, out _grounded, out _groundNormal, out _);
+
             if (throttle > 0.01f)
             {
                 float target = maxSpeed * throttle;
@@ -557,6 +577,14 @@ namespace DeforestTheForest.Machines
                 _driveSpeed = Mathf.MoveTowards(_driveSpeed, 0f, coastDeceleration * dt);
             }
 
+            // Gravity along the nose while coasting / light throttle so hills pull the chassis.
+            if (_grounded && Mathf.Abs(throttle) < 0.15f)
+            {
+                Vector3 slopeAccel = Vector3.ProjectOnPlane(Physics.gravity, _groundNormal);
+                Vector3 nose = DriveForwardOnGround();
+                _driveSpeed += Vector3.Dot(slopeAccel, nose) * dt;
+            }
+
             // Speed-sensitive steer: tighter at crawl, wider at cruise. No turn while fully stopped.
             float absSpeed = Mathf.Abs(_driveSpeed);
             if (absSpeed > 0.2f && Mathf.Abs(steer) > 0.01f)
@@ -564,23 +592,58 @@ namespace DeforestTheForest.Machines
                 float speed01 = Mathf.Clamp01(absSpeed / Mathf.Max(0.01f, maxSpeed));
                 float turnRate = turnSpeedDegrees * Mathf.Lerp(1.2f, 0.38f, speed01);
                 float moveSign = _driveSpeed >= 0f ? 1f : -1f;
-                transform.Rotate(0f, steer * moveSign * turnRate * dt, 0f, Space.World);
+                transform.Rotate(0f, steer * moveSign * turnRate * dt, Space.World);
             }
 
+            Vector3 next = transform.position;
             if (absSpeed > 0.001f)
             {
-                Vector3 delta = DriveForwardFlat() * (_driveSpeed * dt);
-                Vector3 next = transform.position + delta;
-                SnapToGround(ref next);
-                transform.position = next;
-            }
-            else
-            {
-                Vector3 pos = transform.position;
-                SnapToGround(ref pos);
-                transform.position = pos;
+                next += DriveForwardOnGround() * (_driveSpeed * dt);
             }
 
+            ApplyGroundPose(ref next, dt, align: true);
+            transform.position = next;
+            _worldVelocity = DriveForwardOnGround() * _driveSpeed;
+            RefreshCargoLayout();
+        }
+
+        private void ParkedPhysicsTick()
+        {
+            float dt = Time.deltaTime;
+            SampleGround(transform.position, out _grounded, out _groundNormal, out _);
+
+            if (!_grounded)
+            {
+                _worldVelocity += Physics.gravity * dt;
+                Vector3 fallPos = transform.position + _worldVelocity * dt;
+                transform.position = fallPos;
+                return;
+            }
+
+            // Stick to surface, then accelerate downhill when the grade is steep enough.
+            Vector3 slopeAccel = Vector3.ProjectOnPlane(Physics.gravity, _groundNormal);
+            float grade = slopeAccel.magnitude / Mathf.Max(0.01f, Physics.gravity.magnitude);
+            _worldVelocity = Vector3.ProjectOnPlane(_worldVelocity, _groundNormal);
+
+            if (grade >= slopeRollThreshold)
+            {
+                _worldVelocity += slopeAccel * dt;
+            }
+
+            float friction = slopeFriction * (1f + (HasCargo ? 0.35f : 0f));
+            _worldVelocity = Vector3.MoveTowards(_worldVelocity, Vector3.zero, friction * dt);
+            if (_worldVelocity.sqrMagnitude < 0.0004f)
+            {
+                _worldVelocity = Vector3.zero;
+            }
+
+            // Keep signed drive cache in sync so re-entering mid-roll feels continuous.
+            Vector3 nose = DriveForwardOnGround();
+            _driveSpeed = Vector3.Dot(_worldVelocity, nose);
+
+            Vector3 next = transform.position + _worldVelocity * dt;
+            ApplyGroundPose(ref next, dt, align: true);
+            transform.position = next;
             RefreshCargoLayout();
         }
 
@@ -599,13 +662,63 @@ namespace DeforestTheForest.Machines
             return fwd.sqrMagnitude > 0.0001f ? fwd.normalized : Vector3.forward;
         }
 
-        private void SnapToGround(ref Vector3 position)
+        /// <summary>Nose direction projected onto the current ground plane (drives up/down hills).</summary>
+        public Vector3 DriveForwardOnGround()
         {
+            EnsureDriveAxis();
+            Vector3 nose = transform.forward * _driveForwardSign;
+            Vector3 projected = Vector3.ProjectOnPlane(nose, _groundNormal);
+            if (projected.sqrMagnitude < 0.0001f)
+            {
+                projected = DriveForwardFlat();
+            }
+
+            return projected.normalized;
+        }
+
+        private void ApplyGroundPose(ref Vector3 position, float dt, bool align)
+        {
+            SampleGround(position, out _grounded, out _groundNormal, out Vector3 groundPoint);
+            if (!_grounded)
+            {
+                return;
+            }
+
+            position.y = groundPoint.y + groundOffset;
+            if (!align)
+            {
+                return;
+            }
+
+            Vector3 nose = Vector3.ProjectOnPlane(transform.forward * _driveForwardSign, _groundNormal);
+            if (nose.sqrMagnitude < 0.0001f)
+            {
+                nose = Vector3.ProjectOnPlane(DriveForwardFlat(), _groundNormal);
+            }
+
+            if (nose.sqrMagnitude < 0.0001f)
+            {
+                return;
+            }
+
+            // LookRotation wants chassis forward; undo drive-sign so transform.forward stays consistent.
+            Vector3 chassisForward = nose.normalized * _driveForwardSign;
+            Quaternion target = Quaternion.LookRotation(chassisForward, _groundNormal);
+            float t = 1f - Mathf.Exp(-groundAlignSpeed * Mathf.Max(dt, 0.0001f));
+            transform.rotation = Quaternion.Slerp(transform.rotation, target, t);
+        }
+
+        private void SampleGround(Vector3 position, out bool grounded, out Vector3 normal, out Vector3 point)
+        {
+            grounded = false;
+            normal = Vector3.up;
+            point = position;
+
             Vector3 probe = position + Vector3.up * groundProbeHeight;
-            float maxDist = groundProbeHeight + 4f;
+            float maxDist = groundProbeHeight + 5f;
             RaycastHit[] hits = Physics.RaycastAll(probe, Vector3.down, maxDist, ~0, QueryTriggerInteraction.Ignore);
             float bestY = float.MinValue;
-            bool found = false;
+            int best = -1;
             for (int i = 0; i < hits.Length; i++)
             {
                 Collider col = hits[i].collider;
@@ -614,7 +727,6 @@ namespace DeforestTheForest.Machines
                     continue;
                 }
 
-                // Ignore our own colliders (root + children).
                 if (col.transform == transform || col.transform.IsChildOf(transform))
                 {
                     continue;
@@ -623,13 +735,26 @@ namespace DeforestTheForest.Machines
                 if (hits[i].point.y > bestY)
                 {
                     bestY = hits[i].point.y;
-                    found = true;
+                    best = i;
                 }
             }
 
-            if (found)
+            if (best < 0)
             {
-                position.y = bestY + groundOffset;
+                return;
+            }
+
+            grounded = true;
+            point = hits[best].point;
+            normal = hits[best].normal.sqrMagnitude > 0.001f ? hits[best].normal.normalized : Vector3.up;
+        }
+
+        private void SnapToGround(ref Vector3 position)
+        {
+            SampleGround(position, out bool grounded, out _, out Vector3 point);
+            if (grounded)
+            {
+                position.y = point.y + groundOffset;
             }
         }
 
@@ -912,40 +1037,36 @@ namespace DeforestTheForest.Machines
 
         private void EnsureSeat()
         {
-            if (seatPoint != null)
+            if (seatPoint == null)
             {
-                return;
-            }
-
-            Transform existing = transform.Find("Seat");
-            if (existing == null)
-            {
-                // Blender FBX may nest Seat under the visual root before PromoteMarker runs.
-                existing = FindChildNamed(transform, "Seat");
-            }
-
-            if (existing != null)
-            {
-                if (existing.parent != transform)
+                Transform existing = transform.Find("Seat");
+                if (existing == null)
                 {
-                    existing.SetParent(transform, true);
+                    // Blender FBX may nest Seat under the visual root before PromoteMarker runs.
+                    existing = FindChildNamed(transform, "Seat");
                 }
 
-                existing.name = "Seat";
-                // Keep facing vehicle nose; never keep FitHumanScale baked into localScale.
-                existing.localScale = Vector3.one;
-                seatPoint = existing;
-                EnsureDriveAxis();
-                ApplySeatFacing();
-                return;
+                if (existing != null)
+                {
+                    seatPoint = existing;
+                }
+                else
+                {
+                    GameObject seat = new GameObject("Seat");
+                    seat.transform.SetParent(transform, false);
+                    seat.transform.localPosition = new Vector3(0f, 1.70f, 0.35f);
+                    seatPoint = seat.transform;
+                }
             }
 
-            GameObject seat = new GameObject("Seat");
-            seat.transform.SetParent(transform, false);
-            seat.transform.localPosition = new Vector3(0f, 1.70f, 0.35f);
-            seat.transform.localRotation = Quaternion.identity;
-            seat.transform.localScale = Vector3.one;
-            seatPoint = seat.transform;
+            if (seatPoint.parent != transform)
+            {
+                seatPoint.SetParent(transform, true);
+            }
+
+            seatPoint.name = "Seat";
+            // Never keep FitHumanScale baked into localScale.
+            seatPoint.localScale = Vector3.one;
             EnsureDriveAxis();
             ApplySeatFacing();
         }
@@ -964,9 +1085,9 @@ namespace DeforestTheForest.Machines
             seatPoint.localScale = Vector3.one;
         }
 
-        private void EnsureDriveAxis()
+        private void EnsureDriveAxis(bool force = false)
         {
-            if (_driveAxisReady)
+            if (_driveAxisReady && !force)
             {
                 return;
             }
@@ -977,32 +1098,65 @@ namespace DeforestTheForest.Machines
 
         /// <summary>
         /// Blender fleet was authored nose-toward -Z. Primitive fallbacks and rebuilt FBX (yawed 180°)
-        /// use +Z. Detect Hood/Bed (or cargo vs seat) so W always drives toward the nose.
+        /// use +Z. Detect Hood/Bed/Boom/Bumper (meshes OK) or cargo vs seat so W always drives toward the nose.
         /// </summary>
         private float ResolveDriveForwardSign()
         {
-            Transform hood = FindChildNamed(transform, "Hood");
-            if (hood == null)
+            Transform noseHint = FindPartNamed(transform, "Hood");
+            if (noseHint == null)
             {
-                hood = FindChildNamed(transform, "Cab");
+                noseHint = FindPartNamed(transform, "Bumper");
             }
 
-            Transform bed = FindChildNamed(transform, "Bed");
-            if (bed == null)
+            if (noseHint == null)
             {
-                bed = FindChildNamed(transform, "Flatbed");
+                noseHint = FindPartNamed(transform, "Boom");
             }
 
-            if (bed == null)
+            if (noseHint == null)
             {
-                bed = cargoAnchor != null ? cargoAnchor : transform.Find("CargoAnchor");
+                noseHint = FindPartNamed(transform, "Cab");
             }
 
-            if (hood != null && bed != null)
+            Transform rearHint = FindPartNamed(transform, "Bed");
+            if (rearHint == null)
             {
-                float hoodZ = transform.InverseTransformPoint(hood.position).z;
-                float bedZ = transform.InverseTransformPoint(bed.position).z;
-                return hoodZ >= bedZ - 0.05f ? 1f : -1f;
+                rearHint = FindPartNamed(transform, "Flatbed");
+            }
+
+            if (rearHint == null)
+            {
+                rearHint = FindPartNamed(transform, "Tailgate");
+            }
+
+            if (rearHint == null)
+            {
+                rearHint = cargoAnchor != null ? cargoAnchor : transform.Find("CargoAnchor");
+            }
+
+            if (noseHint != null && rearHint != null
+                && !ReferenceEquals(noseHint, rearHint))
+            {
+                float noseZ = transform.InverseTransformPoint(noseHint.position).z;
+                float rearZ = transform.InverseTransformPoint(rearHint.position).z;
+                if (Mathf.Abs(noseZ - rearZ) > 0.05f)
+                {
+                    return noseZ > rearZ ? 1f : -1f;
+                }
+            }
+
+            // SeatBack sits behind the driver; if it's toward +Z from the cushion, nose is -Z.
+            Transform cushion = FindPartNamed(transform, "SeatCushion");
+            Transform seatBack = FindPartNamed(transform, "SeatBack");
+            if (cushion != null && seatBack != null)
+            {
+                float cushionZ = transform.InverseTransformPoint(cushion.position).z;
+                float backZ = transform.InverseTransformPoint(seatBack.position).z;
+                if (Mathf.Abs(backZ - cushionZ) > 0.02f)
+                {
+                    // Back is opposite the facing direction.
+                    return backZ > cushionZ ? -1f : 1f;
+                }
             }
 
             Transform seat = seatPoint != null ? seatPoint : transform.Find("Seat");
@@ -1011,11 +1165,57 @@ namespace DeforestTheForest.Machines
             {
                 float seatZ = transform.InverseTransformPoint(seat.position).z;
                 float cargoZ = transform.InverseTransformPoint(cargo.position).z;
-                // Cargo belongs behind the cab along +Z when the nose faces +Z.
-                return cargoZ <= seatZ + 0.05f ? 1f : -1f;
+                // Cargo belongs behind the cab. If cargo is toward +Z from the seat, nose is -Z.
+                if (Mathf.Abs(cargoZ - seatZ) > 0.05f)
+                {
+                    return cargoZ > seatZ ? -1f : 1f;
+                }
+            }
+
+            // Catalog Blender fleet (pre-180° rebuild) defaults to -Z nose.
+            if (definition != null)
+            {
+                switch (definition.VehicleId)
+                {
+                    case "pickup_truck":
+                    case "flatbed_hauler":
+                    case "heavy_logging_truck":
+                    case "chainsaw_skidder":
+                    case "forest_harvester":
+                    case "feller_buncher":
+                    case "mega_saw_crawler":
+                        return -1f;
+                }
             }
 
             return 1f;
+        }
+
+        /// <summary>Like FindChildNamed but also accepts mesh parts (Hood/Bed/Boom/etc.).</summary>
+        private static Transform FindPartNamed(Transform root, string exactName)
+        {
+            if (root == null)
+            {
+                return null;
+            }
+
+            for (int i = 0; i < root.childCount; i++)
+            {
+                Transform child = root.GetChild(i);
+                if (string.Equals(child.name, exactName, StringComparison.Ordinal)
+                    || child.name.StartsWith(exactName + ".", StringComparison.Ordinal))
+                {
+                    return child;
+                }
+
+                Transform nested = FindPartNamed(child, exactName);
+                if (nested != null)
+                {
+                    return nested;
+                }
+            }
+
+            return null;
         }
 
         private static float ResolveCameraPivotLocalY(Transform playerRoot)
