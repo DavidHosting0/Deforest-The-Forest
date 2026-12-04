@@ -231,74 +231,74 @@ function buildDioramaScene(canvas, assets, opts) {
       const dz = (hz1 - hz0) / (2 * stepM);
       const slopeDeg = Math.atan(Math.hypot(dx, dz)) * 180.0 / Math.PI;
 
-      // Ground palette matching reference diorama
+      // Ground palette matching reference diorama (bright lime-olive grass, cool blue-grey rock, white snow)
       let cr, cg, cb;
       if (h <= waterY + 0.4) {
         // Seafloor under water plane
-        cr = 0.20; cg = 0.45; cb = 0.56;
+        cr = 0.18; cg = 0.44; cb = 0.56;
       } else {
         const biome = sampleBiome(wx, wz);
         // Bright sunlit warm lime-olive grass
         if (h < 28) {
           const t = Math.max(0, Math.min(1, (h - waterY) / 32.0));
-          cr = 0.58*(1-t) + 0.46*t;
-          cg = 0.63*(1-t) + 0.67*t;
-          cb = 0.36*(1-t) + 0.28*t;
-        } else if (h < 96) {
-          const t = (h - 28) / 68.0;
-          cr = 0.46*(1-t) + 0.43*t;
-          cg = 0.67*(1-t) + 0.59*t;
-          cb = 0.28*(1-t) + 0.29*t;
+          cr = 0.56*(1-t) + 0.48*t;
+          cg = 0.66*(1-t) + 0.70*t;
+          cb = 0.34*(1-t) + 0.27*t;
+        } else if (h < 94) {
+          const t = (h - 28) / 66.0;
+          cr = 0.48*(1-t) + 0.44*t;
+          cg = 0.70*(1-t) + 0.62*t;
+          cb = 0.27*(1-t) + 0.30*t;
         } else {
-          const t = Math.min(1, (h - 96) / 35.0);
-          cr = 0.43*(1-t) + 0.39*t;
-          cg = 0.59*(1-t) + 0.47*t;
-          cb = 0.29*(1-t) + 0.54*t;
+          const t = Math.min(1, (h - 94) / 34.0);
+          cr = 0.44*(1-t) + 0.40*t;
+          cg = 0.62*(1-t) + 0.50*t;
+          cb = 0.30*(1-t) + 0.57*t;
         }
 
         if (biome === 3) { // Swamp/moor sage
-          cr = cr*0.58 + 0.32*0.42; cg = cg*0.58 + 0.49*0.42; cb = cb*0.58 + 0.30*0.42;
+          cr = cr*0.64 + 0.32*0.36; cg = cg*0.64 + 0.52*0.36; cb = cb*0.64 + 0.31*0.36;
         } else if (biome === 5) { // Old growth moss
-          cr = cr*0.62 + 0.29*0.38; cg = cg*0.62 + 0.50*0.38; cb = cb*0.62 + 0.29*0.38;
-        } else if (biome === 6) { // Burnt ash
-          cr = cr*0.25 + 0.25*0.75; cg = cg*0.25 + 0.23*0.75; cb = cb*0.25 + 0.22*0.75;
+          cr = cr*0.65 + 0.28*0.35; cg = cg*0.65 + 0.52*0.35; cb = cb*0.65 + 0.28*0.35;
+        } else if (biome === 6) { // Burnt ridge muted olive-slate
+          cr = cr*0.42 + 0.28*0.58; cg = cg*0.42 + 0.32*0.58; cb = cb*0.42 + 0.28*0.58;
         }
 
         // Clearing warm sandy meadow
         const cd = Math.hypot(wx - cfg.clearingCenterX, wz - cfg.clearingCenterZ);
         if (cd < 75) {
           const cw = Math.max(0, Math.min(1, 1.0 - (cd - 32) / 43));
-          cr = cr*(1-cw*0.65) + 0.78*(cw*0.65);
-          cg = cg*(1-cw*0.65) + 0.66*(cw*0.65);
-          cb = cb*(1-cw*0.65) + 0.45*(cw*0.65);
+          cr = cr*(1-cw*0.58) + 0.78*(cw*0.58);
+          cg = cg*(1-cw*0.58) + 0.68*(cw*0.58);
+          cb = cb*(1-cw*0.58) + 0.44*(cw*0.58);
         }
 
         // Road ribbon
         const rd = distToRoad(wx, wz);
         if (rd < 16) {
           const rw = Math.max(0, Math.min(1, 1.0 - rd / 16));
-          cr = cr*(1-rw*0.75) + 0.80*(rw*0.75);
-          cg = cg*(1-rw*0.75) + 0.68*(rw*0.75);
-          cb = cb*(1-rw*0.75) + 0.47*(rw*0.75);
+          cr = cr*(1-rw*0.68) + 0.79*(rw*0.68);
+          cg = cg*(1-rw*0.68) + 0.68*(rw*0.68);
+          cb = cb*(1-rw*0.68) + 0.46*(rw*0.68);
         }
 
-        // Blue-grey slate rock on steep slopes & upper ridges
+        // Cool blue-grey slate rock on steep slopes & mountain flanks
         const rock = Math.max(
-          Math.max(0, Math.min(1, (slopeDeg - 18.5) / 11.0)),
-          Math.max(0, Math.min(1, (h - 110.0) / 22.0)) * 0.90
+          Math.max(0, Math.min(1, (slopeDeg - 16.0) / 11.0)),
+          Math.max(0, Math.min(1, (h - 98.0) / 22.0)) * 0.92
         );
-        const rockAlt = Math.max(0, Math.min(1, (h - 110.0) / 110.0));
-        const rCol = [0.38 + rockAlt*0.12, 0.47 + rockAlt*0.11, 0.55 + rockAlt*0.11];
+        const rockAlt = Math.max(0, Math.min(1, (h - 98.0) / 115.0));
+        const rCol = [0.44 + rockAlt*0.14, 0.54 + rockAlt*0.13, 0.63 + rockAlt*0.12];
         cr = cr*(1-rock) + rCol[0]*rock;
         cg = cg*(1-rock) + rCol[1]*rock;
         cb = cb*(1-rock) + rCol[2]*rock;
 
-        // Crisp white-ice snow caps on high peaks
-        const snow = Math.max(0, Math.min(1, (h - 138.0) / 18.0)) *
-                     (1.0 - Math.max(0, Math.min(1, (slopeDeg - 44.0) / 12.0)));
+        // Crisp white-ice snow caps on peaks and high ridges
+        const snow = Math.max(0, Math.min(1, (h - 130.0) / 18.0)) *
+                     (1.0 - Math.max(0, Math.min(1, (slopeDeg - 46.0) / 12.0)));
         cr = cr*(1-snow) + 0.95*snow;
         cg = cg*(1-snow) + 0.97*snow;
-        cb = cb*(1-snow) + 0.99*snow;
+        cb = cb*(1-snow) + 1.00*snow;
 
         // Inland rivers & lakes embedded on mesh
         const [rvd, isUpper] = distToRiver(wx, wz);
@@ -347,8 +347,8 @@ function buildDioramaScene(canvas, assets, opts) {
   const baseY = -125.0 * scaleY;
   const skirtVerts = [];
   function pushSkirtQuad(x0, y0, z0, x1, y1, z1) {
-    const topR = 0.14, topG = 0.19, topB = 0.24;
-    const botR = 0.06, botG = 0.09, botB = 0.13;
+    const topR = 0.22, topG = 0.29, topB = 0.36;
+    const botR = 0.08, botG = 0.11, botB = 0.16;
     const y0s = Math.max(y0, waterY * scaleY);
     const y1s = Math.max(y1, waterY * scaleY);
     skirtVerts.push(
@@ -392,7 +392,7 @@ function buildDioramaScene(canvas, assets, opts) {
     waterVerts[i*6+5] = shallow[2]*(1-depth) + deep[2]*depth;
   }
 
-  // Build unit 2-tier low-poly pine cone geometry for instanced trees
+  // Build plump low-poly tree dome/cone geometry so trees read as crisp dark-green dot clusters on lit grass
   const coneVerts = [];
   function addCone(yBot, yTop, rad, sides, shadeMul) {
     for (let s = 0; s < sides; s++) {
@@ -401,14 +401,14 @@ function buildDioramaScene(canvas, assets, opts) {
       const x0 = Math.cos(a0)*rad, z0 = Math.sin(a0)*rad;
       const x1 = Math.cos(a1)*rad, z1 = Math.sin(a1)*rad;
       coneVerts.push(
-        0, yTop, 0, shadeMul * 1.06,
-        x0, yBot, z0, shadeMul * 0.90,
-        x1, yBot, z1, shadeMul * 0.90
+        0, yTop, 0, shadeMul * 1.08,
+        x0, yBot, z0, shadeMul * 0.88,
+        x1, yBot, z1, shadeMul * 0.88
       );
     }
   }
-  addCone(0.0, 0.85, 0.85, 6, 0.86);
-  addCone(0.45, 1.45, 0.65, 6, 1.04);
+  addCone(0.0, 0.72, 1.02, 7, 0.86);
+  addCone(0.32, 1.18, 0.76, 7, 1.05);
   const coneArr = new Float32Array(coneVerts);
 
   // Decode world_tree_clusters.bytes (header: "WTCL", uint32 ver, uint32 count; 8B/item)
@@ -416,17 +416,17 @@ function buildDioramaScene(canvas, assets, opts) {
   const dv = new DataView(treeBytes.buffer, treeBytes.byteOffset, treeBytes.byteLength);
   const tCount = dv.getUint32(8, true);
   const speciesColors = [
-    [0.10, 0.28, 0.14], // 0
-    [0.18, 0.17, 0.18], // 1 charred
-    [0.09, 0.27, 0.13], // 2 softwood
-    [0.13, 0.33, 0.14], // 3 resin
-    [0.15, 0.35, 0.16], // 4 hardwood
-    [0.12, 0.29, 0.18], // 5 cypress
-    [0.54, 0.44, 0.15], // 6 golden maple
-    [0.07, 0.23, 0.17], // 7 sequoia
-    [0.09, 0.27, 0.19], // 8 ironwood
+    [0.09, 0.27, 0.13], // 0
+    [0.14, 0.24, 0.15], // 1 burnt edge muted evergreen
+    [0.08, 0.26, 0.12], // 2 softwood
+    [0.11, 0.31, 0.14], // 3 resin
+    [0.13, 0.33, 0.15], // 4 hardwood
+    [0.10, 0.28, 0.16], // 5 cypress
+    [0.17, 0.35, 0.15], // 6 warm olive-green maple
+    [0.07, 0.23, 0.15], // 7 sequoia
+    [0.09, 0.27, 0.17], // 8 ironwood
   ];
-  const treeInst = new Float32Array(tCount * 7); // x, y, z, scaleXZ, scaleY, r, g, b -> pack 7 floats: x,y,z,scale,r,g,b
+  const treeInst = new Float32Array(tCount * 7);
   let validTrees = 0;
   for (let i = 0; i < tCount; i++) {
     const off = 12 + i * 8;
@@ -436,15 +436,15 @@ function buildDioramaScene(canvas, assets, opts) {
     const rdm = dv.getUint8(off + 6);
     const sp = dv.getUint8(off + 7);
     const ty = (yu / 65535.0) * heightRange - baseOffset;
-    if (ty <= waterY + 0.6 || ty >= 138.0) continue;
-    const radM = (rdm / 10.0) * 1.55;
+    if (ty <= waterY + 0.6 || ty >= 126.0) continue;
+    const radM = (rdm / 10.0) * 1.95;
     const sc = radM * scaleXZ;
     const col = speciesColors[Math.min(8, sp)];
     // Subtle deterministic tonal jitter per cluster
     const jit = 0.90 + (((i * 73) % 19) / 19.0) * 0.22;
     const p = validTrees * 7;
     treeInst[p+0] = tx * scaleXZ;
-    treeInst[p+1] = (ty - 0.8) * scaleY;
+    treeInst[p+1] = (ty - 0.5) * scaleY;
     treeInst[p+2] = -tz * scaleXZ;
     treeInst[p+3] = sc;
     treeInst[p+4] = col[0] * jit;
@@ -476,7 +476,7 @@ function buildDioramaScene(canvas, assets, opts) {
     uniform mat4 uLightVP;
     void main() { gl_Position = uLightVP * vec4(aPos, 1.0); }`,
     `#version 300 es
-    precision mediump float;
+    precision highp float;
     out vec4 fragColor;
     void main() { fragColor = vec4(1.0); }`
   );
@@ -491,7 +491,7 @@ function buildDioramaScene(canvas, assets, opts) {
       gl_Position = uLightVP * vec4(wp, 1.0);
     }`,
     `#version 300 es
-    precision mediump float;
+    precision highp float;
     out vec4 fragColor;
     void main() { fragColor = vec4(1.0); }`
   );
@@ -513,6 +513,7 @@ function buildDioramaScene(canvas, assets, opts) {
     }`,
     `#version 300 es
     precision highp float;
+    precision highp sampler2DShadow;
     in vec3 vWorldPos;
     in vec3 vCol;
     in vec4 vShadowCoord;
@@ -526,29 +527,27 @@ function buildDioramaScene(canvas, assets, opts) {
       if (p.x < 0.0 || p.x > 1.0 || p.y < 0.0 || p.y > 1.0 || p.z > 1.0) return 1.0;
       float sum = 0.0;
       float texel = 1.0 / 2048.0;
-      for (int y = -1; y <= 1; y++) {
-        for (int x = -1; x <= 1; x++) {
-          sum += texture(uShadowMap, vec3(p.xy + vec2(x, y) * texel * 1.4, p.z - bias));
+      for (int y = -2; y <= 2; y++) {
+        for (int x = -2; x <= 2; x++) {
+          sum += texture(uShadowMap, vec3(p.xy + vec2(x, y) * texel * 1.6, p.z - bias));
         }
       }
-      return sum / 9.0;
+      return sum / 25.0;
     }
 
     void main() {
       vec3 n = normalize(cross(dFdx(vWorldPos), dFdy(vWorldPos)));
       if (n.y < 0.0) n = -n;
       float ndotl = max(0.0, dot(n, uSunDir));
-      float bias = mix(0.0028, 0.0007, ndotl);
-      float vis = uIsWater > 0.5 ? (0.45 + 0.55 * sampleShadow(vShadowCoord, 0.0012)) : sampleShadow(vShadowCoord, bias);
-      vec3 ambient = vec3(0.40, 0.50, 0.62);
-      vec3 sunCol = vec3(1.10, 1.04, 0.92);
+      float bias = mix(0.0068, 0.0022, ndotl);
+      float vis = uIsWater > 0.5 ? (0.62 + 0.38 * sampleShadow(vShadowCoord, 0.0020)) : sampleShadow(vShadowCoord, bias);
+      vec3 ambient = vec3(0.45, 0.55, 0.67);
+      vec3 sunCol = vec3(1.10, 1.05, 0.93);
       vec3 lit = vCol * (ambient + sunCol * ndotl * vis);
       if (uIsWater > 0.5) {
-        // Subtle specular sheen on calm water
         lit += vec3(0.06, 0.11, 0.14) * vis;
       }
-      // Subtle atmospheric depth lift on tall peaks
-      float altGlow = smoothstep(2.0, 12.0, vWorldPos.y) * 0.04;
+      float altGlow = smoothstep(2.0, 14.0, vWorldPos.y) * 0.04;
       fragColor = vec4(pow(clamp(lit + altGlow, 0.0, 1.0), vec3(1.0 / 1.08)), 1.0);
     }`
   );
@@ -573,6 +572,7 @@ function buildDioramaScene(canvas, assets, opts) {
     }`,
     `#version 300 es
     precision highp float;
+    precision highp sampler2DShadow;
     in vec3 vWorldPos;
     in vec3 vCol;
     in vec4 vShadowCoord;
@@ -771,12 +771,18 @@ def run_chrome_screenshot(html_path: str, out_png: str, width: int, height: int)
         "--use-angle=swiftshader-webgl",
         "--enable-unsafe-swiftshader",
         "--user-data-dir=/tmp/chrome-map-render",
+        "--enable-logging=stderr",
+        "--v=0",
         "--virtual-time-budget=2500",
         f"--window-size={width},{height}",
         f"--screenshot={out_png}",
         f"file://{html_path}",
     ]
-    subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    res = subprocess.run(cmd, check=True, capture_output=True, text=True)
+    if "Uncaught" in res.stderr or "Compiler log: ERROR" in res.stderr:
+        raise RuntimeError(f"Chrome JS/WebGL error while rendering {out_png}:\n{res.stderr[-2000:]}")
+    if not os.path.exists(out_png) or os.path.getsize(out_png) < 25000:
+        raise RuntimeError(f"Rendered output {out_png} is suspiciously small ({os.path.getsize(out_png) if os.path.exists(out_png) else 0} bytes)")
 
 
 def make_standalone_3d_html(assets: dict, width: int, height: int, opts: dict) -> str:
@@ -1025,10 +1031,10 @@ html, body {{
   display: flex; flex-direction: column; gap: 6px;
 }}
 .poi-row {{
-  height: 44px; flex-shrink: 0;
+  height: 38px; flex-shrink: 0;
   background: #14221b; border-radius: 9px;
   border: 1px solid rgba(158, 224, 184, 0.14);
-  padding: 5px 8px 5px 14px; position: relative;
+  padding: 4px 8px 4px 14px; position: relative;
   display: flex; flex-direction: column; justify-content: center;
 }}
 .poi-row.sel {{
@@ -1117,13 +1123,13 @@ const ASSETS = {payload};
 const POIS = {poi_json};
 
 const scene = buildDioramaScene(document.getElementById("reliefCanvas"), ASSETS, {{
-  tiltDeg: 54.0,
-  yawDeg: -10.0,
-  dist: 152.0,
+  tiltDeg: 50.0,
+  yawDeg: -15.0,
+  dist: 192.0,
   fovDeg: 34.0,
-  vertExag: 3.2,
-  gridStep: 2,
-  target: [0, 2.0, 0]
+  vertExag: 3.8,
+  gridStep: 1,
+  target: [0, 0.5, 0]
 }});
 
 // Project player arrow, view cone, and markers directly from 3D world coords
@@ -1161,7 +1167,7 @@ POIS.forEach((m) => {{
   const selCls = m.id === selectedId ? "selected" : "";
   // De-crowd marker captions cleanly so camp-hub icons don't overlap each other
   const isPriority = m.id === selectedId || m.kind === "garage" || m.kind === "peak" || m.kind === "waterfall" || m.kind === "vehicle" || m.kind === "lookout_tower";
-  const tooClose = placedLabels.some((p) => Math.abs(p[0] - pt[0]) < 92 && Math.abs(p[1] - pt[1]) < 26);
+  const tooClose = placedLabels.some((p) => Math.abs(p[0] - pt[0]) < 110 && Math.abs(p[1] - pt[1]) < 34);
   const showLabel = isPriority && !tooClose;
   if (showLabel) placedLabels.push([pt[0], pt[1]]);
 
@@ -1181,9 +1187,14 @@ POIS.forEach((m) => {{
   }}
 }});
 
-// Populate POI sidebar list
+// Populate POI sidebar list (ensure selected Skywall Horn + key POIs are visible)
 const poiList = document.getElementById("poiList");
-POIS.slice(0, 12).forEach((m) => {{
+const sidebarPois = POIS.slice(0, 12);
+const selPoi = POIS.find((p) => p.id === selectedId);
+if (selPoi && !sidebarPois.some((p) => p.id === selectedId)) {{
+  sidebarPois.splice(6, 0, selPoi);
+}}
+sidebarPois.slice(0, 13).forEach((m) => {{
   const row = document.createElement("div");
   row.className = "poi-row" + (m.id === selectedId ? " sel" : "");
   row.innerHTML = `
@@ -1313,17 +1324,17 @@ def main() -> int:
     assets = load_assets_b64(repo_root)
 
     with tempfile.TemporaryDirectory() as tmp:
-        # 1. Tilted 3D relief preview (~54 deg tilt)
+        # 1. Tilted 3D relief preview (~48 deg tilt, full chunky diorama slab floating in dark void)
         tilted_html = os.path.join(tmp, "tilted.html")
         with open(tilted_html, "w", encoding="utf-8") as f:
             f.write(make_standalone_3d_html(assets, 1600, 1000, {
-                "tiltDeg": 54.0,
+                "tiltDeg": 48.0,
                 "yawDeg": -16.0,
-                "dist": 162.0,
+                "dist": 208.0,
                 "fovDeg": 34.0,
-                "vertExag": 3.2,
-                "gridStep": 2,
-                "target": [0, 1.5, 0],
+                "vertExag": 3.8,
+                "gridStep": 1,
+                "target": [0, 0.0, 0],
             }))
         tilted_out = os.path.join(DEFAULT_MEDIA_DIR, "map-3d-tilted.png")
         run_chrome_screenshot(tilted_html, tilted_out, 1600, 1000)
@@ -1335,10 +1346,10 @@ def main() -> int:
             f.write(make_standalone_3d_html(assets, 1200, 1200, {
                 "tiltDeg": 89.2,
                 "yawDeg": 0.0,
-                "dist": 286.0,
-                "fovDeg": 22.0,
-                "vertExag": 3.2,
-                "gridStep": 2,
+                "dist": 248.0,
+                "fovDeg": 24.0,
+                "vertExag": 3.8,
+                "gridStep": 1,
                 "target": [0, 0, 0],
             }))
         topdown_out = os.path.join(DEFAULT_MEDIA_DIR, "map-3d-topdown.png")
