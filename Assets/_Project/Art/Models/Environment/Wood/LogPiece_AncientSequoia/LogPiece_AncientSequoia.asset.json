@@ -1,0 +1,29 @@
+{
+  "assetName": "LogPiece_AncientSequoia",
+  "source": "tripo",
+  "tripo": {
+    "taskId": "01a241ff-9062-7df0-9607-c3daabd85d47",
+    "modelId": "01a24200-2b6c-79ca-a6a9-40b64d23453c",
+    "prompt": "Recoloured reference image (user reference 02_baumstamm_stueck) for AncientSequoia: massive deeply ribbed cinnamon-red redwood bark, huge crimson heartwood rings",
+    "referenceImage": "Piece_AncientSequoia",
+    "model_version": "Nexus-v2.0-20260801",
+    "family": "smart_mesh",
+    "face_limit": 1000,
+    "texture_quality": "detailed",
+    "delight": true,
+    "pbr": false,
+    "quad": false
+  },
+  "author": "cursor-agent (wood-models-tripo)",
+  "created": "2026-12-04",
+  "license": "own (Tripo generated)",
+  "notes": "Tripo Smart Mesh GLB post-processed by tools/blender/prep_wood_asset.py: circular straightened cross-section, exact 2.50 x 1.10 m, stubs preserved, flat end caps, Bark/CutEnds slots, procedural cut-end ring discs.",
+  "prep": {
+    "source_triangles": 1126,
+    "final_triangles": 446,
+    "lod1_triangles": 198,
+    "stretch_factor_between_stubs": 1.784,
+    "stub_windows": 3,
+    "texture_px": 2048
+  }
+}

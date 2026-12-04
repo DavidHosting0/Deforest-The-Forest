@@ -1,0 +1,33 @@
+{
+  "asset_name": "LogPiece_SwampCypress",
+  "coordinate_note": "Unity model space after FBX import: log axis runs along Z, centred at x=0 / z=0 with the axis at y = D/2 (pivot at the bottom of the log). Metres.",
+  "axis_offset": [
+    0.0,
+    0.3,
+    0.0
+  ],
+  "axis": "z",
+  "length_m": 2.1,
+  "diameter_m": 0.6,
+  "final": {
+    "triangle_count": 360,
+    "lod1_triangle_count": 198,
+    "size_m_xyz_blender": [
+      0.6437,
+      2.1,
+      0.6511
+    ]
+  },
+  "colliders": [
+    {
+      "type": "capsule",
+      "center": [
+        0.0,
+        0.3,
+        0.0
+      ],
+      "radius": 0.27,
+      "height": 2.1
+    }
+  ]
+}

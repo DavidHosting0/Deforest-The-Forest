@@ -1,0 +1,29 @@
+{
+  "assetName": "LogPiece_SwampCypress",
+  "source": "tripo",
+  "tripo": {
+    "taskId": "01a241ff-8181-781b-9c22-c1c8dde4b9f2",
+    "modelId": "01a24200-618a-74dd-ab11-2c330b6cd8e8",
+    "prompt": "Recoloured reference image (user reference 02_baumstamm_stueck) for SwampCypress: dark bog-brown fluted bark with unmistakable olive-green low-poly moss facets, brick-red heartwood rings",
+    "referenceImage": "Piece_SwampCypress",
+    "model_version": "Nexus-v2.0-20260801",
+    "family": "smart_mesh",
+    "face_limit": 1000,
+    "texture_quality": "detailed",
+    "delight": true,
+    "pbr": false,
+    "quad": false
+  },
+  "author": "cursor-agent (wood-models-tripo)",
+  "created": "2026-12-04",
+  "license": "own (Tripo generated)",
+  "notes": "Tripo Smart Mesh GLB post-processed by tools/blender/prep_wood_asset.py: circular straightened cross-section, exact 2.10 x 0.60 m, stubs preserved, flat end caps, Bark/CutEnds slots, procedural cut-end ring discs.",
+  "prep": {
+    "source_triangles": 984,
+    "final_triangles": 360,
+    "lod1_triangles": 198,
+    "stretch_factor_between_stubs": 3.039,
+    "stub_windows": 3,
+    "texture_px": 2048
+  }
+}

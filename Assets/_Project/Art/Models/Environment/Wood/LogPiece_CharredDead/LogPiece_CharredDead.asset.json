@@ -1,0 +1,29 @@
+{
+  "assetName": "LogPiece_CharredDead",
+  "source": "tripo",
+  "tripo": {
+    "taskId": "01a241ff-6a72-7916-9bad-f522dea73b47",
+    "modelId": "01a24200-4208-7861-8a85-680e5405f1d5",
+    "prompt": "Recoloured reference image (user reference 02_baumstamm_stueck) for CharredDead: charcoal-black faceted bark with pale ash ridges, smoky grey-brown rings, broken pointed branch stubs",
+    "referenceImage": "Piece_CharredDead",
+    "model_version": "Nexus-v2.0-20260801",
+    "family": "smart_mesh",
+    "face_limit": 1000,
+    "texture_quality": "detailed",
+    "delight": true,
+    "pbr": false,
+    "quad": false
+  },
+  "author": "cursor-agent (wood-models-tripo)",
+  "created": "2026-12-04",
+  "license": "own (Tripo generated)",
+  "notes": "Tripo Smart Mesh GLB post-processed by tools/blender/prep_wood_asset.py: circular straightened cross-section, exact 1.50 x 0.34 m, stubs preserved, flat end caps, Bark/CutEnds slots, procedural cut-end ring discs.",
+  "prep": {
+    "source_triangles": 1002,
+    "final_triangles": 338,
+    "lod1_triangles": 196,
+    "stretch_factor_between_stubs": 3.861,
+    "stub_windows": 3,
+    "texture_px": 2048
+  }
+}

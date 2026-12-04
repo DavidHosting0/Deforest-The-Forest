@@ -1,0 +1,29 @@
+{
+  "assetName": "LogPiece_ResinTree",
+  "source": "tripo",
+  "tripo": {
+    "taskId": "01a241ff-769d-7110-a551-1bc28a4e874f",
+    "modelId": "01a24200-5a14-72ae-98ac-60f30ab07ad5",
+    "prompt": "Recoloured reference image (user reference 02_baumstamm_stueck) for ResinTree: reddish-ochre plated bark with stylized amber resin beads, honey-gold rings",
+    "referenceImage": "Piece_ResinTree",
+    "model_version": "Nexus-v2.0-20260801",
+    "family": "smart_mesh",
+    "face_limit": 1000,
+    "texture_quality": "detailed",
+    "delight": true,
+    "pbr": false,
+    "quad": false
+  },
+  "author": "cursor-agent (wood-models-tripo)",
+  "created": "2026-12-04",
+  "license": "own (Tripo generated)",
+  "notes": "Tripo Smart Mesh GLB post-processed by tools/blender/prep_wood_asset.py: circular straightened cross-section, exact 1.90 x 0.48 m, stubs preserved, flat end caps, Bark/CutEnds slots, procedural cut-end ring discs.",
+  "prep": {
+    "source_triangles": 1012,
+    "final_triangles": 370,
+    "lod1_triangles": 198,
+    "stretch_factor_between_stubs": 2.889,
+    "stub_windows": 2,
+    "texture_px": 2048
+  }
+}

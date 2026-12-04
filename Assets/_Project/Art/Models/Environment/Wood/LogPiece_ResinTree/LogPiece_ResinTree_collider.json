@@ -1,0 +1,33 @@
+{
+  "asset_name": "LogPiece_ResinTree",
+  "coordinate_note": "Unity model space after FBX import: log axis runs along Z, centred at x=0 / z=0 with the axis at y = D/2 (pivot at the bottom of the log). Metres.",
+  "axis_offset": [
+    0.0,
+    0.24,
+    0.0
+  ],
+  "axis": "z",
+  "length_m": 1.9,
+  "diameter_m": 0.48,
+  "final": {
+    "triangle_count": 370,
+    "lod1_triangle_count": 198,
+    "size_m_xyz_blender": [
+      0.4838,
+      1.9,
+      0.5344
+    ]
+  },
+  "colliders": [
+    {
+      "type": "capsule",
+      "center": [
+        0.0,
+        0.24,
+        0.0
+      ],
+      "radius": 0.216,
+      "height": 1.9
+    }
+  ]
+}
