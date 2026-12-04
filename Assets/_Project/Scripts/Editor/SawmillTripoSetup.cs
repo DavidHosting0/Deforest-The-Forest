@@ -2,6 +2,7 @@
 using System.IO;
 using UnityEditor;
 using UnityEngine;
+using DeForest.Factory;
 
 namespace DeforestTheForest.EditorTools
 {
@@ -19,8 +20,8 @@ namespace DeforestTheForest.EditorTools
         public const string ResourcesFolder = "Assets/_Project/Resources/Machines";
         public const string PrefabPath = ResourcesFolder + "/Machine_Kreissaege_Station.prefab";
 
-        /// <summary>Longest horizontal side of the machine in metres (belt ports sit at +-1.35 m).</summary>
-        private const float TargetWidthMeters = 1.8f;
+        /// <summary>Longest horizontal side of the machine in metres (belt ports sit just outside this footprint).</summary>
+        private const float TargetWidthMeters = 3.4f;
 
         [MenuItem("Tools/Deforest/Setup Sawmill Tripo Model")]
         public static void Run()
@@ -356,9 +357,103 @@ namespace DeforestTheForest.EditorTools
             box.center = localCenter;
             box.size = scaled.size;
 
+            ConfigureAnimator(root, model, scaled, BuildBladeMaterial());
+
             PrefabUtility.SaveAsPrefabAsset(root, PrefabPath);
             Object.DestroyImmediate(root);
             Debug.Log($"[Deforest] Sawmill prefab: scale={scale:F4} size={scaled.size} (raw {raw.size})");
+        }
+
+        // Calibration of the Tripo mesh, as fractions of the scaled bounds so they survive a width change.
+        // Shaft axis = local Z, blade plane = XY, blade sits slightly in front of the footprint centre (-Z, towards the control box).
+        private static readonly Vector3 BladeCenterFraction = new Vector3(0f, 0.6215f, -0.0882f);
+        private const float BladeTipRadiusPerHeight = 0.378f;
+        private const float BladeRootRadiusPerHeight = 0.330f;
+        private const float BladeThicknessPerHeight = 0.104f;
+        private static readonly Vector3 LampFraction = new Vector3(-0.22f, 0.354f, -0.38f);
+        private static readonly Vector3 DustFraction = new Vector3(0.06f, 0.38f, -0.0882f);
+
+        /// <summary>Node names that mark a real, separately exported blade mesh inside the FBX.</summary>
+        private static readonly string[] BladeNodeHints = { "blade", "saegeblatt", "sägeblatt", "sawdisc", "saw_disc" };
+
+        private static Material BuildBladeMaterial()
+        {
+            const string path = "Assets/_Project/Materials/Mat_Sawmill_Blade.mat";
+            Shader shader = Shader.Find("Standard");
+            Material mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (mat == null)
+            {
+                mat = new Material(shader) { name = "Mat_Sawmill_Blade" };
+                AssetDatabase.CreateAsset(mat, path);
+            }
+
+            mat.shader = shader;
+            mat.color = new Color(0.70f, 0.72f, 0.76f);
+            mat.SetFloat("_Metallic", 0.85f);
+            mat.SetFloat("_Glossiness", 0.58f);
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        private static Transform FindBladeNode(GameObject model)
+        {
+            Renderer[] renderers = model.GetComponentsInChildren<Renderer>(true);
+            if (renderers.Length < 2)
+            {
+                return null;
+            }
+
+            foreach (Renderer r in renderers)
+            {
+                string n = r.gameObject.name.ToLowerInvariant();
+                foreach (string hint in BladeNodeHints)
+                {
+                    if (n.Contains(hint))
+                    {
+                        return r.transform;
+                    }
+                }
+            }
+
+            return null;
+        }
+
+        private static void ConfigureAnimator(GameObject root, GameObject model, Bounds scaled, Material bladeMaterial)
+        {
+            SawmillAnimator animator = root.AddComponent<SawmillAnimator>();
+            var so = new SerializedObject(animator);
+            Vector3 size = scaled.size;
+            Vector3 center = scaled.center;
+            float minY = scaled.min.y;
+            float height = size.y;
+
+            Vector3 Frac(Vector3 f) => new Vector3(center.x + f.x * size.x, minY + f.y * height, center.z + f.z * size.z);
+
+            so.FindProperty("vibrationTarget").objectReferenceValue = model.transform;
+            so.FindProperty("bladeMaterial").objectReferenceValue = bladeMaterial;
+            so.FindProperty("proceduralCenter").vector3Value = Frac(BladeCenterFraction);
+            so.FindProperty("proceduralTipRadius").floatValue = BladeTipRadiusPerHeight * height;
+            so.FindProperty("proceduralRootRadius").floatValue = BladeRootRadiusPerHeight * height;
+            so.FindProperty("proceduralThickness").floatValue = BladeThicknessPerHeight * height;
+            so.FindProperty("lampLocalPosition").vector3Value = Frac(LampFraction);
+            so.FindProperty("dustLocalPosition").vector3Value = Frac(DustFraction);
+
+            Transform bladeNode = FindBladeNode(model);
+            if (bladeNode != null)
+            {
+                Bounds partBounds = bladeNode.GetComponentInChildren<Renderer>(true).bounds;
+                so.FindProperty("bladeMode").enumValueIndex = (int)SawmillBladeMode.SeparatePart;
+                so.FindProperty("bladePart").objectReferenceValue = bladeNode;
+                so.FindProperty("bladePivotLocal").vector3Value = bladeNode.InverseTransformPoint(partBounds.center);
+                Debug.Log($"[Deforest] Sawmill blade: separate part '{bladeNode.name}' will spin (pivot {partBounds.center}).");
+            }
+            else
+            {
+                so.FindProperty("bladeMode").enumValueIndex = (int)SawmillBladeMode.Procedural;
+                Debug.Log("[Deforest] Sawmill blade: no separate blade node in the FBX, using the procedural disc fallback.");
+            }
+
+            so.ApplyModifiedPropertiesWithoutUndo();
         }
 
         private static Bounds ComputeBounds(GameObject go)

@@ -10,6 +10,7 @@ GameObject:
   m_Component:
   - component: {fileID: 2697583485323405314}
   - component: {fileID: 3260737957183159083}
+  - component: {fileID: 1928513646768381811}
   m_Layer: 0
   m_Name: Machine_Kreissaege_Station
   m_TagString: Untagged
@@ -52,8 +53,41 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 1.7876892, y: 1.5221299, z: 1.8}
-  m_Center: {x: 0, y: 0.76106495, z: 0}
+  m_Size: {x: 3.3767467, y: 2.8751345, z: 3.4}
+  m_Center: {x: 0, y: 1.4375672, z: 0}
+--- !u!114 &1928513646768381811
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6577656643113234369}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 42a9a0ecb0f891545a0d4b516abe06d9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DeForest.Factory.SawmillAnimator
+  bladeMode: 0
+  bladePart: {fileID: 0}
+  bladePivotLocal: {x: 0, y: 0, z: 0}
+  shaftAxis: {x: 0, y: 0, z: 1}
+  maxDegreesPerSecond: 540
+  spinUpSeconds: 0.7
+  spinDownSeconds: 1.6
+  bladeMaterial: {fileID: 2100000, guid: 1ab832ae6876d934bbbdafe36d958aa5, type: 2}
+  proceduralCenter: {x: 0, y: 1.7868961, z: -0.29988003}
+  proceduralRootRadius: 0.9487944
+  proceduralTipRadius: 1.0868008
+  proceduralThickness: 0.299014
+  proceduralTeeth: 16
+  vibrationTarget: {fileID: 474405313566512699}
+  vibrationMeters: 0.004
+  vibrationDegrees: 0.12
+  vibrationHertz: 31
+  lampLocalPosition: {x: -0.7428843, y: 1.0177976, z: -1.292}
+  lampHeight: 0.5
+  dustLocalPosition: {x: 0.2026048, y: 1.0925511, z: -0.29988003}
+  dustRatePerSecond: 55
 --- !u!1001 &81016844211581392
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -64,15 +98,15 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: -8679921383154817045, guid: 57143782e0353a940a1419173c26760d, type: 3}
       propertyPath: m_LocalScale.x
-      value: 1.8008792
+      value: 3.4016612
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 57143782e0353a940a1419173c26760d, type: 3}
       propertyPath: m_LocalScale.y
-      value: 1.8008792
+      value: 3.4016612
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 57143782e0353a940a1419173c26760d, type: 3}
       propertyPath: m_LocalScale.z
-      value: 1.8008792
+      value: 3.4016612
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 57143782e0353a940a1419173c26760d, type: 3}
       propertyPath: m_LocalPosition.x

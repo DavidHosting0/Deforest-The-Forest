@@ -65,8 +65,101 @@ namespace DeForest.Factory
                 }
             }
 
-            EnsurePort(root.transform, InputPortName, new Vector3(-1.35f, 0.55f, 0f));
-            EnsurePort(root.transform, OutputPortName, new Vector3(1.35f, 0.55f, 0f));
+            MachineFootprint footprint = FootprintFor(id);
+            Transform inPort = EnsurePort(root.transform, InputPortName, new Vector3(-footprint.portHalfSpan, footprint.portHeight, 0f));
+            Transform outPort = EnsurePort(root.transform, OutputPortName, new Vector3(footprint.portHalfSpan, footprint.portHeight, 0f));
+            BuildPortMarker(inPort, input: true);
+            BuildPortMarker(outPort, input: false);
+        }
+
+        public struct MachineFootprint
+        {
+            public Vector3 size;
+            public Vector3 center;
+            public float portHalfSpan;
+            public float portHeight;
+        }
+
+        /// <summary>Solid footprint (root space) and belt-port offsets for a machine; prefab visuals define their own collider.</summary>
+        public static MachineFootprint FootprintFor(string machineId)
+        {
+            MachineFootprint fp = new MachineFootprint
+            {
+                size = new Vector3(2.4f, 1.8f, 1.6f),
+                center = new Vector3(0f, 0.9f, 0f),
+                portHalfSpan = 1.35f,
+                portHeight = 0.55f
+            };
+
+            string resource = PrefabResourceFor(machineId);
+            if (!string.IsNullOrEmpty(resource))
+            {
+                GameObject prefab = Resources.Load<GameObject>(resource);
+                BoxCollider box = prefab != null ? prefab.GetComponent<BoxCollider>() : null;
+                if (box != null)
+                {
+                    fp.size = box.size;
+                    fp.center = box.center;
+                    fp.portHalfSpan = box.size.x * 0.5f + PrefabPortMargin;
+                }
+            }
+
+            return fp;
+        }
+
+        private const float PrefabPortMargin = 0.2f;
+        private static readonly Color InputMarkerColor = new Color(0.20f, 0.85f, 0.42f);
+        private static readonly Color OutputMarkerColor = new Color(1.00f, 0.58f, 0.12f);
+        private static Material _inputMarkerMat;
+        private static Material _outputMarkerMat;
+
+        /// <summary>Ground arrow (flow direction +X) and a small gate frame so the belt side of a port is obvious.</summary>
+        private static void BuildPortMarker(Transform port, bool input)
+        {
+            if (port == null)
+            {
+                return;
+            }
+
+            Material mat = MarkerMaterial(input);
+            GameObject holder = new GameObject(input ? "InputMarker" : "OutputMarker");
+            holder.transform.SetParent(port, false);
+            float side = input ? -1f : 1f;
+            float groundY = -port.localPosition.y + 0.05f;
+            Transform h = holder.transform;
+
+            Prim(PrimitiveType.Cube, "ArrowShaft", h, new Vector3(side * 0.75f, groundY, 0f), new Vector3(0.8f, 0.04f, 0.22f), mat);
+            Prim(PrimitiveType.Cube, "ArrowHead", h, new Vector3(side * 0.75f + 0.5f, groundY, 0f), new Vector3(0.36f, 0.04f, 0.36f), mat,
+                Quaternion.Euler(0f, 45f, 0f));
+            Prim(PrimitiveType.Cube, "GatePostA", h, new Vector3(0f, groundY + 0.55f, 0.78f), new Vector3(0.1f, 1.1f, 0.1f), mat);
+            Prim(PrimitiveType.Cube, "GatePostB", h, new Vector3(0f, groundY + 0.55f, -0.78f), new Vector3(0.1f, 1.1f, 0.1f), mat);
+            Prim(PrimitiveType.Cube, "GateBar", h, new Vector3(0f, groundY + 1.1f, 0f), new Vector3(0.1f, 0.1f, 1.66f), mat);
+        }
+
+        private static Material MarkerMaterial(bool input)
+        {
+            ref Material cached = ref (input ? ref _inputMarkerMat : ref _outputMarkerMat);
+            if (cached != null)
+            {
+                return cached;
+            }
+
+            Color color = input ? InputMarkerColor : OutputMarkerColor;
+            Shader shader = Shader.Find("Standard") ?? Shader.Find("Sprites/Default");
+            cached = new Material(shader) { name = input ? "FactoryPortInput" : "FactoryPortOutput" };
+            cached.color = color;
+            if (cached.HasProperty("_Glossiness"))
+            {
+                cached.SetFloat("_Glossiness", 0.2f);
+            }
+
+            if (cached.HasProperty("_EmissionColor"))
+            {
+                cached.EnableKeyword("_EMISSION");
+                cached.SetColor("_EmissionColor", color * 0.7f);
+            }
+
+            return cached;
         }
 
         public static string FbxAssetNameFor(string machineId)
@@ -210,18 +303,19 @@ namespace DeForest.Factory
             }
         }
 
-        private static void EnsurePort(Transform root, string name, Vector3 localPos)
+        private static Transform EnsurePort(Transform root, string name, Vector3 localPos)
         {
             Transform existing = root.Find(name);
             if (existing != null)
             {
-                return;
+                return existing;
             }
 
             GameObject port = new GameObject(name);
             port.transform.SetParent(root, false);
             port.transform.localPosition = localPos;
             port.transform.localRotation = Quaternion.identity;
+            return port.transform;
         }
 
         // --- Primitive silhouettes (cute industrial, gray + hazard yellow) ---

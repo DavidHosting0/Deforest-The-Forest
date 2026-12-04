@@ -224,7 +224,7 @@ namespace DeForest.Factory
             rt.anchorMin = new Vector2(0.5f, 0.5f);
             rt.anchorMax = new Vector2(0.5f, 0.5f);
             rt.pivot = new Vector2(0.5f, 0.5f);
-            rt.anchoredPosition = new Vector2(0f, -72f);
+            rt.anchoredPosition = new Vector2(0f, -132f);
             rt.sizeDelta = new Vector2(520f, 32f);
 
             TextMeshProUGUI label = go.AddComponent<TextMeshProUGUI>();

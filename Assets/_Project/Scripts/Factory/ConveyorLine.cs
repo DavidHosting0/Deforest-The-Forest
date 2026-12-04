@@ -109,6 +109,35 @@ namespace DeForest.Factory
 
         public void SetFilterType(FactoryItemType type) => filterType = type;
 
+        public ConveyorLine NextBelt => splitOutputA;
+
+        /// <summary>Belt end delivers into this machine's input buffer.</summary>
+        public void LinkOutputMachine(ProcessingMachine machine) => outputMachine = machine;
+
+        /// <summary>Belt start pulls finished goods from this machine's output buffer.</summary>
+        public void LinkInputMachine(ProcessingMachine machine) => inputMachine = machine;
+
+        /// <summary>Belt end hands items over to the start of another belt.</summary>
+        public void LinkNextBelt(ConveyorLine next) => splitOutputA = next;
+
+        public Vector3 PathStart
+        {
+            get
+            {
+                EvaluatePath(0f, out Vector3 p, out _);
+                return p;
+            }
+        }
+
+        public Vector3 PathEnd
+        {
+            get
+            {
+                EvaluatePath(1f, out Vector3 p, out _);
+                return p;
+            }
+        }
+
         public void ClearMachineLink(ProcessingMachine machine)
         {
             if (machine == null)

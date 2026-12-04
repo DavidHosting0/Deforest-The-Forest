@@ -493,6 +493,7 @@ namespace DeforestTheForest.UI
             VehicleAgent vehicle = interactionController.CurrentVehicle;
             bool hasTarget = (!isCarrying && interactionController.HasAnyTarget) ||
                              (isCarrying && vehicle != null && vehicle.CanAcceptLogFrom(carryController)) ||
+                             (isCarrying && interactionController.CurrentInteractable is ICarryReceiver carryTarget && carryTarget.CanAcceptCarried(carryController)) ||
                              (vehicle != null && (vehicle.IsTowing || vehicle.IsBoarded));
 
             if (crosshairImage != null)
@@ -509,6 +510,10 @@ namespace DeforestTheForest.UI
                 if (vehicle != null && vehicle.CanAcceptLogFrom(carryController))
                 {
                     SetPromptsVisible(true, $"[E] Load onto cart ({vehicle.CargoCount}/{vehicle.CargoCapacity})", "[RMB] Toss instead");
+                }
+                else if (interactionController.CurrentInteractable is ICarryReceiver receiver && receiver.CanAcceptCarried(carryController))
+                {
+                    SetPromptsVisible(true, receiver.CarryPrompt, "[RMB] Toss instead");
                 }
                 else
                 {

@@ -35,6 +35,7 @@ namespace DeForest.Factory
         private float _processTimer;
         private bool _isProcessing;
         private bool _overclockActive = true;
+        private bool _poweredOn = true;
         private MachineProcessState _state = MachineProcessState.Idle;
 
         public string InstanceId => string.IsNullOrEmpty(instanceId) ? name : instanceId;
@@ -46,6 +47,10 @@ namespace DeForest.Factory
         public bool IsAutoSeller => isAutoSeller;
         public bool OverclockActive => _overclockActive && overclockLevel > 0;
         public MachineProcessState State => _state;
+        public bool PoweredOn => _poweredOn;
+        /// <summary>True while a craft is actively in progress and the machine has power.</summary>
+        public bool IsRunning => _poweredOn && _isProcessing;
+        public int FreeInputSpace => Mathf.Max(0, InputCapacity - _inputCount);
         public int InputCount => _inputCount;
         public int OutputCount => _outputCount;
         public FactoryItemType InputStoredType => _inputType;
@@ -67,6 +72,7 @@ namespace DeForest.Factory
 
         public event Action<ProcessingMachine, MachineProcessState> OnStateChanged;
         public event Action<ProcessingMachine> OnCraftCompleted;
+        public event Action<ProcessingMachine, bool> OnPowerChanged;
 
         public void ConfigureFromCatalog(FactoryMachineCatalogEntry entry, MachineRecipeSO boundRecipe)
         {
@@ -92,6 +98,37 @@ namespace DeForest.Factory
         {
             _overclockActive = active;
             RefreshState();
+        }
+
+        public void SetPoweredOn(bool on)
+        {
+            if (_poweredOn == on)
+            {
+                return;
+            }
+
+            _poweredOn = on;
+            OnPowerChanged?.Invoke(this, _poweredOn);
+        }
+
+        public bool CanAcceptInput(FactoryItemType type, int amount = 1)
+        {
+            if (type == FactoryItemType.None || amount <= 0)
+            {
+                return false;
+            }
+
+            if (_inputCount > 0 && _inputType != type)
+            {
+                return false;
+            }
+
+            if (!isAutoSeller && (recipe == null || type != recipe.InputType))
+            {
+                return false;
+            }
+
+            return _inputCount + amount <= InputCapacity;
         }
 
         public void SetUpgradeLevel(int level) => upgradeLevel = Mathf.Max(0, level);
@@ -218,6 +255,11 @@ namespace DeForest.Factory
                 return;
             }
 
+            if (!_poweredOn)
+            {
+                return;
+            }
+
             if (recipe == null)
             {
                 SetState(MachineProcessState.Idle);
@@ -292,6 +334,7 @@ namespace DeForest.Factory
                 processTimer = _processTimer,
                 isProcessing = _isProcessing,
                 isAutoSeller = isAutoSeller,
+                poweredOff = !_poweredOn,
                 inputBufferCapacity = inputBufferCapacity,
                 outputBufferCapacity = outputBufferCapacity,
                 posX = transform.position.x,
@@ -316,6 +359,7 @@ namespace DeForest.Factory
             _processTimer = Mathf.Max(0f, data.processTimer);
             _isProcessing = data.isProcessing;
             isAutoSeller = data.isAutoSeller;
+            _poweredOn = !data.poweredOff;
             inputBufferCapacity = Mathf.Max(1, data.inputBufferCapacity);
             outputBufferCapacity = Mathf.Max(0, data.outputBufferCapacity);
             RefreshState();
@@ -439,6 +483,7 @@ namespace DeForest.Factory
         public float processTimer;
         public bool isProcessing;
         public bool isAutoSeller;
+        public bool poweredOff;
         public int inputBufferCapacity;
         public int outputBufferCapacity;
         public float posX;

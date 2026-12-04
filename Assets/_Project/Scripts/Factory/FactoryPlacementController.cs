@@ -29,6 +29,9 @@ namespace DeForest.Factory
         private float _yaw;
         private bool _hasValidHit;
         private Vector3 _hitPoint;
+        private Vector3 _placePosition;
+        private float _placeYaw;
+        private bool _snapped;
         private bool _holdingBauhammer;
 
         /// <summary>True while any placement controller is aiming a ghost (blocks tool swing / E interact).</summary>
@@ -254,10 +257,10 @@ namespace DeForest.Factory
                 return;
             }
 
-            Quaternion rot = Quaternion.Euler(0f, _yaw, 0f);
+            Quaternion rot = Quaternion.Euler(0f, _placeYaw, 0f);
             bool ok = _isMachine
-                ? factoryManager.TryPlaceMachine(_catalogId, _hitPoint, rot)
-                : factoryManager.TryPlaceBelt(_catalogId, _hitPoint, rot);
+                ? factoryManager.TryPlaceMachine(_catalogId, _placePosition, rot)
+                : factoryManager.TryPlaceBelt(_catalogId, _placePosition, rot);
 
             if (!ok)
             {
@@ -286,9 +289,12 @@ namespace DeForest.Factory
             {
                 _hasValidHit = true;
                 _hitPoint = hit.point;
+                _placePosition = _hitPoint;
+                _placeYaw = _yaw;
+                _snapped = TrySnapToPorts();
                 if (_ghost != null)
                 {
-                    _ghost.transform.SetPositionAndRotation(_hitPoint, Quaternion.Euler(0f, _yaw, 0f));
+                    _ghost.transform.SetPositionAndRotation(_placePosition, Quaternion.Euler(0f, _placeYaw, 0f));
                     SetGhostVisible(true);
                     SetGhostTint(true);
                 }
@@ -298,6 +304,28 @@ namespace DeForest.Factory
                 _hasValidHit = false;
                 SetGhostTint(false);
             }
+        }
+
+        /// <summary>Snaps the ghost onto nearby free machine ports / belt ends so belts line up exactly.</summary>
+        private bool TrySnapToPorts()
+        {
+            if (factoryManager == null || string.IsNullOrEmpty(_catalogId))
+            {
+                return false;
+            }
+
+            if (_isMachine)
+            {
+                return FactoryPorts.TrySnapMachine(_catalogId, factoryManager.Belts, _hitPoint, ref _placePosition, ref _placeYaw);
+            }
+
+            return FactoryPorts.TrySnapBelt(
+                _ghost != null ? _ghost.transform : null,
+                factoryManager.Machines,
+                factoryManager.Belts,
+                _hitPoint,
+                ref _placePosition,
+                ref _placeYaw);
         }
 
         private void BuildGhost()

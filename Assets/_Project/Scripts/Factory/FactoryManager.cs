@@ -329,6 +329,7 @@ namespace DeForest.Factory
             }
 
             ProcessingMachine machine = SpawnMachine(entry, worldPosition, rotation, registerOwned: false);
+            AutoLinkPlacedObjects();
             OnMachinePlaced?.Invoke(machine);
             OnInventoryChanged?.Invoke();
             OnFactoryStateChanged?.Invoke();
@@ -355,11 +356,81 @@ namespace DeForest.Factory
             }
 
             ConveyorLine belt = SpawnBelt(entry, worldPosition, rotation, registerOwned: false);
+            AutoLinkPlacedObjects();
             OnBeltPlaced?.Invoke(belt);
             OnInventoryChanged?.Invoke();
             OnFactoryStateChanged?.Invoke();
             PersistToSaveSystem();
             return true;
+        }
+
+        /// <summary>Connects belts to machine ports and to each other wherever an end sits on a free port.</summary>
+        public int AutoLinkPlacedObjects()
+        {
+            return FactoryPorts.AutoLinkAll(_machines, _belts);
+        }
+
+        /// <summary>Moves raw material from the player's resource inventory into a machine (as many as fit). Returns amount moved.</summary>
+        public int TryFeedMachineFromInventory(ProcessingMachine machine)
+        {
+            if (machine == null || gameManager == null || machine.Recipe == null || machine.IsAutoSeller)
+            {
+                return 0;
+            }
+
+            FactoryItemType type = machine.Recipe.InputType;
+            int amount = Mathf.Min(machine.FreeInputSpace, Mathf.FloorToInt((float)gameManager.GetResource(FactoryItemIds.ToResourceId(type))));
+            if (amount <= 0 || !machine.CanAcceptInput(type, amount))
+            {
+                return 0;
+            }
+
+            return TryFeedResourceIntoMachine(machine, type, amount) ? amount : 0;
+        }
+
+        public int GetInventoryItemCount(FactoryItemType type)
+        {
+            return gameManager != null ? Mathf.FloorToInt((float)gameManager.GetResource(FactoryItemIds.ToResourceId(type))) : 0;
+        }
+
+        /// <summary>Moves finished goods from a machine output buffer into the player's resource inventory.</summary>
+        public int TryTakeMachineOutput(ProcessingMachine machine)
+        {
+            if (machine == null || gameManager == null || !machine.TryPeekOutput(out FactoryItemType type, out int count))
+            {
+                return 0;
+            }
+
+            int taken = machine.TryPullOutput(type, count);
+            if (taken > 0)
+            {
+                gameManager.AddResource(FactoryItemIds.ToResourceId(type), taken);
+            }
+
+            return taken;
+        }
+
+        /// <summary>Puts one item from the resource inventory onto the start of a belt.</summary>
+        public bool TryFeedBeltFromInventory(ConveyorLine belt, FactoryItemType type)
+        {
+            if (belt == null || gameManager == null || !belt.CanAccept(type))
+            {
+                return false;
+            }
+
+            string resourceId = FactoryItemIds.ToResourceId(type);
+            if (!gameManager.TryConsumeResource(resourceId, 1d))
+            {
+                return false;
+            }
+
+            if (belt.TryEnqueue(type))
+            {
+                return true;
+            }
+
+            gameManager.AddResource(resourceId, 1d);
+            return false;
         }
 
         /// <summary>Removes a placed machine from the world and returns it to unplaced inventory stock.</summary>
@@ -823,7 +894,19 @@ namespace DeForest.Factory
             MachineRecipeSO recipe = config.FindRecipe(entry.recipeId) ?? config.FindRecipeForMachine(entry.machineId);
             machine.ConfigureFromCatalog(entry, recipe);
             FactoryMachineVisualFactory.BuildInto(machine.gameObject, entry.machineId);
-            EnsurePickupCollider(machine.gameObject, new Vector3(2.4f, 1.8f, 1.6f), new Vector3(0f, 0.9f, 0f));
+            FactoryMachineVisualFactory.MachineFootprint footprint = FactoryMachineVisualFactory.FootprintFor(entry.machineId);
+            EnsurePickupCollider(machine.gameObject, footprint.size, footprint.center);
+            if (!entry.isAutoSeller)
+            {
+                FactoryMachineStation station = machine.gameObject.GetComponent<FactoryMachineStation>();
+                if (station == null)
+                {
+                    station = machine.gameObject.AddComponent<FactoryMachineStation>();
+                }
+
+                station.Bind(this, machine);
+            }
+
             _machines.Add(machine);
             if (registerOwned)
             {
@@ -855,6 +938,13 @@ namespace DeForest.Factory
             belt.ConfigureFromCatalog(entry);
             FactoryBeltVisualFactory.BuildInto(belt.gameObject, entry.beltId, entry.tier);
             EnsurePickupCollider(belt.gameObject, new Vector3(1.2f, 0.6f, 4.2f), new Vector3(0f, 0.25f, 0f));
+            FactoryBeltStation beltStation = belt.gameObject.GetComponent<FactoryBeltStation>();
+            if (beltStation == null)
+            {
+                beltStation = belt.gameObject.AddComponent<FactoryBeltStation>();
+            }
+
+            beltStation.Bind(this, belt);
             _belts.Add(belt);
             if (registerOwned)
             {
