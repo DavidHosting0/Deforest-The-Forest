@@ -19,6 +19,184 @@ namespace DeforestTheForest.EditorTools
         }
 
         private const int PrismSides = 8;
+        private const int FarTrunkSides = 5;
+
+        public static Mesh BuildFarImpostor(string name, Vector3[] verts, Vector2[] uvs, int[] tris, IList<Prism> trunk, float trunkTopY, bool conifer)
+        {
+            int triCount = tris.Length / 3;
+            Vector3[] center = new Vector3[triCount];
+            Vector3[] normal = new Vector3[triCount];
+            Vector2[] uv = new Vector2[triCount];
+            for (int t = 0; t < triCount; t++)
+            {
+                int i0 = tris[t * 3];
+                int i1 = tris[t * 3 + 1];
+                int i2 = tris[t * 3 + 2];
+                center[t] = (verts[i0] + verts[i1] + verts[i2]) / 3f;
+                normal[t] = Vector3.Cross(verts[i1] - verts[i0], verts[i2] - verts[i0]).normalized;
+                uv[t] = uvs != null && uvs.Length == verts.Length ? (uvs[i0] + uvs[i1] + uvs[i2]) / 3f : Vector2.zero;
+            }
+
+            List<Vector3> outPos = new List<Vector3>(120);
+            List<Vector3> outNormal = new List<Vector3>(120);
+            List<Vector2> outUv = new List<Vector2>(120);
+
+            float thresholdY = trunkTopY * 0.72f;
+            var trunkCenters = new List<Vector3>();
+            var trunkNormals = new List<Vector3>();
+            var trunkUvs = new List<Vector2>();
+            var canopyCenters = new List<Vector3>();
+            var canopyNormals = new List<Vector3>();
+            var canopyUvs = new List<Vector2>();
+
+            for (int t = 0; t < triCount; t++)
+            {
+                if (center[t].y <= trunkTopY)
+                {
+                    trunkCenters.Add(center[t]);
+                    trunkNormals.Add(normal[t]);
+                    trunkUvs.Add(uv[t]);
+                }
+
+                if (center[t].y >= thresholdY)
+                {
+                    canopyCenters.Add(center[t]);
+                    canopyNormals.Add(normal[t]);
+                    canopyUvs.Add(uv[t]);
+                }
+            }
+
+            Vector3[] tC = trunkCenters.Count > 0 ? trunkCenters.ToArray() : center;
+            Vector3[] tN = trunkNormals.Count > 0 ? trunkNormals.ToArray() : normal;
+            Vector2[] tU = trunkUvs.Count > 0 ? trunkUvs.ToArray() : uv;
+            Vector3[] cC = canopyCenters.Count > 0 ? canopyCenters.ToArray() : center;
+            Vector3[] cN = canopyNormals.Count > 0 ? canopyNormals.ToArray() : normal;
+            Vector2[] cU = canopyUvs.Count > 0 ? canopyUvs.ToArray() : uv;
+
+            // 1) Simplified 5-sided tapered trunk from base up into lower canopy.
+            if (trunk != null && trunk.Count > 0)
+            {
+                Vector3 baseA = trunk[0].A;
+                Vector3 topB = trunk[trunk.Count - 1].B;
+                float rBase = Mathf.Max(0.14f, trunk[0].Radius);
+                float rTop = Mathf.Max(0.10f, trunk[trunk.Count - 1].Radius * 0.75f);
+                Vector3 axis = topB - baseA;
+                if (axis.sqrMagnitude > 1e-6f)
+                {
+                    axis.Normalize();
+                    Vector3 u = Vector3.Cross(axis, Mathf.Abs(axis.y) > 0.9f ? Vector3.right : Vector3.up).normalized;
+                    Vector3 v = Vector3.Cross(axis, u);
+                    for (int i = 0; i < FarTrunkSides; i++)
+                    {
+                        float a0 = i / (float)FarTrunkSides * Mathf.PI * 2f;
+                        float a1 = (i + 1) / (float)FarTrunkSides * Mathf.PI * 2f;
+                        Vector3 d0 = u * Mathf.Cos(a0) + v * Mathf.Sin(a0);
+                        Vector3 d1 = u * Mathf.Cos(a1) + v * Mathf.Sin(a1);
+                        Vector3 a0p = baseA + d0 * rBase;
+                        Vector3 a1p = baseA + d1 * rBase;
+                        Vector3 b0p = topB + d0 * rTop;
+                        Vector3 b1p = topB + d1 * rTop;
+                        Vector3 outward = (d0 + d1).normalized;
+                        AddTriangle(a0p, b0p, b1p, tC, tN, tU, outPos, outNormal, outUv, outward);
+                        AddTriangle(a0p, b1p, a1p, tC, tN, tU, outPos, outNormal, outUv, outward);
+                    }
+                }
+            }
+
+            // 2) Single low-poly canopy blob (20-tri icosphere) fitted to canopy bounds and palette-sampled per face.
+            Bounds canopy = new Bounds();
+            bool hasCanopy = false;
+            for (int i = 0; i < verts.Length; i++)
+            {
+                if (verts[i].y < thresholdY)
+                {
+                    continue;
+                }
+
+                if (!hasCanopy)
+                {
+                    canopy = new Bounds(verts[i], Vector3.zero);
+                    hasCanopy = true;
+                }
+                else
+                {
+                    canopy.Encapsulate(verts[i]);
+                }
+            }
+
+            if (!hasCanopy)
+            {
+                canopy = new Bounds(verts[0], Vector3.zero);
+                for (int i = 1; i < verts.Length; i++)
+                {
+                    canopy.Encapsulate(verts[i]);
+                }
+            }
+
+            Vector3 cCenter = canopy.center;
+            Vector3 cExtents = Vector3.Max(canopy.extents * 0.94f, new Vector3(0.5f, 0.5f, 0.5f));
+
+            float phi = (1f + Mathf.Sqrt(5f)) * 0.5f;
+            Vector3[] icoVerts =
+            {
+                new Vector3(-1f,  phi, 0f).normalized,
+                new Vector3( 1f,  phi, 0f).normalized,
+                new Vector3(-1f, -phi, 0f).normalized,
+                new Vector3( 1f, -phi, 0f).normalized,
+                new Vector3(0f, -1f,  phi).normalized,
+                new Vector3(0f,  1f,  phi).normalized,
+                new Vector3(0f, -1f, -phi).normalized,
+                new Vector3(0f,  1f, -phi).normalized,
+                new Vector3( phi, 0f, -1f).normalized,
+                new Vector3( phi, 0f,  1f).normalized,
+                new Vector3(-phi, 0f, -1f).normalized,
+                new Vector3(-phi, 0f,  1f).normalized
+            };
+
+            for (int i = 0; i < icoVerts.Length; i++)
+            {
+                Vector3 p = icoVerts[i];
+                if (conifer && p.y > 0f)
+                {
+                    float taper = 1f - 0.45f * p.y;
+                    p.x *= taper;
+                    p.z *= taper;
+                }
+
+                icoVerts[i] = cCenter + Vector3.Scale(p, cExtents);
+            }
+
+            int[] icoTris =
+            {
+                0, 11, 5,   0, 5, 1,    0, 1, 7,    0, 7, 10,   0, 10, 11,
+                1, 5, 9,    5, 11, 4,   11, 10, 2,  10, 7, 6,   7, 1, 8,
+                3, 9, 4,    3, 4, 2,    3, 2, 6,    3, 6, 8,    3, 8, 9,
+                4, 9, 5,    2, 4, 11,   6, 2, 10,   8, 6, 7,    9, 8, 1
+            };
+
+            for (int t = 0; t < icoTris.Length; t += 3)
+            {
+                Vector3 a = icoVerts[icoTris[t]];
+                Vector3 b = icoVerts[icoTris[t + 1]];
+                Vector3 c = icoVerts[icoTris[t + 2]];
+                Vector3 outward = ((a + b + c) / 3f - cCenter).normalized;
+                AddTriangle(a, b, c, cC, cN, cU, outPos, outNormal, outUv, outward);
+            }
+
+            Mesh mesh = new Mesh { name = name };
+            int[] indices = new int[outPos.Count];
+            for (int i = 0; i < indices.Length; i++)
+            {
+                indices[i] = i;
+            }
+
+            mesh.SetVertices(outPos);
+            mesh.SetNormals(outNormal);
+            mesh.SetUVs(0, outUv);
+            mesh.SetTriangles(indices, 0);
+            mesh.RecalculateBounds();
+            return mesh;
+        }
 
         public static Mesh Build(string name, Vector3[] verts, Vector2[] uvs, int[] tris, int targetTris, IList<Prism> trunk)
         {

@@ -146,11 +146,14 @@ namespace DeforestTheForest.EditorTools
                 bool missingJungle = GameObject.Find(JungleEnvironmentBuilder.SceneStamp) == null;
                 bool missingTitleMenu = GameObject.Find(TitleMenuStamp) == null;
                 bool missingTitleRefs = TitleMenuRefsMissing();
-                if (missingJungle || missingTitleMenu || missingTitleRefs)
+                bool missingRenderOpt = RenderOptimizerOrCellsMissing();
+                if (missingJungle || missingTitleMenu || missingTitleRefs || missingRenderOpt)
                 {
                     string reason = missingJungle
                         ? "the terrain, grounded trees and undergrowth"
-                        : "RainforestIntro Continue / New Game / Load button refs";
+                        : missingRenderOpt
+                            ? "ForestRenderOptimizer and spatial undergrowth LOD cells"
+                            : "RainforestIntro Continue / New Game / Load button refs";
                     Debug.Log($"[Deforest] Rebuilding VerticalSlice so {reason} match the current builder.");
                     workScene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
                     AssetDatabase.DeleteAsset(ScenePath);
@@ -190,6 +193,30 @@ namespace DeforestTheForest.EditorTools
         /// True when the open VerticalSlice has no RainforestIntro, or Continue / New Game / Load
         /// button refs are unset (legacy PlayButton-era scenes after the multi-slot menu landed).
         /// </summary>
+        private static bool RenderOptimizerOrCellsMissing()
+        {
+            ForestRenderOptimizer opt = Object.FindFirstObjectByType<ForestRenderOptimizer>();
+            if (opt == null)
+            {
+                return true;
+            }
+
+            SerializedObject so = new SerializedObject(opt);
+            SerializedProperty settingsProp = so.FindProperty("settings");
+            if (settingsProp == null || settingsProp.objectReferenceValue == null)
+            {
+                return true;
+            }
+
+            GameObject ug = GameObject.Find("Undergrowth");
+            if (ug == null || ug.transform.childCount == 0)
+            {
+                return true;
+            }
+
+            return !ug.transform.GetChild(0).name.StartsWith("UGCell_", System.StringComparison.Ordinal);
+        }
+
         private static bool TitleMenuRefsMissing()
         {
             RainforestIntro intro = Object.FindFirstObjectByType<RainforestIntro>();
@@ -213,7 +240,7 @@ namespace DeforestTheForest.EditorTools
             {
                 Root + "/Data", Root + "/Data/Audio", Root + "/Data/Tools", Root + "/Data/Trees", Root + "/Data/Upgrades",
                 Root + "/Data/Shop", Root + "/Data/Machines", Root + "/Data/Vehicles", Root + "/Data/Recipes",
-                Root + "/Data/Terrain", Root + "/Materials", Root + "/Prefabs", Root + "/Prefabs/Tools", Root + "/Prefabs/TreesAndLogs", Root + "/Prefabs/UI", Root + "/Prefabs/Machines", Root + "/Prefabs/Environment", Root + "/Prefabs/Environment/Meshes",
+                Root + "/Data/Terrain", Root + "/Data/Environment", Root + "/Materials", Root + "/Prefabs", Root + "/Prefabs/Tools", Root + "/Prefabs/TreesAndLogs", Root + "/Prefabs/UI", Root + "/Prefabs/Machines", Root + "/Prefabs/Environment", Root + "/Prefabs/Environment/Meshes",
                 Root + "/Scenes", Root + "/Art/UI"
             };
 
@@ -331,6 +358,7 @@ namespace DeforestTheForest.EditorTools
         private static void CreateDataAssets()
         {
             _channel = GetAsset<AudioEventChannel>("Data/Audio/AudioEventChannel", null);
+            GetAsset<ForestRenderSettings>("Data/Environment/ForestRenderSettings", null);
 
             _cedar = GetAsset<TreeDefinition>("Data/Trees/TreeDef_JungleCedar", so =>
             {
@@ -1301,6 +1329,17 @@ namespace DeforestTheForest.EditorTools
 
                 Set(so, "terrain", JungleEnvironmentBuilder.ActiveTerrain);
                 Set(so, "gameManager", gameManager);
+                Set(so, "player", player.transform);
+            });
+
+            ForestRenderSettings renderSettings = GetAsset<ForestRenderSettings>("Data/Environment/ForestRenderSettings", null);
+            ForestRenderOptimizer renderOptimizer = forest.gameObject.AddComponent<ForestRenderOptimizer>();
+            GameObject undergrowthRoot = GameObject.Find("Undergrowth");
+            Apply(renderOptimizer, so =>
+            {
+                Set(so, "settings", renderSettings);
+                Set(so, "terrain", JungleEnvironmentBuilder.ActiveTerrain);
+                Set(so, "undergrowthRoot", undergrowthRoot != null ? undergrowthRoot.transform : null);
                 Set(so, "player", player.transform);
             });
 

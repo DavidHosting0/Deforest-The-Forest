@@ -198,12 +198,12 @@ namespace DeforestTheForest.EditorTools
             _terrain.drawInstanced = true;
             _terrain.heightmapPixelError = 5f;
             _terrain.basemapDistance = 420f;
-            _terrain.treeDistance = 160f;
-            _terrain.treeBillboardDistance = 160f;
+            _terrain.treeDistance = 260f;
+            _terrain.treeBillboardDistance = 260f;
             _terrain.treeCrossFadeLength = 0f;
             _terrain.treeMaximumFullLODCount = 4500;
-            _terrain.detailObjectDistance = 120f;
-            _terrain.detailObjectDensity = 1f;
+            _terrain.detailObjectDistance = 80f;
+            _terrain.detailObjectDensity = 0.75f;
             DisableTerrainTreeColliders(terrainObject.GetComponent<TerrainCollider>());
         }
 
@@ -241,12 +241,12 @@ namespace DeforestTheForest.EditorTools
             terrain.drawInstanced = true;
             terrain.heightmapPixelError = 5f;
             terrain.basemapDistance = 420f;
-            terrain.treeDistance = 160f;
-            terrain.treeBillboardDistance = 160f;
+            terrain.treeDistance = 260f;
+            terrain.treeBillboardDistance = 260f;
             terrain.treeCrossFadeLength = 0f;
             terrain.treeMaximumFullLODCount = 4500;
-            terrain.detailObjectDistance = 120f;
-            terrain.detailObjectDensity = 1f;
+            terrain.detailObjectDistance = 80f;
+            terrain.detailObjectDensity = 0.75f;
             DisableTerrainTreeColliders(terrain.GetComponent<TerrainCollider>());
             EditorUtility.SetDirty(terrain);
         }
@@ -306,6 +306,10 @@ namespace DeforestTheForest.EditorTools
             }
 
             GameObject root = new GameObject("Undergrowth");
+            const float cellSize = 16f;
+            const float clutterCullMeters = 75f;
+            const float propCullMeters = 125f;
+            var cells = new Dictionary<long, (GameObject cellGo, GameObject clutterGo, GameObject propsGo)>();
             System.Random random = new System.Random(4711);
             int placed = 0;
             int attempts = 0;
@@ -370,16 +374,81 @@ namespace DeforestTheForest.EditorTools
                     continue;
                 }
 
-                GameObject instance = Object.Instantiate(wrappers[index], root.transform);
+                int cx = Mathf.FloorToInt(x / cellSize);
+                int cz = Mathf.FloorToInt(z / cellSize);
+                long cellKey = ((long)cx << 32) ^ (uint)cz;
+                if (!cells.TryGetValue(cellKey, out var bucket))
+                {
+                    GameObject cellGo = new GameObject($"UGCell_{cx}_{cz}");
+                    cellGo.transform.SetParent(root.transform, false);
+                    GameObjectUtility.SetStaticEditorFlags(cellGo, StaticEditorFlags.BatchingStatic);
+
+                    GameObject clutterGo = new GameObject("Clutter");
+                    clutterGo.transform.SetParent(cellGo.transform, false);
+                    GameObjectUtility.SetStaticEditorFlags(clutterGo, StaticEditorFlags.BatchingStatic);
+
+                    GameObject propsGo = new GameObject("Props");
+                    propsGo.transform.SetParent(cellGo.transform, false);
+                    GameObjectUtility.SetStaticEditorFlags(propsGo, StaticEditorFlags.BatchingStatic);
+
+                    bucket = (cellGo, clutterGo, propsGo);
+                    cells[cellKey] = bucket;
+                }
+
+                bool isBushOrSolid = spec.Solid || spec.Model.StartsWith("plant_bush", StringComparison.Ordinal);
+                Transform parentBucket = isBushOrSolid ? bucket.propsGo.transform : bucket.clutterGo.transform;
+
+                GameObject instance = Object.Instantiate(wrappers[index], parentBucket);
                 instance.name = spec.Model;
                 instance.transform.position = new Vector3(x, GroundY(x, z) - 0.03f, z);
                 instance.transform.rotation = Quaternion.Euler(tilt, yaw, tilt * 0.5f);
                 instance.transform.localScale = new Vector3(height * wide, height, height * wide);
+                if (!spec.Solid)
+                {
+                    foreach (Renderer r in instance.GetComponentsInChildren<Renderer>(true))
+                    {
+                        r.shadowCastingMode = ShadowCastingMode.Off;
+                    }
+                }
+
                 MarkStatic(instance);
                 placed++;
             }
 
+            foreach (var bucket in cells.Values)
+            {
+                ConfigureUndergrowthLodBucket(bucket.clutterGo, clutterCullMeters);
+                ConfigureUndergrowthLodBucket(bucket.propsGo, propCullMeters);
+            }
+
             GameObjectUtility.SetStaticEditorFlags(root, StaticEditorFlags.BatchingStatic);
+        }
+
+        private static void ConfigureUndergrowthLodBucket(GameObject bucket, float cullDistanceMeters)
+        {
+            if (bucket == null)
+            {
+                return;
+            }
+
+            if (bucket.transform.childCount == 0)
+            {
+                Object.DestroyImmediate(bucket);
+                return;
+            }
+
+            Renderer[] renderers = bucket.GetComponentsInChildren<Renderer>(true);
+            if (renderers.Length == 0)
+            {
+                return;
+            }
+
+            LODGroup group = bucket.AddComponent<LODGroup>();
+            group.fadeMode = LODFadeMode.None;
+            group.SetLODs(new[] { new LOD(0.1f, renderers) });
+            group.RecalculateBounds();
+            float relative = Mathf.Clamp(group.size / (cullDistanceMeters * 1.1547f), 0.005f, 0.9f);
+            group.SetLODs(new[] { new LOD(relative, renderers) });
         }
 
         private enum ColliderKind

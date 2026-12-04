@@ -20,8 +20,8 @@ namespace DeforestTheForest.EditorTools
     internal static class TreeVariantBuilder
     {
         private const float MaterialSmoothness = 0.04f;
-        private const int Lod1Triangles = 1300;
-        private const int Lod2Triangles = 320;
+        private const int Lod1Triangles = 1100;
+        private const int Lod2Triangles = 260;
         private const float ColliderRadiusScale = 0.94f;
 
         public static readonly StringBuilder LastReport = new StringBuilder();
@@ -36,6 +36,11 @@ namespace DeforestTheForest.EditorTools
         {
             for (int t = 0; t < TreeVariantCatalog.TreeIds.Length; t++)
             {
+                if (AssetDatabase.LoadAssetAtPath<Mesh>(TreeVariantCatalog.LodMeshPath(TreeVariantCatalog.TreeIds[t], 3)) == null)
+                {
+                    return false;
+                }
+
                 for (int p = 0; p < TreeVariantCatalog.Palettes.Length; p++)
                 {
                     if (AssetDatabase.LoadAssetAtPath<GameObject>(TreeVariantCatalog.VariantPrefabPath(TreeVariantCatalog.TreeIds[t], TreeVariantCatalog.Palettes[p])) == null)
@@ -142,15 +147,20 @@ namespace DeforestTheForest.EditorTools
                     $"lowSliceMaxR={lowSliceRadius:0.##} specTrunkR={spec.trunk_radius * unit:0.##}");
                 List<TreeMeshDecimator.Prism> prisms = BuildPrisms(spec, unit, measure);
 
+                int treeIndex = Array.IndexOf(TreeVariantCatalog.TreeIds, id);
+                bool conifer = treeIndex >= 0 && TreeVariantCatalog.UsesCedarDefinition[treeIndex];
+                float trunkTopY = measure.MinY + spec.trunk_height * unit;
+
                 Mesh lod1 = SaveMesh(TreeMeshDecimator.Build($"{id}_LOD1", measure.Vertices, measure.Uvs, measure.Triangles, Lod1Triangles, prisms), TreeVariantCatalog.LodMeshPath(id, 1));
                 Mesh lod2 = SaveMesh(TreeMeshDecimator.Build($"{id}_LOD2", measure.Vertices, measure.Uvs, measure.Triangles, Lod2Triangles, prisms), TreeVariantCatalog.LodMeshPath(id, 2));
-                LastReport.AppendLine($"   LOD1 tris={lod1.triangles.Length / 3} LOD2 tris={lod2.triangles.Length / 3}");
+                Mesh lod3 = SaveMesh(TreeMeshDecimator.BuildFarImpostor($"{id}_LOD3", measure.Vertices, measure.Uvs, measure.Triangles, prisms, trunkTopY, conifer), TreeVariantCatalog.LodMeshPath(id, 3));
+                LastReport.AppendLine($"   LOD1 tris={lod1.triangles.Length / 3} LOD2 tris={lod2.triangles.Length / 3} LOD3 tris={lod3.triangles.Length / 3}");
 
                 for (int p = 0; p < TreeVariantCatalog.Palettes.Length; p++)
                 {
                     string palette = TreeVariantCatalog.Palettes[p];
                     Material material = BuildMaterial(id, palette);
-                    BuildVariantPrefab(id, palette, fbx, lod1, lod2, material, spec, unit, measure, prisms);
+                    BuildVariantPrefab(id, palette, fbx, lod1, lod2, lod3, material, spec, unit, measure, prisms);
                 }
 
                 Object.DestroyImmediate(probe);
@@ -383,7 +393,7 @@ namespace DeforestTheForest.EditorTools
             return material;
         }
 
-        private static void BuildVariantPrefab(string id, string palette, GameObject fbx, Mesh lod1, Mesh lod2, Material material,
+        private static void BuildVariantPrefab(string id, string palette, GameObject fbx, Mesh lod1, Mesh lod2, Mesh lod3, Material material,
             TreeColliderSpec spec, float unit, Measure measure, List<TreeMeshDecimator.Prism> prisms)
         {
             GameObject root = new GameObject($"{id}_{palette}");
@@ -397,8 +407,10 @@ namespace DeforestTheForest.EditorTools
             Renderer[] lod0Renderers = lod0Object.GetComponentsInChildren<Renderer>(true);
             ConfigureRenderers(lod0Renderers, material, true);
 
-            Renderer[] lod1Renderers = { BuildLodRenderer(root.transform, "LOD1", lod1, material, offset, true) };
+            // Shadows only on near LOD0; mid/far LODs skip shadow-map passes.
+            Renderer[] lod1Renderers = { BuildLodRenderer(root.transform, "LOD1", lod1, material, offset, false) };
             Renderer[] lod2Renderers = { BuildLodRenderer(root.transform, "LOD2", lod2, material, offset, false) };
+            Renderer[] lod3Renderers = { BuildLodRenderer(root.transform, "LOD3", lod3, material, offset, false) };
 
             GameObject colliders = new GameObject("TrunkColliders");
             colliders.transform.SetParent(root.transform, false);
@@ -428,13 +440,14 @@ namespace DeforestTheForest.EditorTools
             info.Configure(id, palette, measure.Height, spec.trunk_radius * unit * ColliderRadiusScale, spec.trunk_height * unit);
 
             LODGroup group = root.AddComponent<LODGroup>();
-            group.fadeMode = LODFadeMode.None;
-            group.animateCrossFading = false;
+            group.fadeMode = LODFadeMode.CrossFade;
+            group.animateCrossFading = true;
             group.SetLODs(new[]
             {
-                new LOD(0.26f, lod0Renderers),
-                new LOD(0.09f, lod1Renderers),
-                new LOD(0.02f, lod2Renderers)
+                new LOD(0.28f, lod0Renderers),
+                new LOD(0.11f, lod1Renderers),
+                new LOD(0.055f, lod2Renderers),
+                new LOD(0.020f, lod3Renderers)
             });
             group.RecalculateBounds();
 
