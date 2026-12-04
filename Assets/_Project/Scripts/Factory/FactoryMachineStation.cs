@@ -139,6 +139,12 @@ namespace DeForest.Factory
                 return false;
             }
 
+            WoodValueLedger ledger = _machine.GetComponent<WoodValueLedger>();
+            if (ledger != null)
+            {
+                ledger.DepositPiece(log);
+            }
+
             if (carrier is PlayerCarryController carry)
             {
                 carry.DropHeldItem(false);

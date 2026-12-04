@@ -513,10 +513,84 @@ namespace DeforestTheForest.TreesAndLogs
             // Keep trunk slightly lifted above ground contact if stump base is sunk.
             RestoreFallCollisions(ignoredPairs);
 
+            if (treeDefinition != null && treeDefinition.WholeTrunkPrefab != null)
+            {
+                SpawnWholeLogTrunk(pivotWorldPos, fallDir);
+                _state = TreeState.Bucked;
+                if (buckReadyIndicator != null)
+                {
+                    buckReadyIndicator.SetActive(false);
+                }
+
+                if (trunkPivot != null && trunkPivot != transform)
+                {
+                    trunkPivot.gameObject.SetActive(false);
+                }
+                else
+                {
+                    gameObject.SetActive(false);
+                }
+
+                yield break;
+            }
+
             _state = TreeState.FallenForBucking;
             if (buckReadyIndicator != null)
             {
                 buckReadyIndicator.SetActive(true);
+            }
+        }
+
+        private void SpawnWholeLogTrunk(Vector3 pivotWorldPos, Vector3 fallDir)
+        {
+            float pieceLength = treeDefinition.PieceLengthMeters > 0.1f
+                ? treeDefinition.PieceLengthMeters
+                : treeDefinition.LogLength;
+            int pieceCount = Mathf.Max(WoodEconomyConstants.MinLogSegments, _scaledLogCount);
+            float trunkLength = pieceCount * pieceLength;
+
+            Vector3 flatFall = new Vector3(fallDir.x, 0f, fallDir.z);
+            if (flatFall.sqrMagnitude < 0.0001f)
+            {
+                flatFall = transform.forward;
+                flatFall.y = 0f;
+                if (flatFall.sqrMagnitude < 0.0001f)
+                {
+                    flatFall = Vector3.forward;
+                }
+            }
+
+            flatFall.Normalize();
+            Vector3 buttPos = pivotWorldPos + flatFall * 0.4f;
+            Vector3 tipPos = buttPos + flatFall * trunkLength;
+            Vector3 centerPos = (buttPos + tipPos) * 0.5f;
+
+            Terrain activeTerrain = Terrain.activeTerrain;
+            if (activeTerrain != null)
+            {
+                float originY = activeTerrain.transform.position.y;
+                float buttY = activeTerrain.SampleHeight(buttPos) + originY;
+                float tipY = activeTerrain.SampleHeight(tipPos) + originY;
+                float centerY = activeTerrain.SampleHeight(centerPos) + originY;
+                buttPos.y = buttY + 0.04f;
+                tipPos.y = tipY + 0.04f;
+                centerPos.y = Mathf.Max(centerY, (buttY + tipY) * 0.5f) + 0.06f;
+            }
+            else
+            {
+                centerPos.y = pivotWorldPos.y + 0.06f;
+            }
+
+            Vector3 slopeForward = (tipPos - buttPos).sqrMagnitude > 0.01f
+                ? (tipPos - buttPos).normalized
+                : flatFall;
+            Quaternion trunkRot = Quaternion.LookRotation(slopeForward, Vector3.up);
+
+            GameObject trunkObj = Instantiate(treeDefinition.WholeTrunkPrefab, centerPos, trunkRot);
+            LogTrunk trunk = trunkObj.GetComponent<LogTrunk>();
+            if (trunk != null)
+            {
+                trunk.InitializeFromTree(treeDefinition, pieceCount, _sizeFactor);
             }
         }
 

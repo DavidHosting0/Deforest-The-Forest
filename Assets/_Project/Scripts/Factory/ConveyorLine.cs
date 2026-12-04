@@ -15,6 +15,7 @@ namespace DeForest.Factory
             public FactoryItemType Type;
             public float Progress;
             public ConveyorItemMover Visual;
+            public WoodValueLot ValueLot;
         }
 
         [Header("Identity")]
@@ -338,6 +339,11 @@ namespace DeForest.Factory
 
         public bool TryEnqueue(FactoryItemType type)
         {
+            return TryEnqueue(type, default);
+        }
+
+        public bool TryEnqueue(FactoryItemType type, WoodValueLot lot)
+        {
             if (type == FactoryItemType.None)
             {
                 return false;
@@ -345,12 +351,12 @@ namespace DeForest.Factory
 
             if (tier == ConveyorBeltTier.Sorter && filterType != FactoryItemType.None && type != filterType)
             {
-                return rejectOutput != null && rejectOutput.TryEnqueue(type);
+                return rejectOutput != null && rejectOutput.TryEnqueue(type, lot);
             }
 
             if (_items.Count >= MaxItems)
             {
-                if (overflowOutput != null && overflowOutput.TryEnqueue(type))
+                if (overflowOutput != null && overflowOutput.TryEnqueue(type, lot))
                 {
                     SetJammed(false);
                     return true;
@@ -362,7 +368,7 @@ namespace DeForest.Factory
 
             if (!HasEntrySpacing())
             {
-                if (overflowOutput != null && overflowOutput.TryEnqueue(type))
+                if (overflowOutput != null && overflowOutput.TryEnqueue(type, lot))
                 {
                     return true;
                 }
@@ -374,7 +380,7 @@ namespace DeForest.Factory
             EnsurePool();
             ConveyorItemMover visual = _visualPool.Get();
             visual.Bind(this, type, 0f, _items.Count);
-            _items.Add(new BeltItem { Type = type, Progress = 0f, Visual = visual });
+            _items.Add(new BeltItem { Type = type, Progress = 0f, Visual = visual, ValueLot = lot });
             SetJammed(false);
             return true;
         }
@@ -392,12 +398,30 @@ namespace DeForest.Factory
                 return;
             }
 
+            WoodValueLedger inLedger = inputMachine.GetComponent<WoodValueLedger>();
             int pulled = 0;
             while (pulled < maxPull && inputMachine.OutputCount > 0 && CanAcceptDirect(type))
             {
-                if (!TryEnqueue(type))
+                WoodValueLot lot = default;
+                if (inLedger != null && inLedger.OutputUnits > 0)
+                {
+                    IReadOnlyList<WoodValueLot> lots = inLedger.OutputBook.Lots;
+                    if (lots.Count > 0 && lots[0].units > 0)
+                    {
+                        WoodValueLot head = lots[0];
+                        double unitValue = head.totalValue / head.units;
+                        lot = WoodValueLot.Create(head.speciesIndex, head.debarked, head.stage, 1, unitValue);
+                    }
+                }
+
+                if (!TryEnqueue(type, lot))
                 {
                     break;
+                }
+
+                if (lot.units > 0 && inLedger != null)
+                {
+                    inLedger.TakeOutputValue(1, out _);
                 }
 
                 inputMachine.TryPullOutput(type, 1);
@@ -454,7 +478,7 @@ namespace DeForest.Factory
 
                 if (desired >= 1f)
                 {
-                    if (TryDeliver(item.Type))
+                    if (TryDeliver(item.Type, item.ValueLot))
                     {
                         ReleaseItemAt(i);
                         continue;
@@ -485,16 +509,16 @@ namespace DeForest.Factory
             TryFeedFromInputMachine();
         }
 
-        private bool TryDeliver(FactoryItemType type)
+        private bool TryDeliver(FactoryItemType type, WoodValueLot lot)
         {
             switch (tier)
             {
                 case ConveyorBeltTier.Splitter:
-                    return TrySplitDeliver(type);
+                    return TrySplitDeliver(type, lot);
                 case ConveyorBeltTier.Sorter:
                     if (filterType != FactoryItemType.None && type != filterType)
                     {
-                        return rejectOutput != null && rejectOutput.TryEnqueue(type);
+                        return rejectOutput != null && rejectOutput.TryEnqueue(type, lot);
                     }
 
                     break;
@@ -502,15 +526,20 @@ namespace DeForest.Factory
 
             if (outputMachine != null && outputMachine.TryAcceptInput(type))
             {
+                if (lot.units > 0)
+                {
+                    outputMachine.GetComponent<WoodValueLedger>()?.DepositInput(lot);
+                }
+
                 return true;
             }
 
-            if (splitOutputA != null && splitOutputA.TryEnqueue(type))
+            if (splitOutputA != null && splitOutputA.TryEnqueue(type, lot))
             {
                 return true;
             }
 
-            if (overflowOutput != null && overflowOutput.TryEnqueue(type))
+            if (overflowOutput != null && overflowOutput.TryEnqueue(type, lot))
             {
                 return true;
             }
@@ -518,28 +547,33 @@ namespace DeForest.Factory
             return false;
         }
 
-        private bool TrySplitDeliver(FactoryItemType type)
+        private bool TrySplitDeliver(FactoryItemType type, WoodValueLot lot)
         {
             ConveyorLine first = _splitToggle == 0 ? splitOutputA : splitOutputB;
             ConveyorLine second = _splitToggle == 0 ? splitOutputB : splitOutputA;
             _splitToggle = 1 - _splitToggle;
 
-            if (first != null && first.TryEnqueue(type))
+            if (first != null && first.TryEnqueue(type, lot))
             {
                 return true;
             }
 
-            if (second != null && second.TryEnqueue(type))
+            if (second != null && second.TryEnqueue(type, lot))
             {
                 return true;
             }
 
             if (outputMachine != null && outputMachine.TryAcceptInput(type))
             {
+                if (lot.units > 0)
+                {
+                    outputMachine.GetComponent<WoodValueLedger>()?.DepositInput(lot);
+                }
+
                 return true;
             }
 
-            return overflowOutput != null && overflowOutput.TryEnqueue(type);
+            return overflowOutput != null && overflowOutput.TryEnqueue(type, lot);
         }
 
         private void TryPullMergeInputs()
@@ -580,13 +614,14 @@ namespace DeForest.Factory
             }
 
             FactoryItemType type = tip.Type;
+            WoodValueLot lot = tip.ValueLot;
             if (!CanAcceptDirect(type))
             {
                 return false;
             }
 
             source.ReleaseItemAt(last);
-            return TryEnqueue(type);
+            return TryEnqueue(type, lot);
         }
 
         private bool CanAcceptDirect(FactoryItemType type)
@@ -632,10 +667,12 @@ namespace DeForest.Factory
         {
             int[] types = new int[_items.Count];
             float[] progresses = new float[_items.Count];
+            WoodValueLot[] lots = new WoodValueLot[_items.Count];
             for (int i = 0; i < _items.Count; i++)
             {
                 types[i] = (int)_items[i].Type;
                 progresses[i] = _items[i].Progress;
+                lots[i] = _items[i].ValueLot;
             }
 
             return new FactoryBeltSaveData
@@ -650,6 +687,7 @@ namespace DeForest.Factory
                 maxItemsOnBelt = maxItemsOnBelt,
                 itemTypes = types,
                 itemProgresses = progresses,
+                itemLots = lots,
                 inputMachineId = inputMachine != null ? inputMachine.InstanceId : string.Empty,
                 outputMachineId = outputMachine != null ? outputMachine.InstanceId : string.Empty,
                 splitOutputAId = splitOutputA != null ? splitOutputA.InstanceId : string.Empty,
@@ -688,9 +726,12 @@ namespace DeForest.Factory
                 float progress = data.itemProgresses != null && i < data.itemProgresses.Length
                     ? data.itemProgresses[i]
                     : 0f;
+                WoodValueLot lot = data.itemLots != null && i < data.itemLots.Length
+                    ? data.itemLots[i]
+                    : default;
                 ConveyorItemMover visual = _visualPool.Get();
                 visual.Bind(this, type, progress, i);
-                _items.Add(new BeltItem { Type = type, Progress = progress, Visual = visual });
+                _items.Add(new BeltItem { Type = type, Progress = progress, Visual = visual, ValueLot = lot });
             }
         }
 
@@ -722,6 +763,7 @@ namespace DeForest.Factory
         public int maxItemsOnBelt;
         public int[] itemTypes;
         public float[] itemProgresses;
+        public WoodValueLot[] itemLots;
         public string inputMachineId;
         public string outputMachineId;
         public string splitOutputAId;
