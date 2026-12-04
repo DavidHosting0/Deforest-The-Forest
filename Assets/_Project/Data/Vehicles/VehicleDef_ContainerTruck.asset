@@ -19,7 +19,7 @@ MonoBehaviour:
   description: Container hauler for finished goods; upgrade for a second box.
   tier: 4
   functionType: 10
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 257b2601dec6b7f409d1956c3fbf9153, type: 3}
   vehiclePrefab: {fileID: 4792210955890353050, guid: a9574d395b36a3540a32b6522b7eedbf, type: 3}
   requiredGarageTier: 2
   requiredPlayerLevel: 6

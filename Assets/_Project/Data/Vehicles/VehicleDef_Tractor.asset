@@ -19,7 +19,7 @@ MonoBehaviour:
   description: Versatile farm tractor hauling mixed logs, planks and chips.
   tier: 1
   functionType: 1
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 55b685bfe5eaa144d9395687afc8dc07, type: 3}
   vehiclePrefab: {fileID: 2061314264901303644, guid: 99162d6b2c9cd3542b19fabf170eef88, type: 3}
   requiredGarageTier: 1
   requiredPlayerLevel: 1

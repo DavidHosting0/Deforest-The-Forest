@@ -19,7 +19,7 @@ MonoBehaviour:
   description: Articulated crane auto-loads up to fourteen logs.
   tier: 2
   functionType: 3
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: df6d461350f035244b4aaab1be1686ee, type: 3}
   vehiclePrefab: {fileID: 1807633034643490985, guid: ae3492a19fe81b548b443762a0794086, type: 3}
   requiredGarageTier: 2
   requiredPlayerLevel: 4

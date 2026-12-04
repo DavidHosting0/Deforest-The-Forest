@@ -19,7 +19,7 @@ MonoBehaviour:
   description: Long-haul timber truck with twenty-log stanchions.
   tier: 2
   functionType: 0
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: f3b333e2736219f46aa8435e896e59e9, type: 3}
   vehiclePrefab: {fileID: 3914072476688573811, guid: 33d2cb75fec655d4187b0a95441761ff, type: 3}
   requiredGarageTier: 2
   requiredPlayerLevel: 5

@@ -19,7 +19,7 @@ MonoBehaviour:
   description: Entry-level flatbed hauler with auto-collecting log bed.
   tier: 1
   functionType: 0
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: d6887cdaefb71714eb3b7a017e69144b, type: 3}
   vehiclePrefab: {fileID: 7563694671827423814, guid: dd7be58a70b6a534196e33d0a21c7d9e, type: 3}
   requiredGarageTier: 1
   requiredPlayerLevel: 1

@@ -19,7 +19,7 @@ MonoBehaviour:
   description: Winch skidder dragging up to four logs out of the forest.
   tier: 1
   functionType: 2
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 6a6c13aeaae15b243b274f33db6d385a, type: 3}
   vehiclePrefab: {fileID: 6567462908783285889, guid: 86710176248e56c4fbfebbb088955fc7, type: 3}
   requiredGarageTier: 1
   requiredPlayerLevel: 2

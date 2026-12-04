@@ -520,6 +520,14 @@ namespace DeforestTheForest.EditorTools
                         CaptureUiCanvasFrame(GarageFrames, 0, _garageUi.GetComponentInParent<Canvas>());
                         _garageUi.SelectTab(GarageVehiclePanelUI.GarageTab.Upgrades);
                         CaptureUiCanvasFrame(GarageFrames, 1, _garageUi.GetComponentInParent<Canvas>());
+
+                        PurchaseGarageShowcaseVehicles();
+                        _garageUi.SelectTab(GarageVehiclePanelUI.GarageTab.Buy);
+                        SaveGarageUiShot("01_fahrzeuge");
+                        _garageUi.SelectTab(GarageVehiclePanelUI.GarageTab.Upgrades);
+                        SaveGarageUiShot("02_upgrades");
+                        _garageUi.SelectTab(GarageVehiclePanelUI.GarageTab.Fleet);
+                        SaveGarageUiShot("03_fuhrpark");
                     }
 
                     _garageUi.SelectTab(GarageVehiclePanelUI.GarageTab.Paint);
@@ -548,6 +556,7 @@ namespace DeforestTheForest.EditorTools
                     if (_captureShots)
                     {
                         CaptureUiCanvasFrame(GarageFrames, 2, _garageUi.GetComponentInParent<Canvas>());
+                        SaveGarageUiShot("04_lackierung");
                     }
 
                     _garageUi.CloseMenu();
@@ -556,6 +565,7 @@ namespace DeforestTheForest.EditorTools
                                            && bought.Livery.LiveryIndex == 1
                                            && HasAppliedLiveryTexture(bought.GameObject, logTruckDef.liveries[1].baseColorTexture);
                     Check(revertedOnClose, "GarageUI: CloseMenu closes modal & reverts uncommitted paint preview");
+                    RemoveGarageShowcaseVehicles();
                 }
 
                 // Capture all 5 liveries on LogTruck (slots 3..7 on 4x2 contact sheet)
@@ -1191,12 +1201,17 @@ namespace DeforestTheForest.EditorTools
 
         private static Texture2D RenderCamToTexture(Camera cam)
         {
-            var rt = new RenderTexture(FrameW, FrameH, 24, RenderTextureFormat.ARGB32);
+            return RenderCamToTexture(cam, FrameW, FrameH);
+        }
+
+        private static Texture2D RenderCamToTexture(Camera cam, int width, int height)
+        {
+            var rt = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32);
             cam.targetTexture = rt;
             cam.Render();
             RenderTexture.active = rt;
-            var tex = new Texture2D(FrameW, FrameH, TextureFormat.RGB24, false);
-            tex.ReadPixels(new Rect(0, 0, FrameW, FrameH), 0, 0);
+            var tex = new Texture2D(width, height, TextureFormat.RGB24, false);
+            tex.ReadPixels(new Rect(0, 0, width, height), 0, 0);
             tex.Apply();
             RenderTexture.active = null;
             cam.targetTexture = null;
@@ -1233,6 +1248,70 @@ namespace DeforestTheForest.EditorTools
                 hudCanvas.worldCamera = prevCam;
                 hudCanvas.planeDistance = prevPlane;
             }
+        }
+
+        private static readonly List<FleetVehicle> GarageShowcaseVehicles = new List<FleetVehicle>(2);
+
+        private static void PurchaseGarageShowcaseVehicles()
+        {
+            if (_fleet == null) return;
+            string[] ids = { "Tractor", "Skidder" };
+            for (int i = 0; i < ids.Length; i++)
+            {
+                VehicleDefinitionSO def = _fleet.FindDefinition(ids[i]);
+                if (def == null) continue;
+                float x = 36f;
+                float z = -16f - i * 7f;
+                Vector3 pos = new Vector3(x, WorldTerrainQuery.GetGroundHeight(x, z) + 0.05f, z);
+                FleetVehicle fv = _fleet.PurchaseVehicle(def, pos, Quaternion.identity, out _);
+                if (fv != null)
+                {
+                    GarageShowcaseVehicles.Add(fv);
+                }
+            }
+        }
+
+        private static void RemoveGarageShowcaseVehicles()
+        {
+            if (_fleet == null) return;
+            for (int i = 0; i < GarageShowcaseVehicles.Count; i++)
+            {
+                if (GarageShowcaseVehicles[i] != null && GarageShowcaseVehicles[i].IsAlive)
+                {
+                    _fleet.RemoveVehicle(GarageShowcaseVehicles[i]);
+                }
+            }
+
+            GarageShowcaseVehicles.Clear();
+        }
+
+        private static void SaveGarageUiShot(string fileName)
+        {
+            if (_verifyCam == null || _garageUi == null) return;
+            Canvas hudCanvas = _garageUi.GetComponentInParent<Canvas>();
+            if (hudCanvas == null) return;
+
+            RenderMode prevMode = hudCanvas.renderMode;
+            Camera prevCam = hudCanvas.worldCamera;
+            float prevPlane = hudCanvas.planeDistance;
+
+            _verifyCam.transform.position = new Vector3(24f, 6f, -20f);
+            _verifyCam.transform.LookAt(new Vector3(20f, 1.5f, -6f));
+            hudCanvas.renderMode = RenderMode.ScreenSpaceCamera;
+            hudCanvas.worldCamera = _verifyCam;
+            hudCanvas.planeDistance = 2f;
+            Canvas.ForceUpdateCanvases();
+            Canvas.ForceUpdateCanvases();
+
+            Texture2D tex = RenderCamToTexture(_verifyCam, 1920, 1080);
+            string dir = Path.Combine(_mediaDir, "garage-ui-v2");
+            Directory.CreateDirectory(dir);
+            File.WriteAllBytes(Path.Combine(dir, fileName + ".png"), tex.EncodeToPNG());
+            Object.DestroyImmediate(tex);
+
+            hudCanvas.renderMode = prevMode;
+            hudCanvas.worldCamera = prevCam;
+            hudCanvas.planeDistance = prevPlane;
         }
 
         private static void SaveContactSheet(List<Texture2D> frames, string outPath, int cols, int rows)

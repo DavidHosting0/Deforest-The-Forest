@@ -10,101 +10,56 @@ using DeforestTheForest.Vehicles;
 namespace DeforestTheForest.UI.Vehicle
 {
     /// <summary>
-    /// Tab 3 of the Garage UI (Umlackieren / Paint): lists owned vehicles, renders the 5 vehicle liveries
-    /// with crisp primary+accent color swatches, triggers live preview on the parked vehicle via
-    /// <see cref="VehicleLiveryController.PreviewLivery"/>, unlocks &amp; applies via
-    /// <see cref="VehicleLiveryController.TryUnlockAndApply"/>, and cleanly reverts previews on close.
+    /// Paint tab of the Garage UI (Lackierung): owned-vehicle thumbnail strip, the 5 vehicle liveries as swatch cards
+    /// (primary + accent colour), live preview on the parked vehicle via
+    /// <see cref="VehicleLiveryController.PreviewLivery"/>, unlock and apply via
+    /// <see cref="VehicleLiveryController.TryUnlockAndApply"/>, and a clean revert of previews when the tab or menu closes.
     /// </summary>
     public sealed class VehiclePaintPanelUI : MonoBehaviour
     {
-        [Header("Optional Pre-Wired Containers")]
-        [SerializeField] private Transform vehicleSelectorContainer;
-        [SerializeField] private Transform swatchesContainer;
-        [SerializeField] private TMP_Text selectedVehicleHeader;
-        [SerializeField] private TMP_Text previewLabelText;
-        [SerializeField] private Button applyActionButton;
-        [SerializeField] private TMP_Text applyActionText;
-        [SerializeField] private TMP_Text emptyHintText;
-
-        private readonly List<GameObject> _spawnedSelectorItems = new List<GameObject>(12);
         private readonly List<GameObject> _spawnedSwatches = new List<GameObject>(6);
+        private readonly List<FleetVehicle> _stripVehicles = new List<FleetVehicle>(16);
+        private readonly List<GarageSelectorStrip.Item> _stripItems = new List<GarageSelectorStrip.Item>(16);
+
+        private GarageSelectorStrip _strip;
+        private RectTransform _swatchRow;
+        private GarageDetailView _detail;
 
         private VehicleFleetManager _fleet;
         private EconomyManager _economy;
         private FleetVehicle _selected;
         private VehicleLiveryController _previewingController;
         private int _previewIndex;
+        private bool _built;
 
         public FleetVehicle SelectedVehicle => _selected;
 
         public event Action<FleetVehicle> OnSelectedVehicleChanged;
         public event Action<FleetVehicle, int> OnLiveryApplied;
 
-        public void EnsureBuiltUnder(Transform parent)
+        public void EnsureBuiltUnder(Transform parent, GarageDetailView detail)
         {
-            if (swatchesContainer != null)
+            _detail = detail;
+            if (_built)
             {
                 return;
             }
 
-            GameObject root = new GameObject("PaintTabContent", typeof(RectTransform), typeof(VerticalLayoutGroup));
-            root.transform.SetParent(parent, false);
-            RectTransform rt = (RectTransform)root.transform;
-            rt.anchorMin = Vector2.zero;
-            rt.anchorMax = Vector2.one;
-            rt.offsetMin = Vector2.zero;
-            rt.offsetMax = Vector2.zero;
+            _built = true;
+            RectTransform root = GarageUiKit.NewRect("PaintTabContent", parent);
+            GarageUiKit.Stretch(root);
+            GarageUiKit.AddVertical(root.gameObject, 14f, 0, 0, 0, 0, TextAnchor.UpperCenter);
 
-            VerticalLayoutGroup vlg = root.GetComponent<VerticalLayoutGroup>();
-            vlg.spacing = 12f;
-            vlg.padding = new RectOffset(8, 8, 8, 8);
-            vlg.childForceExpandWidth = true;
-            vlg.childForceExpandHeight = false;
+            _strip = GarageSelectorStrip.Build(root, "PaintVehicleSelector");
+            _strip.SetEmptyHint("Kein Fahrzeug zum Umlackieren vorhanden.");
+            GarageUiKit.NewDivider(root);
 
-            // Owned vehicle selector strip
-            GameObject selectorRow = new GameObject("PaintVehicleSelector", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
-            selectorRow.transform.SetParent(root.transform, false);
-            HorizontalLayoutGroup shlg = selectorRow.GetComponent<HorizontalLayoutGroup>();
-            shlg.spacing = 8f;
-            shlg.childForceExpandWidth = false;
-            shlg.childForceExpandHeight = true;
-            selectorRow.GetComponent<LayoutElement>().preferredHeight = 40f;
-            vehicleSelectorContainer = selectorRow.transform;
-
-            selectedVehicleHeader = CreateText(root.transform, "PaintHeader", 18f, FontStyles.Bold, UiTheme.AccentGold);
-
-            emptyHintText = CreateText(root.transform, "PaintEmpty", 15f, FontStyles.Normal, UiTheme.TextSecondary);
-            emptyHintText.text = "Kein Fahrzeug zum Umlackieren vorhanden.";
-            emptyHintText.gameObject.SetActive(false);
-
-            // 5 Swatch cards row
-            GameObject swatchRow = new GameObject("SwatchRow", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
-            swatchRow.transform.SetParent(root.transform, false);
-            HorizontalLayoutGroup swHlg = swatchRow.GetComponent<HorizontalLayoutGroup>();
-            swHlg.spacing = 10f;
-            swHlg.childForceExpandWidth = true;
-            swHlg.childForceExpandHeight = true;
-            swatchRow.GetComponent<LayoutElement>().preferredHeight = 148f;
-            swatchesContainer = swatchRow.transform;
-
-            // Preview info + confirm button footer
-            GameObject footer = new GameObject("PaintFooter", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
-            footer.transform.SetParent(root.transform, false);
-            HorizontalLayoutGroup fhlg = footer.GetComponent<HorizontalLayoutGroup>();
-            fhlg.spacing = 12f;
-            fhlg.childAlignment = TextAnchor.MiddleLeft;
-            fhlg.childForceExpandWidth = false;
-            fhlg.childForceExpandHeight = false;
-            footer.GetComponent<LayoutElement>().preferredHeight = 52f;
-
-            previewLabelText = CreateText(footer.transform, "PreviewLabel", 15f, FontStyles.Normal, UiTheme.TextPrimary);
-            LayoutElement plLe = previewLabelText.gameObject.AddComponent<LayoutElement>();
-            plLe.flexibleWidth = 1f;
-
-            applyActionButton = CreateButton(footer.transform, "ApplyPaintButton", "Lackierung anwenden", true, 220f, 44f, out applyActionText);
-            applyActionButton.onClick.AddListener(HandleApplyClicked);
+            _swatchRow = GarageUiKit.NewRect("SwatchRow", root);
+            GarageUiKit.AddHorizontal(_swatchRow.gameObject, 14f, 0, 0, 4, 4, TextAnchor.MiddleCenter, true, true);
+            GarageUiKit.SetLayout(_swatchRow.gameObject, -1f, -1f, 240f, 300f, 1f, 0f);
         }
 
+        /// <summary>Full refresh: reverts any running preview and reloads the equipped livery as the preview index.</summary>
         public void Refresh(VehicleFleetManager fleet, EconomyManager economy, FleetVehicle selected)
         {
             CancelPreview();
@@ -118,18 +73,21 @@ namespace DeforestTheForest.UI.Vehicle
                 _selected = FindFirstAliveVehicle();
             }
 
-            if (_selected != null && _selected.Livery != null)
+            _previewIndex = _selected != null && _selected.Livery != null ? _selected.Livery.LiveryIndex : 0;
+            RebuildAll();
+        }
+
+        /// <summary>Refreshes prices and states (for example after the money changed) without ending a running preview.</summary>
+        public void SoftRefresh()
+        {
+            if (_strip == null || !isActiveAndEnabled)
             {
-                _previewIndex = _selected.Livery.LiveryIndex;
-            }
-            else
-            {
-                _previewIndex = 0;
+                return;
             }
 
-            RebuildVehicleSelector();
+            if (_economy == null) _economy = FindFirstObjectByType<EconomyManager>();
             RebuildSwatches();
-            RefreshApplyButton();
+            RefreshDetail();
         }
 
         /// <summary>Reverts any live uncommitted livery preview on the parked vehicle.</summary>
@@ -147,51 +105,65 @@ namespace DeforestTheForest.UI.Vehicle
             CancelPreview();
         }
 
-        private void RebuildVehicleSelector()
+        private bool HasVehicle => _selected != null && _selected.IsAlive && _selected.Livery != null && _selected.Definition != null;
+
+        private void RebuildAll()
         {
-            ClearList(_spawnedSelectorItems);
-            if (vehicleSelectorContainer == null || _fleet == null) return;
-
-            IReadOnlyList<FleetVehicle> vehicles = _fleet.Vehicles;
-            for (int i = 0; i < vehicles.Count; i++)
+            if (_strip == null)
             {
-                FleetVehicle fv = vehicles[i];
-                if (fv == null || !fv.IsAlive) continue;
-
-                bool isSelected = ReferenceEquals(fv, _selected);
-                string label = fv.Definition != null ? fv.Definition.GetDisplayName(german: true) : fv.GameObject.name;
-
-                Button btn = CreateButton(vehicleSelectorContainer, "PaintVeh_" + i, label, isSelected, 150f, 36f, out _);
-                FleetVehicle captured = fv;
-                btn.onClick.AddListener(() =>
-                {
-                    CancelPreview();
-                    _selected = captured;
-                    OnSelectedVehicleChanged?.Invoke(_selected);
-                    Refresh(_fleet, _economy, _selected);
-                });
-                _spawnedSelectorItems.Add(btn.gameObject);
+                return;
             }
+
+            RebuildStrip();
+            RebuildSwatches();
+            RefreshDetail();
+        }
+
+        private void RebuildStrip()
+        {
+            _stripVehicles.Clear();
+            _stripItems.Clear();
+            int selectedIndex = -1;
+
+            if (_fleet != null)
+            {
+                IReadOnlyList<FleetVehicle> vehicles = _fleet.Vehicles;
+                for (int i = 0; i < vehicles.Count; i++)
+                {
+                    FleetVehicle fv = vehicles[i];
+                    if (fv == null || !fv.IsAlive) continue;
+
+                    if (ReferenceEquals(fv, _selected)) selectedIndex = _stripVehicles.Count;
+                    _stripVehicles.Add(fv);
+                    _stripItems.Add(new GarageSelectorStrip.Item
+                    {
+                        Thumb = GarageUiKit.ThumbFor(fv.Definition),
+                        Label = fv.Definition != null ? fv.Definition.GetDisplayName(german: true) : fv.GameObject.name,
+                        Badge = string.Empty,
+                        Locked = false
+                    });
+                }
+            }
+
+            _strip.Rebuild(_stripItems, selectedIndex, OnStripSelected);
+        }
+
+        private void OnStripSelected(int index)
+        {
+            if (index < 0 || index >= _stripVehicles.Count) return;
+            CancelPreview();
+            _selected = _stripVehicles[index];
+            OnSelectedVehicleChanged?.Invoke(_selected);
+            Refresh(_fleet, _economy, _selected);
         }
 
         private void RebuildSwatches()
         {
-            ClearList(_spawnedSwatches);
-            if (swatchesContainer == null) return;
-
-            bool hasVehicle = _selected != null && _selected.IsAlive && _selected.Livery != null && _selected.Definition != null;
-            if (emptyHintText != null) emptyHintText.gameObject.SetActive(!hasVehicle);
-            if (applyActionButton != null) applyActionButton.gameObject.SetActive(hasVehicle);
-            if (previewLabelText != null) previewLabelText.gameObject.SetActive(hasVehicle);
-
-            if (selectedVehicleHeader != null)
+            GarageUiKit.ClearChildren(_spawnedSwatches);
+            if (_swatchRow == null || !HasVehicle)
             {
-                selectedVehicleHeader.text = hasVehicle
-                    ? $"{_selected.Definition.GetDisplayName(german: true)}  —  Lackierkabine"
-                    : "Lackierkabine";
+                return;
             }
-
-            if (!hasVehicle) return;
 
             VehicleLiveryController livery = _selected.Livery;
             VehicleLiveryDef[] defs = _selected.Definition.liveries;
@@ -200,8 +172,7 @@ namespace DeforestTheForest.UI.Vehicle
             for (int i = 0; i < count; i++)
             {
                 VehicleLiveryDef def = (defs != null && i < defs.Length) ? defs[i] : default;
-                GameObject card = BuildSwatchCard(livery, i, def);
-                _spawnedSwatches.Add(card);
+                _spawnedSwatches.Add(BuildSwatchCard(livery, i, def));
             }
         }
 
@@ -211,116 +182,130 @@ namespace DeforestTheForest.UI.Vehicle
             bool equipped = livery.LiveryIndex == index;
             bool selected = _previewIndex == index;
 
-            GameObject card = new GameObject("Swatch_" + index, typeof(RectTransform), typeof(Image), typeof(Button), typeof(VerticalLayoutGroup));
-            card.transform.SetParent(swatchesContainer, false);
-
-            Image cardBg = card.GetComponent<Image>();
-            cardBg.color = selected ? new Color(0.14f, 0.22f, 0.18f, 0.98f) : UiTheme.PanelElevated;
-
-            VerticalLayoutGroup vlg = card.GetComponent<VerticalLayoutGroup>();
-            vlg.padding = new RectOffset(8, 8, 8, 8);
-            vlg.spacing = 6f;
-            vlg.childForceExpandWidth = true;
-            vlg.childForceExpandHeight = false;
-
-            // Split swatch bar (Primary + Accent)
-            GameObject chip = new GameObject("SwatchChip", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
-            chip.transform.SetParent(card.transform, false);
-            chip.GetComponent<LayoutElement>().preferredHeight = 56f;
-            HorizontalLayoutGroup chipHlg = chip.GetComponent<HorizontalLayoutGroup>();
-            chipHlg.spacing = 2f;
-            chipHlg.childForceExpandWidth = true;
-            chipHlg.childForceExpandHeight = true;
+            Image bg = GarageUiKit.NewRounded("Swatch_" + index, _swatchRow, Color.white, 20f, true);
+            Button btn = GarageUiKit.NewButton(_swatchRow, "Swatch_" + index, bg);
+            GarageUiKit.AddVertical(bg.gameObject, 10f, 14, 14, 14, 14, TextAnchor.UpperCenter);
+            GarageUiKit.SetLayout(bg.gameObject, 120f, -1f, 220f, -1f, 1f, 1f);
+            Image rim = GarageUiKit.AddRim(bg.transform, GarageUiKit.Gold, 20f);
+            rim.name = "SelRim";
+            GarageUiKit.SetRowSelected(btn, selected);
 
             Color primary = def.swatchPrimary.a > 0.01f ? def.swatchPrimary : new Color(0.32f, 0.45f, 0.36f, 1f);
-            Color accent = def.swatchAccent.a > 0.01f ? def.swatchAccent : UiTheme.AccentGold;
+            Color accent = def.swatchAccent.a > 0.01f ? def.swatchAccent : GarageUiKit.Gold;
 
-            GameObject leftHalf = new GameObject("Primary", typeof(RectTransform), typeof(Image));
-            leftHalf.transform.SetParent(chip.transform, false);
-            leftHalf.GetComponent<Image>().color = primary;
-            leftHalf.GetComponent<Image>().raycastTarget = false;
+            RectTransform chip = GarageUiKit.NewRect("SwatchChip", bg.transform);
+            GarageUiKit.AddHorizontal(chip.gameObject, 4f, 0, 0, 0, 0, TextAnchor.MiddleCenter, true, true);
+            GarageUiKit.SetLayout(chip.gameObject, -1f, -1f, 90f, -1f, 1f, 1f);
+            Image left = GarageUiKit.NewRounded("Primary", chip, primary, 14f);
+            GarageUiKit.SetLayout(left.gameObject, -1f, -1f, -1f, -1f, 2f, 1f);
+            Image right = GarageUiKit.NewRounded("Accent", chip, accent, 14f);
+            GarageUiKit.SetLayout(right.gameObject, -1f, -1f, -1f, -1f, 1f, 1f);
 
-            GameObject rightHalf = new GameObject("Accent", typeof(RectTransform), typeof(Image));
-            rightHalf.transform.SetParent(chip.transform, false);
-            rightHalf.GetComponent<Image>().color = accent;
-            rightHalf.GetComponent<Image>().raycastTarget = false;
+            if (!unlocked)
+            {
+                Image lockBg = GarageUiKit.NewRounded("LockBadge", chip, new Color(0.02f, 0.04f, 0.03f, 0.78f), 18f);
+                GarageUiKit.SetLayout(lockBg.gameObject).ignoreLayout = true;
+                RectTransform lrt = lockBg.rectTransform;
+                lrt.anchorMin = new Vector2(1f, 1f);
+                lrt.anchorMax = new Vector2(1f, 1f);
+                lrt.pivot = new Vector2(1f, 1f);
+                lrt.sizeDelta = new Vector2(38f, 38f);
+                lrt.anchoredPosition = new Vector2(-8f, -8f);
+                Image lockIcon = GarageUiKit.NewIcon(lockBg.transform, "Lock", GarageIcon.Lock, GarageUiKit.Gold, 22f);
+                GarageUiKit.SetLayout(lockIcon.gameObject).ignoreLayout = true;
+                RectTransform irt = lockIcon.rectTransform;
+                irt.anchorMin = irt.anchorMax = new Vector2(0.5f, 0.5f);
+                irt.sizeDelta = new Vector2(22f, 22f);
+                irt.anchoredPosition = Vector2.zero;
+            }
 
             string title = !string.IsNullOrEmpty(def.displayNameDe) ? def.displayNameDe : $"Lack #{index + 1}";
-            TMP_Text nameTxt = CreateText(card.transform, "Name", 13f, FontStyles.Bold, UiTheme.TextPrimary);
-            nameTxt.alignment = TextAlignmentOptions.Center;
-            nameTxt.text = title;
+            TMP_Text nameTxt = GarageUiKit.NewText(bg.transform, "Name", title, 23f, FontStyles.Bold, selected ? GarageUiKit.Gold : GarageUiKit.TextPrimary, TextAlignmentOptions.Center);
+            GarageUiKit.SetLayout(nameTxt.gameObject, -1f, -1f, 30f, 30f, 1f);
 
             string status = equipped
                 ? "AKTIV"
                 : (unlocked ? "Freigeschaltet" : NumberFormatter.FormatCurrency(livery.GetUnlockCost(index)));
-            Color statusCol = equipped ? UiTheme.AccentEmerald : (unlocked ? UiTheme.TextSecondary : UiTheme.AccentGold);
-            TMP_Text statusTxt = CreateText(card.transform, "Status", 12f, FontStyles.Bold, statusCol);
-            statusTxt.alignment = TextAlignmentOptions.Center;
-            statusTxt.text = status;
+            Color statusCol = equipped ? GarageUiKit.Emerald : (unlocked ? GarageUiKit.TextSecondary : GarageUiKit.Gold);
+            TMP_Text statusTxt = GarageUiKit.NewText(bg.transform, "Status", status, 19f, FontStyles.Bold, statusCol, TextAlignmentOptions.Center);
+            GarageUiKit.SetLayout(statusTxt.gameObject, -1f, -1f, 26f, 26f, 1f);
 
             int captured = index;
-            Button btn = card.GetComponent<Button>();
             btn.onClick.AddListener(() => SelectPreviewIndex(captured));
-
-            return card;
+            return bg.gameObject;
         }
 
         private void SelectPreviewIndex(int index)
         {
-            if (_selected == null || _selected.Livery == null) return;
+            if (!HasVehicle) return;
             _previewIndex = index;
             _previewingController = _selected.Livery;
             _previewingController.PreviewLivery(index);
 
             RebuildSwatches();
-            RefreshApplyButton();
+            RefreshDetail();
         }
 
-        private void RefreshApplyButton()
+        private void RefreshDetail()
         {
-            if (_selected == null || _selected.Livery == null || applyActionButton == null || applyActionText == null)
+            if (_detail == null)
             {
                 return;
             }
 
+            if (!HasVehicle)
+            {
+                _detail.ShowEmpty("Kein Fahrzeug zum Umlackieren vorhanden.\nKaufe zuerst ein Fahrzeug im Tab \"Fahrzeuge\".");
+                return;
+            }
+
             VehicleLiveryController livery = _selected.Livery;
-            VehicleLiveryDef[] defs = _selected.Definition != null ? _selected.Definition.liveries : null;
-            string name = (defs != null && _previewIndex >= 0 && _previewIndex < defs.Length && !string.IsNullOrEmpty(defs[_previewIndex].displayNameDe))
+            VehicleLiveryDef[] defs = _selected.Definition.liveries;
+            string liveryName = (defs != null && _previewIndex >= 0 && _previewIndex < defs.Length && !string.IsNullOrEmpty(defs[_previewIndex].displayNameDe))
                 ? defs[_previewIndex].displayNameDe
                 : $"Lack #{_previewIndex + 1}";
 
             bool unlocked = livery.IsUnlocked(_previewIndex);
             bool equipped = livery.LiveryIndex == _previewIndex;
             double cost = livery.GetUnlockCost(_previewIndex);
+            double money = _economy != null ? _economy.CurrentMoney : 0d;
             bool canAfford = unlocked || (_economy != null && _economy.CanAfford(cost));
 
-            if (previewLabelText != null)
-            {
-                previewLabelText.text = equipped
-                    ? $"Vorschau: {name} (aktuell lackiert)"
-                    : (unlocked ? $"Vorschau: {name} (kostenlos wechseln)" : $"Vorschau: {name} ({NumberFormatter.FormatCurrency(cost)})");
-            }
+            _detail.Show(_selected.Definition.GetDisplayName(german: true), liveryName,
+                "Die Vorschau wird live am Fahrzeug in der Werkstatt gezeigt. Erst \"Lackieren\" macht sie dauerhaft.",
+                GarageUiKit.ThumbFor(_selected.Definition), Color.white);
+
+            string state = equipped ? "Aktiv" : (unlocked ? "Freigeschaltet" : "Gesperrt");
+            Color stateColor = equipped ? GarageUiKit.Emerald : (unlocked ? GarageUiKit.TextPrimary : GarageUiKit.Gold);
+            _detail.SetRows(
+                new GarageDetailRow("Lackierung", $"{_previewIndex + 1} / {Mathf.Max(1, defs != null ? defs.Length : VehicleDefinitionSO.LiveryCount)}"),
+                new GarageDetailRow("Status", state, stateColor),
+                new GarageDetailRow("Preis", unlocked ? "kostenlos" : NumberFormatter.FormatCurrency(cost), unlocked || canAfford ? GarageUiKit.Gold : GarageUiKit.Danger),
+                new GarageDetailRow("Guthaben", NumberFormatter.FormatCurrency(money)));
 
             if (equipped)
             {
-                applyActionText.text = "Bereits aktiv";
-                applyActionButton.interactable = false;
+                _detail.SetAction("Bereits aktiv", false, null);
+                _detail.SetFooter("Diese Lackierung trägt das Fahrzeug bereits.", GarageUiKit.Emerald);
             }
             else if (unlocked)
             {
-                applyActionText.text = "Lackierung anwenden";
-                applyActionButton.interactable = true;
+                _detail.SetAction("Lackieren", true, HandleApplyClicked);
+                _detail.SetFooter("Wechsel ist kostenlos.", GarageUiKit.TextSecondary);
             }
             else
             {
-                applyActionText.text = $"Kaufen ({NumberFormatter.FormatCurrency(cost)})";
-                applyActionButton.interactable = canAfford;
+                _detail.SetAction("Kaufen · " + NumberFormatter.FormatCurrency(cost), canAfford, HandleApplyClicked);
+                _detail.SetFooter(canAfford
+                    ? "Danach bleiben " + NumberFormatter.FormatCurrency(money - cost)
+                    : "Dir fehlen " + NumberFormatter.FormatCurrency(cost - money),
+                    canAfford ? GarageUiKit.TextSecondary : GarageUiKit.Danger);
             }
         }
 
         private void HandleApplyClicked()
         {
-            if (_selected == null || _selected.Livery == null) return;
+            if (!HasVehicle) return;
 
             VehicleLiveryController livery = _selected.Livery;
             bool ok = livery.IsUnlocked(_previewIndex)
@@ -332,7 +317,7 @@ namespace DeforestTheForest.UI.Vehicle
                 _previewingController = null;
                 OnLiveryApplied?.Invoke(_selected, _previewIndex);
                 RebuildSwatches();
-                RefreshApplyButton();
+                RefreshDetail();
             }
         }
 
@@ -346,53 +331,6 @@ namespace DeforestTheForest.UI.Vehicle
             }
 
             return null;
-        }
-
-        private static TMP_Text CreateText(Transform parent, string name, float size, FontStyles style, Color color)
-        {
-            GameObject go = new GameObject(name, typeof(RectTransform));
-            go.transform.SetParent(parent, false);
-            TextMeshProUGUI txt = go.AddComponent<TextMeshProUGUI>();
-            txt.fontSize = size;
-            txt.fontStyle = style;
-            txt.color = color;
-            txt.alignment = TextAlignmentOptions.Left;
-            txt.raycastTarget = false;
-            return txt;
-        }
-
-        private static Button CreateButton(Transform parent, string name, string label, bool primary, float width, float height, out TMP_Text labelOut)
-        {
-            GameObject go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button), typeof(LayoutElement));
-            go.transform.SetParent(parent, false);
-            LayoutElement le = go.GetComponent<LayoutElement>();
-            le.minWidth = width;
-            le.preferredWidth = width;
-            le.preferredHeight = height;
-
-            Button btn = go.GetComponent<Button>();
-            TMP_Text txt = CreateText(go.transform, "Label", 14f, FontStyles.Bold, primary ? UiTheme.TextOnAccent : UiTheme.TextPrimary);
-            txt.alignment = TextAlignmentOptions.Center;
-            txt.text = label;
-            RectTransform trt = txt.rectTransform;
-            trt.anchorMin = Vector2.zero;
-            trt.anchorMax = Vector2.one;
-            trt.offsetMin = new Vector2(6f, 2f);
-            trt.offsetMax = new Vector2(-6f, -2f);
-
-            UiTheme.StyleButton(btn, primary);
-            labelOut = txt;
-            return btn;
-        }
-
-        private static void ClearList(List<GameObject> items)
-        {
-            for (int i = 0; i < items.Count; i++)
-            {
-                if (items[i] != null) Destroy(items[i]);
-            }
-
-            items.Clear();
         }
     }
 }

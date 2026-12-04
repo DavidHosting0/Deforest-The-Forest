@@ -19,7 +19,7 @@ MonoBehaviour:
   description: Auto-felling and delimbing harvester head on a slow crane.
   tier: 2
   functionType: 4
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 7405866c6f46d8e4fb57f71ca6db8d99, type: 3}
   vehiclePrefab: {fileID: 1469765565444727048, guid: 76ef2e1eae745f54982104014ca59193, type: 3}
   requiredGarageTier: 2
   requiredPlayerLevel: 5

@@ -19,7 +19,7 @@ MonoBehaviour:
   description: Mobile chipper turning logs and brush into wood chips.
   tier: 2
   functionType: 5
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: a7efc7eb09d268a4f8c9e20b5458e62e, type: 3}
   vehiclePrefab: {fileID: 3284728013573847537, guid: 79f03aeb6b65aeb479bd58837b503cd7, type: 3}
   requiredGarageTier: 2
   requiredPlayerLevel: 4

@@ -19,7 +19,7 @@ MonoBehaviour:
   description: 'Mobile diesel logistics: 5,000 L tank with radius pump.'
   tier: 4
   functionType: 9
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: d936e76a3d4382243bc37b6a0b8c4748, type: 3}
   vehiclePrefab: {fileID: 7148366636719339229, guid: 49a1991a1e80d454cbe78e709ab1619d, type: 3}
   requiredGarageTier: 2
   requiredPlayerLevel: 4

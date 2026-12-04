@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
@@ -11,10 +10,11 @@ using DeforestTheForest.Vehicles;
 namespace DeforestTheForest.UI.Vehicle
 {
     /// <summary>
-    /// 3-tab Garage UI panel (**Kaufen**, **Upgrades**, **Umlackieren**). Implements <see cref="ICampShopUi"/>
-    /// so Stream E can drop it directly onto <see cref="Garage"/> (<c>shopUiBehaviour</c>) without modifying
-    /// <c>Garage.cs</c> interaction plumbing, and also exposes <see cref="OpenGarage"/> for direct callers.
-    /// Self-builds a dark-forest-glass modal layout if serialized UI references are not pre-wired in the scene.
+    /// Garage UI panel with four tabs (<b>Fahrzeuge</b>, <b>Upgrades</b>, <b>Fuhrpark</b>, <b>Lackierung</b>). Implements
+    /// <see cref="ICampShopUi"/> so the <see cref="Garage"/> interaction plumbing (<c>shopUiBehaviour</c>) keeps working, and
+    /// exposes <see cref="OpenGarage"/> for direct callers. The window builds itself at runtime in the forest-green /
+    /// wood-amber palette of the game HUD: header bar with money badge, tab bar, thumbnail strip, content and a shared
+    /// detail panel with the big action button on the right.
     /// </summary>
     public sealed class GarageVehiclePanelUI : MonoBehaviour, ICampShopUi
     {
@@ -22,12 +22,17 @@ namespace DeforestTheForest.UI.Vehicle
         {
             Buy = 0,
             Upgrades = 1,
-            Paint = 2
+            Paint = 2,
+            Fleet = 3
         }
 
         private static readonly Vector3 DefaultServicePadPosition = new Vector3(22f, 0f, -6f);
         private static readonly Vector3 DefaultSpawnPadPosition = new Vector3(26f, 0f, -4f);
         private const float ServicePadSnapRadius = 8.5f;
+
+        private static readonly GarageTab[] TabOrder = { GarageTab.Buy, GarageTab.Upgrades, GarageTab.Fleet, GarageTab.Paint };
+        private static readonly string[] TabLabels = { "Fahrzeuge", "Upgrades", "Fuhrpark", "Lackierung" };
+        private static readonly string[] TabObjectNames = { "TabBuy", "TabUpgrades", "TabFleet", "TabPaint" };
 
         [Header("Gameplay References")]
         [SerializeField] private VehicleFleetManager fleetManager;
@@ -37,33 +42,30 @@ namespace DeforestTheForest.UI.Vehicle
         [SerializeField] private Transform servicePadPoint;
         [SerializeField] private RainforestIntro rainforestIntro;
 
-        [Header("Sub-Panels (auto-created if null)")]
-        [SerializeField] private VehicleUpgradePanelUI upgradePanel;
-        [SerializeField] private VehiclePaintPanelUI paintPanel;
-
-        [Header("Optional Pre-Wired UI")]
-        [SerializeField] private GameObject modalRoot;
-        [SerializeField] private TMP_Text titleText;
-        [SerializeField] private TMP_Text balanceText;
-        [SerializeField] private TMP_Text statusToastText;
-        [SerializeField] private Button closeButton;
-        [SerializeField] private Button buyTabButton;
-        [SerializeField] private Button upgradesTabButton;
-        [SerializeField] private Button paintTabButton;
-        [SerializeField] private GameObject buyTabRoot;
-        [SerializeField] private Transform buyListContainer;
-        [SerializeField] private GameObject upgradesTabRoot;
-        [SerializeField] private GameObject paintTabRoot;
-
         [Header("Input")]
         [SerializeField] private bool closeOnEscape = true;
 
-        private readonly List<GameObject> _spawnedCatalogItems = new List<GameObject>(32);
+        private VehicleCatalogPanelUI catalogPanel;
+        private VehicleUpgradePanelUI upgradePanel;
+        private VehicleFleetPanelUI fleetPanel;
+        private VehiclePaintPanelUI paintPanel;
+
+        private GameObject modalRoot;
+        private TMP_Text titleText;
+        private TMP_Text balanceText;
+        private GameObject toastRoot;
+        private TMP_Text statusToastText;
+        private Image toastBg;
+        private Button closeButton;
+        private readonly Button[] tabButtons = new Button[4];
+        private readonly GameObject[] tabRoots = new GameObject[4];
+        private GarageDetailView detailView;
 
         private IOfferShop _activeShop;
         private GarageTab _activeTab = GarageTab.Buy;
         private FleetVehicle _selectedVehicle;
         private bool _isOpen;
+        private bool _refreshPending;
         private float _toastTimer;
 
         public bool IsOpen => _isOpen;
@@ -75,7 +77,6 @@ namespace DeforestTheForest.UI.Vehicle
         {
             ResolveDependencies();
             EnsureUiBuilt();
-            BindPanelEvents();
             SetMenuOpen(false);
         }
 
@@ -110,12 +111,12 @@ namespace DeforestTheForest.UI.Vehicle
 
         private void Update()
         {
-            if (_toastTimer > 0f && statusToastText != null)
+            if (_toastTimer > 0f && toastRoot != null)
             {
                 _toastTimer -= Time.unscaledDeltaTime;
                 if (_toastTimer <= 0f)
                 {
-                    statusToastText.gameObject.SetActive(false);
+                    toastRoot.SetActive(false);
                 }
             }
 
@@ -127,6 +128,30 @@ namespace DeforestTheForest.UI.Vehicle
             if (closeOnEscape && GameInput.GetKeyDown(KeyCode.Escape))
             {
                 CloseMenu();
+            }
+        }
+
+        private void LateUpdate()
+        {
+            if (!_refreshPending)
+            {
+                return;
+            }
+
+            _refreshPending = false;
+            if (!_isOpen)
+            {
+                return;
+            }
+
+            RefreshHeaderBalance();
+            if (_activeTab == GarageTab.Paint)
+            {
+                paintPanel?.SoftRefresh();
+            }
+            else
+            {
+                RefreshActiveTab();
             }
         }
 
@@ -142,7 +167,7 @@ namespace DeforestTheForest.UI.Vehicle
             OpenGarage(fleetManager, vehicleSpawnPad, servicePadPoint);
         }
 
-        /// <summary>Opens the 3-tab Garage panel directly with optional fleet/pad overrides.</summary>
+        /// <summary>Opens the Garage panel directly with optional fleet/pad overrides.</summary>
         public void OpenGarage(VehicleFleetManager fleet = null, Transform spawnPad = null, Transform servicePad = null)
         {
             if (!GameplayLive)
@@ -174,9 +199,10 @@ namespace DeforestTheForest.UI.Vehicle
             }
 
             _activeTab = tab;
-            if (buyTabRoot != null) buyTabRoot.SetActive(tab == GarageTab.Buy);
-            if (upgradesTabRoot != null) upgradesTabRoot.SetActive(tab == GarageTab.Upgrades);
-            if (paintTabRoot != null) paintTabRoot.SetActive(tab == GarageTab.Paint);
+            for (int i = 0; i < TabOrder.Length; i++)
+            {
+                if (tabRoots[i] != null) tabRoots[i].SetActive(TabOrder[i] == tab);
+            }
 
             StyleTabButtons();
             RefreshActiveTab();
@@ -190,6 +216,10 @@ namespace DeforestTheForest.UI.Vehicle
             if (modalRoot != null)
             {
                 modalRoot.SetActive(_isOpen);
+                if (_isOpen)
+                {
+                    modalRoot.transform.SetAsLastSibling();
+                }
             }
 
             if (playerController != null)
@@ -206,6 +236,7 @@ namespace DeforestTheForest.UI.Vehicle
                         : "Forst-Garage & Werkstatt";
                 }
 
+                if (toastRoot != null) toastRoot.SetActive(false);
                 RefreshHeaderBalance();
                 RefreshActiveTab();
             }
@@ -222,126 +253,19 @@ namespace DeforestTheForest.UI.Vehicle
             switch (_activeTab)
             {
                 case GarageTab.Buy:
-                    RebuildBuyCatalog();
+                    catalogPanel?.Refresh(fleetManager, economyManager);
                     break;
                 case GarageTab.Upgrades:
                     upgradePanel?.Refresh(fleetManager, economyManager, _selectedVehicle);
+                    break;
+                case GarageTab.Fleet:
+                    Vector3 padPos = servicePadPoint != null ? servicePadPoint.position : DefaultServicePadPosition;
+                    fleetPanel?.Refresh(fleetManager, economyManager, _selectedVehicle, padPos, ServicePadSnapRadius);
                     break;
                 case GarageTab.Paint:
                     paintPanel?.Refresh(fleetManager, economyManager, _selectedVehicle);
                     break;
             }
-        }
-
-        private void RebuildBuyCatalog()
-        {
-            ClearList(_spawnedCatalogItems);
-            if (buyListContainer == null || fleetManager == null || fleetManager.Catalog == null)
-            {
-                return;
-            }
-
-            IReadOnlyList<VehicleDefinitionSO> catalog = fleetManager.Catalog;
-            VehicleTier[] order = { VehicleTier.Tier1, VehicleTier.Tier2, VehicleTier.Tier3, VehicleTier.Special };
-
-            for (int t = 0; t < order.Length; t++)
-            {
-                VehicleTier tier = order[t];
-                bool addedHeader = false;
-
-                for (int i = 0; i < catalog.Count; i++)
-                {
-                    VehicleDefinitionSO def = catalog[i];
-                    if (def == null || def.tier != tier) continue;
-
-                    if (!addedHeader)
-                    {
-                        addedHeader = true;
-                        GameObject hdr = CreateTierHeader(buyListContainer, GetTierLabel(tier));
-                        _spawnedCatalogItems.Add(hdr);
-                    }
-
-                    GameObject card = BuildVehicleBuyCard(def);
-                    _spawnedCatalogItems.Add(card);
-                }
-            }
-        }
-
-        private GameObject BuildVehicleBuyCard(VehicleDefinitionSO def)
-        {
-            GameObject card = new GameObject("VehCard_" + def.vehicleId, typeof(RectTransform), typeof(Image), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
-            card.transform.SetParent(buyListContainer, false);
-            card.GetComponent<Image>().color = UiTheme.PanelElevated;
-            card.GetComponent<LayoutElement>().preferredHeight = 82f;
-
-            HorizontalLayoutGroup hlg = card.GetComponent<HorizontalLayoutGroup>();
-            hlg.padding = new RectOffset(12, 12, 8, 8);
-            hlg.spacing = 12f;
-            hlg.childAlignment = TextAnchor.MiddleLeft;
-            hlg.childForceExpandWidth = false;
-            hlg.childForceExpandHeight = false;
-
-            // Swatch / icon badge
-            GameObject iconBox = new GameObject("IconBadge", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
-            iconBox.transform.SetParent(card.transform, false);
-            LayoutElement iconLe = iconBox.GetComponent<LayoutElement>();
-            iconLe.minWidth = 56f;
-            iconLe.preferredWidth = 56f;
-            iconLe.preferredHeight = 56f;
-            Image iconImg = iconBox.GetComponent<Image>();
-            if (def.icon != null)
-            {
-                iconImg.sprite = def.icon;
-                iconImg.color = Color.white;
-            }
-            else
-            {
-                Color c = (def.liveries != null && def.liveries.Length > 0 && def.liveries[0].swatchPrimary.a > 0.01f)
-                    ? def.liveries[0].swatchPrimary
-                    : UiTheme.AccentEmeraldDeep;
-                iconImg.color = c;
-            }
-
-            // Middle info block
-            GameObject info = new GameObject("Info", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(LayoutElement));
-            info.transform.SetParent(card.transform, false);
-            info.GetComponent<LayoutElement>().flexibleWidth = 1f;
-            VerticalLayoutGroup ivlg = info.GetComponent<VerticalLayoutGroup>();
-            ivlg.spacing = 2f;
-            ivlg.childForceExpandWidth = true;
-            ivlg.childForceExpandHeight = false;
-
-            int owned = fleetManager.GetOwnedCount(def.vehicleId);
-            string ownedTag = owned > 0 ? $"  ·  Besitz: {owned}" : string.Empty;
-            CreateText(info.transform, "Name", 16f, FontStyles.Bold, UiTheme.TextPrimary).text = def.GetDisplayName(german: true) + ownedTag;
-
-            string fuelStr = def.UsesLitersPerHour
-                ? $"{def.baseFuelConsumption:0} L/h"
-                : $"{def.baseFuelConsumption:0} L/100km";
-            string stats = $"{def.maxSpeedKmh:0} km/h  ·  {def.seatCount} Sitze  ·  {fuelStr}  ·  Tank {def.driveTankCapacityLiters:0} L  ·  Kap. {def.baseCargoCapacity}";
-            CreateText(info.transform, "Stats", 12f, FontStyles.Normal, UiTheme.TextSecondary).text = stats;
-
-            string lockReason = fleetManager.GetLockReason(def);
-            bool unlocked = string.IsNullOrEmpty(lockReason);
-            if (!unlocked)
-            {
-                CreateText(info.transform, "Lock", 12f, FontStyles.Bold, UiTheme.AccentAmber).text = "Gesperrt: " + lockReason;
-            }
-            else if (!string.IsNullOrEmpty(def.description))
-            {
-                CreateText(info.transform, "Desc", 11f, FontStyles.Normal, UiTheme.TextMuted).text = def.description;
-            }
-
-            // Right buy button
-            double cost = fleetManager.GetNextPurchaseCost(def);
-            bool canBuy = unlocked && fleetManager.CanAfford(def);
-            string btnLabel = unlocked ? NumberFormatter.FormatCurrency(cost) : "Gesperrt";
-            Button buyBtn = CreateButton(card.transform, "BuyBtn_" + def.vehicleId, btnLabel, canBuy, 148f, 44f);
-            buyBtn.interactable = canBuy;
-
-            VehicleDefinitionSO captured = def;
-            buyBtn.onClick.AddListener(() => HandleBuyVehicle(captured));
-            return card;
         }
 
         private void HandleBuyVehicle(VehicleDefinitionSO def)
@@ -392,8 +316,7 @@ namespace DeforestTheForest.UI.Vehicle
         private void HandleMoneyChanged(double balance, double delta)
         {
             if (!_isOpen) return;
-            RefreshHeaderBalance();
-            RefreshActiveTab();
+            _refreshPending = true;
         }
 
         private void HandleFleetChanged()
@@ -413,45 +336,18 @@ namespace DeforestTheForest.UI.Vehicle
 
         private void ShowToast(string message, Color color)
         {
-            if (statusToastText == null) return;
+            if (statusToastText == null || toastRoot == null) return;
             statusToastText.text = message;
             statusToastText.color = color;
-            statusToastText.gameObject.SetActive(true);
+            toastRoot.SetActive(true);
             _toastTimer = 3.0f;
         }
 
         private void StyleTabButtons()
         {
-            if (buyTabButton != null) UiTheme.StyleButton(buyTabButton, _activeTab == GarageTab.Buy);
-            if (upgradesTabButton != null) UiTheme.StyleButton(upgradesTabButton, _activeTab == GarageTab.Upgrades);
-            if (paintTabButton != null) UiTheme.StyleButton(paintTabButton, _activeTab == GarageTab.Paint);
-        }
-
-        private void BindPanelEvents()
-        {
-            if (closeButton != null) closeButton.onClick.AddListener(CloseMenu);
-            if (buyTabButton != null) buyTabButton.onClick.AddListener(() => SelectTab(GarageTab.Buy));
-            if (upgradesTabButton != null) upgradesTabButton.onClick.AddListener(() => SelectTab(GarageTab.Upgrades));
-            if (paintTabButton != null) paintTabButton.onClick.AddListener(() => SelectTab(GarageTab.Paint));
-
-            if (upgradePanel != null)
+            for (int i = 0; i < TabOrder.Length; i++)
             {
-                upgradePanel.OnSelectedVehicleChanged += fv => _selectedVehicle = fv;
-                upgradePanel.OnUpgradePurchased += (fv, slot) =>
-                {
-                    RefreshHeaderBalance();
-                    ShowToast("Upgrade installiert!", UiTheme.AccentEmerald);
-                };
-            }
-
-            if (paintPanel != null)
-            {
-                paintPanel.OnSelectedVehicleChanged += fv => _selectedVehicle = fv;
-                paintPanel.OnLiveryApplied += (fv, idx) =>
-                {
-                    RefreshHeaderBalance();
-                    ShowToast("Fahrzeug neu lackiert!", UiTheme.AccentEmerald);
-                };
+                GarageUiKit.StyleTab(tabButtons[i], TabOrder[i] == _activeTab);
             }
         }
 
@@ -467,7 +363,6 @@ namespace DeforestTheForest.UI.Vehicle
         {
             if (modalRoot != null)
             {
-                EnsureSubPanels();
                 return;
             }
 
@@ -484,224 +379,157 @@ namespace DeforestTheForest.UI.Vehicle
                 scaler.referenceResolution = new Vector2(1920f, 1080f);
             }
 
-            // Full-screen dim backdrop
-            GameObject backdrop = new GameObject("GarageVehicleModal", typeof(RectTransform), typeof(Image));
-            backdrop.transform.SetParent(canvas.transform, false);
-            RectTransform bdRt = (RectTransform)backdrop.transform;
-            bdRt.anchorMin = Vector2.zero;
-            bdRt.anchorMax = Vector2.one;
-            bdRt.offsetMin = Vector2.zero;
-            bdRt.offsetMax = Vector2.zero;
-            backdrop.GetComponent<Image>().color = UiTheme.PanelOverlay;
+            Image backdrop = GarageUiKit.NewImage("GarageVehicleModal", canvas.transform, null, GarageUiKit.Backdrop, true);
+            GarageUiKit.Stretch(backdrop.rectTransform);
+            modalRoot = backdrop.gameObject;
 
-            // Centered modal window
-            GameObject window = new GameObject("Window", typeof(RectTransform), typeof(Image), typeof(VerticalLayoutGroup));
-            window.transform.SetParent(backdrop.transform, false);
-            RectTransform winRt = (RectTransform)window.transform;
-            winRt.anchorMin = new Vector2(0.5f, 0.5f);
-            winRt.anchorMax = new Vector2(0.5f, 0.5f);
-            winRt.pivot = new Vector2(0.5f, 0.5f);
-            winRt.sizeDelta = new Vector2(960f, 680f);
-            window.GetComponent<Image>().color = UiTheme.PanelModal;
+            RectTransform window = GarageUiKit.NewRect("Window", backdrop.transform);
+            GarageUiKit.Stretch(window, 70f, 70f, 40f, 40f);
+            GarageUiKit.AddVertical(window.gameObject, 18f, 0, 0, 0, 0, TextAnchor.UpperCenter, true, false);
 
-            VerticalLayoutGroup winVlg = window.GetComponent<VerticalLayoutGroup>();
-            winVlg.padding = new RectOffset(20, 20, 16, 16);
-            winVlg.spacing = 12f;
-            winVlg.childForceExpandWidth = true;
-            winVlg.childForceExpandHeight = false;
+            BuildHeader(window);
 
-            // Header bar
-            GameObject header = new GameObject("Header", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
-            header.transform.SetParent(window.transform, false);
-            header.GetComponent<LayoutElement>().preferredHeight = 44f;
-            HorizontalLayoutGroup hhlg = header.GetComponent<HorizontalLayoutGroup>();
-            hhlg.spacing = 12f;
-            hhlg.childAlignment = TextAnchor.MiddleLeft;
-            hhlg.childForceExpandWidth = false;
+            RectTransform bodyRow = GarageUiKit.NewRect("BodyRow", window);
+            GarageUiKit.AddHorizontal(bodyRow.gameObject, 18f, 0, 0, 0, 0, TextAnchor.UpperCenter, true, true);
+            GarageUiKit.SetLayout(bodyRow.gameObject, -1f, -1f, 400f, -1f, 1f, 1f);
 
-            titleText = CreateText(header.transform, "Title", 24f, FontStyles.Bold, UiTheme.TextPrimary);
-            titleText.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
+            BuildMainPanel(bodyRow);
+            detailView = GarageDetailView.Build(bodyRow);
 
-            balanceText = CreateText(header.transform, "Balance", 20f, FontStyles.Bold, UiTheme.AccentGold);
-            balanceText.alignment = TextAlignmentOptions.Right;
-            balanceText.gameObject.AddComponent<LayoutElement>().minWidth = 160f;
-
-            closeButton = CreateButton(header.transform, "CloseBtn", "X", false, 44f, 38f);
-
-            // Tab bar
-            GameObject tabs = new GameObject("TabBar", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
-            tabs.transform.SetParent(window.transform, false);
-            tabs.GetComponent<LayoutElement>().preferredHeight = 42f;
-            HorizontalLayoutGroup thlg = tabs.GetComponent<HorizontalLayoutGroup>();
-            thlg.spacing = 10f;
-            thlg.childForceExpandWidth = true;
-            thlg.childForceExpandHeight = true;
-
-            buyTabButton = CreateButton(tabs.transform, "TabBuy", "Kaufen", true, 160f, 40f);
-            upgradesTabButton = CreateButton(tabs.transform, "TabUpgrades", "Upgrades (4 Slots)", false, 160f, 40f);
-            paintTabButton = CreateButton(tabs.transform, "TabPaint", "Umlackieren", false, 160f, 40f);
-
-            // Toast strip
-            statusToastText = CreateText(window.transform, "StatusToast", 13f, FontStyles.Bold, UiTheme.AccentEmerald);
-            statusToastText.gameObject.SetActive(false);
-
-            // Body container
-            GameObject body = new GameObject("Body", typeof(RectTransform), typeof(LayoutElement));
-            body.transform.SetParent(window.transform, false);
-            body.GetComponent<LayoutElement>().flexibleHeight = 1f;
-
-            // Tab 1: Scrollable Buy catalog
-            buyTabRoot = BuildScrollTab(body.transform, "BuyTab", out buyListContainer);
-
-            // Tab 2: Upgrades
-            upgradesTabRoot = new GameObject("UpgradesTab", typeof(RectTransform));
-            upgradesTabRoot.transform.SetParent(body.transform, false);
-            Stretch((RectTransform)upgradesTabRoot.transform);
-
-            // Tab 3: Paint
-            paintTabRoot = new GameObject("PaintTab", typeof(RectTransform));
-            paintTabRoot.transform.SetParent(body.transform, false);
-            Stretch((RectTransform)paintTabRoot.transform);
-
-            modalRoot = backdrop;
             EnsureSubPanels();
+            BindPanelEvents();
+        }
+
+        private void BuildHeader(Transform window)
+        {
+            RectTransform header = GarageUiKit.Panel(window, "Header", GarageUiKit.PanelFill, 24f, false, true);
+            GarageUiKit.AddHorizontal(header.gameObject, 20f, 30, 26, 0, 0, TextAnchor.MiddleLeft);
+            GarageUiKit.SetLayout(header.gameObject, -1f, -1f, 104f, 104f, 1f);
+
+            Image emblem = GarageUiKit.NewRounded("Emblem", header, GarageUiKit.WoodDark, 18f);
+            GarageUiKit.SetLayout(emblem.gameObject, 68f, 68f, 68f, 68f);
+            GarageUiKit.AddRim(emblem.transform, GarageUiKit.Wood, 18f);
+            Image emblemIcon = GarageUiKit.NewIcon(emblem.transform, "Icon", GarageIcon.Gauge, GarageUiKit.Gold, 40f);
+            GarageUiKit.SetLayout(emblemIcon.gameObject).ignoreLayout = true;
+            RectTransform eirt = emblemIcon.rectTransform;
+            eirt.anchorMin = eirt.anchorMax = new Vector2(0.5f, 0.5f);
+            eirt.sizeDelta = new Vector2(42f, 42f);
+            eirt.anchoredPosition = Vector2.zero;
+
+            RectTransform titleCol = GarageUiKit.NewRect("TitleCol", header);
+            GarageUiKit.AddVertical(titleCol.gameObject, 0f, 0, 0, 0, 0, TextAnchor.MiddleLeft);
+            GarageUiKit.SetLayout(titleCol.gameObject, 300f, -1f, -1f, -1f, 1f);
+            titleText = GarageUiKit.NewText(titleCol, "Title", "Forst-Garage & Werkstatt", 44f, FontStyles.Bold, GarageUiKit.TextPrimary);
+            GarageUiKit.SetLayout(titleText.gameObject, -1f, -1f, 54f, 54f, 1f);
+            TMP_Text subtitle = GarageUiKit.NewText(titleCol, "Subtitle", "Fahrzeuge kaufen, aufrüsten und lackieren", 21f, FontStyles.Normal, GarageUiKit.TextSecondary);
+            GarageUiKit.SetLayout(subtitle.gameObject, -1f, -1f, 26f, 26f, 1f);
+
+            Image badge = GarageUiKit.NewRounded("MoneyBadge", header, GarageUiKit.WellFill, 22f);
+            GarageUiKit.AddRim(badge.transform, new Color(0.98f, 0.79f, 0.32f, 0.45f), 22f);
+            GarageUiKit.AddHorizontal(badge.gameObject, 16f, 18, 30, 0, 0, TextAnchor.MiddleCenter);
+            GarageUiKit.SetLayout(badge.gameObject, 300f, -1f, 68f, 68f);
+            GarageUiKit.NewCoin(badge.transform, 44f);
+            balanceText = GarageUiKit.NewText(badge.transform, "Balance", "0", 38f, FontStyles.Bold, GarageUiKit.Gold, TextAlignmentOptions.MidlineRight);
+            GarageUiKit.SetLayout(balanceText.gameObject, 150f, -1f, 68f, 68f, 1f);
+
+            Image close = GarageUiKit.NewRounded("CloseBtn", header, Color.white, 18f, true);
+            closeButton = GarageUiKit.NewButton(header, "CloseBtn", close);
+            GarageUiKit.StyleButton(closeButton, new Color(0.075f, 0.118f, 0.096f, 1f), new Color(0.34f, 0.16f, 0.14f, 1f), GarageUiKit.RowPressed, GarageUiKit.RowDisabled);
+            GarageUiKit.SetLayout(close.gameObject, 68f, 68f, 68f, 68f);
+            Image closeIcon = GarageUiKit.NewIcon(close.transform, "Icon", GarageIcon.Cross, GarageUiKit.TextPrimary, 28f);
+            GarageUiKit.SetLayout(closeIcon.gameObject).ignoreLayout = true;
+            RectTransform cirt = closeIcon.rectTransform;
+            cirt.anchorMin = cirt.anchorMax = new Vector2(0.5f, 0.5f);
+            cirt.sizeDelta = new Vector2(28f, 28f);
+            cirt.anchoredPosition = Vector2.zero;
+        }
+
+        private void BuildMainPanel(Transform bodyRow)
+        {
+            RectTransform main = GarageUiKit.Panel(bodyRow, "MainPanel", GarageUiKit.PanelFill, 26f, true, true);
+            GarageUiKit.AddVertical(main.gameObject, 18f, 30, 30, 40, 28, TextAnchor.UpperCenter, true, false);
+            GarageUiKit.SetLayout(main.gameObject, 600f, -1f, -1f, -1f, 1f, 1f);
+
+            RectTransform tabBar = GarageUiKit.NewRect("TabBar", main);
+            GarageUiKit.AddHorizontal(tabBar.gameObject, 12f, 0, 0, 0, 0, TextAnchor.MiddleLeft, false, false);
+            GarageUiKit.SetLayout(tabBar.gameObject, -1f, -1f, 54f, 54f, 1f, 0f);
+            for (int i = 0; i < TabOrder.Length; i++)
+            {
+                Button tab = GarageUiKit.NewTab(tabBar, TabObjectNames[i], TabLabels[i]);
+                tabButtons[i] = tab;
+                GarageTab captured = TabOrder[i];
+                tab.onClick.AddListener(() => SelectTab(captured));
+            }
+
+            RectTransform body = GarageUiKit.NewRect("Body", main);
+            GarageUiKit.SetLayout(body.gameObject, -1f, -1f, 200f, -1f, 1f, 1f);
+            for (int i = 0; i < TabOrder.Length; i++)
+            {
+                RectTransform tabRoot = GarageUiKit.NewRect(TabObjectNames[i] + "Root", body);
+                GarageUiKit.Stretch(tabRoot);
+                tabRoots[i] = tabRoot.gameObject;
+                tabRoot.gameObject.SetActive(TabOrder[i] == _activeTab);
+            }
+
+            toastBg = GarageUiKit.NewRounded("Toast", main, new Color(0.02f, 0.04f, 0.03f, 0.96f), 20f);
+            GarageUiKit.AddRim(toastBg.transform, new Color(0.62f, 0.88f, 0.72f, 0.4f), 20f);
+            GarageUiKit.SetLayout(toastBg.gameObject).ignoreLayout = true;
+            RectTransform trt = toastBg.rectTransform;
+            trt.anchorMin = new Vector2(0.5f, 0f);
+            trt.anchorMax = new Vector2(0.5f, 0f);
+            trt.pivot = new Vector2(0.5f, 0f);
+            trt.sizeDelta = new Vector2(560f, 56f);
+            trt.anchoredPosition = new Vector2(0f, 26f);
+            statusToastText = GarageUiKit.NewText(toastBg.transform, "StatusToast", string.Empty, 24f, FontStyles.Bold, GarageUiKit.Emerald, TextAlignmentOptions.Center);
+            GarageUiKit.Stretch(statusToastText.rectTransform, 16f, 16f, 0f, 0f);
+            toastRoot = toastBg.gameObject;
+            toastRoot.SetActive(false);
         }
 
         private void EnsureSubPanels()
         {
-            if (upgradePanel == null)
+            int buy = System.Array.IndexOf(TabOrder, GarageTab.Buy);
+            int upg = System.Array.IndexOf(TabOrder, GarageTab.Upgrades);
+            int fleet = System.Array.IndexOf(TabOrder, GarageTab.Fleet);
+            int paint = System.Array.IndexOf(TabOrder, GarageTab.Paint);
+
+            if (catalogPanel == null) catalogPanel = gameObject.GetComponent<VehicleCatalogPanelUI>() ?? gameObject.AddComponent<VehicleCatalogPanelUI>();
+            if (upgradePanel == null) upgradePanel = gameObject.GetComponent<VehicleUpgradePanelUI>() ?? gameObject.AddComponent<VehicleUpgradePanelUI>();
+            if (fleetPanel == null) fleetPanel = gameObject.GetComponent<VehicleFleetPanelUI>() ?? gameObject.AddComponent<VehicleFleetPanelUI>();
+            if (paintPanel == null) paintPanel = gameObject.GetComponent<VehiclePaintPanelUI>() ?? gameObject.AddComponent<VehiclePaintPanelUI>();
+
+            catalogPanel.EnsureBuiltUnder(tabRoots[buy].transform, detailView);
+            upgradePanel.EnsureBuiltUnder(tabRoots[upg].transform, detailView);
+            fleetPanel.EnsureBuiltUnder(tabRoots[fleet].transform, detailView);
+            paintPanel.EnsureBuiltUnder(tabRoots[paint].transform, detailView);
+        }
+
+        private void BindPanelEvents()
+        {
+            if (closeButton != null) closeButton.onClick.AddListener(CloseMenu);
+
+            catalogPanel.OnBuyRequested += HandleBuyVehicle;
+
+            upgradePanel.OnSelectedVehicleChanged += fv => _selectedVehicle = fv;
+            upgradePanel.OnUpgradePurchased += (fv, slot) =>
             {
-                upgradePanel = GetComponentInChildren<VehicleUpgradePanelUI>(true) ?? gameObject.AddComponent<VehicleUpgradePanelUI>();
-            }
+                RefreshHeaderBalance();
+                ShowToast("Upgrade installiert!", UiTheme.AccentEmerald);
+            };
 
-            if (upgradesTabRoot != null)
+            fleetPanel.OnSelectedVehicleChanged += fv => _selectedVehicle = fv;
+            fleetPanel.OnOpenUpgradesRequested += fv =>
             {
-                upgradePanel.EnsureBuiltUnder(upgradesTabRoot.transform);
-            }
+                _selectedVehicle = fv;
+                SelectTab(GarageTab.Upgrades);
+            };
 
-            if (paintPanel == null)
+            paintPanel.OnSelectedVehicleChanged += fv => _selectedVehicle = fv;
+            paintPanel.OnLiveryApplied += (fv, idx) =>
             {
-                paintPanel = GetComponentInChildren<VehiclePaintPanelUI>(true) ?? gameObject.AddComponent<VehiclePaintPanelUI>();
-            }
-
-            if (paintTabRoot != null)
-            {
-                paintPanel.EnsureBuiltUnder(paintTabRoot.transform);
-            }
-        }
-
-        private static GameObject BuildScrollTab(Transform parent, string name, out Transform contentOut)
-        {
-            GameObject scrollGo = new GameObject(name, typeof(RectTransform), typeof(ScrollRect), typeof(Image));
-            scrollGo.transform.SetParent(parent, false);
-            Stretch((RectTransform)scrollGo.transform);
-            scrollGo.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0.14f);
-
-            GameObject viewport = new GameObject("Viewport", typeof(RectTransform), typeof(Mask), typeof(Image));
-            viewport.transform.SetParent(scrollGo.transform, false);
-            Stretch((RectTransform)viewport.transform);
-            viewport.GetComponent<Image>().color = new Color(1f, 1f, 1f, 0.02f);
-            viewport.GetComponent<Mask>().showMaskGraphic = false;
-
-            GameObject content = new GameObject("Content", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
-            content.transform.SetParent(viewport.transform, false);
-            RectTransform cRt = (RectTransform)content.transform;
-            cRt.anchorMin = new Vector2(0f, 1f);
-            cRt.anchorMax = new Vector2(1f, 1f);
-            cRt.pivot = new Vector2(0.5f, 1f);
-            cRt.offsetMin = Vector2.zero;
-            cRt.offsetMax = Vector2.zero;
-
-            VerticalLayoutGroup vlg = content.GetComponent<VerticalLayoutGroup>();
-            vlg.padding = new RectOffset(8, 8, 8, 8);
-            vlg.spacing = 8f;
-            vlg.childForceExpandWidth = true;
-            vlg.childForceExpandHeight = false;
-
-            ContentSizeFitter fitter = content.GetComponent<ContentSizeFitter>();
-            fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-
-            ScrollRect sr = scrollGo.GetComponent<ScrollRect>();
-            sr.viewport = (RectTransform)viewport.transform;
-            sr.content = cRt;
-            sr.horizontal = false;
-            sr.vertical = true;
-            sr.scrollSensitivity = 28f;
-
-            contentOut = content.transform;
-            return scrollGo;
-        }
-
-        private static GameObject CreateTierHeader(Transform parent, string label)
-        {
-            GameObject go = new GameObject("TierHeader_" + label, typeof(RectTransform), typeof(LayoutElement));
-            go.transform.SetParent(parent, false);
-            go.GetComponent<LayoutElement>().preferredHeight = 28f;
-            TMP_Text txt = CreateText(go.transform, "Label", 13f, FontStyles.UpperCase | FontStyles.Bold, UiTheme.AccentGold);
-            txt.text = label;
-            Stretch(txt.rectTransform);
-            return go;
-        }
-
-        private static string GetTierLabel(VehicleTier tier)
-        {
-            switch (tier)
-            {
-                case VehicleTier.Tier1: return "Tier 1 — Starter & Transport";
-                case VehicleTier.Tier2: return "Tier 2 — Forst & Bergung";
-                case VehicleTier.Tier3: return "Tier 3 — Großmaschinen & Verarbeitung";
-                default: return "Spezial — Luftfracht & Logistik";
-            }
-        }
-
-        private static TMP_Text CreateText(Transform parent, string name, float size, FontStyles style, Color color)
-        {
-            GameObject go = new GameObject(name, typeof(RectTransform));
-            go.transform.SetParent(parent, false);
-            TextMeshProUGUI txt = go.AddComponent<TextMeshProUGUI>();
-            txt.fontSize = size;
-            txt.fontStyle = style;
-            txt.color = color;
-            txt.alignment = TextAlignmentOptions.Left;
-            txt.raycastTarget = false;
-            return txt;
-        }
-
-        private static Button CreateButton(Transform parent, string name, string label, bool primary, float width, float height)
-        {
-            GameObject go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button), typeof(LayoutElement));
-            go.transform.SetParent(parent, false);
-            LayoutElement le = go.GetComponent<LayoutElement>();
-            le.minWidth = width;
-            le.preferredWidth = width;
-            le.preferredHeight = height;
-
-            Button btn = go.GetComponent<Button>();
-            TMP_Text txt = CreateText(go.transform, "Label", 14f, FontStyles.Bold, primary ? UiTheme.TextOnAccent : UiTheme.TextPrimary);
-            txt.alignment = TextAlignmentOptions.Center;
-            txt.text = label;
-            Stretch(txt.rectTransform);
-
-            UiTheme.StyleButton(btn, primary);
-            return btn;
-        }
-
-        private static void Stretch(RectTransform rt)
-        {
-            rt.anchorMin = Vector2.zero;
-            rt.anchorMax = Vector2.one;
-            rt.offsetMin = Vector2.zero;
-            rt.offsetMax = Vector2.zero;
-        }
-
-        private static void ClearList(List<GameObject> items)
-        {
-            for (int i = 0; i < items.Count; i++)
-            {
-                if (items[i] != null) Destroy(items[i]);
-            }
-
-            items.Clear();
+                RefreshHeaderBalance();
+                ShowToast("Fahrzeug neu lackiert!", UiTheme.AccentEmerald);
+            };
         }
     }
 }
