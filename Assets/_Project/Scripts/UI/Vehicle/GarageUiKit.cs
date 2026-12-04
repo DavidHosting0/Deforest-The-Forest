@@ -23,6 +23,22 @@ namespace DeforestTheForest.UI.Vehicle
         Person
     }
 
+    public readonly struct GarageExtraAction
+    {
+        public readonly string Label;
+        public readonly bool Interactable;
+        public readonly bool Destructive;
+        public readonly Action OnClick;
+
+        public GarageExtraAction(string label, bool interactable, Action onClick, bool destructive = false)
+        {
+            Label = label;
+            Interactable = interactable;
+            OnClick = onClick;
+            Destructive = destructive;
+        }
+    }
+
     public readonly struct GarageDetailRow
     {
         public readonly string Label;
@@ -1001,7 +1017,8 @@ namespace DeforestTheForest.UI.Vehicle
     /// </summary>
     public sealed class GarageDetailView
     {
-        private const int RowCount = 4;
+        private const int RowCount = 5;
+        private const int ExtraCount = 2;
 
         private TMP_Text _category;
         private TMP_Text _title;
@@ -1017,6 +1034,10 @@ namespace DeforestTheForest.UI.Vehicle
         private readonly TMP_Text[] _rowValues = new TMP_Text[RowCount];
         private Button _action;
         private Action _onAction;
+        private GameObject _extraRow;
+        private readonly Button[] _extraButtons = new Button[ExtraCount];
+        private readonly TMP_Text[] _extraLabels = new TMP_Text[ExtraCount];
+        private readonly Action[] _extraActions = new Action[ExtraCount];
 
         public RectTransform Root { get; private set; }
 
@@ -1033,7 +1054,7 @@ namespace DeforestTheForest.UI.Vehicle
             view._content = content.gameObject;
 
             RectTransform thumbHolder = GarageUiKit.NewRect("ThumbHolder", content);
-            GarageUiKit.SetLayout(thumbHolder.gameObject, -1f, -1f, 150f, 150f, 1f);
+            GarageUiKit.SetLayout(thumbHolder.gameObject, -1f, -1f, 124f, 124f, 1f);
             Image thumbBg = GarageUiKit.NewRounded("ThumbBg", thumbHolder, new Color(0.024f, 0.046f, 0.037f, 0.9f), 18f);
             GarageUiKit.Stretch(thumbBg.rectTransform);
             Image thumb = GarageUiKit.NewImage("Thumb", thumbBg.transform, null, Color.white, false);
@@ -1076,6 +1097,28 @@ namespace DeforestTheForest.UI.Vehicle
             GarageUiKit.SetLayout(view._action.gameObject, -1f, -1f, 82f, 82f, 1f);
             view._action.onClick.AddListener(() => view._onAction?.Invoke());
 
+            RectTransform extraRow = GarageUiKit.NewRect("ExtraActions", content);
+            GarageUiKit.AddHorizontal(extraRow.gameObject, 12f, 0, 0, 0, 0, TextAnchor.MiddleCenter, true, true);
+            GarageUiKit.SetLayout(extraRow.gameObject, -1f, -1f, 56f, 56f, 1f);
+            view._extraRow = extraRow.gameObject;
+            for (int i = 0; i < ExtraCount; i++)
+            {
+                int index = i;
+                Image bg = GarageUiKit.NewRounded("Extra" + i, extraRow, Color.white, 14f, true);
+                Button button = GarageUiKit.NewButton(extraRow, "Extra" + i, bg);
+                GarageUiKit.AddRim(bg.transform, GarageUiKit.PanelRim, 14f);
+                GarageUiKit.AddHorizontal(bg.gameObject, 0f, 12, 12, 0, 0, TextAnchor.MiddleCenter);
+                GarageUiKit.SetLayout(bg.gameObject, 120f, -1f, 56f, 56f, 1f);
+                TMP_Text label = GarageUiKit.NewText(bg.transform, "Label", string.Empty, 19f, FontStyles.Bold | FontStyles.UpperCase, GarageUiKit.TextPrimary, TextAlignmentOptions.Center);
+                label.characterSpacing = 1f;
+                GarageUiKit.SetLayout(label.gameObject, -1f, -1f, 56f, 56f, 1f);
+                button.onClick.AddListener(() => view._extraActions[index]?.Invoke());
+                view._extraButtons[i] = button;
+                view._extraLabels[i] = label;
+            }
+
+            view._extraRow.SetActive(false);
+
             view._footer = GarageUiKit.NewText(content, "Footer", string.Empty, 20f, FontStyles.Bold, GarageUiKit.TextSecondary, TextAlignmentOptions.MidlineLeft);
             GarageUiKit.SetLayout(view._footer.gameObject, -1f, -1f, 28f, 28f, 1f);
 
@@ -1089,6 +1132,7 @@ namespace DeforestTheForest.UI.Vehicle
 
         public void ShowEmpty(string message)
         {
+            HideExtraActions();
             if (_content != null) _content.SetActive(false);
             if (_emptyHint != null)
             {
@@ -1101,6 +1145,7 @@ namespace DeforestTheForest.UI.Vehicle
 
         public void Show(string category, string title, string description, Sprite thumb, Color thumbTint)
         {
+            HideExtraActions();
             if (_content != null) _content.SetActive(true);
             if (_emptyHint != null) _emptyHint.gameObject.SetActive(false);
             _category.text = category ?? string.Empty;
@@ -1132,6 +1177,41 @@ namespace DeforestTheForest.UI.Vehicle
             _actionLabel.text = label;
             GarageUiKit.SetActionLabelInteractable(_action, _actionLabel, interactable);
             _onAction = onClick;
+        }
+
+        /// <summary>Shows up to two small secondary buttons under the main action (repair/sell, open upgrades, ...).</summary>
+        public void SetExtraActions(params GarageExtraAction[] actions)
+        {
+            bool any = false;
+            for (int i = 0; i < ExtraCount; i++)
+            {
+                bool has = actions != null && i < actions.Length && !string.IsNullOrEmpty(actions[i].Label);
+                _extraButtons[i].gameObject.SetActive(has);
+                _extraActions[i] = has ? actions[i].OnClick : null;
+                if (!has)
+                {
+                    continue;
+                }
+
+                any = true;
+                GarageExtraAction action = actions[i];
+                _extraLabels[i].text = action.Label;
+                _extraButtons[i].interactable = action.Interactable;
+                Color normal = action.Destructive ? new Color(0.30f, 0.13f, 0.11f, 1f) : new Color(0.080f, 0.132f, 0.106f, 1f);
+                Color hover = action.Destructive ? new Color(0.46f, 0.18f, 0.15f, 1f) : GarageUiKit.RowHover;
+                GarageUiKit.StyleButton(_extraButtons[i], normal, hover, GarageUiKit.RowPressed, GarageUiKit.RowDisabled);
+                _extraLabels[i].color = action.Interactable ? GarageUiKit.TextPrimary : GarageUiKit.ChipDimText;
+            }
+
+            _extraRow.SetActive(any);
+        }
+
+        public void HideExtraActions()
+        {
+            if (_extraRow != null)
+            {
+                _extraRow.SetActive(false);
+            }
         }
 
         public void SetFooter(string text, Color color)
