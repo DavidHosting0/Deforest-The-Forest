@@ -29,7 +29,7 @@ namespace DeforestTheForest.EconomyAndUpgrades
         [SerializeField] private MonoBehaviour shopUiBehaviour;
 
         [Header("Prompt")]
-        [SerializeField] private string interactionPrompt = "[E] Open Tool Shop";
+        [SerializeField] private string interactionPrompt = "[E] Open  ·  Tool Shop";
         [SerializeField] private string shopTitle = "Tool Shop";
 
         [Header("Audio")]

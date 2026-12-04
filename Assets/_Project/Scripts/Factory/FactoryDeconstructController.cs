@@ -1,4 +1,3 @@
-using TMPro;
 using UnityEngine;
 using DeforestTheForest.Core;
 using DeforestTheForest.Player;
@@ -24,7 +23,8 @@ namespace DeForest.Factory
         [SerializeField] private KeyCode primaryDeleteKey = KeyCode.Delete;
         [SerializeField] private KeyCode alternateDeleteKey = KeyCode.X;
 
-        private TMP_Text _promptText;
+        private InteractionPromptUI _promptUi;
+        private readonly InteractionPromptModel _supplement = new InteractionPromptModel();
         private ProcessingMachine _focusedMachine;
         private ConveyorLine _focusedBelt;
 
@@ -165,7 +165,7 @@ namespace DeForest.Factory
                 string name = string.IsNullOrEmpty(_focusedMachine.DisplayName)
                     ? "machine"
                     : _focusedMachine.DisplayName;
-                SetPrompt($"[Del/X] Pick up {name}");
+                SetPrompt($"[Del/X] Pick up  ·  {name}");
                 return;
             }
 
@@ -174,7 +174,7 @@ namespace DeForest.Factory
                 string name = string.IsNullOrEmpty(_focusedBelt.DisplayName)
                     ? "belt"
                     : _focusedBelt.DisplayName;
-                SetPrompt($"[Del/X] Pick up {name}");
+                SetPrompt($"[Del/X] Pick up  ·  {name}");
                 return;
             }
 
@@ -189,52 +189,27 @@ namespace DeForest.Factory
 
         private void SetPrompt(string text)
         {
-            EnsurePromptUi();
-            if (_promptText == null)
+            if (_promptUi == null && string.IsNullOrEmpty(text))
             {
                 return;
             }
 
-            bool show = !string.IsNullOrEmpty(text);
-            _promptText.gameObject.SetActive(show);
-            if (show)
+            if (_promptUi == null)
             {
-                _promptText.text = text;
-            }
-        }
-
-        private void EnsurePromptUi()
-        {
-            if (_promptText != null)
-            {
-                return;
+                _promptUi = FindAnyObjectByType<InteractionPromptUI>();
+                if (_promptUi == null)
+                {
+                    return;
+                }
             }
 
-            Canvas canvas = FindAnyObjectByType<Canvas>();
-            Transform parent = canvas != null ? canvas.transform : transform;
-            Transform gameplay = parent.Find("GameplayGroup");
-            if (gameplay != null)
+            _supplement.Clear();
+            if (!string.IsNullOrEmpty(text))
             {
-                parent = gameplay;
+                InteractionPromptParser.Parse(text, null, _supplement);
             }
 
-            GameObject go = new GameObject("FactoryPickupPrompt", typeof(RectTransform));
-            go.transform.SetParent(parent, false);
-            RectTransform rt = go.GetComponent<RectTransform>();
-            rt.anchorMin = new Vector2(0.5f, 0.5f);
-            rt.anchorMax = new Vector2(0.5f, 0.5f);
-            rt.pivot = new Vector2(0.5f, 0.5f);
-            rt.anchoredPosition = new Vector2(0f, -72f);
-            rt.sizeDelta = new Vector2(520f, 32f);
-
-            TextMeshProUGUI label = go.AddComponent<TextMeshProUGUI>();
-            label.alignment = TextAlignmentOptions.Center;
-            label.fontSize = 20f;
-            label.fontStyle = FontStyles.Bold;
-            label.color = new Color(0.98f, 0.79f, 0.32f, 1f);
-            label.raycastTarget = false;
-            _promptText = label;
-            go.SetActive(false);
+            _promptUi.SetSupplement(_supplement);
         }
     }
 }

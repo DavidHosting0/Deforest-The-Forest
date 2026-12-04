@@ -22,6 +22,13 @@ Used files (FBX, flat-colour materials; the builder replaces the materials with 
 | `rock_largeA.fbx`, `rock_largeB.fbx`, `rock_tallA.fbx` | Rocks (solid) |
 | `log_large.fbx`, `stump_oldTall.fbx`, `stump_round.fbx` | Fallen logs and stumps (solid) |
 
+## Font: Rajdhani Bold
+
+- Source: https://github.com/google/fonts/tree/main/ofl/rajdhani (Google Fonts)
+- Author: Indian Type Foundry
+- License: SIL Open Font License 1.1. OFL.txt is kept in Assets/_Project/Art/Fonts/Rajdhani/.
+- Used for the interaction prompt (key tile, label, action line). Rajdhani-Bold SDF.asset is the TextMeshPro font asset generated from it by InteractionPromptFont (editor script, run by the scene builder).
+
 ## Trees: Quaternius Stylized Nature MegaKit (standard)
 
 - Source: https://quaternius.com/packs/stylizednaturemegakit.html (the free standard zip, also mirrored on OpenGameArt)
