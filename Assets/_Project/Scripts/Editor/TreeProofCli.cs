@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Text;
+using Unity.Profiling;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -17,6 +18,224 @@ namespace DeforestTheForest.EditorTools
     {
         private const string ScenePath = "Assets/_Project/Scenes/VerticalSlice.unity";
         private const string OutDir = @"C:\Users\ytmad\AppData\Local\Cursor\AgentStores\cursor_agent_stores\bc-ac40aeae-6584-4e92-9ac3-8548fcc5d254\files\media\trees";
+
+        /// <summary>
+        /// Captures the 4 distance-rendering proof shots (near, mid, far, horizon) and logs exact
+        /// per-view timing + rendered tree/LOD stats.
+        /// </summary>
+        public static void CaptureRenderOptProofsBefore()
+        {
+            CaptureRenderOptProofsInternal("before", Path.Combine(Directory.GetCurrentDirectory(), "Logs"));
+        }
+
+        public static void CaptureRenderOptProofs()
+        {
+            CaptureRenderOptProofsInternal("render-opt", @"C:\Users\ytmad\AppData\Local\Cursor\AgentStores\cursor_agent_stores\bc-ac40aeae-6584-4e92-9ac3-8548fcc5d254\files\media");
+        }
+
+        private static void CaptureRenderOptProofsInternal(string prefix, string outDir)
+        {
+            StringBuilder report = new StringBuilder();
+            try
+            {
+                EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+                Terrain terrain = UnityEngine.Object.FindFirstObjectByType<Terrain>();
+                if (terrain == null)
+                {
+                    throw new InvalidOperationException("No terrain in VerticalSlice");
+                }
+
+                Directory.CreateDirectory(outDir);
+                Vector3 clearing = FindClearing(terrain, report);
+                Vector3 origin = terrain.transform.position;
+                float clearingGround = terrain.SampleHeight(clearing) + origin.y;
+
+                (string tag, Vector3 eye, Vector3 target, float fov)[] shots =
+                {
+                    ("near", clearing + new Vector3(4f, 1.8f, 18f), clearing + new Vector3(18f, 4.5f, 44f), 60f),
+                    ("mid", clearing + new Vector3(0f, 1.8f, 0f), clearing + new Vector3(30f, 4f, 40f), 60f),
+                    ("far", clearing + new Vector3(-55f, 38f, -75f), clearing + new Vector3(45f, 4f, 40f), 60f),
+                    ("horizon", new Vector3(clearing.x, clearingGround + 24f, clearing.z - 28f), new Vector3(clearing.x + 160f, clearingGround + 16f, clearing.z + 200f), 60f)
+                };
+
+                foreach (var shot in shots)
+                {
+                    GameObject camGo = new GameObject("_OptProofCam");
+                    Camera cam = camGo.AddComponent<Camera>();
+                    cam.fieldOfView = shot.fov;
+                    cam.nearClipPlane = 0.12f;
+                    cam.farClipPlane = 1200f;
+                    cam.transform.position = shot.eye;
+                    cam.transform.LookAt(shot.target);
+                    cam.allowHDR = false;
+
+                    RenderTexture rt = new RenderTexture(1920, 1080, 24, RenderTextureFormat.ARGB32);
+                    cam.targetTexture = rt;
+                    for (int w = 0; w < 3; w++)
+                    {
+                        cam.Render();
+                    }
+
+                    System.Diagnostics.Stopwatch sw = System.Diagnostics.Stopwatch.StartNew();
+                    Texture2D probe = new Texture2D(1, 1, TextureFormat.RGB24, false);
+                    for (int f = 0; f < 8; f++)
+                    {
+                        cam.Render();
+                        RenderTexture.active = rt;
+                        probe.ReadPixels(new Rect(0, 0, 1, 1), 0, 0);
+                    }
+                    sw.Stop();
+                    UnityEngine.Object.DestroyImmediate(probe);
+
+                    cam.Render();
+                    RenderTexture.active = rt;
+                    Texture2D tex = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
+                    tex.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
+                    tex.Apply();
+
+                    string fileName = $"{prefix}-{shot.tag}.png";
+                    string path = Path.Combine(outDir, fileName);
+                    File.WriteAllBytes(path, tex.EncodeToPNG());
+                    ForestRenderOptimizer opt = ForestRenderOptimizer.Instance;
+                    string optStats = opt != null && opt.Settings.useZoneInstancedTreeRenderer
+                        ? $" | visibleTrees={opt.LastVisibleTrees} LOD0/1/2/3={opt.LastLod0Count}/{opt.LastLod1Count}/{opt.LastLod2Count}/{opt.LastLod3Count} instCalls={opt.LastInstancedDrawCalls} treeTris={opt.LastSubmittedTriangles / 1000f:0.0}k"
+                        : string.Empty;
+                    report.AppendLine($"{shot.tag,-8} | {sw.Elapsed.TotalMilliseconds / 8:0.0}ms{optStats} | {path}");
+
+                    RenderTexture.active = null;
+                    cam.targetTexture = null;
+                    UnityEngine.Object.DestroyImmediate(rt);
+                    UnityEngine.Object.DestroyImmediate(tex);
+                    UnityEngine.Object.DestroyImmediate(camGo);
+                }
+
+                Finish(report, 0, $"render-opt-{prefix}.txt");
+            }
+            catch (Exception ex)
+            {
+                report.AppendLine("EXCEPTION: " + ex);
+                Finish(report, 1, $"render-opt-{prefix}.txt");
+            }
+        }
+
+        private const string PlayModeSessionKey = "Deforest_MeasurePlayModePerf";
+
+        [InitializeOnLoadMethod]
+        private static void ResumePlayModePerfAfterDomainReload()
+        {
+            if (!SessionState.GetBool(PlayModeSessionKey, false))
+            {
+                return;
+            }
+
+            SessionState.EraseBool(PlayModeSessionKey);
+            int frameCount = 0;
+            var samples = new System.Collections.Generic.List<double>(30);
+            var sw = new System.Diagnostics.Stopwatch();
+            RenderTexture rt = null;
+            Texture2D probe = null;
+            int lastTrees = 0, lastL0 = 0, lastL1 = 0, lastL2 = 0, lastL3 = 0, lastCalls = 0;
+            long lastTris = 0;
+
+            void Cleanup()
+            {
+                RenderTexture.active = null;
+                if (Camera.main != null && Camera.main.targetTexture == rt)
+                {
+                    Camera.main.targetTexture = null;
+                }
+
+                if (rt != null) UnityEngine.Object.DestroyImmediate(rt);
+                if (probe != null) UnityEngine.Object.DestroyImmediate(probe);
+                rt = null;
+                probe = null;
+            }
+
+            void Tick()
+            {
+                if (!EditorApplication.isPlaying)
+                {
+                    return;
+                }
+
+                frameCount++;
+                if (frameCount < 35)
+                {
+                    return;
+                }
+
+                Camera cam = Camera.main;
+                if (cam == null)
+                {
+                    EditorApplication.update -= Tick;
+                    Cleanup();
+                    EditorApplication.isPlaying = false;
+                    Finish(new StringBuilder("FAIL: Camera.main missing in Play mode"), 1, "playmode-perf.txt");
+                    return;
+                }
+
+                if (rt == null)
+                {
+                    rt = new RenderTexture(1920, 1080, 24, RenderTextureFormat.ARGB32);
+                    probe = new Texture2D(1, 1, TextureFormat.RGB24, false);
+                    cam.targetTexture = rt;
+                    for (int w = 0; w < 3; w++) cam.Render();
+                }
+
+                sw.Restart();
+                cam.Render();
+                RenderTexture.active = rt;
+                probe.ReadPixels(new Rect(0, 0, 1, 1), 0, 0);
+                sw.Stop();
+                samples.Add(sw.Elapsed.TotalMilliseconds);
+
+                ForestRenderOptimizer opt = ForestRenderOptimizer.Instance;
+                if (opt != null)
+                {
+                    lastTrees = opt.LastVisibleTrees;
+                    lastL0 = opt.LastLod0Count;
+                    lastL1 = opt.LastLod1Count;
+                    lastL2 = opt.LastLod2Count;
+                    lastL3 = opt.LastLod3Count;
+                    lastCalls = opt.LastInstancedDrawCalls;
+                    lastTris = opt.LastSubmittedTriangles;
+                }
+
+                if (samples.Count >= 30)
+                {
+                    EditorApplication.update -= Tick;
+                    Cleanup();
+                    samples.Sort();
+                    double sum = 0;
+                    for (int i = 0; i < samples.Count; i++) sum += samples[i];
+                    double avg = sum / samples.Count;
+                    double p50 = samples[samples.Count / 2];
+                    double p95 = samples[Mathf.Min(samples.Count - 1, (int)(samples.Count * 0.95))];
+
+                    var sb = new StringBuilder();
+                    sb.AppendLine($"playmode @1920x1080 frames={samples.Count} avgMs={avg:0.00} p50Ms={p50:0.00} p95Ms={p95:0.00} fps={(avg > 0.001 ? 1000.0 / avg : 0):0.0}");
+                    sb.AppendLine($"optimizer visibleTrees={lastTrees} LOD0/1/2/3={lastL0}/{lastL1}/{lastL2}/{lastL3} instCalls={lastCalls} treeTris={lastTris / 1000f:0.0}k");
+                    sb.AppendLine($"quality lodBias={QualitySettings.lodBias} shadowDist={QualitySettings.shadowDistance} cascades={QualitySettings.shadowCascades}");
+
+                    EditorApplication.isPlaying = false;
+                    Finish(sb, 0, "playmode-perf.txt");
+                }
+            }
+
+            EditorApplication.update += Tick;
+        }
+
+        /// <summary>
+        /// Play-mode (build-like) frame-time measurement with ForestZoneStreamer, StaticBatching,
+        /// ForestRenderOptimizer, Player, UI, and Camera.main all active. Run WITHOUT -quit.
+        /// -executeMethod DeforestTheForest.EditorTools.TreeProofCli.MeasurePlayModePerf
+        /// </summary>
+        public static void MeasurePlayModePerf()
+        {
+            EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            SessionState.SetBool(PlayModeSessionKey, true);
+            EditorApplication.isPlaying = true;
+        }
 
         public static void CaptureModelProofs()
         {
@@ -121,7 +340,11 @@ namespace DeforestTheForest.EditorTools
                 EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
                 Terrain terrain = UnityEngine.Object.FindFirstObjectByType<Terrain>();
                 TerrainData data = terrain.terrainData;
-                report.AppendLine($"gpu={SystemInfo.graphicsDeviceName} trees={data.treeInstanceCount} treeDistance={terrain.treeDistance} billboardDistance={terrain.treeBillboardDistance} maxFullLOD={terrain.treeMaximumFullLODCount}");
+                ForestRenderOptimizer optimizer = ForestRenderOptimizer.Instance;
+                float effectiveTreeDist = optimizer != null && optimizer.Settings.useZoneInstancedTreeRenderer
+                    ? optimizer.Settings.maxTreeDrawDistance
+                    : terrain.treeDistance;
+                report.AppendLine($"gpu={SystemInfo.graphicsDeviceName} trees={data.treeInstanceCount} treeDistance={effectiveTreeDist} (terrain.treeDistance={terrain.treeDistance}) billboardDistance={terrain.treeBillboardDistance} maxFullLOD={terrain.treeMaximumFullLODCount} lodBias={QualitySettings.lodBias} shadowDist={QualitySettings.shadowDistance} cascades={QualitySettings.shadowCascades}");
                 Vector3 clearing = FindClearing(terrain, report);
                 Vector3 origin = terrain.transform.position;
 
@@ -135,14 +358,15 @@ namespace DeforestTheForest.EditorTools
                 int[] baseTris = new int[TreeVariantCatalog.TreeIds.Length];
                 int[] lod1Tris = new int[baseTris.Length];
                 int[] lod2Tris = new int[baseTris.Length];
+                int[] lod3Tris = new int[baseTris.Length];
                 float[] height = new float[baseTris.Length];
                 for (int t = 0; t < baseTris.Length; t++)
                 {
                     GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(TreeVariantCatalog.VariantPrefabPath(TreeVariantCatalog.TreeIds[t], TreeVariantCatalog.Palettes[0]));
                     LODGroup group = prefab.GetComponent<LODGroup>();
                     LOD[] lods = group.GetLODs();
-                    int[] tris = new int[3];
-                    for (int l = 0; l < 3; l++)
+                    int[] tris = new int[4];
+                    for (int l = 0; l < Mathf.Min(4, lods.Length); l++)
                     {
                         foreach (Renderer r in lods[l].renderers)
                         {
@@ -154,18 +378,19 @@ namespace DeforestTheForest.EditorTools
                     baseTris[t] = tris[0];
                     lod1Tris[t] = tris[1];
                     lod2Tris[t] = tris[2];
+                    lod3Tris[t] = tris[3];
                     height[t] = prefab.GetComponent<TreeVariantInfo>().HeightMeters;
-                    report.AppendLine($"  {TreeVariantCatalog.TreeIds[t]}: LOD0={tris[0]} LOD1={tris[1]} LOD2={tris[2]} height={height[t]:0.#}m");
+                    report.AppendLine($"  {TreeVariantCatalog.TreeIds[t]}: LOD0={tris[0]} LOD1={tris[1]} LOD2={tris[2]} LOD3={tris[3]} height={height[t]:0.#}m");
                 }
 
                 TreeInstance[] trees = data.treeInstances;
-                float[] thresholds = { 0.26f, 0.09f, 0.02f };
+                float[] thresholds = { 0.28f, 0.11f, 0.055f, 0.020f };
                 foreach (var view in views)
                 {
                     GameObject camGo = new GameObject("_PerfCam");
                     Camera cam = camGo.AddComponent<Camera>();
                     cam.fieldOfView = 60f;
-                    cam.nearClipPlane = 0.1f;
+                    cam.nearClipPlane = 0.12f;
                     cam.farClipPlane = 1500f;
                     cam.transform.position = view.eye;
                     cam.transform.LookAt(view.target);
@@ -182,7 +407,7 @@ namespace DeforestTheForest.EditorTools
                         int type = trees[i].prototypeIndex / 4;
                         Vector3 world = origin + new Vector3(trees[i].position.x * data.size.x, trees[i].position.y * data.size.y, trees[i].position.z * data.size.z);
                         float dist = Vector3.Distance(world, cam.transform.position);
-                        if (dist > terrain.treeDistance)
+                        if (dist > effectiveTreeDist)
                         {
                             continue;
                         }
@@ -199,7 +424,7 @@ namespace DeforestTheForest.EditorTools
                         int lod = relative >= thresholds[0] ? 0 : relative >= thresholds[1] ? 1 : relative >= thresholds[2] ? 2 : 3;
                         perLod[lod]++;
                         allLod0Tris += baseTris[type];
-                        lodTris += lod == 0 ? baseTris[type] : lod == 1 ? lod1Tris[type] : lod == 2 ? lod2Tris[type] : 0;
+                        lodTris += lod == 0 ? baseTris[type] : lod == 1 ? lod1Tris[type] : lod == 2 ? lod2Tris[type] : lod3Tris[type];
                     }
 
                     RenderTexture rt = new RenderTexture(1920, 1080, 24, RenderTextureFormat.ARGB32);
@@ -221,6 +446,13 @@ namespace DeforestTheForest.EditorTools
 
                     sw.Stop();
                     float msLod = (float)sw.Elapsed.TotalMilliseconds / frames;
+                    int optVisible = optimizer != null ? optimizer.LastVisibleTrees : visibleCount;
+                    int optL0 = optimizer != null ? optimizer.LastLod0Count : perLod[0];
+                    int optL1 = optimizer != null ? optimizer.LastLod1Count : perLod[1];
+                    int optL2 = optimizer != null ? optimizer.LastLod2Count : perLod[2];
+                    int optL3 = optimizer != null ? optimizer.LastLod3Count : perLod[3];
+                    int optCalls = optimizer != null ? optimizer.LastInstancedDrawCalls : 0;
+                    long optTris = optimizer != null ? optimizer.LastSubmittedTriangles : lodTris;
 
                     float savedBias = QualitySettings.lodBias;
                     QualitySettings.lodBias = 100f;
@@ -279,7 +511,16 @@ namespace DeforestTheForest.EditorTools
                     QualitySettings.shadows = savedShadows;
 
                     float savedDistance = terrain.treeDistance;
-                    terrain.treeDistance = 80f;
+                    float savedMaxDraw = optimizer != null ? optimizer.Settings.maxTreeDrawDistance : 0f;
+                    if (optimizer != null && optimizer.Settings.useZoneInstancedTreeRenderer)
+                    {
+                        optimizer.Settings.maxTreeDrawDistance = 80f;
+                    }
+                    else
+                    {
+                        terrain.treeDistance = 80f;
+                    }
+
                     for (int w = 0; w < 2; w++)
                     {
                         cam.Render();
@@ -295,12 +536,20 @@ namespace DeforestTheForest.EditorTools
 
                     sw.Stop();
                     float msNear = (float)sw.Elapsed.TotalMilliseconds / frames;
-                    terrain.treeDistance = savedDistance;
+                    if (optimizer != null && optimizer.Settings.useZoneInstancedTreeRenderer)
+                    {
+                        optimizer.Settings.maxTreeDrawDistance = savedMaxDraw;
+                    }
+                    else
+                    {
+                        terrain.treeDistance = savedDistance;
+                    }
+
                     report.AppendLine($"   shadows={savedShadows} shadowDistance={QualitySettings.shadowDistance} cascades={QualitySettings.shadowCascades}: no-shadow {msNoShadow:0.0}ms, treeDistance80 {msNear:0.0}ms");
 
                     report.AppendLine(
-                        $"view {view.name}: visibleTrees={visibleCount} LOD0/1/2/cull={perLod[0]}/{perLod[1]}/{perLod[2]}/{perLod[3]} " +
-                        $"estTris(LOD)={lodTris / 1000f:0}k vs allLOD0={allLod0Tris / 1000f:0}k | render+sync {msLod:0.0}ms (LOD) vs {msFull:0.0}ms (forced LOD0) vs {msNone:0.0}ms (no terrain trees) @1920x1080");
+                        $"view {view.name}: visibleTrees={optVisible} LOD0/1/2/3={optL0}/{optL1}/{optL2}/{optL3} instCalls={optCalls} " +
+                        $"treeTris={optTris / 1000f:0}k vs allLOD0={allLod0Tris / 1000f:0}k | render+sync {msLod:0.0}ms (LOD) vs {msFull:0.0}ms (forced LOD0) vs {msNone:0.0}ms (no terrain trees) @1920x1080");
 
                     RenderTexture.active = null;
                     cam.targetTexture = null;
@@ -384,6 +633,241 @@ namespace DeforestTheForest.EditorTools
             {
                 report.AppendLine("EXCEPTION: " + ex);
                 Finish(report, 1, "tree-perf.txt");
+            }
+        }
+
+        /// <summary>
+        /// Diagnostic breakdown of where Camera.Render time goes: draw calls, batches, tris, shadows,
+        /// undergrowth, terrain details, LOD bias, and MSAA.
+        /// -executeMethod DeforestTheForest.EditorTools.TreeProofCli.MeasureBreakdown
+        /// </summary>
+        public static void MeasureBreakdown()
+        {
+            StringBuilder report = new StringBuilder();
+            try
+            {
+                EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+                Terrain terrain = UnityEngine.Object.FindFirstObjectByType<Terrain>();
+                TerrainData data = terrain.terrainData;
+                GameObject undergrowth = GameObject.Find("Undergrowth");
+                int undergrowthChildren = undergrowth != null ? undergrowth.transform.childCount : 0;
+                report.AppendLine($"scene={ScenePath} trees={data.treeInstanceCount} undergrowthChildren={undergrowthChildren}");
+                report.AppendLine($"quality={QualitySettings.names[QualitySettings.GetQualityLevel()]} lodBias={QualitySettings.lodBias} shadows={QualitySettings.shadows} shadowDist={QualitySettings.shadowDistance} cascades={QualitySettings.shadowCascades} aa={QualitySettings.antiAliasing}");
+                report.AppendLine($"terrain detailDist={terrain.detailObjectDistance} detailDensity={terrain.detailObjectDensity} treeDist={terrain.treeDistance} billboardDist={terrain.treeBillboardDistance} maxFullLOD={terrain.treeMaximumFullLODCount}");
+
+                Vector3 clearing = FindClearing(terrain, report);
+                GameObject camGo = new GameObject("_BreakCam");
+                Camera cam = camGo.AddComponent<Camera>();
+                cam.fieldOfView = 60f;
+                cam.nearClipPlane = 0.12f;
+                cam.farClipPlane = 1600f;
+                cam.transform.position = clearing + new Vector3(0f, 1.8f, 0f);
+                cam.transform.LookAt(clearing + new Vector3(30f, 4f, 40f));
+                cam.allowHDR = false;
+
+                RenderTexture rt = new RenderTexture(1920, 1080, 24, RenderTextureFormat.ARGB32);
+                cam.targetTexture = rt;
+                Texture2D probe = new Texture2D(1, 1, TextureFormat.RGB24, false);
+
+                using ProfilerRecorder drawRec = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Draw Calls Count");
+                using ProfilerRecorder batchRec = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Batches Count");
+                using ProfilerRecorder setPassRec = ProfilerRecorder.StartNew(ProfilerCategory.Render, "SetPass Calls Count");
+                using ProfilerRecorder triRec = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Triangles Count");
+                using ProfilerRecorder vertRec = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Vertices Count");
+                using ProfilerRecorder shadowCasterRec = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Shadow Casters Count");
+
+                void Sample(string label)
+                {
+                    for (int w = 0; w < 3; w++)
+                    {
+                        cam.Render();
+                    }
+
+                    System.Diagnostics.Stopwatch sw = System.Diagnostics.Stopwatch.StartNew();
+                    int frames = 10;
+                    for (int f = 0; f < frames; f++)
+                    {
+                        cam.Render();
+                        RenderTexture.active = rt;
+                        probe.ReadPixels(new Rect(0, 0, 1, 1), 0, 0);
+                    }
+
+                    sw.Stop();
+                    float ms = (float)sw.Elapsed.TotalMilliseconds / frames;
+                    report.AppendLine(
+                        $"{label,-34} | {ms,6:0.0}ms | calls={drawRec.LastValue} batches={batchRec.LastValue} setPass={setPassRec.LastValue} tris={triRec.LastValue / 1000f:0}k shadows={shadowCasterRec.LastValue} | UnityStats: calls={UnityStats.drawCalls} tris={UnityStats.triangles / 1000f:0}k setPass={UnityStats.setPassCalls} shadowCasters={UnityStats.shadowCasters}");
+                }
+
+                Sample("baseline");
+
+                float savedBias = QualitySettings.lodBias;
+                QualitySettings.lodBias = 1.0f;
+                Sample("lodBias=1.0");
+                QualitySettings.lodBias = savedBias;
+
+                float savedShadowDist = QualitySettings.shadowDistance;
+                int savedCascades = QualitySettings.shadowCascades;
+                QualitySettings.shadowDistance = 50f;
+                QualitySettings.shadowCascades = 2;
+                Sample("shadowDist=50 cascades=2");
+                QualitySettings.shadowDistance = savedShadowDist;
+                QualitySettings.shadowCascades = savedCascades;
+
+                int savedAa = QualitySettings.antiAliasing;
+                QualitySettings.antiAliasing = 0;
+                Sample("antiAliasing=0");
+                QualitySettings.antiAliasing = savedAa;
+
+                float savedDetail = terrain.detailObjectDistance;
+                terrain.detailObjectDistance = 0f;
+                Sample("detailDist=0");
+                terrain.detailObjectDistance = savedDetail;
+
+                if (undergrowth != null)
+                {
+                    undergrowth.SetActive(false);
+                    Sample("undergrowth=OFF");
+                    undergrowth.SetActive(true);
+                }
+
+                terrain.drawTreesAndFoliage = false;
+                Sample("terrainTreesAndFoliage=OFF");
+                if (undergrowth != null)
+                {
+                    undergrowth.SetActive(false);
+                    Sample("trees=OFF + undergrowth=OFF");
+                    undergrowth.SetActive(true);
+                }
+                terrain.drawTreesAndFoliage = true;
+
+                // Test what happens if only trees within 260m of cam are in TerrainData
+                TreeInstance[] origTrees = data.treeInstances;
+                Vector3 origin = terrain.transform.position;
+                Vector3 size = data.size;
+                var nearList = new System.Collections.Generic.List<TreeInstance>();
+                for (int i = 0; i < origTrees.Length; i++)
+                {
+                    Vector3 w = origin + new Vector3(origTrees[i].position.x * size.x, origTrees[i].position.y * size.y, origTrees[i].position.z * size.z);
+                    if (Vector3.Distance(w, cam.transform.position) <= 260f)
+                    {
+                        nearList.Add(origTrees[i]);
+                    }
+                }
+
+                data.SetTreeInstances(nearList.ToArray(), false);
+                terrain.treeDistance = 260f;
+                Sample($"onlyNear260m ({nearList.Count} trees)");
+                QualitySettings.lodBias = 1.0f;
+                QualitySettings.shadowDistance = 50f;
+                QualitySettings.shadowCascades = 2;
+                Sample($"near260+lod1+shadow50 ({nearList.Count})");
+                QualitySettings.lodBias = savedBias;
+                QualitySettings.shadowDistance = savedShadowDist;
+                QualitySettings.shadowCascades = savedCascades;
+                data.SetTreeInstances(origTrees, false);
+
+                float savedTreeDist = terrain.treeDistance;
+                terrain.treeDistance = 0f;
+                Sample("terrainTreeDistance=0 (46899 in data)");
+                terrain.treeDistance = savedTreeDist;
+
+                // Test empty TerrainData.treeInstances with drawTreesAndFoliage=true (grass details still on)
+                data.SetTreeInstances(Array.Empty<TreeInstance>(), false);
+                Sample("emptyTreeInstances + detailsON");
+                if (undergrowth != null)
+                {
+                    undergrowth.SetActive(false);
+                    Sample("emptyTrees + undergrowthOFF");
+                    undergrowth.SetActive(true);
+                }
+                data.SetTreeInstances(origTrees, false);
+
+                // Inspect LOD0 renderer/submesh counts on all 9 tree types and Undergrowth breakdown
+                for (int t = 0; t < TreeVariantCatalog.TreeIds.Length; t++)
+                {
+                    string id = TreeVariantCatalog.TreeIds[t];
+                    GameObject p = AssetDatabase.LoadAssetAtPath<GameObject>(TreeVariantCatalog.VariantPrefabPath(id, TreeVariantCatalog.Palettes[0]));
+                    LODGroup lg = p != null ? p.GetComponent<LODGroup>() : null;
+                    LOD[] lods = lg != null ? lg.GetLODs() : Array.Empty<LOD>();
+                    int r0 = lods.Length > 0 ? lods[0].renderers.Length : 0;
+                    int sub0 = 0;
+                    int tri0 = 0;
+                    if (r0 > 0)
+                    {
+                        foreach (Renderer r in lods[0].renderers)
+                        {
+                            MeshFilter mf = r.GetComponent<MeshFilter>();
+                            if (mf != null && mf.sharedMesh != null)
+                            {
+                                sub0 += mf.sharedMesh.subMeshCount;
+                                tri0 += mf.sharedMesh.triangles.Length / 3;
+                            }
+                        }
+                    }
+                    report.AppendLine($"tree-struct {id}: lods={lods.Length} lod0Renderers={r0} lod0Submeshes={sub0} lod0Tris={tri0}");
+                }
+
+                if (undergrowth != null)
+                {
+                    var counts = new System.Collections.Generic.Dictionary<string, (int n, int tris)>();
+                    for (int i = 0; i < undergrowth.transform.childCount; i++)
+                    {
+                        Transform ch = undergrowth.transform.GetChild(i);
+                        string key = ch.name;
+                        int tris = 0;
+                        foreach (MeshFilter mf in ch.GetComponentsInChildren<MeshFilter>(true))
+                        {
+                            if (mf.sharedMesh != null) tris += mf.sharedMesh.triangles.Length / 3;
+                        }
+                        if (!counts.TryGetValue(key, out var cur)) cur = (0, tris);
+                        counts[key] = (cur.n + 1, tris);
+                    }
+                    foreach (var kv in counts)
+                    {
+                        report.AppendLine($"undergrowth {kv.Key}: count={kv.Value.n} trisEach={kv.Value.tris} totalTris={kv.Value.n * kv.Value.tris}");
+                    }
+                }
+
+                // Scene root renderer summary
+                foreach (GameObject root in UnityEngine.SceneManagement.SceneManager.GetActiveScene().GetRootGameObjects())
+                {
+                    Renderer[] rs = root.GetComponentsInChildren<Renderer>(true);
+                    if (rs.Length == 0) continue;
+                    int tris = 0;
+                    foreach (Renderer r in rs)
+                    {
+                        MeshFilter mf = r.GetComponent<MeshFilter>();
+                        if (mf != null && mf.sharedMesh != null) tris += mf.sharedMesh.triangles.Length / 3;
+                    }
+                    report.AppendLine($"scene-root {root.name}: renderers={rs.Length} tris={tris} active={root.activeSelf}");
+                }
+
+                // List available ProfilerCategory.Render stats
+                var handles = new System.Collections.Generic.List<Unity.Profiling.LowLevel.Unsafe.ProfilerRecorderHandle>();
+                Unity.Profiling.LowLevel.Unsafe.ProfilerRecorderHandle.GetAvailable(handles);
+                int listed = 0;
+                foreach (var h in handles)
+                {
+                    var desc = Unity.Profiling.LowLevel.Unsafe.ProfilerRecorderHandle.GetDescription(h);
+                    if (desc.Category == ProfilerCategory.Render && listed < 40)
+                    {
+                        report.AppendLine($"render-stat: {desc.Name} ({desc.DataType})");
+                        listed++;
+                    }
+                }
+
+                RenderTexture.active = null;
+                cam.targetTexture = null;
+                UnityEngine.Object.DestroyImmediate(rt);
+                UnityEngine.Object.DestroyImmediate(probe);
+                UnityEngine.Object.DestroyImmediate(camGo);
+
+                Finish(report, 0, "tree-breakdown.txt");
+            }
+            catch (Exception ex)
+            {
+                report.AppendLine("EXCEPTION: " + ex);
+                Finish(report, 1, "tree-breakdown.txt");
             }
         }
 

@@ -261,6 +261,9 @@ namespace DeforestTheForest.TreesAndLogs
 
             if (_instances != null && felledIndices != null)
             {
+                ForestRenderOptimizer optimizer = ForestRenderOptimizer.Instance;
+                optimizer?.ResetAllHidden();
+
                 for (int i = 0; i < felledIndices.Length; i++)
                 {
                     int idx = felledIndices[i];
@@ -274,9 +277,14 @@ namespace DeforestTheForest.TreesAndLogs
                     inst.widthScale = 0f;
                     inst.heightScale = 0f;
                     _instances[idx] = inst;
+                    optimizer?.SetTreeHidden(idx, true);
                 }
 
-                terrain.terrainData.SetTreeInstances(_instances, false);
+                if (optimizer == null || !optimizer.Settings.useZoneInstancedTreeRenderer)
+                {
+                    terrain.terrainData.SetTreeInstances(_instances, false);
+                }
+
                 _terrainDirty = false;
             }
 
@@ -487,6 +495,13 @@ namespace DeforestTheForest.TreesAndLogs
                 return;
             }
 
+            ForestRenderOptimizer optimizer = ForestRenderOptimizer.Instance;
+            if (optimizer != null && optimizer.Settings.useZoneInstancedTreeRenderer)
+            {
+                _terrainDirty = false;
+                return;
+            }
+
             terrain.terrainData.SetTreeInstances(_instances, false);
             _terrainDirty = false;
         }
@@ -544,6 +559,7 @@ namespace DeforestTheForest.TreesAndLogs
                     inst.widthScale = live.Width;
                     inst.heightScale = live.Height;
                     _instances[live.Index] = inst;
+                    ForestRenderOptimizer.Instance?.SetTreeHidden(live.Index, false);
                     dirty = true;
                     _terrainDirty = true;
                 }
@@ -578,6 +594,7 @@ namespace DeforestTheForest.TreesAndLogs
                     inst.widthScale = live.Width;
                     inst.heightScale = live.Height;
                     _instances[live.Index] = inst;
+                    ForestRenderOptimizer.Instance?.SetTreeHidden(live.Index, false);
                     _terrainDirty = true;
                 }
 
@@ -669,6 +686,7 @@ namespace DeforestTheForest.TreesAndLogs
             inst.widthScale = 0f;
             inst.heightScale = 0f;
             _instances[index] = inst;
+            ForestRenderOptimizer.Instance?.SetTreeHidden(index, true);
             _terrainDirty = true;
 
             _live.Add(new LiveChop
