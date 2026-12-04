@@ -1358,7 +1358,7 @@ namespace DeforestTheForest.EditorTools
 
         private static GameObject BuildCampShopRow()
         {
-            Image background = Box("CampShopRowUI", null, new Color(0.10f, 0.14f, 0.11f, 1f), UiSkinBuilder.Rounded());
+            Image background = Box("CampShopRowUI", null, UiTheme.RowFill, UiSkinBuilder.Rounded());
             background.type = Image.Type.Sliced;
             background.gameObject.AddComponent<LayoutElement>().preferredHeight = 96f;
             Transform row = background.transform;
@@ -2937,9 +2937,9 @@ namespace DeforestTheForest.EditorTools
             noticeCard.gameObject.SetActive(false);
 
             // Subtle bottom controls legend
-            TextMeshProUGUI hint = Label("ControlsHint", gameplay, "WASD Move   ·   Shift Sprint   ·   Click Punch / Chop   ·   E Shop / Upgrade Shop / Pick Up   ·   F Cart Load   ·   Right Click Throw", 13f,
+            TextMeshProUGUI hint = Label("ControlsHint", gameplay, "WASD Bewegen   ·   Shift Sprint   ·   Klick Hacken   ·   E Interagieren   ·   Tab Inventar   ·   1-9 Werkzeug   ·   M Karte", 13f,
                 TextAlignmentOptions.Center, new Color(0.92f, 0.96f, 0.92f, 0.44f));
-            Place(hint.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 8f), new Vector2(1400f, 22f));
+            Place(hint.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 132f), new Vector2(1400f, 22f));
 
             // --- CAMP UPGRADES MODAL ---
             Image overlay = Box("UpgradeMenuOverlay", gameplay, UiTheme.PanelOverlay);
@@ -3316,9 +3316,44 @@ namespace DeforestTheForest.EditorTools
                 Set(so, "bakedContours2048", contours2048);
             });
 
+            EnsureInventoryHotbarComponents(canvasObject, intro, controller);
+
             // Playable terrain is the Blender 6144 m open world — force map UI onto the matching provider.
             worldMap.UseBaked6144Provider(true);
             minimap.UseBaked6144Provider(true);
+        }
+
+        private static void EnsureInventoryHotbarComponents(
+            GameObject canvasObject,
+            RainforestIntro intro,
+            FirstPersonController controller)
+        {
+            if (canvasObject == null) return;
+
+            ToolController tools = Object.FindAnyObjectByType<ToolController>();
+            GameManager gameManager = Object.FindAnyObjectByType<GameManager>();
+            EconomyManager economy = Object.FindAnyObjectByType<EconomyManager>();
+
+            PlayerInventoryUI inventory = canvasObject.GetComponent<PlayerInventoryUI>()
+                ?? canvasObject.AddComponent<PlayerInventoryUI>();
+            Apply(inventory, so =>
+            {
+                Set(so, "toolController", tools);
+                Set(so, "gameManager", gameManager);
+                Set(so, "economyManager", economy);
+                Set(so, "playerController", controller);
+                Set(so, "rainforestIntro", intro);
+            });
+
+            PlayerHotbarUI hotbar = canvasObject.GetComponent<PlayerHotbarUI>()
+                ?? canvasObject.AddComponent<PlayerHotbarUI>();
+            Apply(hotbar, so =>
+            {
+                Set(so, "toolController", tools);
+                Set(so, "rainforestIntro", intro);
+                Set(so, "inventoryUi", inventory);
+                Set(so, "playerController", controller);
+            });
         }
 
         /// <summary>

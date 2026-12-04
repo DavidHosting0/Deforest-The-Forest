@@ -1,0 +1,34 @@
+# UI Theme Guide (Vehicle GUI = source of truth)
+
+All in-game GUIs share the **Garage / vehicle** look: deep forest panels, mint rims, gold primary actions, wood accents, teal section captions.
+
+## Canonical APIs
+
+| Use for | API |
+| --- | --- |
+| Colors, button color blocks, dressing scene panels | `DeforestTheForest.UI.UiTheme` |
+| Runtime builders (rounded panels, rows, tabs, bars, icons, modals) | `DeforestTheForest.UI.Vehicle.GarageUiKit` + `GarageModalShell` |
+| Restyle existing HUDCanvas children without a slice rebuild | `UiThemeApplier.ApplyToHudCanvas(canvasTransform)` |
+
+`GarageUiKit` palette fields alias `UiTheme` so vehicle screens and the rest of the game stay in lockstep.
+
+## Rules for new GUIs
+
+1. **Prefer runtime build** with `GarageUiKit` / `GarageModalShell` (same path as catalog, fleet, diesel terminal).
+2. **Do not invent new greens/golds** — use `UiTheme` / `GarageUiKit` constants.
+3. **Primary CTA** = gold fill + dark label (`NewActionButton` / `UiTheme.StyleButton(..., primary: true)`).
+4. **Secondary / close** = dark row fill + light label.
+5. **Section headers** = teal uppercase (`UiTheme.StyleCaption` or `GarageUiKit.Teal`).
+6. **Modals** = backdrop + striped/bolted panel (`GarageUiKit.Panel(..., stripe: true, bolts: true)` or `UiTheme.DressModalPanel`).
+7. **HUD chips** = `UiTheme.DressHudCard` (fill + rim, optional stripe).
+8. Keep **German** player-facing strings unless the existing screen is already localized otherwise.
+
+## Inventory & hotbar
+
+- **Tab** toggles `PlayerInventoryUI` (tools from `ToolController`, resources from `GameManager`).
+- **Hotbar** (`PlayerHotbarUI`) mirrors unlocked tool slots; **1–9** / scroll still go through `ToolController`.
+- Both self-bootstrap on `GameplayHudController` Start if missing from the scene.
+
+## Scene rebuild note
+
+`VerticalSliceBuilder` stamps inventory/hotbar onto `HUDCanvas` and uses theme colors for new shop/HUD chrome. Existing scenes pick up the look via `UiThemeApplier` + runtime inventory/hotbar components.

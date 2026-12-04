@@ -67,25 +67,25 @@ namespace DeforestTheForest.UI.Vehicle
     /// </summary>
     public static class GarageUiKit
     {
-        // ------------------------------------------------------------------ palette
+        // ------------------------------------------------------------------ palette (canonical: UiTheme / vehicle GUI)
 
-        public static readonly Color Backdrop = new Color(0.008f, 0.022f, 0.016f, 0.80f);
-        public static readonly Color PanelFill = new Color(0.050f, 0.086f, 0.070f, 0.985f);
-        public static readonly Color PanelRim = new Color(0.62f, 0.88f, 0.72f, 0.22f);
-        public static readonly Color WellFill = new Color(0.024f, 0.046f, 0.037f, 0.96f);
-        public static readonly Color RowFill = new Color(0.080f, 0.132f, 0.106f, 1f);
-        public static readonly Color RowHover = new Color(0.112f, 0.184f, 0.148f, 1f);
-        public static readonly Color RowPressed = new Color(0.064f, 0.108f, 0.086f, 1f);
-        public static readonly Color RowSelected = new Color(0.150f, 0.268f, 0.190f, 1f);
+        public static readonly Color Backdrop = UiTheme.Backdrop;
+        public static readonly Color PanelFill = UiTheme.PanelFill;
+        public static readonly Color PanelRim = UiTheme.PanelRim;
+        public static readonly Color WellFill = UiTheme.WellFill;
+        public static readonly Color RowFill = UiTheme.RowFill;
+        public static readonly Color RowHover = UiTheme.RowHover;
+        public static readonly Color RowPressed = UiTheme.RowPressed;
+        public static readonly Color RowSelected = UiTheme.RowSelected;
         public static readonly Color RowSelectedHover = new Color(0.180f, 0.312f, 0.222f, 1f);
-        public static readonly Color RowDisabled = new Color(0.060f, 0.088f, 0.074f, 0.80f);
+        public static readonly Color RowDisabled = UiTheme.RowDisabled;
 
-        public static readonly Color Gold = new Color(0.98f, 0.79f, 0.32f, 1f);
-        public static readonly Color GoldHover = new Color(1f, 0.86f, 0.46f, 1f);
-        public static readonly Color GoldPressed = new Color(0.84f, 0.64f, 0.22f, 1f);
-        public static readonly Color Wood = new Color(0.50f, 0.34f, 0.18f, 1f);
-        public static readonly Color WoodDark = new Color(0.17f, 0.115f, 0.062f, 1f);
-        public static readonly Color DividerGold = new Color(0.86f, 0.64f, 0.24f, 0.95f);
+        public static readonly Color Gold = UiTheme.AccentGold;
+        public static readonly Color GoldHover = UiTheme.AccentGoldHover;
+        public static readonly Color GoldPressed = UiTheme.AccentGoldPressed;
+        public static readonly Color Wood = UiTheme.Wood;
+        public static readonly Color WoodDark = UiTheme.WoodDark;
+        public static readonly Color DividerGold = UiTheme.DividerGold;
 
         public static readonly Color ChipGreen = new Color(0.17f, 0.52f, 0.31f, 1f);
         public static readonly Color ChipGreenText = new Color(0.94f, 1f, 0.95f, 1f);
