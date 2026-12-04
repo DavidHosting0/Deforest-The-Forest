@@ -28,7 +28,9 @@ namespace DeforestTheForest.TreesAndLogs
     /// <summary>Species-resolved data every freshly created <c>LogPiece</c> receives from a trunk, a harvester or the persistence layer.</summary>
     public struct WoodPieceData
     {
+        public TreeDefinition Definition;
         public string SpeciesId;
+        public float RadiusScale;
         public int WeightKg;
         public float LengthMeters;
         public float DiameterMeters;
