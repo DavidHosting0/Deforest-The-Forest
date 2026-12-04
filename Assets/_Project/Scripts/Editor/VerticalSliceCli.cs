@@ -1061,9 +1061,10 @@ namespace DeforestTheForest.EditorTools
             float eyeDelta = Vector3.Distance(camPivot.position, seat.position);
             Vector3 driveFwd = bought.DriveForwardFlat();
             float forwardDot = Vector3.Dot(player.transform.forward.normalized, driveFwd);
+            float seatDot = Vector3.Dot(seat.forward.normalized, driveFwd);
             float seatScaleMax = Mathf.Max(seat.localScale.x, seat.localScale.y, seat.localScale.z);
             report.AppendLine(
-                $"seatEyeDelta={eyeDelta:0.###} forwardDot={forwardDot:0.###} seatScale={seatScaleMax:0.###} playerParent={player.transform.parent?.name}");
+                $"seatEyeDelta={eyeDelta:0.###} forwardDot={forwardDot:0.###} seatDot={seatDot:0.###} seatScale={seatScaleMax:0.###} playerParent={player.transform.parent?.name}");
             if (eyeDelta > 0.35f)
             {
                 report.AppendLine("FAIL: camera not aligned to seat eye (sitting on top?)");
@@ -1071,9 +1072,9 @@ namespace DeforestTheForest.EditorTools
                 return false;
             }
 
-            if (forwardDot < 0.85f)
+            if (forwardDot < 0.85f || seatDot < 0.85f)
             {
-                report.AppendLine("FAIL: player faces wrong way in vehicle (not toward nose)");
+                report.AppendLine("FAIL: player/seat faces wrong way in vehicle (not toward nose)");
                 RestoreThreshold(garageSo, threshold, originalThreshold);
                 return false;
             }
