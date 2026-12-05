@@ -20,7 +20,14 @@ namespace DeforestTheForest.UI.Vehicle
         Arrow,
         Lock,
         Cross,
-        Person
+        Person,
+        Axe,
+        Saw,
+        Log,
+        Stone,
+        Leaf,
+        Flame,
+        Board
     }
 
     public readonly struct GarageExtraAction
@@ -358,6 +365,68 @@ namespace DeforestTheForest.UI.Vehicle
                     };
                 case GarageIcon.Cross:
                     return (x, y) => SegDist(x, y, -0.6f, -0.6f, 0.6f, 0.6f) <= 0.11f || SegDist(x, y, -0.6f, 0.6f, 0.6f, -0.6f) <= 0.11f ? 1f : 0f;
+                case GarageIcon.Axe:
+                    return (x, y) =>
+                    {
+                        bool handle = SegDist(x, y, -0.55f, -0.82f, 0.28f, 0.55f) <= 0.10f;
+                        bool head = Mathf.Abs(x - 0.42f) <= 0.38f && y >= 0.28f && y <= 0.82f;
+                        bool bite = SegDist(x, y, 0.08f, 0.55f, 0.78f, 0.72f) <= 0.12f;
+                        return handle || head || bite ? 1f : 0f;
+                    };
+                case GarageIcon.Saw:
+                    return (x, y) =>
+                    {
+                        bool bar = Mathf.Abs(y) <= 0.16f && Mathf.Abs(x) <= 0.82f;
+                        bool teeth = false;
+                        for (int i = 0; i < 7; i++)
+                        {
+                            float tx = -0.70f + i * 0.22f;
+                            teeth |= SegDist(x, y, tx, -0.16f, tx + 0.10f, -0.42f) <= 0.07f;
+                        }
+
+                        bool grip = x >= -0.90f && x <= -0.55f && y >= -0.08f && y <= 0.42f;
+                        return bar || teeth || grip ? 1f : 0f;
+                    };
+                case GarageIcon.Log:
+                    return (x, y) =>
+                    {
+                        float rx = x / 0.88f;
+                        float ry = y / 0.48f;
+                        bool body = rx * rx + ry * ry <= 1f;
+                        bool ring = body && (rx * rx + ry * ry >= 0.55f);
+                        bool core = x * x + y * y <= 0.08f;
+                        bool bark = Mathf.Abs(x) >= 0.72f && Mathf.Abs(y) <= 0.42f;
+                        return ring || core || bark ? 1f : 0f;
+                    };
+                case GarageIcon.Stone:
+                    {
+                        float[] poly = { -0.72f, 0.18f, -0.28f, 0.78f, 0.55f, 0.62f, 0.82f, -0.18f, 0.22f, -0.78f, -0.62f, -0.55f };
+                        return (x, y) => InPoly(x, y, poly) ? 1f : 0f;
+                    }
+                case GarageIcon.Leaf:
+                    return (x, y) =>
+                    {
+                        float tip = y - 0.15f;
+                        bool blade = tip >= -0.85f && tip <= 0.70f && Mathf.Abs(x) <= 0.55f * (0.78f - Mathf.Abs(tip)) / 0.90f;
+                        bool vein = SegDist(x, y, 0f, -0.72f, 0f, 0.62f) <= 0.06f;
+                        return blade || vein ? 1f : 0f;
+                    };
+                case GarageIcon.Flame:
+                    return (x, y) =>
+                    {
+                        bool outer = x * x + (y + 0.10f) * (y + 0.10f) <= 0.55f * 0.55f && y >= -0.72f;
+                        bool tip = y >= 0.05f && y <= 0.92f && Mathf.Abs(x) <= 0.42f * (0.92f - y) / 0.87f;
+                        bool hollow = x * x + (y + 0.28f) * (y + 0.28f) <= 0.22f * 0.22f;
+                        return (outer || tip) && !hollow ? 1f : 0f;
+                    };
+                case GarageIcon.Board:
+                    return (x, y) =>
+                    {
+                        bool plank = Mathf.Abs(x) <= 0.82f && Mathf.Abs(y) <= 0.42f;
+                        bool groove = plank && Mathf.Abs(y) <= 0.08f;
+                        bool end = Mathf.Abs(x) >= 0.68f && Mathf.Abs(y) <= 0.42f;
+                        return (plank && !groove) || end ? 1f : 0f;
+                    };
                 case GarageIcon.Person:
                 default:
                     return (x, y) =>
@@ -555,6 +624,75 @@ namespace DeforestTheForest.UI.Vehicle
             sr.movementType = ScrollRect.MovementType.Clamped;
             sr.scrollSensitivity = 36f;
             return sr;
+        }
+
+        /// <summary>Scrollable grid (for inventory resource slots). Cell size is fixed; content grows vertically.</summary>
+        public static ScrollRect NewGridList(Transform parent, string name, Vector2 cellSize, Vector2 spacing, int constraintCount, out RectTransform content)
+        {
+            RectTransform root = NewRect(name, parent);
+            SetLayout(root.gameObject, -1f, -1f, 120f, -1f, 1f, 1f);
+
+            RectTransform viewport = NewRect("Viewport", root);
+            Stretch(viewport);
+            viewport.gameObject.AddComponent<RectMask2D>();
+
+            content = NewRect("Content", viewport);
+            content.anchorMin = new Vector2(0f, 1f);
+            content.anchorMax = new Vector2(1f, 1f);
+            content.pivot = new Vector2(0.5f, 1f);
+            content.offsetMin = Vector2.zero;
+            content.offsetMax = Vector2.zero;
+
+            GridLayoutGroup grid = content.gameObject.AddComponent<GridLayoutGroup>();
+            grid.cellSize = cellSize;
+            grid.spacing = spacing;
+            grid.padding = new RectOffset(4, 4, 4, 8);
+            grid.startCorner = GridLayoutGroup.Corner.UpperLeft;
+            grid.startAxis = GridLayoutGroup.Axis.Horizontal;
+            grid.childAlignment = TextAnchor.UpperLeft;
+            grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
+            grid.constraintCount = Mathf.Max(1, constraintCount);
+
+            ContentSizeFitter fitter = content.gameObject.AddComponent<ContentSizeFitter>();
+            fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            fitter.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
+
+            ScrollRect sr = root.gameObject.AddComponent<ScrollRect>();
+            sr.viewport = viewport;
+            sr.content = content;
+            sr.horizontal = false;
+            sr.vertical = true;
+            sr.movementType = ScrollRect.MovementType.Clamped;
+            sr.scrollSensitivity = 36f;
+            return sr;
+        }
+
+        /// <summary>Fixed-width quantity chip so amounts never clip against neighboring labels.</summary>
+        public static TMP_Text NewQuantityBadge(Transform parent, string amount, float minWidth = 72f, float height = 40f)
+        {
+            Image chip = NewRounded("QtyBadge", parent, WellFill, 12f);
+            AddRim(chip.transform, new Color(0.98f, 0.79f, 0.32f, 0.35f), 12f);
+            AddHorizontal(chip.gameObject, 0f, 10, 10, 0, 0, TextAnchor.MiddleCenter);
+            SetLayout(chip.gameObject, minWidth, minWidth, height, height);
+
+            TMP_Text qty = NewText(chip.transform, "Qty", amount, 22f, FontStyles.Bold, Gold, TextAlignmentOptions.Center);
+            qty.overflowMode = TextOverflowModes.Overflow;
+            qty.textWrappingMode = TextWrappingModes.NoWrap;
+            SetLayout(qty.gameObject, minWidth - 16f, -1f, height, height, 1f);
+            return qty;
+        }
+
+        /// <summary>Hotkey / slot index pip (1–9) for inventory and hotbar rows.</summary>
+        public static TMP_Text NewSlotKeyBadge(Transform parent, int slotNumber, float size = 28f)
+        {
+            Image chip = NewRounded("SlotKey", parent, WoodDark, 8f);
+            AddRim(chip.transform, Gold, 8f);
+            SetLayout(chip.gameObject, size, size, size, size);
+            TMP_Text label = NewText(chip.transform, "Key", slotNumber.ToString(), 14f, FontStyles.Bold, Gold, TextAlignmentOptions.Center);
+            label.overflowMode = TextOverflowModes.Overflow;
+            Stretch(label.rectTransform);
+            SetLayout(label.gameObject).ignoreLayout = true;
+            return label;
         }
 
         /// <summary>Rounded progress bar: dark track with a coloured fill (0..1).</summary>

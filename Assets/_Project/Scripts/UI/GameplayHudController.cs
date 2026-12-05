@@ -423,24 +423,26 @@ namespace DeforestTheForest.UI
         {
             if (activeToolNameText != null)
             {
+                string label = InventoryPresentation.ToolNameDe(tool);
                 if (tool == null)
                 {
-                    activeToolNameText.text = "Bare Hands";
+                    activeToolNameText.text = label;
                 }
                 else if (slotIndex >= 0)
                 {
-                    activeToolNameText.text = $"[{slotIndex + 1}] {tool.DisplayName}";
+                    activeToolNameText.text = $"[{slotIndex + 1}] {label}";
                 }
                 else
                 {
-                    activeToolNameText.text = tool.DisplayName;
+                    activeToolNameText.text = label;
                 }
             }
 
-            if (activeToolIcon != null && tool != null && tool.Icon != null)
+            if (activeToolIcon != null)
             {
-                activeToolIcon.sprite = tool.Icon;
-                activeToolIcon.enabled = true;
+                activeToolIcon.sprite = InventoryPresentation.ToolIcon(tool);
+                activeToolIcon.color = InventoryPresentation.ToolIconTint(tool, selected: true);
+                activeToolIcon.enabled = activeToolIcon.sprite != null;
             }
         }
 

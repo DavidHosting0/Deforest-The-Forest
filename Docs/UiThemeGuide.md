@@ -26,7 +26,10 @@ All in-game GUIs share the **Garage / vehicle** look: deep forest panels, mint r
 ## Inventory & hotbar
 
 - **Tab** toggles `PlayerInventoryUI` (tools from `ToolController`, resources from `GameManager`).
-- **Hotbar** (`PlayerHotbarUI`) mirrors unlocked tool slots; **1–9** / scroll still go through `ToolController`.
+- Layout: Werkzeuge list (slot key + icon well + German name + Aktiv chip) and Ressourcen **slot rows** with icon + fixed quantity badge.
+- In-modal **hotbar strip** mirrors slots **1–9** so selection stays aligned with the gameplay hotbar.
+- **Hotbar** (`PlayerHotbarUI`) uses the same slot order; **1–9** / scroll / click still go through `ToolController`.
+- German labels + procedural fallback icons live in `InventoryPresentation` (tool sprites optional).
 - Both self-bootstrap on `GameplayHudController` Start if missing from the scene.
 
 ## Scene rebuild note
