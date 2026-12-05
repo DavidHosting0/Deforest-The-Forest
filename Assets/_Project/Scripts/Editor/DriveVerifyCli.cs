@@ -141,6 +141,9 @@ namespace DeforestTheForest.EditorTools
 
             yield return VerifyOne("Pickup");
             yield return VerifyOne("LogTruck");
+            yield return VerifyOne("Harvester");
+            yield return VerifyOne("Forwarder");
+            yield return VerifyOne("Skidder");
 
             Finish();
         }
@@ -325,7 +328,23 @@ namespace DeforestTheForest.EditorTools
 
             float sign = agent.DriveForwardSign;
             Vector3 nose = agent.DriveForwardFlat();
-            Report.AppendLine("driveForwardSign=" + sign.ToString("F2") + " nose=" + Format(nose));
+            bool articulated = agent.UsesArticulatedSteering;
+            Report.AppendLine("driveForwardSign=" + sign.ToString("F2")
+                              + " nose=" + Format(nose)
+                              + " articulated=" + articulated);
+            if (string.Equals(vehicleId, "Harvester", System.StringComparison.Ordinal)
+                && sign < 0f)
+            {
+                Fail(vehicleId + " driveForwardSign still inverted (expected +1 for boom/nose +Z)");
+            }
+
+            if ((string.Equals(vehicleId, "Harvester", System.StringComparison.Ordinal)
+                 || string.Equals(vehicleId, "Forwarder", System.StringComparison.Ordinal)
+                 || string.Equals(vehicleId, "Skidder", System.StringComparison.Ordinal))
+                && !articulated)
+            {
+                Fail(vehicleId + " missing articulated mid-joint steering");
+            }
 
             FirstPersonController player = Object.FindFirstObjectByType<FirstPersonController>();
             if (player == null)
@@ -436,10 +455,17 @@ namespace DeforestTheForest.EditorTools
 
             float yawDelta = Mathf.DeltaAngle(yaw0, agent.transform.eulerAngles.y);
             bool aPass = yawDelta < -1.5f;
-            Report.AppendLine("A yawDelta=" + yawDelta.ToString("F2") + " pass=" + aPass);
+            Report.AppendLine("A yawDelta=" + yawDelta.ToString("F2")
+                              + " articulationDeg=" + agent.ArticulationAngleDegrees.ToString("F1")
+                              + " pass=" + aPass);
             if (!aPass)
             {
                 Fail(vehicleId + " A steer left failed");
+            }
+
+            if (articulated && Mathf.Abs(agent.ArticulationAngleDegrees) < 2f)
+            {
+                Fail(vehicleId + " articulated fold did not engage while steering");
             }
 
             // Space handbrake: accelerate then hold Space via zero throttle + SetTestDriveInput can't send Space.
