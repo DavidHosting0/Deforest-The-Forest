@@ -532,7 +532,7 @@ namespace DeforestTheForest.UI.Vehicle
 
             // Tiny keybind footer (replaces center WASD/E help while boarded)
             keybindsText = CreateLabel(root.transform, "Keybinds", 9f, FontStyles.Normal, UiTheme.TextMuted, TextAlignmentOptions.Left);
-            keybindsText.enableWordWrapping = true;
+            keybindsText.textWrappingMode = TextWrappingModes.Normal;
 
             panelRoot = root;
         }
