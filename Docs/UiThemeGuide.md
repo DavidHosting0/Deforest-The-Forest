@@ -22,7 +22,7 @@ All in-game GUIs share the **Garage / vehicle** look: deep forest panels, mint r
 6. **Modals** = backdrop + striped/bolted panel (`GarageUiKit.Panel(..., stripe: true, bolts: true)` or `UiTheme.DressModalPanel`).
 7. **HUD chips** = `UiTheme.DressHudCard` (fill + rim, optional stripe).
 8. Keep **German** player-facing strings unless the existing screen is already localized otherwise.
-9. **Interact prompts** = compact keychip (`PromptContainer` ~300×32 single-line). Never dump boarded vehicle help into center HUD — that lives on `VehicleHudOverlay` keybind footer.
+9. **Interact prompts** = compact dark badge + **cyan keychip** (`InteractionPromptUI` / `PromptContainer`, ~220×40, anchored ~y −218 near hotbar). Short uppercase label; optional secondary line. Never dump boarded vehicle help into center HUD — that lives on `VehicleHudOverlay` keybind footer.
 10. **Vehicle dash** = dense bottom-right `VehicleHudOverlay` (~312×152): name, mode badge, gold km/h, neon diesel, cargo/work, muted micro-binds. No persistent `ControlsHint` legend.
 11. **Top-left cluster** = one `HudStatusCluster` frame: minimap above, compact CashCard strip (`$` / LV / XP / felled) below. Runtime via `UiThemeApplier.ApplyTopLeftCluster`.
 12. **Hotbar** = true bottom-center (`PlayerHotbarUI`); always **9 square frames** (empty wells visible); neon emerald selected rim; drag slots to rearrange (`ToolController.SwapUnlockedTools`); keys **1–9**; lifted above bottom debug strip (~y 56). Hide while inventory open or boarded.

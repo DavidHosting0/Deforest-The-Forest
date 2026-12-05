@@ -32,14 +32,16 @@ namespace DeForest.Factory
                 int logs = _manager.GetInventoryItemCount(FactoryItemType.RawLog);
                 if (logs > 0)
                 {
-                    return $"[E] Put log on belt ({logs} in inventory)";
+                    return $"[E] Put log  ·  Belt  ·  {logs} in inventory";
                 }
 
-                return _belt.ItemCount >= _belt.MaxItems ? "Belt is full" : "Hold a log + [E] to put it on the belt";
+                return _belt.ItemCount >= _belt.MaxItems
+                    ? "Belt is full"
+                    : "[E] Put log  ·  Belt";
             }
         }
 
-        public string CarryPrompt => "[E] Put log on belt";
+        public string CarryPrompt => "[E] Put log  ·  Belt";
 
         public bool CanInteract(GameObject interactor) => _belt != null && _manager != null;
 

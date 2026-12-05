@@ -21,7 +21,7 @@ namespace DeforestTheForest.GarageSystem
             }
         }
 
-        public string InteractionPrompt => "[E] Fahrzeug-Werkstatt";
+        public string InteractionPrompt => "[E] Open  ·  Fahrzeug-Werkstatt";
 
         public bool CanInteract(GameObject interactor)
         {

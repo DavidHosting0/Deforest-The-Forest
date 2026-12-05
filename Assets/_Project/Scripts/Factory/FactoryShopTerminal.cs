@@ -10,8 +10,8 @@ namespace DeForest.Factory
     {
         [SerializeField] private FactoryManager factoryManager;
         [SerializeField] private FactoryShopUI shopUi;
-        [SerializeField] private string lockedPromptFormat = "[E] Industry locked ({0}/{1} logs)";
-        [SerializeField] private string unlockedPrompt = "[E] Open Industry Shop";
+        [SerializeField] private string lockedPromptFormat = "[E] Locked  ·  Industry Shop  ·  {0}/{1} logs";
+        [SerializeField] private string unlockedPrompt = "[E] Open  ·  Industry Shop";
 
         public string InteractionPrompt
         {
@@ -19,7 +19,7 @@ namespace DeForest.Factory
             {
                 if (factoryManager == null)
                 {
-                    return "[E] Industry";
+                    return "[E] Industry Shop";
                 }
 
                 if (factoryManager.IsUnlocked)

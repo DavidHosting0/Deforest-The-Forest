@@ -31,7 +31,6 @@ namespace DeforestTheForest.UI
             DressNamed(canvasRoot, "ToolCard", hud: true);
             DressNamed(canvasRoot, "ForestProgress", hud: true);
             DressNamed(canvasRoot, "SaveIndicator", hud: true);
-            DressNamed(canvasRoot, "PromptContainer", hud: true);
             DressNamed(canvasRoot, "SaleToast", hud: true);
             DressNamed(canvasRoot, "Notice", hud: true);
 
@@ -43,7 +42,7 @@ namespace DeforestTheForest.UI
             DressNamed(canvasRoot, "IndustryShopPanel", modal: true);
             DressNamed(canvasRoot, "FactoryInventoryPanel", modal: true);
 
-            CompactPromptChip(canvasRoot);
+            // PromptContainer is rebuilt into cyan keychip InteractionPromptUI by GameplayHudController.
             HideControlsHint(canvasRoot);
             RestyleCaptions(canvasRoot);
             RestyleGoldLabels(canvasRoot);
@@ -241,46 +240,6 @@ namespace DeforestTheForest.UI
             {
                 barRt.anchoredPosition = new Vector2(16f, 10f);
                 barRt.sizeDelta = new Vector2(448f, 12f);
-            }
-        }
-
-        /// <summary>Shrinks scene-stamped PromptContainer into a modern keychip without a slice rebuild.</summary>
-        private static void CompactPromptChip(Transform root)
-        {
-            Transform prompt = FindDeep(root, "PromptContainer");
-            if (prompt == null) return;
-
-            RectTransform card = prompt as RectTransform;
-            if (card != null && card.sizeDelta.x > 360f)
-            {
-                card.sizeDelta = new Vector2(300f, 32f);
-            }
-
-            Transform interact = FindDeep(prompt, "InteractPromptText");
-            TMP_Text interactLabel = interact != null ? interact.GetComponent<TMP_Text>() : null;
-            if (interactLabel != null)
-            {
-                interactLabel.fontSize = 15f;
-                interactLabel.fontStyle = FontStyles.Bold;
-                RectTransform ir = interact as RectTransform;
-                if (ir != null)
-                {
-                    ir.sizeDelta = new Vector2(284f, 22f);
-                    ir.anchoredPosition = new Vector2(0f, -5f);
-                }
-            }
-
-            Transform tool = FindDeep(prompt, "ToolActionPromptText");
-            TMP_Text toolLabel = tool != null ? tool.GetComponent<TMP_Text>() : null;
-            if (toolLabel != null)
-            {
-                toolLabel.fontSize = 13f;
-                RectTransform tr = tool as RectTransform;
-                if (tr != null)
-                {
-                    tr.sizeDelta = new Vector2(284f, 18f);
-                    tr.anchoredPosition = new Vector2(0f, -26f);
-                }
             }
         }
 

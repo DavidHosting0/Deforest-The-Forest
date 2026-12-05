@@ -25,16 +25,18 @@ namespace DeforestTheForest.GarageSystem
             {
                 if (silo == null || pad == null)
                 {
-                    return "Pumpe nicht angeschlossen";
+                    return "Pumpe  ·  nicht angeschlossen";
                 }
 
                 string stock = $"{label}: {Mathf.FloorToInt(silo.StockLiters):N0} L";
                 if (silo.IsEmpty)
                 {
-                    return $"{label}-Tank leer - am Buero-Laptop nachbestellen";
+                    return $"{label}  ·  Tank leer";
                 }
 
-                return pad.AutoFill ? $"[E] Auto-Tanken AUS  ({stock})" : $"[E] Auto-Tanken AN  ({stock})";
+                return pad.AutoFill
+                    ? $"[E] Auto-Tanken AUS  ·  {stock}"
+                    : $"[E] Auto-Tanken AN  ·  {stock}";
             }
         }
 

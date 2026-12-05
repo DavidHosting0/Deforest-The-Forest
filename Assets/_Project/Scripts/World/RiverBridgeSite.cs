@@ -47,7 +47,7 @@ namespace DeforestTheForest.World
                 }
 
                 WorldBridgeParams c = Costs;
-                return "[E] Build " + Crossing.Name + " bridge (" + c.woodCost + " planks + " + c.stoneCost + " stone)";
+                return "[E] Build  ·  " + Crossing.Name + "  ·  " + c.woodCost + " planks + " + c.stoneCost + " stone";
             }
         }
 
