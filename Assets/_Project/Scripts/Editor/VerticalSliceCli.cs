@@ -265,24 +265,16 @@ namespace DeforestTheForest.EditorTools
             {
                 shopUi?.Close();
                 inventoryUi.Open();
-                report.AppendLine($"B-menu open locked={fpc.IsInputLocked} isOpen={inventoryUi.IsOpen}");
-                if (!inventoryUi.IsOpen || !fpc.IsInputLocked)
+                report.AppendLine($"B-menu removed: Open is no-op isOpen={inventoryUi.IsOpen} locked={fpc.IsInputLocked}");
+                if (inventoryUi.IsOpen)
                 {
-                    report.AppendLine("FAIL: FactoryInventoryUI.Open did not unlock cursor / open");
-                    return false;
-                }
-
-                inventoryUi.Close();
-                report.AppendLine($"B-menu close locked={fpc.IsInputLocked} isOpen={inventoryUi.IsOpen}");
-                if (inventoryUi.IsOpen || fpc.IsInputLocked)
-                {
-                    report.AppendLine("FAIL: FactoryInventoryUI.Close left menu open or input locked");
+                    report.AppendLine("FAIL: FactoryInventoryUI.Open should stay closed (B menu removed; place via Tab)");
                     return false;
                 }
             }
             else
             {
-                report.AppendLine("WARN: FactoryInventoryUI missing — skipped B-menu lock check");
+                report.AppendLine("WARN: FactoryInventoryUI missing — skipped removed-B-menu check");
             }
 
             Vector3 placePos = new Vector3(12f, 0.1f, -6f);

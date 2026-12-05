@@ -3,6 +3,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using DeforestTheForest.Core;
 using DeforestTheForest.EconomyAndUpgrades;
+using DeforestTheForest.GarageSystem;
 using DeforestTheForest.Machines;
 
 namespace DeforestTheForest.UI
@@ -106,7 +107,19 @@ namespace DeforestTheForest.UI
             {
                 if (_offer.OfferKind == ShopOfferKind.Building)
                 {
-                    statusText.text = owned > 0 ? $"Placed/owned {owned}" : "Building";
+                    int pending = GarageManager.Instance != null ? GarageManager.Instance.PendingPlacements : 0;
+                    if (pending > 0)
+                    {
+                        statusText.text = $"Inventar ×{pending}";
+                    }
+                    else if (owned > 0)
+                    {
+                        statusText.text = $"Platziert {owned}";
+                    }
+                    else
+                    {
+                        statusText.text = "Gebaeude";
+                    }
                 }
                 else if (soldOut)
                 {
