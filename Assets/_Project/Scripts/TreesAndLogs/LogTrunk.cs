@@ -218,11 +218,10 @@ namespace DeforestTheForest.TreesAndLogs
                 return WoodEconomyConstants.MsgTrunkTooMassive;
             }
 
-            string kg = Mathf.RoundToInt(CurrentWeightKg).ToString("N0", CultureInfo.InvariantCulture);
             string len = CurrentLengthMeters.ToString("0.0", CultureInfo.InvariantCulture);
             int pct = Mathf.FloorToInt(CutProgress * 100f);
-            return "Click to buck  ·  " + _spec.NameEn + " (" + len + " m · " + kg + " kg · "
-                   + _remainingPieces + " pieces)  ·  cut " + pct + "%";
+            return "Click to buck  ·  " + _spec.NameEn + "  ·  " + pct + "% · " + len + " m · "
+                   + _remainingPieces + " pcs";
         }
 
         public void ApplyChopHit(ToolHitInfo hitInfo)

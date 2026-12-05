@@ -46,31 +46,31 @@ namespace DeForest.Factory
                     return string.Empty;
                 }
 
-                string power = _machine.PoweredOn ? "[F] Power off" : "[F] Power on";
+                string power = _machine.PoweredOn ? "[F] Power off  ·  Machine" : "[F] Power on  ·  Machine";
                 string main;
                 FactoryItemType inType = _machine.Recipe != null ? _machine.Recipe.InputType : FactoryItemType.None;
                 int inventory = inType != FactoryItemType.None ? _manager.GetInventoryItemCount(inType) : 0;
                 int fits = Mathf.Min(inventory, _machine.FreeInputSpace);
                 if (fits > 0)
                 {
-                    main = $"[E] Insert {fits} {ShortName(inType)}";
+                    main = $"[E] Insert  ·  {fits} {ShortName(inType)}";
                 }
                 else if (_machine.OutputCount > 0)
                 {
-                    main = $"[E] Take {_machine.OutputCount} {ShortName(_machine.OutputStoredType)}";
+                    main = $"[E] Take  ·  {_machine.OutputCount} {ShortName(_machine.OutputStoredType)}";
                 }
                 else
                 {
-                    main = "Hold a log + [E] to feed";
+                    main = "[E] Feed  ·  Log";
                 }
 
-                return $"{main}  ·  {power}";
+                return $"{main}  |  {power}";
             }
         }
 
         public string CarryPrompt => _machine == null
             ? string.Empty
-            : $"[E] Insert log into {MachineName} ({_machine.InputCount}/{_machine.InputCapacity})";
+            : $"[E] Insert  ·  {MachineName}  ·  {_machine.InputCount}/{_machine.InputCapacity}";
 
         public bool CanInteract(GameObject interactor) => _machine != null && _manager != null;
 

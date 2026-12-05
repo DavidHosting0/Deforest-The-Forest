@@ -28,7 +28,7 @@ namespace DeforestTheForest.EditorTools
     /// Builds the vertical slice for Unity 6.6 (6000.6.11f1). Layers are added to the existing
     /// ProjectSettings/TagManager.asset; the builder never creates that file itself.
     /// </summary>
-    public static class VerticalSliceBuilder
+    public static partial class VerticalSliceBuilder
     {
         internal const string Root = "Assets/_Project";
         private const string ScenePath = Root + "/Scenes/VerticalSlice.unity";
@@ -1890,7 +1890,7 @@ namespace DeforestTheForest.EditorTools
                 Set(so, "toolController", tools);
                 Set(so, "vehicleSpawnPoint", spawn.transform);
                 Set(so, "defaultVehiclePrefab", handCartPrefab);
-                Set(so, "interactionPrompt", "[E] Open Tool Shop");
+                Set(so, "interactionPrompt", "[E] Open  ·  Tool Shop");
                 Set(so, "shopTitle", "Tool Shop");
                 Set(so, "audioChannel", _channel);
             });
@@ -1939,7 +1939,7 @@ namespace DeforestTheForest.EditorTools
             Apply(station, so =>
             {
                 Set(so, "stationTitle", "Upgrade Shop");
-                Set(so, "interactionPrompt", "[E] Open Upgrade Shop");
+                Set(so, "interactionPrompt", "[E] Open  ·  Upgrade Shop");
                 SetArray(so, "stationUpgrades", allUpgrades);
                 Set(so, "upgradeManager", upgrades);
             });
@@ -2238,7 +2238,7 @@ namespace DeforestTheForest.EditorTools
                 Set(so, "lockedVisual", locked);
                 Set(so, "unlockedVisual", unlocked);
                 Set(so, "progressLabelBehaviour", progressLabel);
-                Set(so, "unlockedPrompt", "[E] Open Garage");
+                Set(so, "unlockedPrompt", "[E] Open  ·  Garage");
                 Set(so, "shopTitle", "Garage");
                 Set(so, "audioChannel", _channel);
             });
@@ -2945,27 +2945,8 @@ namespace DeforestTheForest.EditorTools
             Place(toolKeys.rectTransform, BottomLeft, BottomLeft, new Vector2(64f, 6f), new Vector2(152f, 14f));
             toolKeys.gameObject.SetActive(false);
 
-            // Center contextual keychip prompt (compact; runtime resizes for multi-line inspect)
-            Image promptCard = Box("PromptContainer", gameplay, UiTheme.PanelGlass, pill);
-            promptCard.type = Image.Type.Sliced;
-            UiTheme.AttachSoftShadow(promptCard.transform, shadow, 8f, -3f);
-            UiTheme.AttachBorder(promptCard.transform, border, UiTheme.BorderStrong);
-            Place(promptCard.rectTransform, Mid, Mid, new Vector2(0f, -72f), new Vector2(300f, 32f));
-            TextMeshProUGUI interactPrompt = Label("InteractPromptText", promptCard.transform, string.Empty, 15f, TextAlignmentOptions.Center, UiTheme.TextPrimary);
-            interactPrompt.fontStyle = FontStyles.Bold;
-            Place(interactPrompt.rectTransform, TopMid, TopMid, new Vector2(0f, -5f), new Vector2(284f, 22f));
-            TextMeshProUGUI toolPrompt = Label("ToolActionPromptText", promptCard.transform, string.Empty, 13f, TextAlignmentOptions.Center, UiTheme.AccentGold);
-            Place(toolPrompt.rectTransform, TopMid, TopMid, new Vector2(0f, -26f), new Vector2(284f, 18f));
-            promptCard.gameObject.SetActive(false);
-
-            // Debark Progress Pill
-            RectTransform debarkBar = PillBar("DebarkProgressBar", gameplay, UiTheme.PanelGlass, UiTheme.AccentAmber, pill, glowBar, out Image debarkFill);
-            UiTheme.AttachBorder(debarkBar, border, UiTheme.BorderGold);
-            Place(debarkBar, Mid, Mid, new Vector2(0f, -138f), new Vector2(340f, 28f));
-            TextMeshProUGUI debarkText = Label("DebarkProgressText", debarkBar, "Stripping bark · 0%", 14f, TextAlignmentOptions.Center, UiTheme.TextPrimary);
-            debarkText.fontStyle = FontStyles.Bold;
-            Stretch(debarkText.rectTransform, 8f, 2f, 8f, 2f);
-            debarkBar.gameObject.SetActive(false);
+            // Lower-screen compact cyan keychip prompt (see VerticalSliceBuilder.InteractionPrompt.cs)
+            InteractionPromptUI promptUi = BuildInteractionPrompt(gameplay, rounded, border, pill, shadow, glowBar);
 
             // Animated Sale Toast Pill
             Image toastCard = Box("SaleToast", gameplay, UiTheme.PanelElevated, pill);
@@ -3088,12 +3069,7 @@ namespace DeforestTheForest.EditorTools
                 Set(so, "activeToolNameText", toolName);
                 Set(so, "activeToolIcon", toolIcon);
                 Set(so, "crosshairImage", crosshairX);
-                Set(so, "promptContainer", promptCard.gameObject);
-                Set(so, "interactPromptText", interactPrompt);
-                Set(so, "toolActionPromptText", toolPrompt);
-                Set(so, "debarkProgressContainer", debarkBar.gameObject);
-                Set(so, "debarkProgressFill", debarkFill);
-                Set(so, "debarkProgressText", debarkText);
+                Set(so, "promptUI", promptUi);
                 Set(so, "saleToastText", toast);
                 Set(so, "saleToastGroup", toastGroup);
                 Set(so, "gameManager", gameManager);
