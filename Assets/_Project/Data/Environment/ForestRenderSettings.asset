@@ -32,8 +32,8 @@ MonoBehaviour:
   smallClutterMaxDistance: 75
   propMaxDistance: 125
   undergrowthActiveRadius: 140
-  terrainDetailDistance: 80
-  terrainDetailDensity: 0.75
+  terrainDetailDistance: 100
+  terrainDetailDensity: 0.9
   cameraFarClipPlane: 2650
   treeLayerCullDistance: 900
   logLayerCullDistance: 130

@@ -129,7 +129,7 @@ namespace DeforestTheForest.EditorTools
         }
 
         /// <summary>
-        /// Re-binds TerrainLayers (LP green/dirt/rock textures) and writes alphamaps from Blender splat PNGs
+        /// Re-binds TerrainLayers (stylized LP albedo + light normals) and writes alphamaps from Blender splat PNGs
         /// when available. Safe to call on an already-resized 6144 m TerrainData without touching heights.
         /// </summary>
         public static void ApplyGroundTexturesAndSplats(TerrainData data, float[,] heightsOrNull = null, bool showProgress = true)

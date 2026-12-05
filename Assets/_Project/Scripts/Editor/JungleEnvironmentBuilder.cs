@@ -109,6 +109,14 @@ namespace DeforestTheForest.EditorTools
             ConfigureTexture(GroundTextureFolder + "Moss002_1K-JPG_NormalGL.jpg", TextureImporterType.NormalMap);
             ConfigureTexture(GroundTextureFolder + "Ground071_1K-JPG_NormalGL.jpg", TextureImporterType.NormalMap);
             ConfigureTexture(GroundTextureFolder + "Rock030_1K-JPG_NormalGL.jpg", TextureImporterType.NormalMap);
+            ConfigureTexture(GroundTextureFolder + "LP_Grass_N.png", TextureImporterType.NormalMap);
+            ConfigureTexture(GroundTextureFolder + "LP_GrassDark_N.png", TextureImporterType.NormalMap);
+            ConfigureTexture(GroundTextureFolder + "LP_Dirt_N.png", TextureImporterType.NormalMap);
+            ConfigureTexture(GroundTextureFolder + "LP_Path_N.png", TextureImporterType.NormalMap);
+            ConfigureTexture(GroundTextureFolder + "LP_Rock_N.png", TextureImporterType.NormalMap);
+            ConfigureTexture(GroundTextureFolder + "LP_SwampPeat_N.png", TextureImporterType.NormalMap);
+            ConfigureTexture(GroundTextureFolder + "LP_Riverbed_N.png", TextureImporterType.NormalMap);
+            ConfigureTexture(GroundTextureFolder + "LP_CharredAsh_N.png", TextureImporterType.NormalMap);
             ConfigureTexture(ArtRoot + "/Textures/Bark/Bark012_1K-JPG_NormalGL.jpg", TextureImporterType.NormalMap);
             ConfigureTexture(CookiePath, TextureImporterType.Cookie);
             PaintTrunks();
@@ -216,8 +224,8 @@ namespace DeforestTheForest.EditorTools
             _terrain.treeBillboardDistance = 420f;
             _terrain.treeCrossFadeLength = 0f;
             _terrain.treeMaximumFullLODCount = 4500;
-            _terrain.detailObjectDistance = 80f;
-            _terrain.detailObjectDensity = 0.75f;
+            _terrain.detailObjectDistance = 100f;
+            _terrain.detailObjectDensity = 0.9f;
             DisableTerrainTreeColliders(terrainObject.GetComponent<TerrainCollider>());
         }
 
@@ -259,8 +267,8 @@ namespace DeforestTheForest.EditorTools
             terrain.treeBillboardDistance = 420f;
             terrain.treeCrossFadeLength = 0f;
             terrain.treeMaximumFullLODCount = 4500;
-            terrain.detailObjectDistance = 80f;
-            terrain.detailObjectDensity = 0.75f;
+            terrain.detailObjectDistance = 100f;
+            terrain.detailObjectDensity = 0.9f;
             DisableTerrainTreeColliders(terrain.GetComponent<TerrainCollider>());
             EditorUtility.SetDirty(terrain);
         }
@@ -1630,8 +1638,14 @@ namespace DeforestTheForest.EditorTools
             Texture2D jungleFrond = AssetDatabase.LoadAssetAtPath<Texture2D>(ArtRoot + "/Textures/Foliage/Foliage005_ColorAlpha.png");
             Texture2D grassTuft = AssetDatabase.LoadAssetAtPath<Texture2D>(ArtRoot + "/Textures/Foliage/GrassTuft_ColorAlpha.png");
             Texture2D fernCluster = AssetDatabase.LoadAssetAtPath<Texture2D>(ArtRoot + "/Textures/Foliage/FernCluster_ColorAlpha.png");
+            GameObject grassMeshLarge = AssetDatabase.LoadAssetAtPath<GameObject>(
+                VerticalSliceBuilder.Root + "/Prefabs/Environment/Prop_grass_large.prefab");
+            GameObject grassMeshLeafs = AssetDatabase.LoadAssetAtPath<GameObject>(
+                VerticalSliceBuilder.Root + "/Prefabs/Environment/Prop_grass_leafsLarge.prefab");
 
             List<DetailPrototype> protos = new List<DetailPrototype>();
+            // Prototype index contract used by the density pass below:
+            // 0 frond billboard, 1 grass tuft, 2 fern, 3 mesh grass large, 4 mesh grass leafs.
             if (jungleFrond != null)
             {
                 protos.Add(new DetailPrototype
@@ -1683,6 +1697,40 @@ namespace DeforestTheForest.EditorTools
                 });
             }
 
+            if (grassMeshLarge != null)
+            {
+                protos.Add(new DetailPrototype
+                {
+                    prototype = grassMeshLarge,
+                    usePrototypeMesh = true,
+                    renderMode = DetailRenderMode.VertexLit,
+                    healthyColor = new Color(0.70f, 0.86f, 0.48f),
+                    dryColor = new Color(0.46f, 0.58f, 0.28f),
+                    minWidth = 0.85f,
+                    maxWidth = 1.35f,
+                    minHeight = 0.55f,
+                    maxHeight = 1.05f,
+                    noiseSpread = 0.42f
+                });
+            }
+
+            if (grassMeshLeafs != null)
+            {
+                protos.Add(new DetailPrototype
+                {
+                    prototype = grassMeshLeafs,
+                    usePrototypeMesh = true,
+                    renderMode = DetailRenderMode.VertexLit,
+                    healthyColor = new Color(0.66f, 0.82f, 0.44f),
+                    dryColor = new Color(0.40f, 0.54f, 0.26f),
+                    minWidth = 0.7f,
+                    maxWidth = 1.2f,
+                    minHeight = 0.4f,
+                    maxHeight = 0.85f,
+                    noiseSpread = 0.5f
+                });
+            }
+
             if (protos.Count == 0)
             {
                 return;
@@ -1711,44 +1759,90 @@ namespace DeforestTheForest.EditorTools
 
                         var biome = DeforestTheForest.World.WorldBiomeMap.SamplePrimaryBiome(wx, wz);
                         if (biome == DeforestTheForest.World.BiomeType.BurntForest
-                            || biome == DeforestTheForest.World.BiomeType.StonyRocky)
+                            || biome == DeforestTheForest.World.BiomeType.StonyRocky
+                            || biome == DeforestTheForest.World.BiomeType.ElevatedPlateau)
+                        {
+                            continue;
+                        }
+
+                        if (ForestRoadDistance(wx, wz) < 2.6f)
                         {
                             continue;
                         }
 
                         float distance = Vector2.Distance(new Vector2(wx, wz), ClearingCenter);
+                        bool softwoodOrClearing =
+                            biome == DeforestTheForest.World.BiomeType.SoftwoodLowlands
+                            || biome == DeforestTheForest.World.BiomeType.StarterClearing
+                            || biome == DeforestTheForest.World.BiomeType.HillyHardwood;
+                        bool ancientOrSwamp =
+                            biome == DeforestTheForest.World.BiomeType.AncientForest
+                            || biome == DeforestTheForest.World.BiomeType.SwampMoor;
 
                         if (p == 0)
                         {
                             // Tall jungle fronds outside the clearing.
                             if (distance < ClearingFlatRadius * 0.85f) continue;
                             float cover = Noise(wx, wz, 1f / 18f, 2, 4f);
-                            if (cover < 0.40f) continue;
-                            layer[z, x] = cover > 0.72f ? 3 : cover > 0.56f ? 2 : 1;
+                            float thresh = softwoodOrClearing ? 0.34f : 0.40f;
+                            if (cover < thresh) continue;
+                            layer[z, x] = cover > 0.70f ? 4 : cover > 0.52f ? 2 : 1;
                         }
                         else if (p == 1)
                         {
-                            // Soft grass tufts feathering into the outer clearing and sunlit patches.
+                            // Dense soft grass tufts feathering into the clearing ring + lowlands.
                             if (Vector2.Distance(new Vector2(wx, wz), new Vector2(0f, -8f)) < 5.5f ||
                                 Vector2.Distance(new Vector2(wx, wz), new Vector2(7f, -5f)) < 6.0f ||
-                                InStarterHouseArea(wx, wz, 4f) || ForestRoadDistance(wx, wz) < 3.2f)
+                                InStarterHouseArea(wx, wz, 4f))
                             {
                                 continue;
                             }
 
                             float cover = Noise(wx, wz, 1f / 14f, 2, 53f);
-                            float clearingFade = Mathf.InverseLerp(8f, ClearingFlatRadius * 0.95f, distance);
-                            float thresh = Mathf.Lerp(0.62f, 0.34f, clearingFade);
+                            float clearingFade = Mathf.InverseLerp(6f, ClearingFlatRadius * 1.05f, distance);
+                            float thresh = Mathf.Lerp(0.48f, softwoodOrClearing ? 0.22f : 0.32f, clearingFade);
                             if (cover < thresh) continue;
-                            layer[z, x] = cover > 0.74f ? 5 : cover > 0.55f ? 3 : 2;
+                            int dense = softwoodOrClearing ? 7 : 5;
+                            layer[z, x] = cover > 0.70f ? dense : cover > 0.48f ? 4 : 2;
                         }
-                        else
+                        else if (p == 2)
                         {
-                            // Low ferns in mossy canopy floor and around the clearing edge.
-                            if (distance < ClearingFlatRadius * 0.65f) continue;
+                            // Low ferns in mossy canopy / swamp margins and clearing edge.
+                            if (distance < ClearingFlatRadius * 0.55f) continue;
+                            if (!ancientOrSwamp && distance > ClearingFlatRadius + 40f && !softwoodOrClearing)
+                            {
+                                continue;
+                            }
+
                             float cover = Noise(wx, wz, 1f / 15f, 2, 109f);
-                            if (cover < 0.42f) continue;
-                            layer[z, x] = cover > 0.72f ? 4 : cover > 0.56f ? 2 : 1;
+                            float thresh = ancientOrSwamp ? 0.30f : 0.38f;
+                            if (cover < thresh) continue;
+                            layer[z, x] = cover > 0.68f ? 5 : cover > 0.50f ? 3 : 1;
+                        }
+                        else if (p == 3 || p == 4)
+                        {
+                            // Kenney mesh grass near clearing ring + softwood pockets (near-field blades).
+                            if (distance < ClearingFlatRadius * 0.42f || distance > ClearingFlatRadius + 90f)
+                            {
+                                continue;
+                            }
+
+                            if (InStarterHouseArea(wx, wz, 5f))
+                            {
+                                continue;
+                            }
+
+                            float cover = Noise(wx, wz, 1f / 11f, 2, p == 3 ? 211f : 307f);
+                            float ring = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(ClearingFlatRadius * 0.45f, ClearingFlatRadius * 0.95f, distance))
+                                         * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(ClearingFlatRadius + 18f, ClearingFlatRadius + 85f, distance)));
+                            float thresh = Mathf.Lerp(0.55f, 0.28f, ring);
+                            if (!softwoodOrClearing)
+                            {
+                                thresh += 0.12f;
+                            }
+
+                            if (cover < thresh) continue;
+                            layer[z, x] = cover > 0.72f ? 3 : cover > 0.5f ? 2 : 1;
                         }
                     }
                 }
@@ -1757,18 +1851,65 @@ namespace DeforestTheForest.EditorTools
             }
         }
 
+        /// <summary>
+        /// Writes solid LP fallbacks only when tiled authored maps are missing.
+        /// Never clobber stylized LP_* albedo / normals produced by tools/generate_lp_ground_textures.py.
+        /// </summary>
         private static void PrepareLowPolyGroundTextures()
         {
-            if (!AssetDatabase.IsValidFolder(GroundTextureFolder.TrimEnd('/')))
+            WriteSolidFallbackIfMissing(GroundTextureFolder + "LP_Grass.png", new Color(0.35f, 0.62f, 0.28f));
+            WriteSolidFallbackIfMissing(GroundTextureFolder + "LP_GrassDark.png", new Color(0.22f, 0.48f, 0.20f));
+            WriteSolidFallbackIfMissing(GroundTextureFolder + "LP_Dirt.png", new Color(0.76f, 0.62f, 0.42f));
+            WriteSolidFallbackIfMissing(GroundTextureFolder + "LP_Path.png", new Color(0.82f, 0.70f, 0.48f));
+            WriteSolidFallbackIfMissing(GroundTextureFolder + "LP_Rock.png", new Color(0.41f, 0.45f, 0.50f));
+            WriteSolidFallbackIfMissing(GroundTextureFolder + "LP_SwampPeat.png", new Color(0.23f, 0.24f, 0.16f));
+            WriteSolidFallbackIfMissing(GroundTextureFolder + "LP_Riverbed.png", new Color(0.55f, 0.53f, 0.45f));
+            WriteSolidFallbackIfMissing(GroundTextureFolder + "LP_CharredAsh.png", new Color(0.17f, 0.16f, 0.16f));
+        }
+
+        private static bool IsAuthoredTiledGroundTexture(string assetPath)
+        {
+            string absolute = Path.Combine(Directory.GetParent(Application.dataPath).FullName, assetPath.Replace('/', Path.DirectorySeparatorChar));
+            if (!File.Exists(absolute))
             {
-                // Ground folder already exists in project; keep going if Create fails.
+                return false;
             }
 
-            WriteSolidColorTexture(GroundTextureFolder + "LP_Grass.png", new Color(0.35f, 0.62f, 0.28f));
-            WriteSolidColorTexture(GroundTextureFolder + "LP_GrassDark.png", new Color(0.22f, 0.48f, 0.20f));
-            WriteSolidColorTexture(GroundTextureFolder + "LP_Dirt.png", new Color(0.76f, 0.62f, 0.42f));
-            WriteSolidColorTexture(GroundTextureFolder + "LP_Path.png", new Color(0.82f, 0.70f, 0.48f));
-            WriteSolidColorTexture(GroundTextureFolder + "LP_Rock.png", new Color(0.41f, 0.45f, 0.50f));
+            // Authored stylized maps are 256+; legacy solids were 8x8. Companion normals also count as authored.
+            string normalSibling = Path.Combine(
+                Path.GetDirectoryName(absolute) ?? ".",
+                Path.GetFileNameWithoutExtension(absolute) + "_N.png");
+            if (File.Exists(normalSibling))
+            {
+                return true;
+            }
+
+            try
+            {
+                byte[] bytes = File.ReadAllBytes(absolute);
+                if (bytes.Length < 24 || bytes[0] != 0x89 || bytes[1] != 0x50)
+                {
+                    return bytes.Length > 512;
+                }
+
+                int width = (bytes[16] << 24) | (bytes[17] << 16) | (bytes[18] << 8) | bytes[19];
+                int height = (bytes[20] << 24) | (bytes[21] << 16) | (bytes[22] << 8) | bytes[23];
+                return width > 8 && height > 8;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        private static void WriteSolidFallbackIfMissing(string assetPath, Color color)
+        {
+            if (IsAuthoredTiledGroundTexture(assetPath))
+            {
+                return;
+            }
+
+            WriteSolidColorTexture(assetPath, color);
         }
 
         private static void WriteSolidColorTexture(string assetPath, Color color)
