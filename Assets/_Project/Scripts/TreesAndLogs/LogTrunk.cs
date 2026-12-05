@@ -399,7 +399,6 @@ namespace DeforestTheForest.TreesAndLogs
             {
                 Definition = definition,
                 SpeciesId = spec.TreeId,
-                RadiusScale = radiusScale,
                 WeightKg = spec.ComputePieceWeightKg(radiusScale),
                 LengthMeters = spec.PieceLengthMeters,
                 DiameterMeters = spec.TrunkDiameterMeters * radiusScale,
