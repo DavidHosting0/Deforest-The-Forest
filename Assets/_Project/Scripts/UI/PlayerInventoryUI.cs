@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using DeforestTheForest.Core;
 using DeforestTheForest.EconomyAndUpgrades;
@@ -15,22 +16,18 @@ using DeForest.Factory;
 namespace DeforestTheForest.UI
 {
     /// <summary>
-    /// Player inventory modal (Tab). Reference layout: Werkzeuge/Ressourcen grid,
-    /// right-hand <see cref="GarageDetailView"/>, bottom Schnellzugriff 1–9.
-    /// Neon emerald selection; gold reserved for garage buy CTAs.
+    /// Player inventory modal (Tab). Minecraft-survival structure in GarageUiKit style:
+    /// one centered sheet, equal square slot grid, compact selection line, bottom hotbar 1–9
+    /// (same order as world hotbar, drag-rearrangeable). No truncated category pills,
+    /// no permanent GarageDetailView, no bolt/screw clutter on the sheet.
     /// </summary>
     public sealed class PlayerInventoryUI : MonoBehaviour
     {
         private const int HotbarSlots = PlayerHotbarUI.MaxSlots;
-        private static readonly Vector2 GridCellSize = new Vector2(108f, 108f);
-        private static readonly Vector2 GridSpacing = new Vector2(10f, 10f);
-        private const int GridColumns = 4;
-
-        private enum InventoryPane
-        {
-            Tools,
-            Resources
-        }
+        private const int GridColumns = 9;
+        private const int MainGridCapacity = 27; // 9×3 like Minecraft bag
+        private static readonly Vector2 CellSize = new Vector2(68f, 68f);
+        private static readonly Vector2 CellSpacing = new Vector2(6f, 6f);
 
         private enum SelectionKind
         {
@@ -42,6 +39,34 @@ namespace DeforestTheForest.UI
             PlaceableFactoryBelt
         }
 
+        private struct InventoryItem
+        {
+            public SelectionKind Kind;
+            public int ToolIndex;
+            public string ResourceId;
+            public string PlaceableId;
+            public string Title;
+            public string Subtitle;
+            public int Stock;
+            public bool IsMachine;
+            public Sprite Icon;
+            public Color IconTint;
+            public bool ShowKeyBadge;
+            public int KeyNumber;
+            public bool Equipped;
+        }
+
+        private struct SlotView
+        {
+            public Image Background;
+            public Image Icon;
+            public Image SelRim;
+            public TMP_Text KeyLabel;
+            public TMP_Text QtyLabel;
+            public Button Button;
+            public int Index;
+        }
+
         [SerializeField] private ToolController toolController;
         [SerializeField] private GameManager gameManager;
         [SerializeField] private EconomyManager economyManager;
@@ -51,21 +76,28 @@ namespace DeforestTheForest.UI
         [SerializeField] private bool closeOnEscape = true;
 
         private GarageModalShell _shell;
-        private Button _toolsTab;
-        private Button _resourcesTab;
-        private TMP_Text _gridCaption;
         private RectTransform _gridContent;
-        private GarageDetailView _detail;
-        private RectTransform _hotbarStrip;
+        private RectTransform _hotbarRow;
+        private TMP_Text _sectionCaption;
+        private Image _selectIcon;
+        private TMP_Text _selectTitle;
+        private TMP_Text _selectSub;
+        private Button _selectAction;
+        private TMP_Text _selectActionLabel;
+        private RectTransform _tooltipRoot;
+        private TMP_Text _tooltipTitle;
+        private TMP_Text _tooltipSub;
+
         private readonly List<GameObject> _gridCells = new List<GameObject>(48);
-        private readonly List<InventoryHotbarSlot> _stripSlots = new List<InventoryHotbarSlot>(HotbarSlots);
+        private readonly List<InventoryItem> _items = new List<InventoryItem>(48);
+        private readonly List<SlotView> _hotbarSlots = new List<SlotView>(HotbarSlots);
+
         private GarageManager _garageManager;
         private FactoryManager _factoryManager;
         private FactoryPlacementController _factoryPlacement;
         private bool _built;
         private bool _isOpen;
 
-        private InventoryPane _pane = InventoryPane.Tools;
         private SelectionKind _selection = SelectionKind.None;
         private int _selectedToolIndex = -1;
         private string _selectedResourceId;
@@ -74,14 +106,8 @@ namespace DeforestTheForest.UI
         private int _selectedPlaceableStock;
         private bool _selectedPlaceableIsMachine;
 
-        private struct InventoryHotbarSlot
-        {
-            public Image Background;
-            public Image Icon;
-            public TMP_Text KeyLabel;
-            public Image SelRim;
-            public Button Button;
-        }
+        private int _dragFromIndex = -1;
+        private bool _suppressHotbarClick;
 
         public bool IsOpen => _isOpen;
         public static PlayerInventoryUI Instance { get; private set; }
@@ -184,6 +210,12 @@ namespace DeforestTheForest.UI
                     _shell.SetBalance(money);
                 }
             }
+            else
+            {
+                HideTooltip();
+                _dragFromIndex = -1;
+                _suppressHotbarClick = false;
+            }
 
             _isOpen = open;
             if (_shell != null)
@@ -205,104 +237,128 @@ namespace DeforestTheForest.UI
 
         private void Build()
         {
+            // Compact centered sheet — large margins so the window reads as one Minecraft-like panel.
             _shell = GarageModalShell.Build(
                 transform,
                 "PlayerInventoryModal",
                 "Inventar",
-                "Werkzeuge  ·  Ressourcen  ·  Schnellzugriff 1–9  ·  [Tab]",
+                "Raster  ·  Hotbar 1–9  ·  [Tab]",
                 GarageIcon.Box,
-                72f,
-                40f);
+                380f,
+                88f);
             if (_shell.CloseButton != null)
             {
                 _shell.CloseButton.onClick.AddListener(() => SetOpen(false));
             }
 
-            RectTransform body = GarageUiKit.NewRect("BodyStack", _shell.Body);
+            RectTransform body = GarageUiKit.NewRect("BodyCenter", _shell.Body);
             GarageUiKit.Stretch(body);
-            GarageUiKit.AddVertical(body.gameObject, 12f, 0, 0, 0, 0, TextAnchor.UpperCenter, true, false);
+            GarageUiKit.AddVertical(body.gameObject, 10f, 8, 8, 4, 4, TextAnchor.UpperCenter, false, false);
 
-            BuildSegmentBar(body);
+            // One inventory sheet — dark panel, NO stripe / bolts competing with the grid.
+            RectTransform sheet = GarageUiKit.Panel(body, "InventorySheet", GarageUiKit.PanelFill, 18f, false, false);
+            GarageUiKit.AddVertical(sheet.gameObject, 10f, 18, 18, 16, 16, TextAnchor.UpperCenter, false, false);
+            float sheetWidth = GridColumns * CellSize.x + (GridColumns - 1) * CellSpacing.x + 44f;
+            GarageUiKit.SetLayout(sheet.gameObject, sheetWidth, sheetWidth, -1f, -1f, 0f, 1f);
 
-            RectTransform columns = GarageUiKit.NewRect("BodyRow", body);
-            GarageUiKit.AddHorizontal(columns.gameObject, 16f, 0, 0, 0, 0, TextAnchor.UpperCenter, true, true);
-            GarageUiKit.SetLayout(columns.gameObject, -1f, -1f, 280f, -1f, 1f, 1f);
-
-            BuildGridColumn(columns);
-            _detail = GarageDetailView.Build(columns);
-            GarageUiKit.SetLayout(_detail.Root.gameObject, 340f, 400f, -1f, -1f, 0f, 1f);
-
-            BuildSchnellzugriff(body);
-            ApplyPaneTabs();
-        }
-
-        private void BuildSegmentBar(Transform parent)
-        {
-            RectTransform bar = GarageUiKit.NewRect("SegmentBar", parent);
-            GarageUiKit.AddHorizontal(bar.gameObject, 10f, 0, 0, 0, 0, TextAnchor.MiddleLeft, false, false);
-            GarageUiKit.SetLayout(bar.gameObject, -1f, -1f, 52f, 52f, 1f, 0f);
-
-            _toolsTab = GarageUiKit.NewTab(bar, "TabWerkzeuge", "Werkzeuge");
-            _toolsTab.onClick.AddListener(() => SetPane(InventoryPane.Tools));
-            GarageUiKit.SetLayout(_toolsTab.gameObject, 160f, 180f, 48f, 48f);
-
-            _resourcesTab = GarageUiKit.NewTab(bar, "TabRessourcen", "Ressourcen");
-            _resourcesTab.onClick.AddListener(() => SetPane(InventoryPane.Resources));
-            GarageUiKit.SetLayout(_resourcesTab.gameObject, 160f, 180f, 48f, 48f);
-        }
-
-        private void BuildGridColumn(Transform parent)
-        {
-            RectTransform panel = GarageUiKit.Panel(parent, "GridCol", GarageUiKit.PanelFill, 22f, true, true);
-            GarageUiKit.AddVertical(panel.gameObject, 10f, 18, 18, 22, 18, TextAnchor.UpperCenter, true, false);
-            GarageUiKit.SetLayout(panel.gameObject, 360f, -1f, -1f, -1f, 1f, 1f);
-
-            _gridCaption = GarageUiKit.NewText(panel, "Caption", "WERKZEUGE", 16f, FontStyles.Bold | FontStyles.UpperCase, GarageUiKit.Teal);
-            _gridCaption.characterSpacing = 2.2f;
-            GarageUiKit.SetLayout(_gridCaption.gameObject, -1f, -1f, 22f, 22f, 1f);
-
-            TMP_Text head = GarageUiKit.NewText(panel, "Title", "Slots", 24f, FontStyles.Bold, GarageUiKit.TextPrimary);
-            GarageUiKit.SetLayout(head.gameObject, -1f, -1f, 30f, 30f, 1f);
-            GarageUiKit.NewDivider(panel);
-
-            GarageUiKit.NewGridList(panel, "Grid", GridCellSize, GridSpacing, GridColumns, out _gridContent);
-        }
-
-        private void BuildSchnellzugriff(Transform parent)
-        {
-            RectTransform stripPanel = GarageUiKit.Panel(parent, "Schnellzugriff", GarageUiKit.PanelFill, 18f, false, true);
-            GarageUiKit.AddVertical(stripPanel.gameObject, 8f, 14, 14, 12, 12, TextAnchor.MiddleCenter, true, false);
-            GarageUiKit.SetLayout(stripPanel.gameObject, -1f, -1f, 118f, 118f, 1f);
-
-            TMP_Text caption = GarageUiKit.NewText(
-                stripPanel,
+            _sectionCaption = GarageUiKit.NewText(
+                sheet,
                 "Caption",
-                "Schnellzugriff",
-                14f,
+                "WERKZEUGE  ·  LAGER",
+                15f,
                 FontStyles.Bold | FontStyles.UpperCase,
                 GarageUiKit.Teal,
                 TextAlignmentOptions.Center);
-            caption.characterSpacing = 1.6f;
-            GarageUiKit.SetLayout(caption.gameObject, -1f, -1f, 20f, 20f, 1f);
+            _sectionCaption.characterSpacing = 1.8f;
+            GarageUiKit.SetLayout(_sectionCaption.gameObject, -1f, -1f, 22f, 22f, 1f);
 
-            _hotbarStrip = GarageUiKit.NewRect("Slots", stripPanel);
-            GarageUiKit.AddHorizontal(_hotbarStrip.gameObject, 10f, 0, 0, 0, 0, TextAnchor.MiddleCenter, false, true);
-            GarageUiKit.SetLayout(_hotbarStrip.gameObject, -1f, -1f, 72f, 72f, 1f);
+            GarageUiKit.NewGridList(sheet, "MainGrid", CellSize, CellSpacing, GridColumns, out _gridContent);
+            // Prefer a fixed bag height so empty cells still feel Minecraft-like.
+            LayoutElement gridLe = _gridContent.parent != null
+                ? _gridContent.parent.parent.GetComponent<LayoutElement>()
+                : null;
+            if (gridLe != null)
+            {
+                float rows = 3f;
+                float gridH = rows * CellSize.y + (rows - 1f) * CellSpacing.y + 16f;
+                gridLe.minHeight = gridH;
+                gridLe.preferredHeight = gridH;
+                gridLe.flexibleHeight = 0f;
+            }
+
+            BuildSelectionLine(sheet);
+            BuildHotbarRow(sheet);
+            BuildTooltip(sheet);
+        }
+
+        private void BuildSelectionLine(Transform parent)
+        {
+            RectTransform line = GarageUiKit.NewRounded("SelectionLine", parent, GarageUiKit.WellFill, 12f).rectTransform;
+            GarageUiKit.AddRim(line, new Color(GarageUiKit.PanelRim.r, GarageUiKit.PanelRim.g, GarageUiKit.PanelRim.b, 0.55f), 12f);
+            GarageUiKit.AddHorizontal(line.gameObject, 12f, 12, 12, 8, 8, TextAnchor.MiddleLeft, false, true);
+            GarageUiKit.SetLayout(line.gameObject, -1f, -1f, 72f, 72f, 1f);
+
+            _selectIcon = GarageUiKit.NewImage("Icon", line, null, Color.white, false);
+            _selectIcon.preserveAspect = true;
+            GarageUiKit.SetLayout(_selectIcon.gameObject, 44f, 44f, 44f, 44f);
+
+            RectTransform textCol = GarageUiKit.NewRect("TextCol", line);
+            GarageUiKit.AddVertical(textCol.gameObject, 2f, 0, 0, 0, 0, TextAnchor.MiddleLeft);
+            GarageUiKit.SetLayout(textCol.gameObject, 120f, -1f, -1f, -1f, 1f);
+
+            _selectTitle = GarageUiKit.NewText(textCol, "Title", "Nichts ausgewählt", 18f, FontStyles.Bold, GarageUiKit.TextPrimary, TextAlignmentOptions.MidlineLeft);
+            _selectTitle.overflowMode = TextOverflowModes.Ellipsis;
+            GarageUiKit.SetLayout(_selectTitle.gameObject, -1f, -1f, 24f, 24f, 1f);
+
+            _selectSub = GarageUiKit.NewText(textCol, "Sub", "Slot anklicken · Hotbar ziehen", 13f, FontStyles.Normal, GarageUiKit.TextSecondary, TextAlignmentOptions.MidlineLeft);
+            _selectSub.overflowMode = TextOverflowModes.Ellipsis;
+            GarageUiKit.SetLayout(_selectSub.gameObject, -1f, -1f, 20f, 20f, 1f);
+
+            Image actionBg = GarageUiKit.NewRounded("Action", line, Color.white, 12f, true);
+            _selectAction = GarageUiKit.NewButton(line, "Action", actionBg);
+            GarageUiKit.AddHorizontal(actionBg.gameObject, 0f, 14, 14, 0, 0, TextAnchor.MiddleCenter);
+            GarageUiKit.SetLayout(actionBg.gameObject, 128f, 160f, 44f, 44f);
+            _selectActionLabel = GarageUiKit.NewText(actionBg.transform, "Label", "—", 16f, FontStyles.Bold | FontStyles.UpperCase, GarageUiKit.TextOnGold, TextAlignmentOptions.Center);
+            GarageUiKit.SetLayout(_selectActionLabel.gameObject, -1f, -1f, 44f, 44f, 1f);
+            _selectAction.onClick.AddListener(InvokeSelectedAction);
+            SetActionIdle();
+        }
+
+        private void BuildHotbarRow(Transform parent)
+        {
+            RectTransform wrap = GarageUiKit.NewRect("HotbarWrap", parent);
+            GarageUiKit.AddVertical(wrap.gameObject, 6f, 0, 0, 0, 0, TextAnchor.MiddleCenter, false, false);
+            GarageUiKit.SetLayout(wrap.gameObject, -1f, -1f, 96f, 96f, 1f);
+
+            TMP_Text label = GarageUiKit.NewText(
+                wrap,
+                "HotbarLabel",
+                "HOTBAR  ·  1–9",
+                13f,
+                FontStyles.Bold | FontStyles.UpperCase,
+                GarageUiKit.Teal,
+                TextAlignmentOptions.Center);
+            label.characterSpacing = 1.4f;
+            GarageUiKit.SetLayout(label.gameObject, -1f, -1f, 18f, 18f, 1f);
+
+            _hotbarRow = GarageUiKit.NewRect("HotbarRow", wrap);
+            GarageUiKit.AddHorizontal(_hotbarRow.gameObject, CellSpacing.x, 0, 0, 0, 0, TextAnchor.MiddleCenter, false, true);
+            GarageUiKit.SetLayout(_hotbarRow.gameObject, -1f, -1f, CellSize.y, CellSize.y, 1f);
 
             for (int i = 0; i < HotbarSlots; i++)
             {
-                _stripSlots.Add(BuildStripSlot(_hotbarStrip, i));
+                _hotbarSlots.Add(BuildHotbarSlot(_hotbarRow, i));
             }
         }
 
-        private InventoryHotbarSlot BuildStripSlot(Transform parent, int index)
+        private SlotView BuildHotbarSlot(Transform parent, int index)
         {
-            Image bg = GarageUiKit.NewRounded("StripSlot_" + (index + 1), parent, Color.white, 14f, true);
+            Image bg = GarageUiKit.NewRounded("Hot_" + (index + 1), parent, Color.white, 10f, true);
             Button btn = GarageUiKit.NewButton(parent, bg.name, bg);
-            GarageUiKit.StyleButton(btn, GarageUiKit.RowFill, GarageUiKit.RowHover, GarageUiKit.RowPressed, GarageUiKit.RowDisabled);
-            GarageUiKit.SetLayout(bg.gameObject, 64f, 64f, 64f, 64f);
+            GarageUiKit.StyleButton(btn, GarageUiKit.WellFill, GarageUiKit.RowHover, GarageUiKit.RowPressed, GarageUiKit.RowDisabled);
+            GarageUiKit.SetLayout(bg.gameObject, CellSize.x, CellSize.x, CellSize.y, CellSize.y);
 
-            Image rim = GarageUiKit.AddRim(bg.transform, GarageUiKit.InventorySelectionRim, 14f);
+            Image rim = GarageUiKit.AddRim(bg.transform, GarageUiKit.InventorySelectionRim, 10f);
             rim.name = "SelRim";
             rim.gameObject.SetActive(false);
 
@@ -310,221 +366,209 @@ namespace DeforestTheForest.UI
             icon.preserveAspect = true;
             GarageUiKit.SetAnchoredBox(icon.rectTransform, new Vector2(0.18f, 0.18f), new Vector2(0.82f, 0.82f));
 
-            TMP_Text key = GarageUiKit.NewText(bg.transform, "Key", (index + 1).ToString(), 13f, FontStyles.Bold, GarageUiKit.Gold, TextAlignmentOptions.TopLeft);
-            GarageUiKit.SetAnchoredBox(key.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), 5f, 4f, 2f, 0f);
-            key.rectTransform.sizeDelta = new Vector2(0f, 16f);
+            TMP_Text key = GarageUiKit.NewText(bg.transform, "Key", (index + 1).ToString(), 12f, FontStyles.Bold, GarageUiKit.Gold, TextAlignmentOptions.TopLeft);
             key.overflowMode = TextOverflowModes.Overflow;
+            GarageUiKit.SetAnchoredBox(key.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), 4f, 3f, 2f, 0f);
+            key.rectTransform.sizeDelta = new Vector2(0f, 14f);
+
+            TMP_Text qty = GarageUiKit.NewText(bg.transform, "Qty", string.Empty, 11f, FontStyles.Bold, GarageUiKit.Gold, TextAlignmentOptions.BottomRight);
+            qty.overflowMode = TextOverflowModes.Overflow;
+            GarageUiKit.SetAnchoredBox(qty.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), 3f, 3f, 0f, 2f);
+            qty.rectTransform.sizeDelta = new Vector2(0f, 14f);
 
             int captured = index;
-            btn.onClick.AddListener(() => TryEquipSlot(captured));
+            btn.onClick.AddListener(() =>
+            {
+                if (_suppressHotbarClick || _dragFromIndex >= 0)
+                {
+                    _suppressHotbarClick = false;
+                    return;
+                }
 
-            return new InventoryHotbarSlot
+                TryEquipSlot(captured);
+            });
+
+            InventoryHotbarDragRelay relay = bg.gameObject.GetComponent<InventoryHotbarDragRelay>()
+                ?? bg.gameObject.AddComponent<InventoryHotbarDragRelay>();
+            relay.Bind(this, captured);
+
+            InventoryHoverRelay hover = bg.gameObject.GetComponent<InventoryHoverRelay>()
+                ?? bg.gameObject.AddComponent<InventoryHoverRelay>();
+            hover.Bind(this, () => HotbarHoverText(captured), null);
+
+            return new SlotView
             {
                 Background = bg,
                 Icon = icon,
-                KeyLabel = key,
                 SelRim = rim,
-                Button = btn
+                KeyLabel = key,
+                QtyLabel = qty,
+                Button = btn,
+                Index = index
             };
         }
 
-        private void SetPane(InventoryPane pane)
+        private void BuildTooltip(Transform parent)
         {
-            if (_pane == pane)
-            {
-                ApplyPaneTabs();
-                return;
-            }
+            Image tip = GarageUiKit.NewRounded("HoverTip", parent, new Color(0.04f, 0.07f, 0.055f, 0.96f), 10f, false);
+            _tooltipRoot = tip.rectTransform;
+            _tooltipRoot.anchorMin = new Vector2(0.5f, 0.5f);
+            _tooltipRoot.anchorMax = new Vector2(0.5f, 0.5f);
+            _tooltipRoot.pivot = new Vector2(0.5f, 0f);
+            _tooltipRoot.sizeDelta = new Vector2(220f, 52f);
+            GarageUiKit.AddRim(_tooltipRoot, GarageUiKit.InventorySelectionRim, 10f);
+            GarageUiKit.SetLayout(_tooltipRoot.gameObject).ignoreLayout = true;
 
-            _pane = pane;
-            if (_pane == InventoryPane.Tools)
-            {
-                EnsureToolSelection();
-            }
-            else
-            {
-                EnsureResourceSelection();
-            }
+            _tooltipTitle = GarageUiKit.NewText(_tooltipRoot, "Title", string.Empty, 14f, FontStyles.Bold, GarageUiKit.TextPrimary, TextAlignmentOptions.MidlineLeft);
+            RectTransform trt = _tooltipTitle.rectTransform;
+            trt.anchorMin = new Vector2(0f, 0.5f);
+            trt.anchorMax = new Vector2(1f, 1f);
+            trt.offsetMin = new Vector2(10f, 0f);
+            trt.offsetMax = new Vector2(-10f, -4f);
 
-            ApplyPaneTabs();
-            RefreshAll();
-        }
+            _tooltipSub = GarageUiKit.NewText(_tooltipRoot, "Sub", string.Empty, 12f, FontStyles.Normal, GarageUiKit.TextSecondary, TextAlignmentOptions.MidlineLeft);
+            RectTransform srt = _tooltipSub.rectTransform;
+            srt.anchorMin = new Vector2(0f, 0f);
+            srt.anchorMax = new Vector2(1f, 0.5f);
+            srt.offsetMin = new Vector2(10f, 4f);
+            srt.offsetMax = new Vector2(-10f, 0f);
 
-        private void ApplyPaneTabs()
-        {
-            GarageUiKit.StyleInventoryTab(_toolsTab, _pane == InventoryPane.Tools);
-            GarageUiKit.StyleInventoryTab(_resourcesTab, _pane == InventoryPane.Resources);
+            _tooltipRoot.gameObject.SetActive(false);
         }
 
         private void EnsureDefaultSelection()
         {
-            _pane = InventoryPane.Tools;
-            EnsureToolSelection();
-        }
-
-        private void EnsureToolSelection()
-        {
-            if (toolController == null)
+            if (toolController != null && toolController.UnlockedTools.Count > 0)
             {
-                _selection = SelectionKind.None;
-                _selectedToolIndex = -1;
-                return;
-            }
-
-            IReadOnlyList<ToolDefinition> tools = toolController.UnlockedTools;
-            if (tools.Count == 0)
-            {
+                int active = toolController.ActiveToolIndex;
+                if (active < 0 || active >= toolController.UnlockedTools.Count) active = 0;
                 _selection = SelectionKind.Tool;
-                _selectedToolIndex = -1;
+                _selectedToolIndex = active;
                 return;
-            }
-
-            int active = toolController.ActiveToolIndex;
-            if (active < 0 || active >= tools.Count)
-            {
-                active = 0;
             }
 
             _selection = SelectionKind.Tool;
-            _selectedToolIndex = active;
-        }
-
-        private void EnsureResourceSelection()
-        {
-            _selection = SelectionKind.None;
-            _selectedResourceId = null;
-            _selectedPlaceableId = null;
+            _selectedToolIndex = -1;
         }
 
         private void RefreshAll()
         {
+            RebuildItemList();
             RefreshGrid();
-            RefreshDetail();
-            RefreshSchnellzugriff();
+            RefreshHotbar();
+            RefreshSelectionLine();
         }
 
-        private void RefreshGrid()
+        private void RebuildItemList()
         {
-            GarageUiKit.ClearChildren(_gridCells);
-            if (_gridContent == null)
-            {
-                return;
-            }
+            _items.Clear();
 
-            if (_pane == InventoryPane.Tools)
-            {
-                RefreshToolGrid();
-            }
-            else
-            {
-                RefreshResourceGrid();
-            }
-        }
-
-        private void RefreshToolGrid()
-        {
             IReadOnlyList<ToolDefinition> tools = toolController != null
                 ? toolController.UnlockedTools
                 : Array.Empty<ToolDefinition>();
             int active = toolController != null ? toolController.ActiveToolIndex : -1;
 
-            if (_gridCaption != null)
-            {
-                _gridCaption.text = tools.Count > 0
-                    ? "WERKZEUGE  ·  " + tools.Count + " / " + HotbarSlots
-                    : "WERKZEUGE  ·  FREIE HÄNDE";
-            }
-
             if (tools.Count == 0)
             {
-                bool selected = _selection == SelectionKind.Tool && _selectedToolIndex < 0;
-                AddToolCell(null, 0, selected, equipped: true, equipIndex: -1);
-                return;
+                _items.Add(new InventoryItem
+                {
+                    Kind = SelectionKind.Tool,
+                    ToolIndex = -1,
+                    Title = InventoryPresentation.ToolNameDe(null),
+                    Subtitle = InventoryPresentation.ToolDescriptionDe(null),
+                    Icon = GarageUiKit.Icon(GarageIcon.Person),
+                    IconTint = GarageUiKit.Emerald,
+                    ShowKeyBadge = true,
+                    KeyNumber = 1,
+                    Equipped = true
+                });
+            }
+            else
+            {
+                int count = Mathf.Min(tools.Count, HotbarSlots);
+                for (int i = 0; i < count; i++)
+                {
+                    ToolDefinition tool = tools[i];
+                    if (tool == null) continue;
+                    _items.Add(new InventoryItem
+                    {
+                        Kind = SelectionKind.Tool,
+                        ToolIndex = i,
+                        Title = InventoryPresentation.ToolNameDe(tool),
+                        Subtitle = InventoryPresentation.ToolDescriptionDe(tool),
+                        Icon = InventoryPresentation.ToolIcon(tool),
+                        IconTint = InventoryPresentation.ToolIconTint(tool, i == active),
+                        ShowKeyBadge = true,
+                        KeyNumber = i + 1,
+                        Equipped = i == active
+                    });
+                }
             }
 
-            int count = Mathf.Min(tools.Count, HotbarSlots);
-            for (int i = 0; i < count; i++)
+            if (_garageManager == null) _garageManager = GarageManager.Instance;
+            if (_garageManager != null && _garageManager.PendingPlacements > 0)
             {
-                ToolDefinition tool = tools[i];
-                if (tool == null) continue;
-                bool selected = _selection == SelectionKind.Tool && _selectedToolIndex == i;
-                AddToolCell(tool, i, selected, i == active, i);
-            }
-        }
-
-        private void AddToolCell(ToolDefinition tool, int slotIndex, bool selected, bool equipped, int equipIndex)
-        {
-            Image cell = GarageUiKit.NewRounded("ToolCell_" + slotIndex, _gridContent, Color.white, 14f, true);
-            Button btn = GarageUiKit.NewButton(_gridContent, cell.name, cell);
-            Color fill = selected ? GarageUiKit.InventorySelectionFill : GarageUiKit.WellFill;
-            Color hover = selected ? GarageUiKit.InventorySelectionHover : GarageUiKit.RowHover;
-            GarageUiKit.StyleButton(btn, fill, hover, GarageUiKit.RowPressed, GarageUiKit.RowDisabled);
-            _gridCells.Add(cell.gameObject);
-
-            Image rim = GarageUiKit.AddRim(
-                cell.transform,
-                selected ? GarageUiKit.InventorySelectionRim : GarageUiKit.PanelRim,
-                14f);
-            rim.gameObject.SetActive(true);
-
-            TMP_Text keyBadge = GarageUiKit.NewSlotKeyBadge(cell.transform, slotIndex + 1, 26f);
-            GarageUiKit.SetLayout(keyBadge.transform.parent.gameObject).ignoreLayout = true;
-            RectTransform keyRt = keyBadge.transform.parent as RectTransform;
-            if (keyRt != null)
-            {
-                keyRt.anchorMin = new Vector2(0f, 1f);
-                keyRt.anchorMax = new Vector2(0f, 1f);
-                keyRt.pivot = new Vector2(0f, 1f);
-                keyRt.anchoredPosition = new Vector2(6f, -6f);
-                keyRt.sizeDelta = new Vector2(26f, 26f);
+                int pending = _garageManager.PendingPlacements;
+                _items.Add(new InventoryItem
+                {
+                    Kind = SelectionKind.PlaceableGarage,
+                    PlaceableId = "garage",
+                    Title = "Werkstatt",
+                    Subtitle = "Platzierbare Forst-Garage aus dem Tool Shop.",
+                    Stock = pending,
+                    Icon = GarageUiKit.Icon(GarageIcon.Target),
+                    IconTint = GarageUiKit.Gold
+                });
             }
 
-            Image icon = GarageUiKit.NewImage(
-                "Icon",
-                cell.transform,
-                InventoryPresentation.ToolIcon(tool),
-                InventoryPresentation.ToolIconTint(tool, selected || equipped),
-                false);
-            icon.preserveAspect = true;
-            GarageUiKit.SetLayout(icon.gameObject).ignoreLayout = true;
-            GarageUiKit.SetAnchoredBox(icon.rectTransform, new Vector2(0.18f, 0.20f), new Vector2(0.82f, 0.82f));
-
-            if (equipped)
+            if (_factoryManager != null)
             {
-                TMP_Text pip = GarageUiKit.NewText(
-                    cell.transform,
-                    "AktivPip",
-                    "●",
-                    12f,
-                    FontStyles.Bold,
-                    GarageUiKit.Emerald,
-                    TextAlignmentOptions.BottomRight);
-                GarageUiKit.SetLayout(pip.gameObject).ignoreLayout = true;
-                GarageUiKit.SetAnchoredBox(pip.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), 4f, 6f, 0f, 2f);
-                pip.rectTransform.sizeDelta = new Vector2(0f, 16f);
+                IndustryConfigSO config = _factoryManager.Config;
+                if (config?.Machines != null)
+                {
+                    for (int i = 0; i < config.Machines.Length; i++)
+                    {
+                        FactoryMachineCatalogEntry entry = config.Machines[i];
+                        int stock = _factoryManager.GetInventoryMachineCount(entry.machineId);
+                        if (stock <= 0) continue;
+                        string title = string.IsNullOrEmpty(entry.displayName) ? entry.machineId : entry.displayName;
+                        _items.Add(new InventoryItem
+                        {
+                            Kind = SelectionKind.PlaceableFactoryMachine,
+                            PlaceableId = entry.machineId,
+                            Title = title,
+                            Subtitle = "Fabrik-Maschine — in der Welt platzieren.",
+                            Stock = stock,
+                            IsMachine = true,
+                            Icon = GarageUiKit.Icon(GarageIcon.Bolt),
+                            IconTint = GarageUiKit.Teal
+                        });
+                    }
+                }
+
+                if (config?.Belts != null)
+                {
+                    for (int i = 0; i < config.Belts.Length; i++)
+                    {
+                        FactoryBeltCatalogEntry entry = config.Belts[i];
+                        int stock = _factoryManager.GetInventoryBeltCount(entry.beltId);
+                        if (stock <= 0) continue;
+                        string title = string.IsNullOrEmpty(entry.displayName) ? entry.beltId : entry.displayName;
+                        _items.Add(new InventoryItem
+                        {
+                            Kind = SelectionKind.PlaceableFactoryBelt,
+                            PlaceableId = entry.beltId,
+                            Title = title,
+                            Subtitle = "Förderband — in der Welt platzieren.",
+                            Stock = stock,
+                            IsMachine = false,
+                            Icon = GarageUiKit.Icon(GarageIcon.Board),
+                            IconTint = GarageUiKit.Teal
+                        });
+                    }
+                }
             }
 
-            int capturedIndex = equipIndex;
-            btn.onClick.AddListener(() =>
-            {
-                _selection = SelectionKind.Tool;
-                _selectedToolIndex = capturedIndex < 0 ? -1 : capturedIndex;
-                RefreshAll();
-            });
-        }
-
-        private void RefreshResourceGrid()
-        {
-            if (_selection == SelectionKind.None || !ResourceSelectionStillValid())
-            {
-                TryPickDefaultResourceSelection();
-            }
-
-            int placeables = 0;
-            placeables += AddGaragePlaceableCell();
-            placeables += AddFactoryPlaceableCells();
-
-            int shown = 0;
             if (gameManager != null)
             {
                 List<string> ordered = new List<string>(24);
@@ -550,496 +594,395 @@ namespace DeforestTheForest.UI
                     string id = ordered[i];
                     double amount = gameManager.GetResource(id);
                     if (amount <= 0.0001d) continue;
-                    bool selected = _selection == SelectionKind.Resource && _selectedResourceId == id;
-                    AddResourceCell(id, amount, selected);
-                    shown++;
+                    _items.Add(new InventoryItem
+                    {
+                        Kind = SelectionKind.Resource,
+                        ResourceId = id,
+                        Title = InventoryPresentation.ResourceNameDe(id),
+                        Subtitle = InventoryPresentation.ResourceDescriptionDe(id),
+                        Stock = Mathf.RoundToInt((float)amount),
+                        Icon = GarageUiKit.Icon(InventoryPresentation.ResourceIconKind(id)),
+                        IconTint = InventoryPresentation.ResourceIconColor(id)
+                    });
                 }
             }
 
-            if (_gridCaption != null)
+            if (_sectionCaption != null)
             {
-                if (placeables > 0 || shown > 0)
+                int tools = 0;
+                int lager = 0;
+                for (int i = 0; i < _items.Count; i++)
                 {
-                    _gridCaption.text = "RESSOURCEN  ·  " + placeables + " platzierbar  ·  " + shown + " Stapel";
+                    if (_items[i].Kind == SelectionKind.Tool) tools++;
+                    else lager++;
                 }
-                else
-                {
-                    _gridCaption.text = "RESSOURCEN";
-                }
-            }
 
-            if (placeables == 0 && shown == 0)
-            {
-                _selection = SelectionKind.None;
-                AddEmptyResourceNote();
+                _sectionCaption.text = tools + " Werkzeuge  ·  " + lager + " Lager";
             }
         }
 
-        private bool ResourceSelectionStillValid()
+        private void RefreshGrid()
         {
-            switch (_selection)
+            GarageUiKit.ClearChildren(_gridCells);
+            if (_gridContent == null) return;
+
+            int total = Mathf.Max(MainGridCapacity, ((_items.Count + GridColumns - 1) / GridColumns) * GridColumns);
+            total = Mathf.Max(total, MainGridCapacity);
+
+            for (int i = 0; i < total; i++)
             {
-                case SelectionKind.PlaceableGarage:
-                    if (_garageManager == null) _garageManager = GarageManager.Instance;
-                    return _garageManager != null && _garageManager.PendingPlacements > 0;
-                case SelectionKind.PlaceableFactoryMachine:
-                    return _factoryManager != null
-                        && !string.IsNullOrEmpty(_selectedPlaceableId)
-                        && _factoryManager.GetInventoryMachineCount(_selectedPlaceableId) > 0;
-                case SelectionKind.PlaceableFactoryBelt:
-                    return _factoryManager != null
-                        && !string.IsNullOrEmpty(_selectedPlaceableId)
-                        && _factoryManager.GetInventoryBeltCount(_selectedPlaceableId) > 0;
+                if (i < _items.Count)
+                {
+                    AddFilledCell(_items[i], i);
+                }
+                else
+                {
+                    AddEmptyCell(i);
+                }
+            }
+        }
+
+        private void AddEmptyCell(int index)
+        {
+            Image cell = GarageUiKit.NewRounded("Empty_" + index, _gridContent, GarageUiKit.WellFill, 10f);
+            GarageUiKit.AddRim(cell.transform, new Color(GarageUiKit.PanelRim.r, GarageUiKit.PanelRim.g, GarageUiKit.PanelRim.b, 0.35f), 10f);
+            _gridCells.Add(cell.gameObject);
+        }
+
+        private void AddFilledCell(InventoryItem item, int index)
+        {
+            bool selected = IsItemSelected(item);
+            Image cell = GarageUiKit.NewRounded("Cell_" + index, _gridContent, Color.white, 10f, true);
+            Button btn = GarageUiKit.NewButton(_gridContent, cell.name, cell);
+            Color fill = selected ? GarageUiKit.InventorySelectionFill : GarageUiKit.WellFill;
+            Color hover = selected ? GarageUiKit.InventorySelectionHover : GarageUiKit.RowHover;
+            GarageUiKit.StyleButton(btn, fill, hover, GarageUiKit.RowPressed, GarageUiKit.RowDisabled);
+            _gridCells.Add(cell.gameObject);
+
+            GarageUiKit.AddRim(
+                cell.transform,
+                selected ? GarageUiKit.InventorySelectionRim : new Color(GarageUiKit.PanelRim.r, GarageUiKit.PanelRim.g, GarageUiKit.PanelRim.b, 0.55f),
+                10f).gameObject.SetActive(true);
+
+            if (item.ShowKeyBadge)
+            {
+                TMP_Text key = GarageUiKit.NewText(
+                    cell.transform,
+                    "Key",
+                    item.KeyNumber.ToString(),
+                    12f,
+                    FontStyles.Bold,
+                    selected || item.Equipped ? GarageUiKit.Emerald : GarageUiKit.Gold,
+                    TextAlignmentOptions.TopLeft);
+                key.overflowMode = TextOverflowModes.Overflow;
+                GarageUiKit.SetLayout(key.gameObject).ignoreLayout = true;
+                GarageUiKit.SetAnchoredBox(key.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), 4f, 3f, 2f, 0f);
+                key.rectTransform.sizeDelta = new Vector2(0f, 14f);
+            }
+
+            Image icon = GarageUiKit.NewImage("Icon", cell.transform, item.Icon, item.IconTint, false);
+            icon.preserveAspect = true;
+            GarageUiKit.SetLayout(icon.gameObject).ignoreLayout = true;
+            GarageUiKit.SetAnchoredBox(icon.rectTransform, new Vector2(0.18f, 0.18f), new Vector2(0.82f, 0.82f));
+
+            if (item.Kind != SelectionKind.Tool && item.Stock > 0)
+            {
+                TMP_Text qty = GarageUiKit.NewText(
+                    cell.transform,
+                    "Qty",
+                    "×" + item.Stock,
+                    12f,
+                    FontStyles.Bold,
+                    GarageUiKit.Gold,
+                    TextAlignmentOptions.BottomRight);
+                qty.overflowMode = TextOverflowModes.Overflow;
+                GarageUiKit.SetLayout(qty.gameObject).ignoreLayout = true;
+                GarageUiKit.SetAnchoredBox(qty.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), 3f, 3f, 0f, 2f);
+                qty.rectTransform.sizeDelta = new Vector2(0f, 14f);
+            }
+            else if (item.Equipped)
+            {
+                TMP_Text pip = GarageUiKit.NewText(
+                    cell.transform,
+                    "Aktiv",
+                    "●",
+                    11f,
+                    FontStyles.Bold,
+                    GarageUiKit.Emerald,
+                    TextAlignmentOptions.BottomRight);
+                GarageUiKit.SetLayout(pip.gameObject).ignoreLayout = true;
+                GarageUiKit.SetAnchoredBox(pip.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), 3f, 3f, 0f, 2f);
+                pip.rectTransform.sizeDelta = new Vector2(0f, 14f);
+            }
+
+            InventoryItem captured = item;
+            btn.onClick.AddListener(() => SelectItem(captured, equipIfTool: false));
+
+            InventoryHoverRelay hover = cell.gameObject.GetComponent<InventoryHoverRelay>()
+                ?? cell.gameObject.AddComponent<InventoryHoverRelay>();
+            string tipTitle = item.Title;
+            string tipSub = item.Kind == SelectionKind.Tool
+                ? (item.Equipped ? "Aktiv" : "Taste " + item.KeyNumber)
+                : (item.Stock > 0 ? "×" + item.Stock : item.Subtitle);
+            hover.Bind(this, () => (tipTitle, tipSub), cell.rectTransform);
+        }
+
+        private bool IsItemSelected(InventoryItem item)
+        {
+            switch (item.Kind)
+            {
+                case SelectionKind.Tool:
+                    return _selection == SelectionKind.Tool && _selectedToolIndex == item.ToolIndex;
                 case SelectionKind.Resource:
-                    return gameManager != null
-                        && !string.IsNullOrEmpty(_selectedResourceId)
-                        && gameManager.GetResource(_selectedResourceId) > 0.0001d;
+                    return _selection == SelectionKind.Resource && _selectedResourceId == item.ResourceId;
+                case SelectionKind.PlaceableGarage:
+                    return _selection == SelectionKind.PlaceableGarage;
+                case SelectionKind.PlaceableFactoryMachine:
+                    return _selection == SelectionKind.PlaceableFactoryMachine && _selectedPlaceableId == item.PlaceableId;
+                case SelectionKind.PlaceableFactoryBelt:
+                    return _selection == SelectionKind.PlaceableFactoryBelt && _selectedPlaceableId == item.PlaceableId;
                 default:
                     return false;
             }
         }
 
-        private void TryPickDefaultResourceSelection()
+        private void SelectItem(InventoryItem item, bool equipIfTool)
         {
-            if (_garageManager == null) _garageManager = GarageManager.Instance;
-            if (_garageManager != null && _garageManager.PendingPlacements > 0)
+            _selection = item.Kind;
+            _selectedToolIndex = item.ToolIndex;
+            _selectedResourceId = item.ResourceId;
+            _selectedPlaceableId = item.PlaceableId;
+            _selectedPlaceableTitle = item.Title;
+            _selectedPlaceableStock = item.Stock;
+            _selectedPlaceableIsMachine = item.IsMachine;
+
+            if (equipIfTool && item.Kind == SelectionKind.Tool && item.ToolIndex >= 0 && toolController != null)
             {
-                _selection = SelectionKind.PlaceableGarage;
-                _selectedPlaceableId = "garage";
-                _selectedPlaceableTitle = "Werkstatt";
-                _selectedPlaceableStock = _garageManager.PendingPlacements;
-                _selectedResourceId = null;
-                return;
+                toolController.EquipTool(item.ToolIndex);
             }
 
-            if (_factoryManager != null)
-            {
-                IndustryConfigSO config = _factoryManager.Config;
-                if (config?.Machines != null)
-                {
-                    for (int i = 0; i < config.Machines.Length; i++)
-                    {
-                        FactoryMachineCatalogEntry entry = config.Machines[i];
-                        int stock = _factoryManager.GetInventoryMachineCount(entry.machineId);
-                        if (stock <= 0) continue;
-                        _selection = SelectionKind.PlaceableFactoryMachine;
-                        _selectedPlaceableId = entry.machineId;
-                        _selectedPlaceableTitle = string.IsNullOrEmpty(entry.displayName) ? entry.machineId : entry.displayName;
-                        _selectedPlaceableStock = stock;
-                        _selectedPlaceableIsMachine = true;
-                        _selectedResourceId = null;
-                        return;
-                    }
-                }
-
-                if (config?.Belts != null)
-                {
-                    for (int i = 0; i < config.Belts.Length; i++)
-                    {
-                        FactoryBeltCatalogEntry entry = config.Belts[i];
-                        int stock = _factoryManager.GetInventoryBeltCount(entry.beltId);
-                        if (stock <= 0) continue;
-                        _selection = SelectionKind.PlaceableFactoryBelt;
-                        _selectedPlaceableId = entry.beltId;
-                        _selectedPlaceableTitle = string.IsNullOrEmpty(entry.displayName) ? entry.beltId : entry.displayName;
-                        _selectedPlaceableStock = stock;
-                        _selectedPlaceableIsMachine = false;
-                        _selectedResourceId = null;
-                        return;
-                    }
-                }
-            }
-
-            if (gameManager != null)
-            {
-                foreach (KeyValuePair<string, double> pair in gameManager.Resources)
-                {
-                    if (pair.Value <= 0.0001d) continue;
-                    _selection = SelectionKind.Resource;
-                    _selectedResourceId = pair.Key;
-                    _selectedPlaceableId = null;
-                    return;
-                }
-            }
-
-            _selection = SelectionKind.None;
-            _selectedResourceId = null;
-            _selectedPlaceableId = null;
-        }
-
-        private int AddGaragePlaceableCell()
-        {
-            if (_garageManager == null)
-            {
-                _garageManager = GarageManager.Instance;
-            }
-
-            if (_garageManager == null || _garageManager.PendingPlacements <= 0)
-            {
-                return 0;
-            }
-
-            int pending = _garageManager.PendingPlacements;
-            bool selected = _selection == SelectionKind.PlaceableGarage;
-            AddPlaceableCell(
-                "Garage",
-                "Werkstatt",
-                GarageIcon.Target,
-                GarageUiKit.Gold,
-                pending,
-                selected,
-                SelectGaragePlaceable);
-            return 1;
-        }
-
-        private int AddFactoryPlaceableCells()
-        {
-            if (_factoryManager == null)
-            {
-                return 0;
-            }
-
-            IndustryConfigSO config = _factoryManager.Config;
-            int listed = 0;
-
-            if (config?.Machines != null)
-            {
-                for (int i = 0; i < config.Machines.Length; i++)
-                {
-                    FactoryMachineCatalogEntry entry = config.Machines[i];
-                    int stock = _factoryManager.GetInventoryMachineCount(entry.machineId);
-                    if (stock <= 0) continue;
-
-                    string id = entry.machineId;
-                    string title = string.IsNullOrEmpty(entry.displayName) ? id : entry.displayName;
-                    bool selected = _selection == SelectionKind.PlaceableFactoryMachine && _selectedPlaceableId == id;
-                    AddPlaceableCell(
-                        title,
-                        "Maschine",
-                        GarageIcon.Bolt,
-                        GarageUiKit.Teal,
-                        stock,
-                        selected,
-                        () => SelectFactoryPlaceable(id, title, stock, true));
-                    listed++;
-                }
-            }
-
-            if (config?.Belts != null)
-            {
-                for (int i = 0; i < config.Belts.Length; i++)
-                {
-                    FactoryBeltCatalogEntry entry = config.Belts[i];
-                    int stock = _factoryManager.GetInventoryBeltCount(entry.beltId);
-                    if (stock <= 0) continue;
-
-                    string id = entry.beltId;
-                    string title = string.IsNullOrEmpty(entry.displayName) ? id : entry.displayName;
-                    bool selected = _selection == SelectionKind.PlaceableFactoryBelt && _selectedPlaceableId == id;
-                    AddPlaceableCell(
-                        title,
-                        "Förderband",
-                        GarageIcon.Board,
-                        GarageUiKit.Teal,
-                        stock,
-                        selected,
-                        () => SelectFactoryPlaceable(id, title, stock, false));
-                    listed++;
-                }
-            }
-
-            return listed;
-        }
-
-        private void SelectGaragePlaceable()
-        {
-            if (_garageManager == null) _garageManager = GarageManager.Instance;
-            _selection = SelectionKind.PlaceableGarage;
-            _selectedPlaceableId = "garage";
-            _selectedPlaceableTitle = "Werkstatt";
-            _selectedPlaceableStock = _garageManager != null ? _garageManager.PendingPlacements : 0;
-            _selectedPlaceableIsMachine = false;
-            _selectedResourceId = null;
             RefreshAll();
         }
 
-        private void SelectFactoryPlaceable(string id, string title, int stock, bool isMachine)
+        private void RefreshHotbar()
         {
-            _selection = isMachine ? SelectionKind.PlaceableFactoryMachine : SelectionKind.PlaceableFactoryBelt;
-            _selectedPlaceableId = id;
-            _selectedPlaceableTitle = title;
-            _selectedPlaceableStock = stock;
-            _selectedPlaceableIsMachine = isMachine;
-            _selectedResourceId = null;
-            RefreshAll();
-        }
+            if (_hotbarSlots.Count == 0 || toolController == null) return;
 
-        private void AddPlaceableCell(
-            string title,
-            string kind,
-            GarageIcon icon,
-            Color iconColor,
-            int stock,
-            bool selected,
-            Action onSelect)
-        {
-            Image cell = GarageUiKit.NewRounded("Place_" + title, _gridContent, Color.white, 14f, true);
-            Button btn = GarageUiKit.NewButton(_gridContent, cell.name, cell);
-            Color fill = selected ? GarageUiKit.InventorySelectionFill : GarageUiKit.WellFill;
-            Color hover = selected ? GarageUiKit.InventorySelectionHover : GarageUiKit.RowHover;
-            GarageUiKit.StyleButton(btn, fill, hover, GarageUiKit.RowPressed, GarageUiKit.RowDisabled);
-            _gridCells.Add(cell.gameObject);
+            IReadOnlyList<ToolDefinition> tools = toolController.UnlockedTools;
+            int active = toolController.ActiveToolIndex;
 
-            GarageUiKit.AddRim(
-                cell.transform,
-                selected ? GarageUiKit.InventorySelectionRim : GarageUiKit.Gold,
-                14f).gameObject.SetActive(true);
-
-            Image glyph = GarageUiKit.NewIcon(cell.transform, "Icon", icon, iconColor, 36f);
-            GarageUiKit.SetLayout(glyph.gameObject).ignoreLayout = true;
-            RectTransform grt = glyph.rectTransform;
-            grt.anchorMin = grt.anchorMax = new Vector2(0.5f, 0.55f);
-            grt.sizeDelta = new Vector2(36f, 36f);
-
-            TMP_Text qty = GarageUiKit.NewText(
-                cell.transform,
-                "Qty",
-                "×" + stock,
-                14f,
-                FontStyles.Bold,
-                GarageUiKit.Gold,
-                TextAlignmentOptions.Bottom);
-            GarageUiKit.SetLayout(qty.gameObject).ignoreLayout = true;
-            GarageUiKit.SetAnchoredBox(qty.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), 4f, 4f, 0f, 4f);
-            qty.rectTransform.sizeDelta = new Vector2(0f, 18f);
-
-            _ = kind;
-            btn.onClick.AddListener(() => onSelect?.Invoke());
-        }
-
-        private void AddResourceCell(string id, double amount, bool selected)
-        {
-            Image cell = GarageUiKit.NewRounded("Res_" + id, _gridContent, Color.white, 14f, true);
-            Button btn = GarageUiKit.NewButton(_gridContent, cell.name, cell);
-            Color fill = selected ? GarageUiKit.InventorySelectionFill : GarageUiKit.WellFill;
-            Color hover = selected ? GarageUiKit.InventorySelectionHover : GarageUiKit.RowHover;
-            GarageUiKit.StyleButton(btn, fill, hover, GarageUiKit.RowPressed, GarageUiKit.RowDisabled);
-            _gridCells.Add(cell.gameObject);
-
-            GarageUiKit.AddRim(
-                cell.transform,
-                selected ? GarageUiKit.InventorySelectionRim : GarageUiKit.PanelRim,
-                14f).gameObject.SetActive(true);
-
-            Image glyph = GarageUiKit.NewIcon(
-                cell.transform,
-                "Icon",
-                InventoryPresentation.ResourceIconKind(id),
-                InventoryPresentation.ResourceIconColor(id),
-                36f);
-            GarageUiKit.SetLayout(glyph.gameObject).ignoreLayout = true;
-            RectTransform grt = glyph.rectTransform;
-            grt.anchorMin = grt.anchorMax = new Vector2(0.5f, 0.55f);
-            grt.sizeDelta = new Vector2(36f, 36f);
-
-            TMP_Text qty = GarageUiKit.NewText(
-                cell.transform,
-                "Qty",
-                "×" + InventoryPresentation.FormatAmount(amount),
-                14f,
-                FontStyles.Bold,
-                GarageUiKit.Gold,
-                TextAlignmentOptions.Bottom);
-            GarageUiKit.SetLayout(qty.gameObject).ignoreLayout = true;
-            GarageUiKit.SetAnchoredBox(qty.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), 4f, 4f, 0f, 4f);
-            qty.rectTransform.sizeDelta = new Vector2(0f, 18f);
-
-            string captured = id;
-            btn.onClick.AddListener(() =>
+            if (tools.Count == 0)
             {
-                _selection = SelectionKind.Resource;
-                _selectedResourceId = captured;
-                _selectedPlaceableId = null;
-                RefreshGrid();
-                RefreshDetail();
-            });
-        }
+                for (int i = 0; i < HotbarSlots; i++)
+                {
+                    SlotView slot = _hotbarSlots[i];
+                    bool show = i == 0;
+                    slot.Background.gameObject.SetActive(true);
+                    ApplyEmptyOrToolSlot(slot, show
+                        ? new InventoryItem
+                        {
+                            Kind = SelectionKind.Tool,
+                            ToolIndex = -1,
+                            Title = "Freie Hände",
+                            Icon = GarageUiKit.Icon(GarageIcon.Person),
+                            IconTint = GarageUiKit.Emerald,
+                            Equipped = true
+                        }
+                        : default, selected: show, empty: !show);
+                }
 
-        private void AddEmptyResourceNote()
-        {
-            Image cell = GarageUiKit.NewRounded("EmptyNote", _gridContent, GarageUiKit.WellFill, 14f);
-            GarageUiKit.SetLayout(cell.gameObject, GridCellSize.x * 2f + GridSpacing.x, -1f, GridCellSize.y, GridCellSize.y);
-            _gridCells.Add(cell.gameObject);
-
-            TMP_Text note = GarageUiKit.NewText(
-                cell.transform,
-                "Note",
-                "Leer — Garage im Tool Shop kaufen oder Material sammeln.",
-                14f,
-                FontStyles.Normal,
-                GarageUiKit.TextSecondary,
-                TextAlignmentOptions.Center);
-            note.textWrappingMode = TextWrappingModes.Normal;
-            GarageUiKit.Stretch(note.rectTransform, 10f, 10f, 10f, 10f);
-            GarageUiKit.SetLayout(note.gameObject).ignoreLayout = true;
-
-            if (_detail != null)
-            {
-                _detail.ShowEmpty("Kein Lagerinhalt ausgewählt.");
-            }
-        }
-
-        private void RefreshDetail()
-        {
-            if (_detail == null)
-            {
                 return;
             }
+
+            for (int i = 0; i < HotbarSlots; i++)
+            {
+                SlotView slot = _hotbarSlots[i];
+                slot.Background.gameObject.SetActive(true);
+                bool has = i < tools.Count && tools[i] != null;
+                if (!has)
+                {
+                    ApplyEmptyOrToolSlot(slot, default, selected: false, empty: true);
+                    continue;
+                }
+
+                ToolDefinition tool = tools[i];
+                bool selected = i == active;
+                ApplyEmptyOrToolSlot(slot, new InventoryItem
+                {
+                    Kind = SelectionKind.Tool,
+                    ToolIndex = i,
+                    Title = InventoryPresentation.ToolNameDe(tool),
+                    Icon = InventoryPresentation.ToolIcon(tool),
+                    IconTint = InventoryPresentation.ToolIconTint(tool, selected),
+                    Equipped = selected
+                }, selected, empty: false);
+            }
+        }
+
+        private static void ApplyEmptyOrToolSlot(SlotView slot, InventoryItem item, bool selected, bool empty)
+        {
+            if (empty)
+            {
+                GarageUiKit.StyleButton(slot.Button, GarageUiKit.WellFill, GarageUiKit.RowHover, GarageUiKit.RowPressed, GarageUiKit.RowDisabled);
+                slot.SelRim.gameObject.SetActive(false);
+                slot.Icon.enabled = false;
+                slot.KeyLabel.color = GarageUiKit.TextMuted;
+                if (slot.QtyLabel != null) slot.QtyLabel.text = string.Empty;
+                return;
+            }
+
+            Color fill = selected
+                ? new Color(GarageUiKit.Emerald.r * 0.22f, GarageUiKit.Emerald.g * 0.22f, GarageUiKit.Emerald.b * 0.22f, 1f)
+                : GarageUiKit.WellFill;
+            GarageUiKit.StyleButton(
+                slot.Button,
+                fill,
+                selected ? GarageUiKit.InventorySelectionHover : GarageUiKit.RowHover,
+                GarageUiKit.RowPressed,
+                GarageUiKit.RowDisabled);
+            slot.SelRim.color = GarageUiKit.InventorySelectionRim;
+            slot.SelRim.gameObject.SetActive(selected);
+            slot.Icon.enabled = true;
+            slot.Icon.sprite = item.Icon;
+            slot.Icon.color = item.IconTint;
+            slot.KeyLabel.color = selected ? GarageUiKit.Emerald : GarageUiKit.Gold;
+            if (slot.QtyLabel != null) slot.QtyLabel.text = string.Empty;
+        }
+
+        private void RefreshSelectionLine()
+        {
+            if (_selectTitle == null) return;
 
             switch (_selection)
             {
                 case SelectionKind.Tool:
-                    ShowToolDetail();
+                {
+                    ToolDefinition tool = null;
+                    bool bare = toolController == null || toolController.UnlockedTools.Count == 0 || _selectedToolIndex < 0;
+                    if (!bare && _selectedToolIndex >= 0 && _selectedToolIndex < toolController.UnlockedTools.Count)
+                    {
+                        tool = toolController.UnlockedTools[_selectedToolIndex];
+                    }
+
+                    int active = toolController != null ? toolController.ActiveToolIndex : -1;
+                    bool isActive = bare || _selectedToolIndex == active;
+                    _selectIcon.enabled = true;
+                    _selectIcon.sprite = InventoryPresentation.ToolIcon(tool);
+                    _selectIcon.color = InventoryPresentation.ToolIconTint(tool, isActive);
+                    _selectTitle.text = InventoryPresentation.ToolNameDe(tool);
+                    _selectSub.text = InventoryPresentation.ToolDescriptionDe(tool);
+                    if (isActive)
+                    {
+                        SetActionState("Aktiv", false, GarageUiKit.EmeraldDeep, GarageUiKit.TextPrimary);
+                    }
+                    else
+                    {
+                        SetActionState("Ausrüsten", true, GarageUiKit.EmeraldDeep, GarageUiKit.TextPrimary);
+                    }
+
                     break;
+                }
                 case SelectionKind.Resource:
-                    ShowResourceDetail();
+                {
+                    if (string.IsNullOrEmpty(_selectedResourceId) || gameManager == null)
+                    {
+                        SetSelectionEmpty();
+                        return;
+                    }
+
+                    string id = _selectedResourceId;
+                    double amount = gameManager.GetResource(id);
+                    _selectIcon.enabled = true;
+                    _selectIcon.sprite = GarageUiKit.Icon(InventoryPresentation.ResourceIconKind(id));
+                    _selectIcon.color = InventoryPresentation.ResourceIconColor(id);
+                    _selectTitle.text = InventoryPresentation.ResourceNameDe(id);
+                    _selectSub.text = "×" + InventoryPresentation.FormatAmount(amount) + "  ·  " + InventoryPresentation.ResourceDescriptionDe(id);
+                    SetActionState("Lager", false, GarageUiKit.WellFill, GarageUiKit.TextSecondary);
+                    break;
+                }
+                case SelectionKind.PlaceableGarage:
+                {
+                    if (_garageManager == null) _garageManager = GarageManager.Instance;
+                    int stock = _garageManager != null ? _garageManager.PendingPlacements : _selectedPlaceableStock;
+                    _selectIcon.enabled = true;
+                    _selectIcon.sprite = GarageUiKit.Icon(GarageIcon.Target);
+                    _selectIcon.color = GarageUiKit.Gold;
+                    _selectTitle.text = "Werkstatt";
+                    _selectSub.text = "×" + stock + "  ·  Platzierbare Forst-Garage";
+                    SetActionState("Platzieren", stock > 0, GarageUiKit.Gold, GarageUiKit.TextOnGold);
+                    break;
+                }
+                case SelectionKind.PlaceableFactoryMachine:
+                case SelectionKind.PlaceableFactoryBelt:
+                {
+                    string title = string.IsNullOrEmpty(_selectedPlaceableTitle) ? _selectedPlaceableId : _selectedPlaceableTitle;
+                    _selectIcon.enabled = true;
+                    _selectIcon.sprite = GarageUiKit.Icon(_selectedPlaceableIsMachine ? GarageIcon.Bolt : GarageIcon.Board);
+                    _selectIcon.color = GarageUiKit.Teal;
+                    _selectTitle.text = title;
+                    _selectSub.text = "×" + _selectedPlaceableStock + "  ·  " + (_selectedPlaceableIsMachine ? "Maschine" : "Förderband");
+                    SetActionState("Platzieren", _selectedPlaceableStock > 0 && !string.IsNullOrEmpty(_selectedPlaceableId), GarageUiKit.Gold, GarageUiKit.TextOnGold);
+                    break;
+                }
+                default:
+                    SetSelectionEmpty();
+                    break;
+            }
+        }
+
+        private void SetSelectionEmpty()
+        {
+            _selectIcon.enabled = false;
+            _selectTitle.text = "Nichts ausgewählt";
+            _selectSub.text = "Slot anklicken · Hotbar ziehen zum Umsortieren";
+            SetActionIdle();
+        }
+
+        private void SetActionIdle()
+        {
+            SetActionState("—", false, GarageUiKit.WellFill, GarageUiKit.TextMuted);
+        }
+
+        private void SetActionState(string label, bool interactable, Color fill, Color textColor)
+        {
+            if (_selectAction == null || _selectActionLabel == null) return;
+            _selectActionLabel.text = label;
+            _selectActionLabel.color = textColor;
+            GarageUiKit.StyleButton(
+                _selectAction,
+                fill,
+                interactable ? GarageUiKit.InventorySelectionHover : fill,
+                GarageUiKit.RowPressed,
+                GarageUiKit.RowDisabled);
+            _selectAction.interactable = interactable;
+        }
+
+        private void InvokeSelectedAction()
+        {
+            switch (_selection)
+            {
+                case SelectionKind.Tool:
+                    if (_selectedToolIndex >= 0 && toolController != null)
+                    {
+                        toolController.EquipTool(_selectedToolIndex);
+                        RefreshAll();
+                    }
+
                     break;
                 case SelectionKind.PlaceableGarage:
-                    ShowGaragePlaceableDetail();
+                    BeginPlaceGarage();
                     break;
                 case SelectionKind.PlaceableFactoryMachine:
                 case SelectionKind.PlaceableFactoryBelt:
-                    ShowFactoryPlaceableDetail();
-                    break;
-                default:
-                    _detail.ShowEmpty(_pane == InventoryPane.Tools
-                        ? "Werkzeug auswählen."
-                        : "Ressource oder Gebäude auswählen.");
+                    BeginPlaceFactory(_selectedPlaceableId, _selectedPlaceableTitle, _selectedPlaceableIsMachine);
                     break;
             }
-        }
-
-        private void ShowToolDetail()
-        {
-            ToolDefinition tool = null;
-            int slot = _selectedToolIndex;
-            bool bareHands = toolController == null || toolController.UnlockedTools.Count == 0 || slot < 0;
-            if (!bareHands && toolController != null && slot >= 0 && slot < toolController.UnlockedTools.Count)
-            {
-                tool = toolController.UnlockedTools[slot];
-            }
-
-            int active = toolController != null ? toolController.ActiveToolIndex : -1;
-            bool isActive = bareHands ? true : slot == active;
-            int displaySlot = bareHands ? 1 : slot + 1;
-
-            string category = InventoryPresentation.CategoryNameDe(tool != null ? tool.Category : ToolCategory.Hands);
-            string title = InventoryPresentation.ToolNameDe(tool);
-            string desc = InventoryPresentation.ToolDescriptionDe(tool);
-            Sprite thumb = InventoryPresentation.ToolIcon(tool);
-            Color tint = InventoryPresentation.ToolIconTint(tool, isActive);
-
-            _detail.Show(category, title, desc, thumb, tint);
-            _detail.SetRows(
-                new GarageDetailRow("SLOT", displaySlot.ToString(), GarageUiKit.Emerald),
-                new GarageDetailRow("KATEGORIE", category),
-                new GarageDetailRow("STATUS", isActive ? "Aktiv" : "Bereit", isActive ? GarageUiKit.Emerald : GarageUiKit.TextPrimary),
-                new GarageDetailRow("TASTE", displaySlot.ToString()));
-
-            if (isActive)
-            {
-                _detail.SetAction("Aktiv", false, null);
-                _detail.SetFooter("Bereits ausgerüstet.", GarageUiKit.Emerald);
-            }
-            else
-            {
-                int equipIndex = slot;
-                _detail.SetAction("Ausrüsten", true, () =>
-                {
-                    if (toolController != null && equipIndex >= 0)
-                    {
-                        toolController.EquipTool(equipIndex);
-                    }
-
-                    RefreshAll();
-                });
-                _detail.SetFooter("Taste " + displaySlot + "  ·  Schnellzugriff", GarageUiKit.TextSecondary);
-            }
-        }
-
-        private void ShowResourceDetail()
-        {
-            if (string.IsNullOrEmpty(_selectedResourceId) || gameManager == null)
-            {
-                _detail.ShowEmpty("Ressource auswählen.");
-                return;
-            }
-
-            string id = _selectedResourceId;
-            double amount = gameManager.GetResource(id);
-            string title = InventoryPresentation.ResourceNameDe(id);
-            string desc = InventoryPresentation.ResourceDescriptionDe(id);
-            Sprite thumb = GarageUiKit.Icon(InventoryPresentation.ResourceIconKind(id));
-            Color tint = InventoryPresentation.ResourceIconColor(id);
-
-            _detail.Show("STAPEL", title, desc, thumb, tint);
-            _detail.SetRows(
-                new GarageDetailRow("MENGE", "× " + InventoryPresentation.FormatAmount(amount), GarageUiKit.Gold),
-                new GarageDetailRow("ART", "Ressource"),
-                new GarageDetailRow("ID", id, GarageUiKit.TextMuted));
-            _detail.SetAction("Lager", false, null);
-            _detail.SetFooter("Verkauf über Handel / Fabrik.", GarageUiKit.TextSecondary);
-        }
-
-        private void ShowGaragePlaceableDetail()
-        {
-            if (_garageManager == null) _garageManager = GarageManager.Instance;
-            int stock = _garageManager != null ? _garageManager.PendingPlacements : _selectedPlaceableStock;
-            Sprite thumb = GarageUiKit.Icon(GarageIcon.Target);
-            _detail.Show("GEBÄUDE", "Werkstatt", "Platzierbare Forst-Garage aus dem Tool Shop.", thumb, GarageUiKit.Gold);
-            _detail.SetRows(
-                new GarageDetailRow("MENGE", "× " + stock, GarageUiKit.Gold),
-                new GarageDetailRow("ART", "Garage"),
-                new GarageDetailRow("STATUS", stock > 0 ? "Bereit" : "Leer", stock > 0 ? GarageUiKit.Emerald : GarageUiKit.Danger));
-            _detail.SetAction("Platzieren", stock > 0, BeginPlaceGarage);
-            _detail.SetFooter("Schließt Inventar und startet Platzierung.", GarageUiKit.TextSecondary);
-        }
-
-        private void ShowFactoryPlaceableDetail()
-        {
-            string title = string.IsNullOrEmpty(_selectedPlaceableTitle) ? _selectedPlaceableId : _selectedPlaceableTitle;
-            string kind = _selectedPlaceableIsMachine ? "Maschine" : "Förderband";
-            Sprite thumb = GarageUiKit.Icon(_selectedPlaceableIsMachine ? GarageIcon.Bolt : GarageIcon.Board);
-            _detail.Show(
-                kind.ToUpperInvariant(),
-                title,
-                "Aus dem Fabrik-Inventar — in der Welt platzieren.",
-                thumb,
-                GarageUiKit.Teal);
-            _detail.SetRows(
-                new GarageDetailRow("MENGE", "× " + _selectedPlaceableStock, GarageUiKit.Gold),
-                new GarageDetailRow("ART", kind),
-                new GarageDetailRow("ID", _selectedPlaceableId ?? "—", GarageUiKit.TextMuted));
-            string capturedId = _selectedPlaceableId;
-            string capturedTitle = title;
-            bool capturedMachine = _selectedPlaceableIsMachine;
-            _detail.SetAction("Platzieren", _selectedPlaceableStock > 0 && !string.IsNullOrEmpty(capturedId),
-                () => BeginPlaceFactory(capturedId, capturedTitle, capturedMachine));
-            _detail.SetFooter("Schließt Inventar und startet Platzierung.", GarageUiKit.TextSecondary);
         }
 
         private void BeginPlaceGarage()
         {
-            if (_garageManager == null)
-            {
-                _garageManager = GarageManager.Instance;
-            }
-
-            if (_garageManager == null || _garageManager.PendingPlacements <= 0)
-            {
-                return;
-            }
-
+            if (_garageManager == null) _garageManager = GarageManager.Instance;
+            if (_garageManager == null || _garageManager.PendingPlacements <= 0) return;
             SetOpen(false);
             if (!_garageManager.BeginPlacement())
             {
@@ -1054,10 +997,7 @@ namespace DeforestTheForest.UI
                 _factoryPlacement = FindFirstObjectByType<FactoryPlacementController>();
             }
 
-            if (_factoryPlacement == null || string.IsNullOrEmpty(catalogId))
-            {
-                return;
-            }
+            if (_factoryPlacement == null || string.IsNullOrEmpty(catalogId)) return;
 
             SetOpen(false);
             bool started = isMachine
@@ -1069,100 +1009,107 @@ namespace DeforestTheForest.UI
             }
         }
 
-        private void RefreshSchnellzugriff()
-        {
-            if (_stripSlots.Count == 0 || toolController == null)
-            {
-                return;
-            }
-
-            IReadOnlyList<ToolDefinition> tools = toolController.UnlockedTools;
-            int active = toolController.ActiveToolIndex;
-
-            if (tools.Count == 0)
-            {
-                for (int i = 0; i < HotbarSlots; i++)
-                {
-                    InventoryHotbarSlot slot = _stripSlots[i];
-                    bool show = i == 0;
-                    slot.Background.gameObject.SetActive(show);
-                    if (!show) continue;
-
-                    Color fill = new Color(
-                        GarageUiKit.Emerald.r * 0.22f,
-                        GarageUiKit.Emerald.g * 0.22f,
-                        GarageUiKit.Emerald.b * 0.22f,
-                        1f);
-                    GarageUiKit.StyleButton(slot.Button, fill, GarageUiKit.InventorySelectionHover, GarageUiKit.RowPressed, GarageUiKit.RowDisabled);
-                    slot.SelRim.color = GarageUiKit.InventorySelectionRim;
-                    slot.SelRim.gameObject.SetActive(true);
-                    slot.Icon.enabled = true;
-                    slot.Icon.sprite = GarageUiKit.Icon(GarageIcon.Person);
-                    slot.Icon.color = GarageUiKit.Emerald;
-                    slot.KeyLabel.color = GarageUiKit.Emerald;
-                }
-
-                return;
-            }
-
-            for (int i = 0; i < HotbarSlots; i++)
-            {
-                InventoryHotbarSlot slot = _stripSlots[i];
-                bool has = i < tools.Count && tools[i] != null;
-                slot.Background.gameObject.SetActive(has);
-                if (!has) continue;
-
-                ToolDefinition tool = tools[i];
-                bool selected = i == active;
-                Color fill = selected
-                    ? new Color(
-                        GarageUiKit.Emerald.r * 0.22f,
-                        GarageUiKit.Emerald.g * 0.22f,
-                        GarageUiKit.Emerald.b * 0.22f,
-                        1f)
-                    : GarageUiKit.RowFill;
-                GarageUiKit.StyleButton(
-                    slot.Button,
-                    fill,
-                    selected ? GarageUiKit.InventorySelectionHover : GarageUiKit.RowHover,
-                    GarageUiKit.RowPressed,
-                    GarageUiKit.RowDisabled);
-                slot.SelRim.color = GarageUiKit.InventorySelectionRim;
-                slot.SelRim.gameObject.SetActive(selected);
-                slot.Icon.enabled = true;
-                slot.Icon.sprite = InventoryPresentation.ToolIcon(tool);
-                slot.Icon.color = InventoryPresentation.ToolIconTint(tool, selected);
-                slot.KeyLabel.color = selected ? GarageUiKit.Emerald : GarageUiKit.Gold;
-            }
-        }
-
         private void TryEquipSlot(int index)
         {
             if (toolController == null) return;
             if (index < 0 || index >= toolController.UnlockedTools.Count) return;
             toolController.EquipTool(index);
-            _pane = InventoryPane.Tools;
             _selection = SelectionKind.Tool;
             _selectedToolIndex = index;
-            ApplyPaneTabs();
             RefreshAll();
+        }
+
+        private (string title, string sub) HotbarHoverText(int index)
+        {
+            if (toolController == null || index < 0)
+            {
+                return ("Hotbar", "Taste " + (index + 1));
+            }
+
+            if (toolController.UnlockedTools.Count == 0 && index == 0)
+            {
+                return ("Freie Hände", "Taste 1");
+            }
+
+            if (index >= toolController.UnlockedTools.Count || toolController.UnlockedTools[index] == null)
+            {
+                return ("Leer", "Taste " + (index + 1));
+            }
+
+            ToolDefinition tool = toolController.UnlockedTools[index];
+            return (InventoryPresentation.ToolNameDe(tool), "Taste " + (index + 1));
+        }
+
+        internal void BeginHotbarDrag(int index)
+        {
+            _dragFromIndex = index;
+            _suppressHotbarClick = true;
+        }
+
+        internal void DropOnHotbarSlot(int toIndex)
+        {
+            int from = _dragFromIndex;
+            _dragFromIndex = -1;
+            _suppressHotbarClick = true;
+            if (from < 0 || toIndex < 0 || from == toIndex || toolController == null)
+            {
+                return;
+            }
+
+            if (toolController.SwapUnlockedTools(from, toIndex))
+            {
+                if (_selection == SelectionKind.Tool)
+                {
+                    if (_selectedToolIndex == from) _selectedToolIndex = toIndex;
+                    else if (_selectedToolIndex == toIndex) _selectedToolIndex = from;
+                }
+
+                RefreshAll();
+            }
+        }
+
+        internal void CancelHotbarDrag()
+        {
+            if (_dragFromIndex >= 0)
+            {
+                _suppressHotbarClick = true;
+            }
+
+            _dragFromIndex = -1;
+        }
+
+        internal void ShowHoverTooltip(string title, string sub, RectTransform anchor)
+        {
+            if (_tooltipRoot == null) return;
+            _tooltipRoot.gameObject.SetActive(true);
+            _tooltipTitle.text = title ?? string.Empty;
+            _tooltipSub.text = sub ?? string.Empty;
+            if (anchor != null)
+            {
+                Vector3 world = anchor.TransformPoint(new Vector3(0f, anchor.rect.height * 0.5f + 8f, 0f));
+                _tooltipRoot.position = world;
+            }
+        }
+
+        internal void HideTooltip()
+        {
+            if (_tooltipRoot != null && _tooltipRoot.gameObject.activeSelf)
+            {
+                _tooltipRoot.gameObject.SetActive(false);
+            }
         }
 
         private void HandleToolEquipped(ToolDefinition _, int index)
         {
             if (!_isOpen) return;
-            if (_pane == InventoryPane.Tools)
-            {
-                _selection = SelectionKind.Tool;
-                _selectedToolIndex = index;
-            }
-
+            _selection = SelectionKind.Tool;
+            _selectedToolIndex = index;
             RefreshAll();
         }
 
         private void HandleResourceChanged(string _, double __)
         {
-            if (_isOpen && _pane == InventoryPane.Resources) RefreshAll();
+            if (_isOpen) RefreshAll();
         }
 
         private void HandleMoneyChanged(double balance, double __)
@@ -1172,7 +1119,7 @@ namespace DeforestTheForest.UI
 
         private void HandlePlaceableInventoryChanged()
         {
-            if (_isOpen && _pane == InventoryPane.Resources) RefreshAll();
+            if (_isOpen) RefreshAll();
         }
 
         private void HandleGarageChanged()
@@ -1249,6 +1196,82 @@ namespace DeforestTheForest.UI
         public static string ResourceNameDe(string resourceId)
         {
             return InventoryPresentation.ResourceNameDe(resourceId);
+        }
+
+        /// <summary>Hover relay for grid / hotbar tooltips.</summary>
+        private sealed class InventoryHoverRelay : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
+        {
+            private PlayerInventoryUI _owner;
+            private Func<(string title, string sub)> _text;
+            private RectTransform _anchor;
+
+            public void Bind(PlayerInventoryUI owner, Func<(string title, string sub)> text, RectTransform anchor)
+            {
+                _owner = owner;
+                _text = text;
+                _anchor = anchor != null ? anchor : transform as RectTransform;
+            }
+
+            public void OnPointerEnter(PointerEventData eventData)
+            {
+                if (_owner == null || _text == null) return;
+                (string title, string sub) tip = _text();
+                _owner.ShowHoverTooltip(tip.title, tip.sub, _anchor);
+            }
+
+            public void OnPointerExit(PointerEventData eventData)
+            {
+                _owner?.HideTooltip();
+            }
+        }
+
+        /// <summary>Drag rearrange for inventory-sheet hotbar (mirrors world hotbar).</summary>
+        private sealed class InventoryHotbarDragRelay : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler, IDropHandler
+        {
+            private PlayerInventoryUI _owner;
+            private int _index;
+            private bool _dragging;
+            private Vector2 _startPos;
+
+            public void Bind(PlayerInventoryUI owner, int index)
+            {
+                _owner = owner;
+                _index = index;
+            }
+
+            public void OnBeginDrag(PointerEventData eventData)
+            {
+                _dragging = false;
+                _startPos = eventData.position;
+            }
+
+            public void OnDrag(PointerEventData eventData)
+            {
+                if (_owner == null) return;
+                if (!_dragging && (eventData.position - _startPos).sqrMagnitude > 36f)
+                {
+                    _dragging = true;
+                    _owner.BeginHotbarDrag(_index);
+                }
+            }
+
+            public void OnEndDrag(PointerEventData eventData)
+            {
+                if (_owner == null) return;
+                if (_dragging)
+                {
+                    _owner.CancelHotbarDrag();
+                }
+
+                _dragging = false;
+            }
+
+            public void OnDrop(PointerEventData eventData)
+            {
+                if (_owner == null) return;
+                _owner.DropOnHotbarSlot(_index);
+                _dragging = false;
+            }
         }
     }
 }

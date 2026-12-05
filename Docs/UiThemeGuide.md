@@ -31,10 +31,9 @@ All in-game GUIs share the **Garage / vehicle** look: deep forest panels, mint r
 ## Inventory & hotbar
 
 - **Tab** toggles `PlayerInventoryUI` (tools from `ToolController`, resources / placeables from `GameManager` + garage/factory stock).
-- Layout (Madajo reference): segment tabs **Werkzeuge / Ressourcen**, left **grid** (`GarageUiKit.NewGridList`), right **`GarageDetailView`**, bottom **Schnellzugriff** strip labeled exactly that (slots **1–9**).
-- **Neon emerald** (`UiTheme.InventorySelectionRim` / `InventorySelectionFill`, aliased on `GarageUiKit`) = selected grid cell, active Schnellzugriff / hotbar rim. **Gold** stays garage buy / money CTAs (`NewActionButton`, quantity chips).
-- Segment tabs use `GarageUiKit.StyleInventoryTab` (emerald when active), not garage gold `StyleTab`.
-- Detail panel: DE name + short desc (`InventoryPresentation.ToolDescriptionDe` / `ResourceDescriptionDe`), info rows, CTA `Ausrüsten` / `Aktiv` / `Platzieren`.
+- Layout (Minecraft-survival structure, GarageUiKit chrome): **one centered inventory sheet**, equal square **9-col grid** (tools + lager together), **compact selection line** (no permanent `GarageDetailView`), bottom **hotbar 1–9** on the same sheet (drag-rearrangeable). No truncated category pills; sheet panels without bolt/screw clutter.
+- **Neon emerald** (`UiTheme.InventorySelectionRim` / `InventorySelectionFill`, aliased on `GarageUiKit`) = selected grid cell / active hotbar rim. **Gold** stays garage buy / money CTAs and quantity chips.
+- Selection line: DE name + short desc (`InventoryPresentation`), CTA `Ausrüsten` / `Aktiv` / `Platzieren`; hover tooltip on slots.
 - **Hotbar** (`PlayerHotbarUI`) mirrors the same slot order; **1–9** / scroll / click / drag-rearrange go through `ToolController`.
 - German labels + procedural fallback icons live in `InventoryPresentation` (real umlauts: Hände, Ausrüsten, Säge, …).
 - Both self-bootstrap on `GameplayHudController` Start if missing from the scene.
