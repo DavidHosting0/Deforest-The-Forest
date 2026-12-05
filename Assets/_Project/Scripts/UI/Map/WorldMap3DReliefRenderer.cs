@@ -12,7 +12,7 @@ namespace DeforestTheForest.UI.Map
     ///   - Biome / slope / altitude vertex colors (lime-olive sunlit grass, blue-grey rock, white snow caps)
     ///   - Solid diorama edge skirt over a dark slate-navy void
     ///   - Water plane with turquoise shallow shoreline rims + embedded inland rivers &amp; lakes
-    ///   - Batched 2-tier low-poly tree cones from <c>world_tree_clusters.bytes</c> (or <see cref="WorldBiomeMap"/>)
+    ///   - Batched 2-tier low-poly tree cones from <see cref="MapForestTreeCatalog"/> (live-culled when felled)
     ///   - Isolated directional light casting soft shadows during synchronous <see cref="RenderNow"/>
     /// </summary>
     public sealed class WorldMap3DReliefRenderer : MonoBehaviour
@@ -25,8 +25,9 @@ namespace DeforestTheForest.UI.Map
         private const float TopDownTiltDeg = 89.2f;
         private const float DefaultYawDeg = -10f;
         private const float DefaultZoom = 1.4f;
-        private const float MinZoom = 1f;
-        private const float MaxZoom = 10f;
+        private const float MinZoom = 0.7f;
+        private const float MaxZoom = 14f;
+        private const float TreeVisualScale = 1.85f;
 
         private static readonly Vector3 DioramaOrigin = new Vector3(0f, -2500f, 0f);
         private static readonly Color VoidColor = new Color(0.050f, 0.082f, 0.114f, 1f);
@@ -55,7 +56,11 @@ namespace DeforestTheForest.UI.Map
         private RenderTexture _renderTexture;
         private readonly List<Mesh> _ownedMeshes = new List<Mesh>(8);
         private readonly List<GameObject> _ownedObjects = new List<GameObject>(8);
+        private GameObject _treeClustersGo;
+        private Mesh _treeClustersMesh;
+        private bool _showLandmarkMiniatures;
         private int _totalMeshVertices;
+        private bool _subscribedForest;
 
         public RenderTexture TargetTexture => _renderTexture;
         public bool IsTopDown => _isTopDown;
@@ -68,6 +73,7 @@ namespace DeforestTheForest.UI.Map
 
         private void OnDestroy()
         {
+            UnsubscribeForest();
             ReleaseMeshes();
             if (_renderTexture != null)
             {
@@ -89,11 +95,24 @@ namespace DeforestTheForest.UI.Map
             }
         }
 
+        public void SetShowLandmarkMiniatures(bool show)
+        {
+            _showLandmarkMiniatures = show;
+            if (!IsBuilt || _provider == null)
+            {
+                return;
+            }
+
+            // Landmark pyramids are optional clutter — rebuild geometry when toggled.
+            RebuildDioramaGeometry();
+            RenderNow();
+        }
+
         public void EnsureBuilt(IMapDataProvider provider)
         {
             if (provider == null) return;
             EnsureRig();
-            EnsureRenderTexture(1280, 780);
+            EnsureRenderTexture(1920, 1080);
 
             if (_builtProviderId == provider.ProviderId && _ownedMeshes.Count > 0)
             {
@@ -421,6 +440,7 @@ namespace DeforestTheForest.UI.Map
             }
 
             _ownedObjects.Clear();
+            _treeClustersGo = null;
 
             for (int i = 0; i < _ownedMeshes.Count; i++)
             {
@@ -428,6 +448,7 @@ namespace DeforestTheForest.UI.Map
             }
 
             _ownedMeshes.Clear();
+            _treeClustersMesh = null;
             _totalMeshVertices = 0;
         }
 
@@ -453,7 +474,69 @@ namespace DeforestTheForest.UI.Map
             BuildSkirtMesh(tr, heights);
             BuildWaterMesh(tr, heights);
             BuildTreeClusterMeshes(tr, is6144);
-            BuildLandmarkMarkersMesh(tr);
+            if (_showLandmarkMiniatures)
+            {
+                BuildLandmarkMarkersMesh(tr);
+            }
+
+            SubscribeForest();
+        }
+
+        private void SubscribeForest()
+        {
+            if (_subscribedForest)
+            {
+                return;
+            }
+
+            _subscribedForest = true;
+            MapForestTreeCatalog.EnsureLoaded();
+            MapForestTreeCatalog.EnsureListening();
+            MapForestTreeCatalog.OnChanged += HandleForestChanged;
+            MapForestTreeCatalog.SyncFromForestStreamer();
+        }
+
+        private void UnsubscribeForest()
+        {
+            if (!_subscribedForest)
+            {
+                return;
+            }
+
+            _subscribedForest = false;
+            MapForestTreeCatalog.OnChanged -= HandleForestChanged;
+        }
+
+        private void HandleForestChanged()
+        {
+            if (!IsBuilt || _provider == null)
+            {
+                return;
+            }
+
+            bool is6144 = _provider is BakedJsonMapDataProvider;
+            RebuildTreeClustersOnly(is6144);
+            RenderNow();
+        }
+
+        private void RebuildTreeClustersOnly(bool is6144)
+        {
+            if (_treeClustersGo != null)
+            {
+                _ownedObjects.Remove(_treeClustersGo);
+                Destroy(_treeClustersGo);
+                _treeClustersGo = null;
+            }
+
+            if (_treeClustersMesh != null)
+            {
+                _ownedMeshes.Remove(_treeClustersMesh);
+                _totalMeshVertices -= _treeClustersMesh.vertexCount;
+                Destroy(_treeClustersMesh);
+                _treeClustersMesh = null;
+            }
+
+            BuildTreeClusterMeshes(_provider.Transform, is6144);
         }
 
         private float[,] SampleHeightGrid(MapTransformConfig tr, bool is6144)
@@ -821,8 +904,11 @@ namespace DeforestTheForest.UI.Map
 
         private void BuildTreeClusterMeshes(MapTransformConfig tr, bool is6144)
         {
-            List<Vector4> treePosScale = new List<Vector4>(6500);
-            List<Color> treeColors = new List<Color>(6500);
+            MapForestTreeCatalog.EnsureLoaded();
+            IReadOnlyList<MapForestTreeCatalog.TreeStand> stands = MapForestTreeCatalog.StandsReadonly;
+
+            List<Vector4> treePosScale = new List<Vector4>(stands.Count);
+            List<Color> treeColors = new List<Color>(stands.Count);
 
             Color[] speciesCols =
             {
@@ -837,73 +923,32 @@ namespace DeforestTheForest.UI.Map
                 new Color(0.09f, 0.27f, 0.19f)
             };
 
-            if (is6144)
+            float waterCut = tr.waterY + (is6144 ? 0.6f : 0.8f);
+            float highCut = is6144 ? 138f : 29f;
+            for (int i = 0; i < stands.Count; i++)
             {
-                TextAsset ta = Resources.Load<TextAsset>(WorldMapConfigLoader.TreeClustersResourcePath);
-                if (ta != null && ta.bytes != null && ta.bytes.Length >= 12)
+                MapForestTreeCatalog.TreeStand s = stands[i];
+                if (s.Culled)
                 {
-                    byte[] b = ta.bytes;
-                    int count = BitConverter.ToInt32(b, 8);
-                    for (int i = 0; i < count && 12 + (i + 1) * 8 <= b.Length; i++)
-                    {
-                        int off = 12 + i * 8;
-                        short wx = BitConverter.ToInt16(b, off);
-                        short wz = BitConverter.ToInt16(b, off + 2);
-                        ushort yu = BitConverter.ToUInt16(b, off + 4);
-                        byte rdm = b[off + 6];
-                        byte sp = b[off + 7];
-                        float wy = (yu / 65535f) * 320f - 40f;
-                        if (wy <= tr.waterY + 0.6f || wy >= 138f) continue;
-
-                        float sc = (rdm / 10f) * 1.50f * _scaleXZ;
-                        float jit = 0.90f + ((i * 73) % 19) / 19f * 0.22f;
-                        Color c = speciesCols[Mathf.Min(8, sp)] * jit;
-                        c.a = 1f;
-                        treePosScale.Add(new Vector4(
-                            (wx - _centerWorldX) * _scaleXZ,
-                            (wy - 0.8f) * _scaleY,
-                            (wz - _centerWorldZ) * _scaleXZ,
-                            sc
-                        ));
-                        treeColors.Add(c);
-                    }
+                    continue;
                 }
-            }
-            else
-            {
-                // Procedural representative cluster scatter for the 1400m valley
-                int step = 22;
-                float half = tr.worldSize * 0.48f;
-                int seed = 17;
-                for (float wz = -half; wz <= half; wz += step)
+
+                if (s.Wy <= waterCut || s.Wy >= highCut)
                 {
-                    for (float wx = -half; wx <= half; wx += step)
-                    {
-                        seed = (seed * 1664525 + 1013904223) & 0x7fffffff;
-                        float jx = wx + ((seed & 255) / 255f - 0.5f) * step * 0.8f;
-                        float jz = wz + (((seed >> 8) & 255) / 255f - 0.5f) * step * 0.8f;
-                        if (WorldBiomeMap.TrySampleWaterSurface(jx, jz, out _)) continue;
-                        if (WorldBiomeMap.ForestRoadDistance(jx, jz) < 8f) continue;
-
-                        BiomeType b = WorldBiomeMap.SamplePrimaryBiome(jx, jz);
-                        if (b == BiomeType.StarterClearing || b == BiomeType.StonyRocky) continue;
-
-                        float wy = WorldBiomeMap.SampleHeightMeters(jx, jz);
-                        if (wy <= tr.waterY + 0.8f || wy >= 29f) continue;
-
-                        Color col = b == BiomeType.AncientForest
-                            ? speciesCols[7]
-                            : (b == BiomeType.BurntForest ? speciesCols[1] : speciesCols[2]);
-                        float sc = (4.5f + ((seed >> 16) & 7) * 0.5f) * _scaleXZ;
-                        treePosScale.Add(new Vector4(
-                            (jx - _centerWorldX) * _scaleXZ,
-                            (wy - 0.4f) * _scaleY,
-                            (jz - _centerWorldZ) * _scaleXZ,
-                            sc
-                        ));
-                        treeColors.Add(col);
-                    }
+                    continue;
                 }
+
+                float sc = s.Scale * _scaleXZ * TreeVisualScale;
+                float jit = 0.90f + ((i * 73) % 19) / 19f * 0.22f;
+                Color c = speciesCols[Mathf.Min(8, s.Species)] * jit;
+                c.a = 1f;
+                treePosScale.Add(new Vector4(
+                    (s.Wx - _centerWorldX) * _scaleXZ,
+                    (s.Wy - 0.6f) * _scaleY,
+                    (s.Wz - _centerWorldZ) * _scaleXZ,
+                    sc
+                ));
+                treeColors.Add(c);
             }
 
             if (treePosScale.Count == 0) return;
@@ -965,7 +1010,8 @@ namespace DeforestTheForest.UI.Map
             mesh.triangles = tris;
             mesh.RecalculateNormals();
             mesh.RecalculateBounds();
-            AttachMesh("TreeClusters", mesh, ShadowCastingMode.On, true);
+            _treeClustersMesh = mesh;
+            _treeClustersGo = AttachMesh("TreeClusters", mesh, ShadowCastingMode.On, true);
         }
 
         private void BuildLandmarkMarkersMesh(MapTransformConfig tr)
@@ -1013,7 +1059,7 @@ namespace DeforestTheForest.UI.Map
             AttachMesh("LandmarkMiniatures", mesh, ShadowCastingMode.On, true);
         }
 
-        private void AttachMesh(string childName, Mesh mesh, ShadowCastingMode castShadows, bool receiveShadows)
+        private GameObject AttachMesh(string childName, Mesh mesh, ShadowCastingMode castShadows, bool receiveShadows)
         {
             GameObject go = new GameObject(childName, typeof(MeshFilter), typeof(MeshRenderer));
             go.transform.SetParent(_dioramaRoot.transform, false);
@@ -1025,6 +1071,7 @@ namespace DeforestTheForest.UI.Map
             _ownedMeshes.Add(mesh);
             _ownedObjects.Add(go);
             _totalMeshVertices += mesh.vertexCount;
+            return go;
         }
 
         private static void EmitTri(

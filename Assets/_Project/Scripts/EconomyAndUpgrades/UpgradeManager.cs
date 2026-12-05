@@ -226,10 +226,6 @@ namespace DeforestTheForest.EconomyAndUpgrades
                         snapshot.MoveSpeedMultiplier += totalEffect;
                         break;
 
-                    case UpgradeStatType.MaxStamina:
-                        snapshot.MaxStaminaBonus += totalEffect;
-                        break;
-
                     case UpgradeStatType.CarryThrowForce:
                         snapshot.CarryThrowForceMultiplier += totalEffect;
                         break;

@@ -6,6 +6,7 @@ using TMPro;
 using DeforestTheForest.Core;
 using DeforestTheForest.EconomyAndUpgrades;
 using DeforestTheForest.Player;
+using DeforestTheForest.TreesAndLogs;
 using DeforestTheForest.UI.Vehicle;
 using DeforestTheForest.World;
 
@@ -19,9 +20,9 @@ namespace DeforestTheForest.UI.Map
     /// </summary>
     public sealed class WorldMapScreenUI : MonoBehaviour
     {
-        private const float MinZoom = 1f;
-        private const float MaxZoom = 10f;
-        private const float DefaultZoom = 1.4f;
+        private const float MinZoom = 0.7f;
+        private const float MaxZoom = 14f;
+        private const float DefaultZoom = 1.6f;
 
         [Header("Scene References (auto-resolved if null)")]
         [SerializeField] private FirstPersonController playerController;
@@ -48,7 +49,7 @@ namespace DeforestTheForest.UI.Map
         private float _zoom = DefaultZoom;
         private bool _use3DRelief = true;
         private bool _showContours = true;
-        private bool _showLandmarks = true;
+        private bool _showLandmarks; // trees are the main map content; landmarks optional
         private bool _showVehicles = true;
         private bool _showGarages = true;
         private bool _showFog;
@@ -99,7 +100,8 @@ namespace DeforestTheForest.UI.Map
         private Button _btnGarages;
         private Button _btnFog;
 
-        // Sidebar POI list
+        // Sidebar forest / POI list
+        private TMP_Text _forestProgressText;
         private RectTransform _poiListContent;
         private readonly List<MapMarkerData> _staticMarkers = new List<MapMarkerData>(32);
         private readonly List<MapMarkerData> _dynamicMarkers = new List<MapMarkerData>(32);
@@ -230,6 +232,7 @@ namespace DeforestTheForest.UI.Map
             {
                 _dynamicRefreshTimer = 0.25f;
                 RefreshDynamicMarkers();
+                RefreshForestProgressText();
             }
 
             if (_showFog)
@@ -270,11 +273,20 @@ namespace DeforestTheForest.UI.Map
             {
                 ResolveDependencies();
                 EnsureProvider();
+                MapForestTreeCatalog.EnsureLoaded();
+                MapForestTreeCatalog.EnsureListening();
+                MapForestTreeCatalog.SyncFromForestStreamer();
                 EnsureReliefRenderer();
+                if (_reliefRenderer != null)
+                {
+                    _reliefRenderer.SetShowLandmarkMiniatures(_showLandmarks);
+                }
+
                 ApplyProviderTextures();
                 RefreshAllMarkers();
                 CenterOnPlayer(_zoom);
                 RefreshMoneyText();
+                RefreshForestProgressText();
                 RefreshLayerButtons();
                 RefreshFogOverlay();
                 if (_use3DRelief && _reliefRenderer != null)
@@ -474,6 +486,11 @@ namespace DeforestTheForest.UI.Map
         {
             _showLandmarks = show;
             ApplyMarkerVisibility();
+            if (_reliefRenderer != null)
+            {
+                _reliefRenderer.SetShowLandmarkMiniatures(show);
+            }
+
             RefreshLayerButtons();
         }
 
@@ -493,7 +510,8 @@ namespace DeforestTheForest.UI.Map
 
         public void SetShowFog(bool show)
         {
-            _showFog = show;
+            // Fog-of-war veil is disabled for open-world play — keep map fully visible.
+            _showFog = false;
             RefreshFogOverlay();
             RefreshLayerButtons();
         }
@@ -570,6 +588,20 @@ namespace DeforestTheForest.UI.Map
             if (_moneyText == null) return;
             double cash = economyManager != null ? economyManager.CurrentMoney : 0d;
             _moneyText.text = NumberFormatter.FormatCurrency(cash);
+        }
+
+        private void RefreshForestProgressText()
+        {
+            if (_forestProgressText == null)
+            {
+                return;
+            }
+
+            MapForestTreeCatalog.EnsureLoaded();
+            int visible = MapForestTreeCatalog.VisibleCount;
+            int culled = MapForestTreeCatalog.CulledCount;
+            int felled = ForestZoneStreamer.Instance != null ? ForestZoneStreamer.Instance.TreesFelled : culled;
+            _forestProgressText.text = $"Stands {visible:N0} · cleared {culled:N0} · felled {felled:N0}\nWheel zoom · trees vanish when cut";
         }
 
         // ---------------------------------------------------------------- UI Construction
@@ -907,7 +939,7 @@ namespace DeforestTheForest.UI.Map
             _btnGarages = MakeLayerToggle(srt, "GARAGES", new Vector2(12f, -120f), 140f, () => SetShowGarages(!_showGarages));
             _btnFog = MakeLayerToggle(srt, "FOG OF WAR", new Vector2(164f, -120f), 140f, () => SetShowFog(!_showFog));
 
-            TMP_Text poiHead = GarageUiKit.NewText(srt, "PoiHead", "POINTS OF INTEREST", 14f, FontStyles.Bold, GarageUiKit.Gold, TextAlignmentOptions.MidlineLeft);
+            TMP_Text poiHead = GarageUiKit.NewText(srt, "PoiHead", "FOREST STANDS", 14f, FontStyles.Bold, GarageUiKit.Gold, TextAlignmentOptions.MidlineLeft);
             RectTransform phrt = poiHead.rectTransform;
             phrt.anchorMin = new Vector2(0f, 1f);
             phrt.anchorMax = new Vector2(1f, 1f);
@@ -915,13 +947,21 @@ namespace DeforestTheForest.UI.Map
             phrt.sizeDelta = new Vector2(-24f, 26f);
             phrt.anchoredPosition = new Vector2(0f, -162f);
 
+            _forestProgressText = GarageUiKit.NewText(srt, "ForestProgress", "Trees on map · live fell progress", 12f, FontStyles.Normal, GarageUiKit.TextSecondary, TextAlignmentOptions.MidlineLeft);
+            RectTransform fprt = _forestProgressText.rectTransform;
+            fprt.anchorMin = new Vector2(0f, 1f);
+            fprt.anchorMax = new Vector2(1f, 1f);
+            fprt.pivot = new Vector2(0.5f, 1f);
+            fprt.sizeDelta = new Vector2(-24f, 36f);
+            fprt.anchoredPosition = new Vector2(0f, -188f);
+
             GameObject scrollGo = new GameObject("PoiScroll", typeof(RectTransform), typeof(Image), typeof(ScrollRect));
             scrollGo.transform.SetParent(srt, false);
             RectTransform scrt = scrollGo.GetComponent<RectTransform>();
             scrt.anchorMin = new Vector2(0f, 0f);
             scrt.anchorMax = new Vector2(1f, 1f);
             scrt.offsetMin = new Vector2(10f, 10f);
-            scrt.offsetMax = new Vector2(-10f, -194f);
+            scrt.offsetMax = new Vector2(-10f, -230f);
             Image scrollBg = scrollGo.GetComponent<Image>();
             scrollBg.color = new Color(0.04f, 0.06f, 0.05f, 0.65f);
             scrollGo.AddComponent<RectMask2D>();
@@ -1130,11 +1170,14 @@ namespace DeforestTheForest.UI.Map
                 : null;
             Vector2 mouseScreen = GameInput.MousePosition;
             bool insideViewport = RectTransformUtility.RectangleContainsScreenPoint(_viewportRect, mouseScreen, cam);
+            // While the world map modal is open, accept wheel zoom over the whole modal (not only the viewport hole).
+            bool scrollTarget = insideViewport
+                || (_modalRect != null && RectTransformUtility.RectangleContainsScreenPoint(_modalRect, mouseScreen, cam));
 
             float scroll = GameInput.ScrollAxis;
-            if (insideViewport && Mathf.Abs(scroll) > 0.001f)
+            if (scrollTarget && Mathf.Abs(scroll) > 0.0001f)
             {
-                float factor = scroll > 0f ? 1.18f : 1f / 1.18f;
+                float factor = scroll > 0f ? 1.22f : 1f / 1.22f;
                 if (_use3DRelief && _reliefRenderer != null)
                 {
                     SetZoom(_zoom * factor);

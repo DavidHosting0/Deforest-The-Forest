@@ -7,7 +7,8 @@ namespace DeforestTheForest.TreesAndLogs
 {
     /// <summary>
     /// Spatial-zone distance renderer for the 47k+ forest trees and undergrowth cells.
-    /// Partitions TerrainData.treeInstances into 40m x 40m zones, culls zones by distance + camera frustum,
+    /// Partitions TerrainData.treeInstances into zone cells, culls by planar (XZ) distance + camera frustum
+    /// (altitude-stable for heli flight — never uses 3D camera distance for unload/LOD),
     /// renders surviving trees via GPU-instanced Graphics.RenderMeshInstanced across 4 aggressive LODs
     /// (with LOD3 simplified trunk + canopy blob far impostors and shadows only on near LOD0),
     /// and coordinates with ForestZoneStreamer without ever rebuilding TerrainData.treeInstances at runtime.
@@ -43,6 +44,7 @@ namespace DeforestTheForest.TreesAndLogs
         {
             public Mesh Mesh;
             public Material Material;
+            public Material[] Materials;
             public Matrix4x4 LocalMatrix;
             public ShadowCastingMode ShadowMode;
             public int Triangles;
@@ -520,18 +522,20 @@ namespace DeforestTheForest.TreesAndLogs
 
                     Renderer r = lods[srcIdx].renderers[0];
                     MeshFilter mf = r != null ? r.GetComponent<MeshFilter>() : null;
-                    Material mat = r != null ? r.sharedMaterial : null;
+                    Material[] mats = r != null ? r.sharedMaterials : null;
                     Mesh mesh = mf != null ? mf.sharedMesh : null;
-                    if (mesh == null || mat == null)
+                    if (mesh == null || mats == null || mats.Length == 0 || mats[0] == null)
                     {
                         data.Lods[l] = new PrototypeLodMesh { Valid = false };
                         continue;
                     }
 
+                    EnsureMaterialsGpuInstancing(mats);
                     data.Lods[l] = new PrototypeLodMesh
                     {
                         Mesh = mesh,
-                        Material = mat,
+                        Material = mats[0],
+                        Materials = mats,
                         LocalMatrix = prefab.transform.worldToLocalMatrix * r.transform.localToWorldMatrix,
                         ShadowMode = l == 0 ? ShadowCastingMode.On : ShadowCastingMode.Off,
                         Triangles = mesh.triangles.Length / 3,
@@ -543,12 +547,15 @@ namespace DeforestTheForest.TreesAndLogs
             {
                 MeshFilter mf = prefab.GetComponentInChildren<MeshFilter>();
                 MeshRenderer mr = prefab.GetComponentInChildren<MeshRenderer>();
-                if (mf != null && mf.sharedMesh != null && mr != null && mr.sharedMaterial != null)
+                if (mf != null && mf.sharedMesh != null && mr != null && mr.sharedMaterials != null && mr.sharedMaterials.Length > 0)
                 {
+                    Material[] mats = mr.sharedMaterials;
+                    EnsureMaterialsGpuInstancing(mats);
                     PrototypeLodMesh entry = new PrototypeLodMesh
                     {
                         Mesh = mf.sharedMesh,
-                        Material = mr.sharedMaterial,
+                        Material = mats[0],
+                        Materials = mats,
                         LocalMatrix = prefab.transform.worldToLocalMatrix * mf.transform.localToWorldMatrix,
                         ShadowMode = ShadowCastingMode.On,
                         Triangles = mf.sharedMesh.triangles.Length / 3,
@@ -570,6 +577,8 @@ namespace DeforestTheForest.TreesAndLogs
         private void RenderVisibleZones(Camera cam, ForestRenderSettings s)
         {
             Vector3 camPos = cam.transform.position;
+            // Planar (XZ) radii stay stable while heli altitude / chase-cam pitch change.
+            // 3D camera distance previously burned the draw budget as AGL rose, causing forest pop-out.
             float maxDist = Mathf.Max(40f, s.maxTreeDrawDistance);
             float maxDistSqr = maxDist * maxDist;
 
@@ -632,10 +641,9 @@ namespace DeforestTheForest.TreesAndLogs
                         }
 
                         float dx = item.WorldPos.x - camPos.x;
-                        float dy = item.WorldPos.y - camPos.y;
                         float dz = item.WorldPos.z - camPos.z;
-                        float sqrDist = dx * dx + dy * dy + dz * dz;
-                        if (sqrDist > maxDistSqr)
+                        float planarSqr = dx * dx + dz * dz;
+                        if (planarSqr > maxDistSqr)
                         {
                             continue;
                         }
@@ -646,17 +654,17 @@ namespace DeforestTheForest.TreesAndLogs
                         float d2 = lod2Base * hScale;
 
                         int lod;
-                        if (sqrDist <= d0 * d0)
+                        if (planarSqr <= d0 * d0)
                         {
                             lod = 0;
                             lod0Count++;
                         }
-                        else if (sqrDist <= d1 * d1)
+                        else if (planarSqr <= d1 * d1)
                         {
                             lod = 1;
                             lod1Count++;
                         }
-                        else if (sqrDist <= d2 * d2)
+                        else if (planarSqr <= d2 * d2)
                         {
                             lod = 2;
                             lod2Count++;
@@ -719,27 +727,100 @@ namespace DeforestTheForest.TreesAndLogs
             LastSubmittedTriangles = totalTris;
         }
 
+        private static void EnsureMaterialsGpuInstancing(Material[] mats)
+        {
+            if (mats == null)
+            {
+                return;
+            }
+
+            for (int i = 0; i < mats.Length; i++)
+            {
+                Material mat = mats[i];
+                if (mat != null && !mat.enableInstancing)
+                {
+                    mat.enableInstancing = true;
+                }
+            }
+        }
+
         private void FlushBucket(Camera cam, ForestRenderSettings s, int protoIdx, int lod, int bucket, int count)
         {
             PrototypeLodMesh lodData = _prototypes[protoIdx].Lods[lod];
+            if (lodData == null || !lodData.Valid || lodData.Mesh == null)
+            {
+                return;
+            }
+
             bool castShadow = lod == 0 ? s.lod0CastShadows
                 : lod == 1 ? s.lod1CastShadows
                 : lod == 2 ? s.lod2CastShadows
                 : s.lod3CastShadows;
 
-            RenderParams rp = new RenderParams(lodData.Material)
+            Material[] mats = lodData.Materials;
+            if (mats == null || mats.Length == 0)
             {
-                camera = cam,
-                layer = 9,
-                shadowCastingMode = castShadow ? ShadowCastingMode.On : ShadowCastingMode.Off,
-                receiveShadows = true,
-                lightProbeUsage = LightProbeUsage.Off,
-                reflectionProbeUsage = ReflectionProbeUsage.Off,
-                motionVectorMode = MotionVectorGenerationMode.ForceNoMotion,
-                worldBounds = new Bounds(_terrainOrigin + _terrainSize * 0.5f, _terrainSize + Vector3.up * 200f)
-            };
+                mats = lodData.Material != null ? new[] { lodData.Material } : null;
+            }
 
-            Graphics.RenderMeshInstanced(rp, lodData.Mesh, 0, _batchBuffers[bucket], count);
+            if (mats == null || mats.Length == 0)
+            {
+                return;
+            }
+
+            Bounds worldBounds = new Bounds(_terrainOrigin + _terrainSize * 0.5f, _terrainSize + Vector3.up * 200f);
+            int submeshCount = Mathf.Min(mats.Length, lodData.Mesh.subMeshCount);
+            for (int sm = 0; sm < submeshCount; sm++)
+            {
+                Material mat = mats[sm];
+                if (mat == null)
+                {
+                    continue;
+                }
+
+                if (!mat.enableInstancing)
+                {
+                    mat.enableInstancing = true;
+                }
+
+                RenderParams rp = new RenderParams(mat)
+                {
+                    camera = cam,
+                    layer = 9,
+                    shadowCastingMode = castShadow ? ShadowCastingMode.On : ShadowCastingMode.Off,
+                    receiveShadows = true,
+                    lightProbeUsage = LightProbeUsage.Off,
+                    reflectionProbeUsage = ReflectionProbeUsage.Off,
+                    motionVectorMode = MotionVectorGenerationMode.ForceNoMotion,
+                    worldBounds = worldBounds
+                };
+
+                Graphics.RenderMeshInstanced(rp, lodData.Mesh, sm, _batchBuffers[bucket], count);
+            }
+        }
+
+        public void SetUndergrowthRoot(Transform root)
+        {
+            undergrowthRoot = root;
+        }
+
+        /// <summary>Rebuilds distance-cull cell cache after runtime undergrowth spawners finish.</summary>
+        public void RefreshUndergrowthCells()
+        {
+            if (undergrowthRoot == null)
+            {
+                GameObject ug = GameObject.Find("Undergrowth");
+                if (ug != null)
+                {
+                    undergrowthRoot = ug.transform;
+                }
+            }
+
+            CacheUndergrowthCells();
+            if (Application.isPlaying)
+            {
+                UpdateUndergrowthCells();
+            }
         }
 
         private void CacheUndergrowthCells()
@@ -798,19 +879,21 @@ namespace DeforestTheForest.TreesAndLogs
                 return;
             }
 
+            // Prefer the player/vehicle XZ (not chase-cam orbit) so undergrowth does not thrash with pitch/altitude.
             Vector3 anchor;
-            Camera mainCam = Camera.main;
-            if (mainCam != null)
-            {
-                anchor = mainCam.transform.position;
-            }
-            else if (player != null)
+            if (player != null)
             {
                 anchor = player.position;
             }
             else
             {
-                return;
+                Camera mainCam = Camera.main;
+                if (mainCam == null)
+                {
+                    return;
+                }
+
+                anchor = mainCam.transform.position;
             }
 
             float radius = Settings.undergrowthActiveRadius;

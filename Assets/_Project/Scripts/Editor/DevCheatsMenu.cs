@@ -82,6 +82,42 @@ namespace DeforestTheForest.EditorTools
             Debug.LogWarning("[DevCheats] DevCheats component missing — rebuild Vertical Slice or press F7 in a DEV scene.");
         }
 
+        [MenuItem(MenuRoot + "Toggle Free Vehicles (Garage)", priority = 203)]
+        public static void MenuToggleFreeVehicles()
+        {
+            if (!EnsurePlaying())
+            {
+                return;
+            }
+
+            DevCheats cheats = FindCheats();
+            if (cheats == null)
+            {
+                Debug.LogWarning("[DevCheats] DevCheats component missing — rebuild Vertical Slice.");
+                return;
+            }
+
+            cheats.SetVehicleCheat(!DevCheats.VehicleCheatActive);
+        }
+
+        [MenuItem(MenuRoot + "Spawn Selected Vehicle Near Player", priority = 204)]
+        public static void MenuSpawnVehicle()
+        {
+            if (!EnsurePlaying())
+            {
+                return;
+            }
+
+            DevCheats cheats = FindCheats();
+            if (cheats == null)
+            {
+                Debug.LogWarning("[DevCheats] DevCheats component missing — rebuild Vertical Slice.");
+                return;
+            }
+
+            cheats.SpawnVehicle();
+        }
+
         [MenuItem(MenuRoot + "Print Cheat Keys", priority = 220)]
         public static void MenuPrintKeys()
         {
@@ -101,7 +137,7 @@ namespace DeforestTheForest.EditorTools
 
         private static DevCheats FindCheats()
         {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if UNITY_EDITOR || DEBUG
             return DevCheats.Instance != null
                 ? DevCheats.Instance
                 : Object.FindFirstObjectByType<DevCheats>();

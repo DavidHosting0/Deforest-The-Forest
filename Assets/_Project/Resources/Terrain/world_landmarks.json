@@ -1,0 +1,377 @@
+{
+ "version": 1,
+ "coordinate_system": "Same as world_terrain_meta.json: x = east, z = north in metres, origin = map centre (range -3072..+3072), y = height in metres (0 m = start clearing). Blender: x = x, y = z.",
+ "yaw_convention": "yaw_deg is the Unity convention: clockwise seen from above, 0 = model forward (+Y in Blender / +Z in Unity) points to +z. Blender rotation_z = -yaw_deg.",
+ "height_convention": "World y of the model origin = ground_y_m (flattened pad height) + height_offset_m. Bridges: model origin on the abutment plane, deck top = ground_y_m + 0.35.",
+ "model_orientation": "Models are authored in the Blender file (collection 'Landmarks', one object per id, origin at pad centre).",
+ "pad_rule": "Every pad is terrain-flattened to pad_y_m inside flat_radius_m and blended out to blend_radius_m (already baked into world_heightmap_16bit.png / WorldHeightmap16.bytes). Forest placeholders are cleared on pads.",
+ "landmarks": [
+  {
+   "id": "T1",
+   "type": "lookout_tower",
+   "name": "Hill Country Lookout",
+   "variant": "hill_top",
+   "x": -177.0,
+   "z": -2043.0,
+   "ground_y_m": 87.979,
+   "height_offset_m": -0.15,
+   "yaw_deg": 5.0,
+   "model_height_m": 16.0,
+   "footprint_m": 5.8,
+   "pads": [
+    {
+     "x": -177.0,
+     "z": -2043.0,
+     "flat_radius_m": 7.0,
+     "blend_radius_m": 15.0,
+     "pad_y_m": 87.979
+    }
+   ],
+   "checks": {
+    "id": "T1",
+    "min_cliff_face_dist_m": 40.0,
+    "pad_min_above_water_m": 92.48,
+    "pad_relief_m": 0.0,
+    "dist_to_camp_clearing_m": 2044.9,
+    "dist_to_waterfall_drop_m": 3322.1,
+    "ok": true
+   }
+  },
+  {
+   "id": "T2",
+   "type": "lookout_tower",
+   "name": "Cascade Plateau Rim Lookout",
+   "variant": "plateau_rim",
+   "x": 1968.0,
+   "z": 1542.0,
+   "ground_y_m": 116.992,
+   "height_offset_m": -0.15,
+   "yaw_deg": 231.8,
+   "model_height_m": 14.0,
+   "footprint_m": 5.8,
+   "pads": [
+    {
+     "x": 1968.0,
+     "z": 1542.0,
+     "flat_radius_m": 7.0,
+     "blend_radius_m": 15.0,
+     "pad_y_m": 116.992
+    }
+   ],
+   "checks": {
+    "id": "T2",
+    "min_cliff_face_dist_m": 40.0,
+    "pad_min_above_water_m": 121.49,
+    "pad_relief_m": 0.0,
+    "dist_to_camp_clearing_m": 2501.5,
+    "dist_to_waterfall_drop_m": 1077.2,
+    "ok": true
+   }
+  },
+  {
+   "id": "T3",
+   "type": "lookout_tower",
+   "name": "Skywall Spur Lookout",
+   "variant": "summit_spur",
+   "x": 1365.0,
+   "z": 279.0,
+   "ground_y_m": 117.931,
+   "height_offset_m": -0.15,
+   "yaw_deg": 258.2,
+   "model_height_m": 12.0,
+   "footprint_m": 5.8,
+   "pads": [
+    {
+     "x": 1365.0,
+     "z": 279.0,
+     "flat_radius_m": 7.0,
+     "blend_radius_m": 16.0,
+     "pad_y_m": 117.931
+    }
+   ],
+   "checks": {
+    "id": "T3",
+    "min_cliff_face_dist_m": 40.0,
+    "pad_min_above_water_m": 122.43,
+    "pad_relief_m": 0.0,
+    "dist_to_camp_clearing_m": 1391.5,
+    "dist_to_waterfall_drop_m": 943.5,
+    "ok": true
+   }
+  },
+  {
+   "id": "C1",
+   "type": "hunter_cabin",
+   "name": "Moor River Hunter Cabin",
+   "variant": "log_cabin",
+   "x": -243.0,
+   "z": 129.0,
+   "ground_y_m": 14.04,
+   "height_offset_m": -0.15,
+   "yaw_deg": 20.5,
+   "model_height_m": 4.4,
+   "footprint_m": 8.0,
+   "pads": [
+    {
+     "x": -243.0,
+     "z": 129.0,
+     "flat_radius_m": 6.0,
+     "blend_radius_m": 13.0,
+     "pad_y_m": 14.04
+    }
+   ],
+   "checks": {
+    "id": "C1",
+    "min_cliff_face_dist_m": 40.0,
+    "pad_min_above_water_m": 18.54,
+    "pad_relief_m": 0.0,
+    "dist_to_camp_clearing_m": 280.6,
+    "dist_to_waterfall_drop_m": 1499.4,
+    "ok": true
+   }
+  },
+  {
+   "id": "C2",
+   "type": "hunter_cabin",
+   "name": "Ember Brook Hunter Cabin",
+   "variant": "log_cabin",
+   "x": 999.0,
+   "z": -1014.0,
+   "ground_y_m": 13.881,
+   "height_offset_m": -0.15,
+   "yaw_deg": 246.2,
+   "model_height_m": 4.4,
+   "footprint_m": 8.0,
+   "pads": [
+    {
+     "x": 999.0,
+     "z": -1014.0,
+     "flat_radius_m": 6.0,
+     "blend_radius_m": 13.0,
+     "pad_y_m": 13.881
+    }
+   ],
+   "checks": {
+    "id": "C2",
+    "min_cliff_face_dist_m": 40.0,
+    "pad_min_above_water_m": 18.38,
+    "pad_relief_m": 0.0,
+    "dist_to_camp_clearing_m": 1417.1,
+    "dist_to_waterfall_drop_m": 2116.1,
+    "ok": true
+   }
+  },
+  {
+   "id": "R1",
+   "type": "ruined_watchtower",
+   "name": "Timbercrest Ruined Watchtower",
+   "variant": "broken_round_tower",
+   "x": 141.0,
+   "z": -1650.0,
+   "ground_y_m": 108.355,
+   "height_offset_m": -0.15,
+   "yaw_deg": 355.2,
+   "model_height_m": 9.4,
+   "footprint_m": 11.0,
+   "pads": [
+    {
+     "x": 141.0,
+     "z": -1650.0,
+     "flat_radius_m": 7.5,
+     "blend_radius_m": 15.0,
+     "pad_y_m": 108.355
+    }
+   ],
+   "checks": {
+    "id": "R1",
+    "min_cliff_face_dist_m": 40.0,
+    "pad_min_above_water_m": 112.86,
+    "pad_relief_m": 0.0,
+    "dist_to_camp_clearing_m": 1649.8,
+    "dist_to_waterfall_drop_m": 2852.5,
+    "ok": true
+   }
+  },
+  {
+   "id": "K1",
+   "type": "charcoal_kiln_shed",
+   "name": "Camp Charcoal Kiln & Woodcutter Shed",
+   "variant": "kiln_with_shed",
+   "x": -210.0,
+   "z": -255.0,
+   "ground_y_m": 14.087,
+   "height_offset_m": -0.15,
+   "yaw_deg": 40.5,
+   "model_height_m": 3.2,
+   "footprint_m": 14.0,
+   "pads": [
+    {
+     "x": -210.0,
+     "z": -255.0,
+     "flat_radius_m": 11.0,
+     "blend_radius_m": 21.0,
+     "pad_y_m": 14.087
+    }
+   ],
+   "checks": {
+    "id": "K1",
+    "min_cliff_face_dist_m": 40.0,
+    "pad_min_above_water_m": 18.59,
+    "pad_relief_m": 0.0,
+    "dist_to_camp_clearing_m": 327.7,
+    "dist_to_waterfall_drop_m": 1751.3,
+    "ok": true
+   }
+  },
+  {
+   "id": "M1",
+   "type": "stone_cairn",
+   "name": "Moor Edge Cairn",
+   "variant": "pile",
+   "x": -1008.0,
+   "z": 702.0,
+   "ground_y_m": 39.988,
+   "height_offset_m": -0.15,
+   "yaw_deg": 110.1,
+   "model_height_m": 2.6,
+   "footprint_m": 3.0,
+   "pads": [
+    {
+     "x": -1008.0,
+     "z": 702.0,
+     "flat_radius_m": 3.5,
+     "blend_radius_m": 8.0,
+     "pad_y_m": 39.988
+    }
+   ],
+   "checks": {
+    "id": "M1",
+    "min_cliff_face_dist_m": 40.0,
+    "pad_min_above_water_m": 44.49,
+    "pad_relief_m": 0.0,
+    "dist_to_camp_clearing_m": 1234.3,
+    "dist_to_waterfall_drop_m": 674.9,
+    "ok": true
+   }
+  },
+  {
+   "id": "M2",
+   "type": "stone_cairn",
+   "name": "Moor Boundary Marker",
+   "variant": "marker_stone",
+   "x": -204.0,
+   "z": 339.0,
+   "ground_y_m": 13.495,
+   "height_offset_m": -0.15,
+   "yaw_deg": 318.0,
+   "model_height_m": 3.4,
+   "footprint_m": 3.0,
+   "pads": [
+    {
+     "x": -204.0,
+     "z": 339.0,
+     "flat_radius_m": 3.5,
+     "blend_radius_m": 8.0,
+     "pad_y_m": 13.495
+    }
+   ],
+   "checks": {
+    "id": "M2",
+    "min_cliff_face_dist_m": 40.0,
+    "pad_min_above_water_m": 17.99,
+    "pad_relief_m": 0.0,
+    "dist_to_camp_clearing_m": 402.3,
+    "dist_to_waterfall_drop_m": 1340.6,
+    "ok": true
+   }
+  },
+  {
+   "id": "W1",
+   "type": "wooden_footbridge",
+   "name": "Cascade Plateau Footbridge",
+   "variant": "plank_footbridge",
+   "x": 1259.01,
+   "z": 1401.12,
+   "ground_y_m": 111.152,
+   "height_offset_m": 0.0,
+   "yaw_deg": 140.0,
+   "model_height_m": 3.0,
+   "footprint_m": 67.0,
+   "span_m": 59.0,
+   "deck_length_m": 67.0,
+   "deck_y_m": 111.502,
+   "river": "upper_timber",
+   "river_arc_m": 1003.6,
+   "river_water_y_m": 108.44,
+   "pads": [
+    {
+     "x": 1279.25,
+     "z": 1376.98,
+     "flat_radius_m": 3.5,
+     "blend_radius_m": 11.0,
+     "pad_y_m": 111.152
+    },
+    {
+     "x": 1238.77,
+     "z": 1425.26,
+     "flat_radius_m": 3.5,
+     "blend_radius_m": 11.0,
+     "pad_y_m": 111.152
+    }
+   ],
+   "checks": {
+    "id": "W1",
+    "min_cliff_face_dist_m": 40.0,
+    "pad_min_above_water_m": 115.65,
+    "pad_relief_m": 0.0,
+    "dist_to_camp_clearing_m": 1886.1,
+    "dist_to_waterfall_drop_m": 383.3,
+    "ok": true
+   }
+  },
+  {
+   "id": "S1",
+   "type": "stone_bridge",
+   "name": "Ash Creek Stone Bridge",
+   "variant": "arched_stone_bridge",
+   "x": 287.79,
+   "z": -136.73,
+   "ground_y_m": -0.85,
+   "height_offset_m": 0.0,
+   "yaw_deg": 218.9,
+   "model_height_m": 3.0,
+   "footprint_m": 60.0,
+   "span_m": 52.0,
+   "deck_length_m": 60.0,
+   "deck_y_m": -0.5,
+   "river": "ash_creek",
+   "river_arc_m": 2000.5,
+   "river_water_y_m": -4.5,
+   "pads": [
+    {
+     "x": 270.21,
+     "z": -158.52,
+     "flat_radius_m": 4.5,
+     "blend_radius_m": 12.0,
+     "pad_y_m": -0.85
+    },
+    {
+     "x": 305.37,
+     "z": -114.93,
+     "flat_radius_m": 4.5,
+     "blend_radius_m": 12.0,
+     "pad_y_m": -0.85
+    }
+   ],
+   "checks": {
+    "id": "S1",
+    "min_cliff_face_dist_m": 40.0,
+    "pad_min_above_water_m": 3.65,
+    "pad_relief_m": 0.0,
+    "dist_to_camp_clearing_m": 313.4,
+    "dist_to_waterfall_drop_m": 1379.7,
+    "ok": true
+   }
+  }
+ ]
+}

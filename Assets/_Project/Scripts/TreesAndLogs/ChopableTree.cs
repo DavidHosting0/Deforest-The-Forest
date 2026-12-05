@@ -433,6 +433,8 @@ namespace DeforestTheForest.TreesAndLogs
 
             if (stumpObject != null)
             {
+                // Strip any leftover Outline / placeholder shards and keep girth matched to the trunk.
+                ForestZoneStreamer.SanitizeAndFitStump(stumpObject, _trunkRadius, stumpObject.transform.localScale.x);
                 stumpObject.SetActive(true);
             }
 
@@ -587,10 +589,37 @@ namespace DeforestTheForest.TreesAndLogs
             Quaternion trunkRot = Quaternion.LookRotation(slopeForward, Vector3.up);
 
             GameObject trunkObj = Instantiate(treeDefinition.WholeTrunkPrefab, centerPos, trunkRot);
+            if (!trunkObj.activeSelf)
+            {
+                trunkObj.SetActive(true);
+            }
+
+            // Felled trunks live on the Log layer — keep renderers/colliders on for immediate visibility.
+            SetLayerRecursive(trunkObj, LayerMask.NameToLayer("Log"));
+
             LogTrunk trunk = trunkObj.GetComponent<LogTrunk>();
             if (trunk != null)
             {
                 trunk.InitializeFromTree(treeDefinition, pieceCount, _sizeFactor);
+            }
+            else
+            {
+                Debug.LogWarning($"[ChopableTree] WholeTrunkPrefab '{treeDefinition.WholeTrunkPrefab.name}' has no LogTrunk component.", this);
+            }
+        }
+
+        private static void SetLayerRecursive(GameObject go, int layer)
+        {
+            if (go == null || layer < 0)
+            {
+                return;
+            }
+
+            go.layer = layer;
+            Transform t = go.transform;
+            for (int i = 0; i < t.childCount; i++)
+            {
+                SetLayerRecursive(t.GetChild(i).gameObject, layer);
             }
         }
 

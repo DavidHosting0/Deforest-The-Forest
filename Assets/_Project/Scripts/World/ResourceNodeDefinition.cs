@@ -4,7 +4,7 @@ using DeforestTheForest.TreesAndLogs;
 
 namespace DeforestTheForest.World
 {
-    /// <summary>The six finite, non-regrowing world resource nodes. Values double as default catalog definition indices.</summary>
+    /// <summary>Finite, non-regrowing world resource nodes. Values double as default catalog definition indices.</summary>
     public enum ResourceNodeType
     {
         StoneBoulder = 0,
@@ -12,7 +12,8 @@ namespace DeforestTheForest.World
         UndergrowthBush = 2,
         SwampPeatMound = 3,
         MushroomMoss = 4,
-        DebrisBarkPile = 5
+        DebrisBarkPile = 5,
+        TimberRiverBridge = 6
     }
 
     /// <summary>How the player harvests a node.</summary>

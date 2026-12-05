@@ -31,10 +31,10 @@ namespace DeforestTheForest.UI
         [SerializeField] private RainforestIntro rainforestIntro;
 
         [Header("Input")]
-        [Tooltip("When false (default), Tab/B do not open upgrades — walk to a world station instead.")]
+        [Tooltip("When false (default), hotkeys do not open upgrades — walk to a world station instead.")]
         [SerializeField] private bool allowHotkeyToggle = false;
         [SerializeField] private KeyCode toggleKey = KeyCode.Tab;
-        [SerializeField] private KeyCode alternateToggleKey = KeyCode.B;
+        [SerializeField] private KeyCode alternateToggleKey = KeyCode.None;
         [SerializeField] private bool closeOnEscape = true;
 
         private readonly List<UpgradeRowUI> _spawnedRows = new List<UpgradeRowUI>();
