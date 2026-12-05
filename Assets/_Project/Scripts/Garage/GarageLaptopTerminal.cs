@@ -21,7 +21,7 @@ namespace DeforestTheForest.GarageSystem
             }
         }
 
-        public string InteractionPrompt => "[E] Diesel bestellen    [F] Buero-Uebersicht";
+        public string InteractionPrompt => "[E] Diesel bestellen  |  [F] Buero-Uebersicht";
 
         public bool CanInteract(GameObject interactor)
         {

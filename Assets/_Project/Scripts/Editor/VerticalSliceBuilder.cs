@@ -1783,7 +1783,7 @@ namespace DeforestTheForest.EditorTools
             delivery.transform.position = _houseRoot.Find("Anchors/DeliveryZone").position;
             BoxCollider deliveryTrigger = delivery.AddComponent<BoxCollider>();
             deliveryTrigger.isTrigger = true;
-            deliveryTrigger.size = new Vector3(8f, 3.2f, 5.5f);
+            deliveryTrigger.size = new Vector3(5.6f, 3.2f, 3.85f);
             Transform deliveryFx = Child("FeedbackPoint", delivery.transform, new Vector3(0f, -0.4f, 0f));
             SellZone deliveryZone = delivery.AddComponent<SellZone>();
             Apply(deliveryZone, so =>
@@ -1800,10 +1800,10 @@ namespace DeforestTheForest.EditorTools
             Material markMat = GetMaterial("Mat_DeliveryMarking", new Color(0.95f, 0.72f, 0.12f));
             Vector3 dc = _houseRoot.InverseTransformPoint(delivery.transform.position);
             float markY = 1.13f;
-            Prim(PrimitiveType.Cube, "DeliveryMark_N", _houseRoot, new Vector3(dc.x, markY, dc.z + 2.6f), new Vector3(7.6f, 0.03f, 0.14f), markMat, false);
-            Prim(PrimitiveType.Cube, "DeliveryMark_S", _houseRoot, new Vector3(dc.x, markY, dc.z - 2.6f), new Vector3(7.6f, 0.03f, 0.14f), markMat, false);
-            Prim(PrimitiveType.Cube, "DeliveryMark_W", _houseRoot, new Vector3(dc.x - 3.8f, markY, dc.z), new Vector3(0.14f, 0.03f, 5.2f), markMat, false);
-            Prim(PrimitiveType.Cube, "DeliveryMark_E", _houseRoot, new Vector3(dc.x + 3.8f, markY, dc.z), new Vector3(0.14f, 0.03f, 5.2f), markMat, false);
+            Prim(PrimitiveType.Cube, "DeliveryMark_N", _houseRoot, new Vector3(dc.x, markY, dc.z + 1.82f), new Vector3(5.32f, 0.03f, 0.14f), markMat, false);
+            Prim(PrimitiveType.Cube, "DeliveryMark_S", _houseRoot, new Vector3(dc.x, markY, dc.z - 1.82f), new Vector3(5.32f, 0.03f, 0.14f), markMat, false);
+            Prim(PrimitiveType.Cube, "DeliveryMark_W", _houseRoot, new Vector3(dc.x - 2.66f, markY, dc.z), new Vector3(0.14f, 0.03f, 3.64f), markMat, false);
+            Prim(PrimitiveType.Cube, "DeliveryMark_E", _houseRoot, new Vector3(dc.x + 2.66f, markY, dc.z), new Vector3(0.14f, 0.03f, 3.64f), markMat, false);
 
             GameObject port = new GameObject("ConveyorSellPort");
             port.transform.SetParent(_houseRoot, false);
@@ -1891,7 +1891,7 @@ namespace DeforestTheForest.EditorTools
                 Set(so, "toolController", tools);
                 Set(so, "vehicleSpawnPoint", spawn.transform);
                 Set(so, "defaultVehiclePrefab", handCartPrefab);
-                Set(so, "interactionPrompt", "[E] Open Tool Shop");
+                Set(so, "interactionPrompt", "[E] Open  ·  Tool Shop");
                 Set(so, "shopTitle", "Tool Shop");
                 Set(so, "audioChannel", _channel);
             });
@@ -1940,7 +1940,7 @@ namespace DeforestTheForest.EditorTools
             Apply(station, so =>
             {
                 Set(so, "stationTitle", "Upgrade Shop");
-                Set(so, "interactionPrompt", "[E] Open Upgrade Shop");
+                Set(so, "interactionPrompt", "[E] Open  ·  Upgrade Shop");
                 SetArray(so, "stationUpgrades", allUpgrades);
                 Set(so, "upgradeManager", upgrades);
             });
@@ -2239,7 +2239,7 @@ namespace DeforestTheForest.EditorTools
                 Set(so, "lockedVisual", locked);
                 Set(so, "unlockedVisual", unlocked);
                 Set(so, "progressLabelBehaviour", progressLabel);
-                Set(so, "unlockedPrompt", "[E] Open Garage");
+                Set(so, "unlockedPrompt", "[E] Open  ·  Garage");
                 Set(so, "shopTitle", "Garage");
                 Set(so, "audioChannel", _channel);
             });
@@ -3020,27 +3020,8 @@ namespace DeforestTheForest.EditorTools
             Place(toolKeys.rectTransform, BottomLeft, BottomLeft, new Vector2(64f, 6f), new Vector2(152f, 14f));
             toolKeys.gameObject.SetActive(false);
 
-            // Center contextual keychip prompt (compact; runtime resizes for multi-line inspect)
-            Image promptCard = Box("PromptContainer", gameplay, UiTheme.PanelGlass, pill);
-            promptCard.type = Image.Type.Sliced;
-            UiTheme.AttachSoftShadow(promptCard.transform, shadow, 8f, -3f);
-            UiTheme.AttachBorder(promptCard.transform, border, UiTheme.BorderStrong);
-            Place(promptCard.rectTransform, Mid, Mid, new Vector2(0f, -72f), new Vector2(300f, 32f));
-            TextMeshProUGUI interactPrompt = Label("InteractPromptText", promptCard.transform, string.Empty, 15f, TextAlignmentOptions.Center, UiTheme.TextPrimary);
-            interactPrompt.fontStyle = FontStyles.Bold;
-            Place(interactPrompt.rectTransform, TopMid, TopMid, new Vector2(0f, -5f), new Vector2(284f, 22f));
-            TextMeshProUGUI toolPrompt = Label("ToolActionPromptText", promptCard.transform, string.Empty, 13f, TextAlignmentOptions.Center, UiTheme.AccentGold);
-            Place(toolPrompt.rectTransform, TopMid, TopMid, new Vector2(0f, -26f), new Vector2(284f, 18f));
-            promptCard.gameObject.SetActive(false);
-
-            // Debark Progress Pill
-            RectTransform debarkBar = PillBar("DebarkProgressBar", gameplay, UiTheme.PanelGlass, UiTheme.AccentAmber, pill, glowBar, out Image debarkFill);
-            UiTheme.AttachBorder(debarkBar, border, UiTheme.BorderGold);
-            Place(debarkBar, Mid, Mid, new Vector2(0f, -138f), new Vector2(340f, 28f));
-            TextMeshProUGUI debarkText = Label("DebarkProgressText", debarkBar, "Stripping bark · 0%", 14f, TextAlignmentOptions.Center, UiTheme.TextPrimary);
-            debarkText.fontStyle = FontStyles.Bold;
-            Stretch(debarkText.rectTransform, 8f, 2f, 8f, 2f);
-            debarkBar.gameObject.SetActive(false);
+            // Lower-screen compact cyan keychip prompt (see VerticalSliceBuilder.InteractionPrompt.cs)
+            InteractionPromptUI promptUi = BuildInteractionPrompt(gameplay, rounded, border, pill, shadow, glowBar);
 
             // Animated Sale Toast Pill
             Image toastCard = Box("SaleToast", gameplay, UiTheme.PanelElevated, pill);
@@ -3163,12 +3144,7 @@ namespace DeforestTheForest.EditorTools
                 Set(so, "activeToolNameText", toolName);
                 Set(so, "activeToolIcon", toolIcon);
                 Set(so, "crosshairImage", crosshairX);
-                Set(so, "promptContainer", promptCard.gameObject);
-                Set(so, "interactPromptText", interactPrompt);
-                Set(so, "toolActionPromptText", toolPrompt);
-                Set(so, "debarkProgressContainer", debarkBar.gameObject);
-                Set(so, "debarkProgressFill", debarkFill);
-                Set(so, "debarkProgressText", debarkText);
+                Set(so, "promptUI", promptUi);
                 Set(so, "saleToastText", toast);
                 Set(so, "saleToastGroup", toastGroup);
                 Set(so, "gameManager", gameManager);

@@ -7,7 +7,8 @@ namespace DeforestTheForest.TreesAndLogs
 {
     /// <summary>
     /// Spatial-zone distance renderer for the 47k+ forest trees and undergrowth cells.
-    /// Partitions TerrainData.treeInstances into 40m x 40m zones, culls zones by distance + camera frustum,
+    /// Partitions TerrainData.treeInstances into zone cells, culls by planar (XZ) distance + camera frustum
+    /// (altitude-stable for heli flight — never uses 3D camera distance for unload/LOD),
     /// renders surviving trees via GPU-instanced Graphics.RenderMeshInstanced across 4 aggressive LODs
     /// (with LOD3 simplified trunk + canopy blob far impostors and shadows only on near LOD0),
     /// and coordinates with ForestZoneStreamer without ever rebuilding TerrainData.treeInstances at runtime.
@@ -576,6 +577,8 @@ namespace DeforestTheForest.TreesAndLogs
         private void RenderVisibleZones(Camera cam, ForestRenderSettings s)
         {
             Vector3 camPos = cam.transform.position;
+            // Planar (XZ) radii stay stable while heli altitude / chase-cam pitch change.
+            // 3D camera distance previously burned the draw budget as AGL rose, causing forest pop-out.
             float maxDist = Mathf.Max(40f, s.maxTreeDrawDistance);
             float maxDistSqr = maxDist * maxDist;
 
@@ -638,10 +641,9 @@ namespace DeforestTheForest.TreesAndLogs
                         }
 
                         float dx = item.WorldPos.x - camPos.x;
-                        float dy = item.WorldPos.y - camPos.y;
                         float dz = item.WorldPos.z - camPos.z;
-                        float sqrDist = dx * dx + dy * dy + dz * dz;
-                        if (sqrDist > maxDistSqr)
+                        float planarSqr = dx * dx + dz * dz;
+                        if (planarSqr > maxDistSqr)
                         {
                             continue;
                         }
@@ -652,17 +654,17 @@ namespace DeforestTheForest.TreesAndLogs
                         float d2 = lod2Base * hScale;
 
                         int lod;
-                        if (sqrDist <= d0 * d0)
+                        if (planarSqr <= d0 * d0)
                         {
                             lod = 0;
                             lod0Count++;
                         }
-                        else if (sqrDist <= d1 * d1)
+                        else if (planarSqr <= d1 * d1)
                         {
                             lod = 1;
                             lod1Count++;
                         }
-                        else if (sqrDist <= d2 * d2)
+                        else if (planarSqr <= d2 * d2)
                         {
                             lod = 2;
                             lod2Count++;
@@ -877,19 +879,21 @@ namespace DeforestTheForest.TreesAndLogs
                 return;
             }
 
+            // Prefer the player/vehicle XZ (not chase-cam orbit) so undergrowth does not thrash with pitch/altitude.
             Vector3 anchor;
-            Camera mainCam = Camera.main;
-            if (mainCam != null)
-            {
-                anchor = mainCam.transform.position;
-            }
-            else if (player != null)
+            if (player != null)
             {
                 anchor = player.position;
             }
             else
             {
-                return;
+                Camera mainCam = Camera.main;
+                if (mainCam == null)
+                {
+                    return;
+                }
+
+                anchor = mainCam.transform.position;
             }
 
             float radius = Settings.undergrowthActiveRadius;

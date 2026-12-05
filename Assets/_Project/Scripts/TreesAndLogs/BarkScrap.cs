@@ -26,7 +26,7 @@ namespace DeforestTheForest.TreesAndLogs
             ? $"{treeDefinition.DisplayName} Bark"
             : "Bark Scrap";
 
-        public string InteractionPrompt => $"Pick up  ·  {DisplayName}";
+        public string InteractionPrompt => $"[E] Pick up  ·  {DisplayName}";
 
         private void Awake()
         {

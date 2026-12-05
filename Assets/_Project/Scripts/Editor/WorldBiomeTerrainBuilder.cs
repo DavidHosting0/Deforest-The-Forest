@@ -70,17 +70,17 @@ namespace DeforestTheForest.EditorTools
         public static TerrainLayer[] EnsureTerrainLayers()
         {
             EnsureFolder(Root + "/Data", "Terrain");
-            // Stylized tiled LP albedo + light normals. Keep 8-layer / 2-pass contract for TerrainWearSystem.
+            // Kenney-like Voronoi facet LP albedo + soft facet normals (matte). Keep 8-layer / 2-pass contract.
             return new[]
             {
-                MakeLayer("TerrainLayer_ForestFloor", "LP_Grass.png", "LP_Grass_N.png", 8f, 0.45f, 0f),
-                MakeLayer("TerrainLayer_Moss", "LP_GrassDark.png", "LP_GrassDark_N.png", 8f, 0.4f, 0f),
-                MakeLayer("TerrainLayer_Mud", "LP_Dirt.png", "LP_Dirt_N.png", 10f, 0.5f, 0f),
-                MakeLayer("TerrainLayer_RootsMulch", "LP_Path.png", "LP_Path_N.png", 10f, 0.4f, 0f),
-                MakeLayer("TerrainLayer_Rock", "LP_Rock.png", "LP_Rock_N.png", 14f, 0.55f, 0f),
-                MakeLayer("TerrainLayer_SwampPeat", "LP_SwampPeat.png", "LP_SwampPeat_N.png", 9f, 0.35f, 0.05f),
-                MakeLayer("TerrainLayer_Riverbed", "LP_Riverbed.png", "LP_Riverbed_N.png", 10f, 0.5f, 0f),
-                MakeLayer("TerrainLayer_CharredAsh", "LP_CharredAsh.png", "LP_CharredAsh_N.png", 9f, 0.35f, 0f)
+                MakeLayer("TerrainLayer_ForestFloor", "LP_Grass.png", "LP_Grass_N.png", 12f, 0.18f, 0f),
+                MakeLayer("TerrainLayer_Moss", "LP_GrassDark.png", "LP_GrassDark_N.png", 12f, 0.16f, 0f),
+                MakeLayer("TerrainLayer_Mud", "LP_Dirt.png", "LP_Dirt_N.png", 14f, 0.18f, 0f),
+                MakeLayer("TerrainLayer_RootsMulch", "LP_Path.png", "LP_Path_N.png", 14f, 0.14f, 0f),
+                MakeLayer("TerrainLayer_Rock", "LP_Rock.png", "LP_Rock_N.png", 18f, 0.22f, 0f),
+                MakeLayer("TerrainLayer_SwampPeat", "LP_SwampPeat.png", "LP_SwampPeat_N.png", 13f, 0.14f, 0f),
+                MakeLayer("TerrainLayer_Riverbed", "LP_Riverbed.png", "LP_Riverbed_N.png", 14f, 0.16f, 0f),
+                MakeLayer("TerrainLayer_CharredAsh", "LP_CharredAsh.png", "LP_CharredAsh_N.png", 13f, 0.14f, 0f)
             };
         }
 

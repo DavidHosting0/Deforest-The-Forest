@@ -60,6 +60,7 @@ namespace DeforestTheForest.UI
         {
             public Image Background;
             public Image Icon;
+            public Image FrameRim;
             public Image SelRim;
             public TMP_Text KeyLabel;
             public TMP_Text QtyLabel;
@@ -237,15 +238,16 @@ namespace DeforestTheForest.UI
 
         private void Build()
         {
-            // Compact centered sheet — large margins so the window reads as one Minecraft-like panel.
+            // Compact Minecraft-like window: larger vertical margins raise the sheet off the
+            // screen bottom / debug strip and leave more world visible above.
             _shell = GarageModalShell.Build(
                 transform,
                 "PlayerInventoryModal",
                 "Inventar",
                 "Raster  ·  Hotbar 1–9  ·  [Tab]",
                 GarageIcon.Box,
-                380f,
-                88f);
+                400f,
+                168f);
             if (_shell.CloseButton != null)
             {
                 _shell.CloseButton.onClick.AddListener(() => SetOpen(false));
@@ -253,13 +255,18 @@ namespace DeforestTheForest.UI
 
             RectTransform body = GarageUiKit.NewRect("BodyCenter", _shell.Body);
             GarageUiKit.Stretch(body);
-            GarageUiKit.AddVertical(body.gameObject, 10f, 8, 8, 4, 4, TextAnchor.UpperCenter, false, false);
+            // MiddleCenter floats the content-sized sheet — do not stretch it to the body floor.
+            GarageUiKit.AddVertical(body.gameObject, 10f, 8, 8, 8, 8, TextAnchor.MiddleCenter, false, false);
 
             // One inventory sheet — dark panel, NO stripe / bolts competing with the grid.
             RectTransform sheet = GarageUiKit.Panel(body, "InventorySheet", GarageUiKit.PanelFill, 18f, false, false);
-            GarageUiKit.AddVertical(sheet.gameObject, 10f, 18, 18, 16, 16, TextAnchor.UpperCenter, false, false);
-            float sheetWidth = GridColumns * CellSize.x + (GridColumns - 1) * CellSpacing.x + 44f;
-            GarageUiKit.SetLayout(sheet.gameObject, sheetWidth, sheetWidth, -1f, -1f, 0f, 1f);
+            GarageUiKit.AddVertical(sheet.gameObject, 12f, 20, 20, 18, 18, TextAnchor.UpperCenter, false, false);
+            float sheetWidth = GridColumns * CellSize.x + (GridColumns - 1) * CellSpacing.x + 52f;
+            GarageUiKit.SetLayout(sheet.gameObject, sheetWidth, sheetWidth, -1f, -1f, 0f, 0f);
+            ContentSizeFitter sheetFit = sheet.gameObject.GetComponent<ContentSizeFitter>()
+                ?? sheet.gameObject.AddComponent<ContentSizeFitter>();
+            sheetFit.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
+            sheetFit.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
 
             _sectionCaption = GarageUiKit.NewText(
                 sheet,
@@ -270,7 +277,7 @@ namespace DeforestTheForest.UI
                 GarageUiKit.Teal,
                 TextAlignmentOptions.Center);
             _sectionCaption.characterSpacing = 1.8f;
-            GarageUiKit.SetLayout(_sectionCaption.gameObject, -1f, -1f, 22f, 22f, 1f);
+            GarageUiKit.SetLayout(_sectionCaption.gameObject, -1f, -1f, 22f, 22f, 1f, 0f);
 
             GarageUiKit.NewGridList(sheet, "MainGrid", CellSize, CellSpacing, GridColumns, out _gridContent);
             // Prefer a fixed bag height so empty cells still feel Minecraft-like.
@@ -296,7 +303,7 @@ namespace DeforestTheForest.UI
             RectTransform line = GarageUiKit.NewRounded("SelectionLine", parent, GarageUiKit.WellFill, 12f).rectTransform;
             GarageUiKit.AddRim(line, new Color(GarageUiKit.PanelRim.r, GarageUiKit.PanelRim.g, GarageUiKit.PanelRim.b, 0.55f), 12f);
             GarageUiKit.AddHorizontal(line.gameObject, 12f, 12, 12, 8, 8, TextAnchor.MiddleLeft, false, true);
-            GarageUiKit.SetLayout(line.gameObject, -1f, -1f, 72f, 72f, 1f);
+            GarageUiKit.SetLayout(line.gameObject, -1f, -1f, 72f, 72f, 1f, 0f);
 
             _selectIcon = GarageUiKit.NewImage("Icon", line, null, Color.white, false);
             _selectIcon.preserveAspect = true;
@@ -326,9 +333,11 @@ namespace DeforestTheForest.UI
 
         private void BuildHotbarRow(Transform parent)
         {
-            RectTransform wrap = GarageUiKit.NewRect("HotbarWrap", parent);
-            GarageUiKit.AddVertical(wrap.gameObject, 6f, 0, 0, 0, 0, TextAnchor.MiddleCenter, false, false);
-            GarageUiKit.SetLayout(wrap.gameObject, -1f, -1f, 96f, 96f, 1f);
+            // Distinct hotbar well so all 9 square frames read clearly (incl. empty).
+            RectTransform wrap = GarageUiKit.Panel(parent, "HotbarWrap", GarageUiKit.WellFill, 14f, false, false);
+            GarageUiKit.AddVertical(wrap.gameObject, 8f, 14, 14, 10, 12, TextAnchor.MiddleCenter, false, false);
+            float hotbarH = 18f + 8f + CellSize.y + 22f;
+            GarageUiKit.SetLayout(wrap.gameObject, -1f, -1f, hotbarH, hotbarH, 1f, 0f);
 
             TMP_Text label = GarageUiKit.NewText(
                 wrap,
@@ -339,11 +348,11 @@ namespace DeforestTheForest.UI
                 GarageUiKit.Teal,
                 TextAlignmentOptions.Center);
             label.characterSpacing = 1.4f;
-            GarageUiKit.SetLayout(label.gameObject, -1f, -1f, 18f, 18f, 1f);
+            GarageUiKit.SetLayout(label.gameObject, -1f, -1f, 18f, 18f, 1f, 0f);
 
             _hotbarRow = GarageUiKit.NewRect("HotbarRow", wrap);
-            GarageUiKit.AddHorizontal(_hotbarRow.gameObject, CellSpacing.x, 0, 0, 0, 0, TextAnchor.MiddleCenter, false, true);
-            GarageUiKit.SetLayout(_hotbarRow.gameObject, -1f, -1f, CellSize.y, CellSize.y, 1f);
+            GarageUiKit.AddHorizontal(_hotbarRow.gameObject, CellSpacing.x + 2f, 0, 0, 0, 0, TextAnchor.MiddleCenter, false, false);
+            GarageUiKit.SetLayout(_hotbarRow.gameObject, -1f, -1f, CellSize.y, CellSize.y, 1f, 0f);
 
             for (int i = 0; i < HotbarSlots; i++)
             {
@@ -356,7 +365,12 @@ namespace DeforestTheForest.UI
             Image bg = GarageUiKit.NewRounded("Hot_" + (index + 1), parent, Color.white, 10f, true);
             Button btn = GarageUiKit.NewButton(parent, bg.name, bg);
             GarageUiKit.StyleButton(btn, GarageUiKit.WellFill, GarageUiKit.RowHover, GarageUiKit.RowPressed, GarageUiKit.RowDisabled);
-            GarageUiKit.SetLayout(bg.gameObject, CellSize.x, CellSize.x, CellSize.y, CellSize.y);
+            GarageUiKit.SetLayout(bg.gameObject, CellSize.x, CellSize.x, CellSize.y, CellSize.y, 0f, 0f);
+
+            // Always-visible Minecraft-like slot frame (empty slots keep this rim).
+            Image frame = GarageUiKit.AddRim(bg.transform, GarageUiKit.PanelRim, 10f);
+            frame.name = "FrameRim";
+            frame.gameObject.SetActive(true);
 
             Image rim = GarageUiKit.AddRim(bg.transform, GarageUiKit.InventorySelectionRim, 10f);
             rim.name = "SelRim";
@@ -364,15 +378,20 @@ namespace DeforestTheForest.UI
 
             Image icon = GarageUiKit.NewImage("Icon", bg.transform, null, Color.white, false);
             icon.preserveAspect = true;
+            icon.enabled = false;
             GarageUiKit.SetAnchoredBox(icon.rectTransform, new Vector2(0.18f, 0.18f), new Vector2(0.82f, 0.82f));
 
-            TMP_Text key = GarageUiKit.NewText(bg.transform, "Key", (index + 1).ToString(), 12f, FontStyles.Bold, GarageUiKit.Gold, TextAlignmentOptions.TopLeft);
+            TMP_Text key = GarageUiKit.NewText(bg.transform, "Key", (index + 1).ToString(), 13f, FontStyles.Bold, GarageUiKit.Gold, TextAlignmentOptions.TopLeft);
             key.overflowMode = TextOverflowModes.Overflow;
-            GarageUiKit.SetAnchoredBox(key.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), 4f, 3f, 2f, 0f);
-            key.rectTransform.sizeDelta = new Vector2(0f, 14f);
+            key.raycastTarget = false;
+            GarageUiKit.SetLayout(key.gameObject).ignoreLayout = true;
+            GarageUiKit.SetAnchoredBox(key.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), 5f, 4f, 3f, 0f);
+            key.rectTransform.sizeDelta = new Vector2(0f, 16f);
 
             TMP_Text qty = GarageUiKit.NewText(bg.transform, "Qty", string.Empty, 11f, FontStyles.Bold, GarageUiKit.Gold, TextAlignmentOptions.BottomRight);
             qty.overflowMode = TextOverflowModes.Overflow;
+            qty.raycastTarget = false;
+            GarageUiKit.SetLayout(qty.gameObject).ignoreLayout = true;
             GarageUiKit.SetAnchoredBox(qty.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), 3f, 3f, 0f, 2f);
             qty.rectTransform.sizeDelta = new Vector2(0f, 14f);
 
@@ -394,12 +413,13 @@ namespace DeforestTheForest.UI
 
             InventoryHoverRelay hoverRelay = bg.gameObject.GetComponent<InventoryHoverRelay>()
                 ?? bg.gameObject.AddComponent<InventoryHoverRelay>();
-            hoverRelay.Bind(this, () => HotbarHoverText(captured), null);
+            hoverRelay.Bind(this, () => HotbarHoverText(captured), bg.rectTransform);
 
             return new SlotView
             {
                 Background = bg,
                 Icon = icon,
+                FrameRim = frame,
                 SelRim = rim,
                 KeyLabel = key,
                 QtyLabel = qty,
@@ -821,12 +841,21 @@ namespace DeforestTheForest.UI
 
         private static void ApplyEmptyOrToolSlot(SlotView slot, InventoryItem item, bool selected, bool empty)
         {
+            // Empty slots stay as visible square frames (Minecraft-style), never hidden.
+            slot.Background.gameObject.SetActive(true);
+            if (slot.FrameRim != null)
+            {
+                slot.FrameRim.color = selected ? GarageUiKit.InventorySelectionRim : GarageUiKit.PanelRim;
+                slot.FrameRim.gameObject.SetActive(true);
+            }
+
             if (empty)
             {
-                GarageUiKit.StyleButton(slot.Button, GarageUiKit.WellFill, GarageUiKit.RowHover, GarageUiKit.RowPressed, GarageUiKit.RowDisabled);
-                slot.SelRim.gameObject.SetActive(false);
+                Color emptyFill = new Color(0.055f, 0.090f, 0.072f, 1f);
+                GarageUiKit.StyleButton(slot.Button, emptyFill, GarageUiKit.RowHover, GarageUiKit.RowPressed, GarageUiKit.RowDisabled);
+                if (slot.SelRim != null) slot.SelRim.gameObject.SetActive(false);
                 slot.Icon.enabled = false;
-                slot.KeyLabel.color = GarageUiKit.TextMuted;
+                slot.KeyLabel.color = GarageUiKit.TextSecondary;
                 if (slot.QtyLabel != null) slot.QtyLabel.text = string.Empty;
                 return;
             }
@@ -840,8 +869,12 @@ namespace DeforestTheForest.UI
                 selected ? GarageUiKit.InventorySelectionHover : GarageUiKit.RowHover,
                 GarageUiKit.RowPressed,
                 GarageUiKit.RowDisabled);
-            slot.SelRim.color = GarageUiKit.InventorySelectionRim;
-            slot.SelRim.gameObject.SetActive(selected);
+            if (slot.SelRim != null)
+            {
+                slot.SelRim.color = GarageUiKit.InventorySelectionRim;
+                slot.SelRim.gameObject.SetActive(selected);
+            }
+
             slot.Icon.enabled = true;
             slot.Icon.sprite = item.Icon;
             slot.Icon.color = item.IconTint;

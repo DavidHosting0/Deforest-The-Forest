@@ -6,9 +6,9 @@ using UnityEngine.UI;
 namespace DeforestTheForest.UI
 {
     /// <summary>
-    /// The one crosshair interaction prompt: a dark forest-green panel with a key tile and label per action,
-    /// plus an optional hold-progress bar. Built by <c>VerticalSliceBuilder</c>; driven by
-    /// <see cref="GameplayHudController"/> via <see cref="Present"/> and extended by other systems via
+    /// Compact crosshair interaction badge: dark beveled panel, cyan keychip + short uppercase label
+    /// per action, optional hold-progress bar. Built by <c>VerticalSliceBuilder</c> / runtime bootstrap;
+    /// driven by <see cref="GameplayHudController"/> via <see cref="Present"/> and extended via
     /// <see cref="SetSupplement"/>.
     /// </summary>
     public class InteractionPromptUI : MonoBehaviour
@@ -32,20 +32,20 @@ namespace DeforestTheForest.UI
         [SerializeField] private Image progressFill;
 
         [Header("Motion")]
-        [SerializeField] private float fadeInSeconds = 0.14f;
-        [SerializeField] private float fadeOutSeconds = 0.10f;
-        [SerializeField] private float hiddenScale = 0.9f;
+        [SerializeField] private float fadeInSeconds = 0.12f;
+        [SerializeField] private float fadeOutSeconds = 0.08f;
+        [SerializeField] private float hiddenScale = 0.92f;
 
-        [Header("Palette")]
-        [SerializeField] private Color keyTileColor = new Color(0.231f, 0.600f, 0.282f, 1f);
-        [SerializeField] private Color keyEdgeColor = new Color(0.62f, 0.93f, 0.66f, 0.95f);
-        [SerializeField] private Color keyTextColor = new Color(0.94f, 1f, 0.93f, 1f);
-        [SerializeField] private Color blockedTileColor = new Color(0.20f, 0.27f, 0.22f, 1f);
+        [Header("Palette — cyan keychip (KAUFBAR / Handelsterminal language)")]
+        [SerializeField] private Color keyTileColor = new Color(0.22f, 0.86f, 0.92f, 1f);
+        [SerializeField] private Color keyEdgeColor = new Color(0.55f, 0.95f, 1f, 0.85f);
+        [SerializeField] private Color keyTextColor = new Color(0.06f, 0.10f, 0.12f, 1f);
+        [SerializeField] private Color blockedTileColor = new Color(0.20f, 0.24f, 0.22f, 1f);
         [SerializeField] private Color blockedEdgeColor = new Color(0.78f, 0.62f, 0.30f, 0.85f);
         [SerializeField] private Color blockedTextColor = new Color(0.98f, 0.79f, 0.32f, 1f);
-        [SerializeField] private Color primaryColor = new Color(0.95f, 0.97f, 0.93f, 1f);
+        [SerializeField] private Color primaryColor = new Color(0.97f, 0.98f, 0.96f, 1f);
         [SerializeField] private Color infoPrimaryColor = new Color(0.78f, 0.86f, 0.80f, 1f);
-        [SerializeField] private Color secondaryColor = new Color(0.60f, 0.80f, 0.65f, 1f);
+        [SerializeField] private Color secondaryColor = new Color(0.62f, 0.78f, 0.74f, 1f);
 
         private readonly InteractionPromptModel _presented = new InteractionPromptModel();
         private readonly InteractionPromptModel _supplement = new InteractionPromptModel();
@@ -77,7 +77,7 @@ namespace DeforestTheForest.UI
             }
         }
 
-        /// <summary>Extra actions appended after the main prompt (for example the Del/X pick-up hint). Pass null to clear.</summary>
+        /// <summary>Extra actions appended after the main prompt (Del/X pick-up). Pass null to clear.</summary>
         public void SetSupplement(InteractionPromptModel model)
         {
             _supplement.Clear();
@@ -161,7 +161,7 @@ namespace DeforestTheForest.UI
 
             if (card != null)
             {
-                float overshoot = Mathf.Sin(Mathf.Clamp01(t) * Mathf.PI) * 0.025f;
+                float overshoot = Mathf.Sin(Mathf.Clamp01(t) * Mathf.PI) * 0.018f;
                 float scale = Mathf.Lerp(hiddenScale, 1f, 1f - (1f - t) * (1f - t)) + overshoot;
                 card.localScale = new Vector3(scale, scale, 1f);
             }

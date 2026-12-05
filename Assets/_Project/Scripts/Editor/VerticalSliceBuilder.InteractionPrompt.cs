@@ -8,17 +8,23 @@ namespace DeforestTheForest.EditorTools
 {
     public static partial class VerticalSliceBuilder
     {
-        private static readonly Color PromptPanel = new Color(0.055f, 0.122f, 0.078f, 0.85f);
-        private static readonly Color PromptBorder = new Color(0.36f, 0.80f, 0.46f, 0.42f);
-        private static readonly Color PromptGlow = new Color(0.20f, 0.78f, 0.38f, 0.20f);
-        private static readonly Color PromptDivider = new Color(0.55f, 0.85f, 0.62f, 0.22f);
-        private static readonly Color PromptTrack = new Color(0.02f, 0.05f, 0.03f, 0.80f);
-        private static readonly Color PromptFill = new Color(0.36f, 0.86f, 0.50f, 1f);
+        // Compact dark badge + cyan keychip (Madajo Handelsterminal / KAUFBAR language).
+        private static readonly Color PromptPanel = new Color(0.04f, 0.06f, 0.055f, 0.92f);
+        private static readonly Color PromptBorder = new Color(0.55f, 0.72f, 0.78f, 0.38f);
+        private static readonly Color PromptGlow = new Color(0.18f, 0.72f, 0.82f, 0.14f);
+        private static readonly Color PromptDivider = new Color(0.45f, 0.70f, 0.74f, 0.22f);
+        private static readonly Color PromptTrack = new Color(0.02f, 0.05f, 0.04f, 0.82f);
+        private static readonly Color PromptFill = new Color(0.22f, 0.86f, 0.92f, 1f);
+        private static readonly Color KeyTile = new Color(0.22f, 0.86f, 0.92f, 1f);
+        private static readonly Color KeyEdge = new Color(0.55f, 0.95f, 1f, 0.85f);
+        private static readonly Color KeyGlyph = new Color(0.06f, 0.10f, 0.12f, 1f);
 
         private const int PromptSlotCount = InteractionPromptModel.MaxActions;
+        /// <summary>Lower third, just above bottom hotbar — not mid-crosshair.</summary>
+        private static readonly Vector2 PromptAnchor = new Vector2(0f, -218f);
 
         /// <summary>
-        /// The single crosshair interaction prompt used by every interactable, tool hint and factory pick-up hint.
+        /// The single interaction badge used by every interactable, tool hint and factory pick-up hint.
         /// </summary>
         private static InteractionPromptUI BuildInteractionPrompt(Transform parent, Sprite rounded, Sprite border, Sprite pill, Sprite shadow, Sprite glowBar)
         {
@@ -26,8 +32,8 @@ namespace DeforestTheForest.EditorTools
 
             Image card = Box("PromptContainer", parent, PromptPanel, rounded);
             card.type = Image.Type.Sliced;
-            card.pixelsPerUnitMultiplier = 2.4f;
-            Place(card.rectTransform, Mid, Mid, new Vector2(0f, -96f), new Vector2(320f, 76f));
+            card.pixelsPerUnitMultiplier = 2.8f;
+            Place(card.rectTransform, Mid, Mid, PromptAnchor, new Vector2(220f, 40f));
 
             CanvasGroup group = card.gameObject.AddComponent<CanvasGroup>();
             group.alpha = 0f;
@@ -35,8 +41,8 @@ namespace DeforestTheForest.EditorTools
             group.blocksRaycasts = false;
 
             HorizontalLayoutGroup row = card.gameObject.AddComponent<HorizontalLayoutGroup>();
-            row.padding = new RectOffset(12, 30, 12, 12);
-            row.spacing = 18f;
+            row.padding = new RectOffset(8, 14, 6, 6);
+            row.spacing = 10f;
             row.childAlignment = TextAnchor.MiddleLeft;
             row.childControlWidth = true;
             row.childControlHeight = true;
@@ -46,13 +52,13 @@ namespace DeforestTheForest.EditorTools
             fitter.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
             fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
 
-            Image glow = DecoratePromptLayer("Glow", card.transform, shadow, PromptGlow, 22f, -2f);
+            Image glow = DecoratePromptLayer("Glow", card.transform, shadow, PromptGlow, 14f, -1f);
             glow.transform.SetAsFirstSibling();
-            Image dropShadow = DecoratePromptLayer("DropShadow", card.transform, shadow, new Color(0f, 0f, 0f, 0.55f), 12f, -6f);
+            Image dropShadow = DecoratePromptLayer("DropShadow", card.transform, shadow, new Color(0f, 0f, 0f, 0.50f), 8f, -4f);
             dropShadow.transform.SetAsFirstSibling();
 
             Image rim = UiTheme.AttachBorder(card.transform, border, PromptBorder);
-            rim.pixelsPerUnitMultiplier = 2.4f;
+            rim.pixelsPerUnitMultiplier = 2.8f;
             rim.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
 
             InteractionPromptUI.Slot[] slots = new InteractionPromptUI.Slot[PromptSlotCount];
@@ -66,8 +72,8 @@ namespace DeforestTheForest.EditorTools
             progressTrack.anchorMin = new Vector2(0f, 0f);
             progressTrack.anchorMax = new Vector2(1f, 0f);
             progressTrack.pivot = new Vector2(0.5f, 0f);
-            progressTrack.offsetMin = new Vector2(18f, 5f);
-            progressTrack.offsetMax = new Vector2(-18f, 11f);
+            progressTrack.offsetMin = new Vector2(12f, 3f);
+            progressTrack.offsetMax = new Vector2(-12f, 7f);
             progressTrack.gameObject.SetActive(false);
 
             InteractionPromptUI ui = card.gameObject.AddComponent<InteractionPromptUI>();
@@ -112,7 +118,7 @@ namespace DeforestTheForest.EditorTools
         {
             RectTransform root = MakeRect("Action" + index, card);
             HorizontalLayoutGroup rootRow = root.gameObject.AddComponent<HorizontalLayoutGroup>();
-            rootRow.spacing = 14f;
+            rootRow.spacing = 8f;
             rootRow.childAlignment = TextAnchor.MiddleLeft;
             rootRow.childControlWidth = true;
             rootRow.childControlHeight = true;
@@ -123,46 +129,47 @@ namespace DeforestTheForest.EditorTools
             LayoutElement dividerLayout = divider.gameObject.AddComponent<LayoutElement>();
             dividerLayout.minWidth = 2f;
             dividerLayout.preferredWidth = 2f;
-            dividerLayout.minHeight = 38f;
-            dividerLayout.preferredHeight = 38f;
+            dividerLayout.minHeight = 24f;
+            dividerLayout.preferredHeight = 24f;
             divider.rectTransform.SetSiblingIndex(0);
 
-            Image tile = Box("KeyTile", root, new Color(0.231f, 0.600f, 0.282f, 1f), rounded);
+            Image tile = Box("KeyTile", root, KeyTile, rounded);
             tile.type = Image.Type.Sliced;
-            tile.pixelsPerUnitMultiplier = 3.2f;
+            tile.pixelsPerUnitMultiplier = 3.6f;
             HorizontalLayoutGroup tileRow = tile.gameObject.AddComponent<HorizontalLayoutGroup>();
-            tileRow.padding = new RectOffset(13, 13, 0, 2);
+            tileRow.padding = new RectOffset(7, 7, 0, 1);
             tileRow.childAlignment = TextAnchor.MiddleCenter;
             tileRow.childControlWidth = true;
             tileRow.childControlHeight = true;
             tileRow.childForceExpandWidth = false;
             tileRow.childForceExpandHeight = false;
             LayoutElement tileLayout = tile.gameObject.AddComponent<LayoutElement>();
-            tileLayout.minWidth = 52f;
-            tileLayout.minHeight = 52f;
-            tileLayout.preferredHeight = 52f;
+            tileLayout.minWidth = 28f;
+            tileLayout.minHeight = 28f;
+            tileLayout.preferredHeight = 28f;
 
-            Image edge = UiTheme.AttachBorder(tile.transform, border, new Color(0.62f, 0.93f, 0.66f, 0.95f));
-            edge.pixelsPerUnitMultiplier = 3.2f;
+            Image edge = UiTheme.AttachBorder(tile.transform, border, KeyEdge);
+            edge.pixelsPerUnitMultiplier = 3.6f;
             edge.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
 
-            TextMeshProUGUI keyText = PromptLabel("KeyText", tile.transform, font, "E", 32f, new Color(0.94f, 1f, 0.93f, 1f), 0f);
+            TextMeshProUGUI keyText = PromptLabel("KeyText", tile.transform, font, "E", 16f, KeyGlyph, 0f);
             keyText.alignment = TextAlignmentOptions.Center;
+            keyText.fontStyle = FontStyles.Bold;
 
             RectTransform textColumn = MakeRect("Text", root);
             VerticalLayoutGroup column = textColumn.gameObject.AddComponent<VerticalLayoutGroup>();
-            column.spacing = -3f;
+            column.spacing = -2f;
             column.childAlignment = TextAnchor.MiddleLeft;
             column.childControlWidth = true;
             column.childControlHeight = true;
             column.childForceExpandWidth = false;
             column.childForceExpandHeight = false;
             LayoutElement columnLayout = textColumn.gameObject.AddComponent<LayoutElement>();
-            columnLayout.minHeight = 52f;
+            columnLayout.minHeight = 28f;
 
-            TextMeshProUGUI primary = PromptLabel("Primary", textColumn, font, "LABEL", 32f, new Color(0.95f, 0.97f, 0.93f, 1f), 9f);
+            TextMeshProUGUI primary = PromptLabel("Primary", textColumn, font, "LABEL", 18f, new Color(0.97f, 0.98f, 0.96f, 1f), 6f);
             primary.fontStyle = FontStyles.Bold | FontStyles.UpperCase;
-            TextMeshProUGUI secondary = PromptLabel("Secondary", textColumn, font, "ACTION", 18f, new Color(0.60f, 0.80f, 0.65f, 1f), 7f);
+            TextMeshProUGUI secondary = PromptLabel("Secondary", textColumn, font, "ACTION", 11f, new Color(0.62f, 0.78f, 0.74f, 1f), 4f);
             secondary.fontStyle = FontStyles.Bold | FontStyles.UpperCase;
 
             root.gameObject.SetActive(false);

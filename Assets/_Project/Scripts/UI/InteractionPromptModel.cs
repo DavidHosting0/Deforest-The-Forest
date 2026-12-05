@@ -97,7 +97,7 @@ namespace DeforestTheForest.UI
                 }
             }
 
-            return true;
+            return Mathf.Approximately(Progress, other.Progress);
         }
 
         public void CopyFrom(InteractionPromptModel other)

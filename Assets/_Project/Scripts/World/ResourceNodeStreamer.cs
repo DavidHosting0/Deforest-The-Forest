@@ -18,8 +18,8 @@ namespace DeforestTheForest.World
     {
         public const string SaveCustomStateKey = "world_nodes_v1";
 
-        // Open-world: props must read clearly while walking/flying — keep promote ahead of pop-in.
-        public const float RenderDistance = 480f;
+        // Open-world: planar XZ render radius (altitude-stable for heli). Promote stays ahead of pop-in on foot.
+        public const float RenderDistance = 900f;
         public const float PromoteRadius = 55f;
         public const float ReleaseRadius = 72f;
         public const float ColliderEnableRadius = 32f;

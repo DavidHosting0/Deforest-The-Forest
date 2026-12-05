@@ -151,6 +151,8 @@ namespace DeforestTheForest.EditorTools
             VerticalSliceBuilder.SavePrefab("Environment/ChopVisual_tree_oak", () => BuildWrapper("ChopVisual_tree_oak", "Tree_LowPoly_Evergreen_Dark", null, ColliderKind.None));
             // Felled-tree stump: Kenney stump_round with bark/cut materials (not Stump_LowPoly —
             // that mesh kept Blender Outline / LP_Outline_Black slots that read as black blocks).
+            // RemapRenderers must assign Mat_TrunkBark + Mat_WoodInner (correct 32-char GUIDs) —
+            // a truncated WoodInner GUID paints the hexagonal cut face magenta/pink.
             VerticalSliceBuilder.SavePrefab("Environment/Stump_stump_round", () => BuildWrapper("Stump_stump_round", "stump_round", _leafMid, ColliderKind.None));
             VerticalSliceBuilder.SavePrefab("Environment/Prop_Stump_LowPoly", () => BuildWrapper("Prop_Stump_LowPoly", "Stump_LowPoly", null, ColliderKind.Box));
             VerticalSliceBuilder.SavePrefab("Environment/Prop_Rock_LowPoly", () => BuildWrapper("Prop_Rock_LowPoly", "Rock_LowPoly", null, ColliderKind.Box));
@@ -1855,7 +1857,7 @@ namespace DeforestTheForest.EditorTools
 
         /// <summary>
         /// Writes solid LP fallbacks only when tiled authored maps are missing.
-        /// Never clobber stylized LP_* albedo / normals produced by tools/generate_lp_ground_textures.py.
+        /// Never clobber Kenney-like Voronoi LP_* albedo / normals from tools/generate_lp_ground_textures.py.
         /// </summary>
         private static void PrepareLowPolyGroundTextures()
         {

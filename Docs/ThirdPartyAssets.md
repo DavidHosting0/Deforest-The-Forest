@@ -37,21 +37,21 @@ Used files (FBX, flat-colour materials; the builder replaces the materials with 
 - Photogrammetry scans were not used: the free rainforest-scale scans are millions of triangles each and would not run as a forest of 100,000 trees.
 - Used files: `CommonTree_1`–`CommonTree_5`, `TwistedTree_1`–`TwistedTree_3`, plus their bark and leaf textures. Leaf masks are packed into an alpha channel when the scene is built.
 
-## Ground textures: ambientCG
+## Ground textures: ambientCG (archive / unused by TerrainLayers)
 
 - Source: https://ambientcg.com
 - Author: ambientCG (Lennart Demes and contributors)
 - License: Creative Commons CC0 1.0 Universal, https://docs.ambientcg.com/license/
-- Files: 1K-JPG `Color` and `NormalGL` maps, in `Assets/_Project/Art/Textures/Ground/`. Bark012 (trunk albedo and normal) is in `Assets/_Project/Art/Textures/Bark/`. Foliage005 (understory billboard, color plus opacity) is in `Assets/_Project/Art/Textures/Foliage/`.
+- Files: 1K-JPG `Color` and `NormalGL` maps remain in `Assets/_Project/Art/Textures/Ground/` for reference. Active TerrainLayer diffuse/normals are the procedural `LP_*` / `LP_*_N` maps (see Generated). Bark012 (trunk albedo and normal) is in `Assets/_Project/Art/Textures/Bark/`. Foliage005 (understory billboard, color plus opacity) is in `Assets/_Project/Art/Textures/Foliage/`.
 
-| Asset | URL | Terrain layer |
+| Asset | URL | Notes |
 | --- | --- | --- |
-| Ground037 | https://ambientcg.com/a/Ground037 | Forest floor (base layer) |
-| Moss002 | https://ambientcg.com/a/Moss002 | Moss patches |
-| Ground071 | https://ambientcg.com/a/Ground071 | Mud (clearing and wet patches) |
-| Rock030 | https://ambientcg.com/a/Rock030 | Rock (steep slopes) |
-| Bark012 | https://ambientcg.com/a/Bark012 | Tree trunks |
-| Foliage005 | https://ambientcg.com/a/Foliage005 | Forest-floor plants |
+| Ground037 | https://ambientcg.com/a/Ground037 | Archived; was Phase-1 forest-floor source |
+| Moss002 | https://ambientcg.com/a/Moss002 | Archived; was Phase-1 moss source |
+| Ground071 | https://ambientcg.com/a/Ground071 | Archived; was Phase-1 mud source |
+| Rock030 | https://ambientcg.com/a/Rock030 | Archived; was Phase-1 rock source |
+| Bark012 | https://ambientcg.com/a/Bark012 | Tree trunks (still used) |
+| Foliage005 | https://ambientcg.com/a/Foliage005 | Forest-floor plants (still used) |
 
 ## Player: Kenney Animated Characters Protagonists
 
@@ -65,3 +65,4 @@ Used files (FBX, flat-colour materials; the builder replaces the materials with 
 | File | Notes |
 | --- | --- |
 | `Assets/_Project/Art/Textures/Lighting/Cookie_ForestDapple.png` | Light cookie producing dappled sunlight. Procedurally generated (periodic noise) by the project authors; no third-party content. |
+| `Assets/_Project/Art/Textures/Ground/LP_*.png` + `LP_*_N.png` | Kenney-like Voronoi facet TerrainLayer albedo + soft normals. Baked by `tools/generate_lp_ground_textures.py` (no photoreal AmbientCG structure). Bound via `WorldBiomeTerrainBuilder.EnsureTerrainLayers`. |

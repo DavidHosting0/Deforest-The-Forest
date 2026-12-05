@@ -63,8 +63,8 @@ namespace DeforestTheForest.World
                 }
 
                 return _definition.AllowsChop
-                    ? $"Gather all  ·  {_definition.DisplayName}"
-                    : $"Gather  ·  {_definition.DisplayName}";
+                    ? $"[E] Gather all  ·  {_definition.DisplayName}"
+                    : $"[E] Gather  ·  {_definition.DisplayName}";
             }
         }
 
@@ -129,7 +129,7 @@ namespace DeforestTheForest.World
             }
 
             int pct = Mathf.CeilToInt(HealthNormalized * 100f);
-            return $"Click to chop  ·  {_definition.DisplayName}  ·  {pct}% left";
+            return $"Click to chop  ·  {_definition.DisplayName}  ·  {pct}%";
         }
 
         public void ApplyChopHit(ToolHitInfo hitInfo)
