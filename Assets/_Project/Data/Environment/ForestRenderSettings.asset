@@ -29,11 +29,11 @@ MonoBehaviour:
   lodBias: 1
   shadowDistance: 58
   shadowCascades: 2
-  smallClutterMaxDistance: 75
-  propMaxDistance: 125
-  undergrowthActiveRadius: 140
-  terrainDetailDistance: 100
-  terrainDetailDensity: 0.9
+  smallClutterMaxDistance: 90
+  propMaxDistance: 140
+  undergrowthActiveRadius: 180
+  terrainDetailDistance: 120
+  terrainDetailDensity: 1
   cameraFarClipPlane: 2650
   treeLayerCullDistance: 900
   logLayerCullDistance: 130

@@ -7,6 +7,7 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using Object = UnityEngine.Object;
+using DeforestTheForest.TreesAndLogs;
 
 namespace DeforestTheForest.EditorTools
 {
@@ -148,13 +149,35 @@ namespace DeforestTheForest.EditorTools
                     terrain.treeDistance = 900f;
                     terrain.treeBillboardDistance = 420f;
                     terrain.heightmapPixelError = 5f;
-                    terrain.detailObjectDistance = 100f;
-                    terrain.detailObjectDensity = 0.9f;
+                    terrain.detailObjectDistance = 120f;
+                    terrain.detailObjectDensity = 1f;
                     terrain.Flush();
                     EditorUtility.SetDirty(terrain);
                     report.AppendLine("detail_distance=" + terrain.detailObjectDistance);
                     report.AppendLine("detail_density=" + terrain.detailObjectDensity);
                     report.AppendLine("detail_prototypes=" + (data.detailPrototypes != null ? data.detailPrototypes.Length : 0));
+
+                    // Ensure DecorativeGroundClutterStreamer is on WorldSystems for Desktop play tip density.
+                    GameObject worldSystems = GameObject.Find("WorldSystems");
+                    if (worldSystems != null && worldSystems.GetComponent<DeforestTheForest.World.DecorativeGroundClutterStreamer>() == null)
+                    {
+                        var clutter = worldSystems.AddComponent<DeforestTheForest.World.DecorativeGroundClutterStreamer>();
+                        Transform playerTf = GameObject.FindGameObjectWithTag("Player") != null
+                            ? GameObject.FindGameObjectWithTag("Player").transform
+                            : null;
+                        ForestRenderOptimizer opt = Object.FindFirstObjectByType<ForestRenderOptimizer>();
+                        ForestRenderSettings renderSettings = AssetDatabase.LoadAssetAtPath<ForestRenderSettings>(
+                            VerticalSliceBuilder.Root + "/Data/Environment/ForestRenderSettings.asset");
+                        clutter.SetPlayer(playerTf);
+                        clutter.SetTerrain(terrain);
+                        clutter.SetSettings(renderSettings);
+                        clutter.SetRenderOptimizer(opt);
+                        report.AppendLine("decorative_clutter_streamer=added");
+                    }
+                    else
+                    {
+                        report.AppendLine("decorative_clutter_streamer=" + (worldSystems != null ? "present" : "no_worldsystems"));
+                    }
                 }
 
                 EditorUtility.SetDirty(data);

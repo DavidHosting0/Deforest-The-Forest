@@ -61,8 +61,8 @@ namespace DeforestTheForest.EditorTools
         public static readonly Vector3 UpgradeSpudXz = new Vector3(-11f, 0f, -14f);
         public static readonly Vector3 UpgradeTimberXz = new Vector3(-8f, 0f, -14f);
 
-        private const int UndergrowthTarget = 4500;
-        private const float UndergrowthRadius = 185f;
+        private const int UndergrowthTarget = 7800;
+        private const float UndergrowthRadius = 210f;
 
         private static Material _leafDeep, _leafMid, _leafBright, _leafDark;
         private static Material _bark, _barkDark, _woodInner, _dirt, _shroomRed, _shroomTan, _rock;
@@ -226,8 +226,8 @@ namespace DeforestTheForest.EditorTools
             _terrain.treeBillboardDistance = 420f;
             _terrain.treeCrossFadeLength = 0f;
             _terrain.treeMaximumFullLODCount = 4500;
-            _terrain.detailObjectDistance = 100f;
-            _terrain.detailObjectDensity = 0.9f;
+            _terrain.detailObjectDistance = 120f;
+            _terrain.detailObjectDensity = 1f;
             DisableTerrainTreeColliders(terrainObject.GetComponent<TerrainCollider>());
         }
 
@@ -269,8 +269,8 @@ namespace DeforestTheForest.EditorTools
             terrain.treeBillboardDistance = 420f;
             terrain.treeCrossFadeLength = 0f;
             terrain.treeMaximumFullLODCount = 4500;
-            terrain.detailObjectDistance = 100f;
-            terrain.detailObjectDensity = 0.9f;
+            terrain.detailObjectDistance = 120f;
+            terrain.detailObjectDensity = 1f;
             DisableTerrainTreeColliders(terrain.GetComponent<TerrainCollider>());
             EditorUtility.SetDirty(terrain);
         }
@@ -352,13 +352,13 @@ namespace DeforestTheForest.EditorTools
                 }
 
                 float distance = Vector2.Distance(new Vector2(x, z), ClearingCenter);
-                if (distance > UndergrowthRadius || distance < ClearingFlatRadius * 0.58f)
+                if (distance > UndergrowthRadius || distance < 10f)
                 {
                     continue;
                 }
 
                 // Keep clean pads around spawn and spaced shop ring.
-                if (InStarterHouseArea(x, z, 5f) || ForestRoadDistance(x, z) < 4.5f ||
+                if (InStarterHouseArea(x, z, 5f) || ForestRoadDistance(x, z) < 3.2f ||
                     Vector2.Distance(new Vector2(x, z), new Vector2(ShopIndustryXz.x, ShopIndustryXz.z)) < 7f ||
                     Vector2.Distance(new Vector2(x, z), new Vector2(ShopGarageXz.x, ShopGarageXz.z)) < 7f ||
                     Vector2.Distance(new Vector2(x, z), new Vector2(ShopSellWagonXz.x, ShopSellWagonXz.z)) < 7f ||
@@ -368,16 +368,16 @@ namespace DeforestTheForest.EditorTools
                     continue;
                 }
 
-                float density = Mathf.Lerp(0.40f, 1f, Noise(x, z, 1f / 18f, 2, 5f));
-                float nearClearing = Mathf.InverseLerp(ClearingFlatRadius * 0.58f, ClearingFlatRadius + 16f, distance);
-                if ((float)random.NextDouble() > density * Mathf.Lerp(0.45f, 1f, nearClearing))
+                float density = Mathf.Lerp(0.55f, 1f, Noise(x, z, 1f / 18f, 2, 5f));
+                float nearClearing = Mathf.InverseLerp(10f, ClearingFlatRadius + 8f, distance);
+                if ((float)random.NextDouble() > density * Mathf.Lerp(0.62f, 1f, nearClearing))
                 {
                     continue;
                 }
 
                 int index = PickWeighted(props, totalWeight, (float)random.NextDouble());
                 PropSpec spec = props[index];
-                if (spec.Solid && distance < ClearingFlatRadius * 0.92f)
+                if (spec.Solid && distance < ClearingFlatRadius * 0.72f)
                 {
                     continue;
                 }
@@ -486,21 +486,21 @@ namespace DeforestTheForest.EditorTools
         {
             return new[]
             {
-                new PropSpec { Model = "plant_bushDetailed", Leaf = _leafMid, MinHeight = 0.9f, MaxHeight = 1.7f, Weight = 5f },
-                new PropSpec { Model = "plant_bushLarge", Leaf = _leafDeep, MinHeight = 1.0f, MaxHeight = 2.0f, Weight = 4f },
-                new PropSpec { Model = "plant_bush", Leaf = _leafMid, MinHeight = 0.7f, MaxHeight = 1.3f, Weight = 3f },
-                new PropSpec { Model = "plant_flatTall", Leaf = _leafBright, MinHeight = 0.8f, MaxHeight = 1.6f, Weight = 5f },
-                new PropSpec { Model = "plant_flatShort", Leaf = _leafMid, MinHeight = 0.5f, MaxHeight = 1.1f, Weight = 4f },
-                new PropSpec { Model = "grass_large", Leaf = _leafBright, MinHeight = 0.5f, MaxHeight = 1.0f, Weight = 6f },
-                new PropSpec { Model = "grass_leafsLarge", Leaf = _leafDeep, MinHeight = 0.4f, MaxHeight = 0.8f, Weight = 5f },
-                new PropSpec { Model = "mushroom_redGroup", Leaf = _leafMid, MinHeight = 0.2f, MaxHeight = 0.4f, Weight = 0.5f, Upright = true },
-                new PropSpec { Model = "mushroom_tanGroup", Leaf = _leafMid, MinHeight = 0.2f, MaxHeight = 0.4f, Weight = 0.5f, Upright = true },
-                new PropSpec { Model = "rock_largeA", Leaf = _leafDark, MinHeight = 0.5f, MaxHeight = 0.9f, Weight = 0.6f, Solid = true, Upright = true },
-                new PropSpec { Model = "rock_largeB", Leaf = _leafDark, MinHeight = 0.5f, MaxHeight = 0.9f, Weight = 0.6f, Solid = true, Upright = true },
-                new PropSpec { Model = "rock_tallA", Leaf = _leafDark, MinHeight = 1.2f, MaxHeight = 2.2f, Weight = 0.4f, Solid = true, Upright = true },
-                new PropSpec { Model = "log_large", Leaf = _leafMid, MinHeight = 0.4f, MaxHeight = 0.6f, Weight = 0.5f, Solid = true, Upright = true },
-                new PropSpec { Model = "stump_oldTall", Leaf = _leafMid, MinHeight = 0.6f, MaxHeight = 1.0f, Weight = 0.4f, Solid = true, Upright = true },
-                new PropSpec { Model = "stump_round", Leaf = _leafMid, MinHeight = 0.4f, MaxHeight = 0.7f, Weight = 0.3f, Solid = true, Upright = true }
+                new PropSpec { Model = "plant_bushDetailed", Leaf = _leafMid, MinHeight = 0.9f, MaxHeight = 1.7f, Weight = 3.5f },
+                new PropSpec { Model = "plant_bushLarge", Leaf = _leafDeep, MinHeight = 1.0f, MaxHeight = 2.0f, Weight = 2.4f },
+                new PropSpec { Model = "plant_bush", Leaf = _leafMid, MinHeight = 0.7f, MaxHeight = 1.3f, Weight = 3.2f },
+                new PropSpec { Model = "plant_flatTall", Leaf = _leafBright, MinHeight = 0.8f, MaxHeight = 1.6f, Weight = 6f },
+                new PropSpec { Model = "plant_flatShort", Leaf = _leafMid, MinHeight = 0.5f, MaxHeight = 1.1f, Weight = 7f },
+                new PropSpec { Model = "grass_large", Leaf = _leafBright, MinHeight = 0.5f, MaxHeight = 1.0f, Weight = 11f },
+                new PropSpec { Model = "grass_leafsLarge", Leaf = _leafDeep, MinHeight = 0.4f, MaxHeight = 0.8f, Weight = 10f },
+                new PropSpec { Model = "mushroom_redGroup", Leaf = _leafMid, MinHeight = 0.2f, MaxHeight = 0.4f, Weight = 2.2f, Upright = true },
+                new PropSpec { Model = "mushroom_tanGroup", Leaf = _leafMid, MinHeight = 0.2f, MaxHeight = 0.4f, Weight = 2.2f, Upright = true },
+                new PropSpec { Model = "rock_largeA", Leaf = _leafDark, MinHeight = 0.5f, MaxHeight = 0.9f, Weight = 2.0f, Solid = true, Upright = true },
+                new PropSpec { Model = "rock_largeB", Leaf = _leafDark, MinHeight = 0.5f, MaxHeight = 0.9f, Weight = 2.0f, Solid = true, Upright = true },
+                new PropSpec { Model = "rock_tallA", Leaf = _leafDark, MinHeight = 1.2f, MaxHeight = 2.2f, Weight = 0.7f, Solid = true, Upright = true },
+                new PropSpec { Model = "log_large", Leaf = _leafMid, MinHeight = 0.4f, MaxHeight = 0.6f, Weight = 1.1f, Solid = true, Upright = true },
+                new PropSpec { Model = "stump_oldTall", Leaf = _leafMid, MinHeight = 0.6f, MaxHeight = 1.0f, Weight = 0.7f, Solid = true, Upright = true },
+                new PropSpec { Model = "stump_round", Leaf = _leafMid, MinHeight = 0.4f, MaxHeight = 0.7f, Weight = 0.9f, Solid = true, Upright = true }
             };
         }
 
@@ -1674,11 +1674,11 @@ namespace DeforestTheForest.EditorTools
                     renderMode = DetailRenderMode.GrassBillboard,
                     healthyColor = new Color(0.76f, 0.90f, 0.56f),
                     dryColor = new Color(0.50f, 0.62f, 0.30f),
-                    minWidth = 0.55f,
-                    maxWidth = 1.15f,
-                    minHeight = 0.32f,
-                    maxHeight = 0.72f,
-                    noiseSpread = 0.55f
+                    minWidth = 0.7f,
+                    maxWidth = 1.35f,
+                    minHeight = 0.45f,
+                    maxHeight = 0.95f,
+                    noiseSpread = 0.5f
                 });
             }
 
@@ -1708,11 +1708,11 @@ namespace DeforestTheForest.EditorTools
                     renderMode = DetailRenderMode.VertexLit,
                     healthyColor = new Color(0.70f, 0.86f, 0.48f),
                     dryColor = new Color(0.46f, 0.58f, 0.28f),
-                    minWidth = 0.85f,
-                    maxWidth = 1.35f,
-                    minHeight = 0.55f,
-                    maxHeight = 1.05f,
-                    noiseSpread = 0.42f
+                    minWidth = 0.95f,
+                    maxWidth = 1.55f,
+                    minHeight = 0.7f,
+                    maxHeight = 1.35f,
+                    noiseSpread = 0.38f
                 });
             }
 
@@ -1725,11 +1725,11 @@ namespace DeforestTheForest.EditorTools
                     renderMode = DetailRenderMode.VertexLit,
                     healthyColor = new Color(0.66f, 0.82f, 0.44f),
                     dryColor = new Color(0.40f, 0.54f, 0.26f),
-                    minWidth = 0.7f,
-                    maxWidth = 1.2f,
-                    minHeight = 0.4f,
-                    maxHeight = 0.85f,
-                    noiseSpread = 0.5f
+                    minWidth = 0.8f,
+                    maxWidth = 1.35f,
+                    minHeight = 0.5f,
+                    maxHeight = 1.05f,
+                    noiseSpread = 0.45f
                 });
             }
 
@@ -1784,11 +1784,11 @@ namespace DeforestTheForest.EditorTools
                         if (p == 0)
                         {
                             // Tall jungle fronds outside the clearing.
-                            if (distance < ClearingFlatRadius * 0.85f) continue;
+                            if (distance < ClearingFlatRadius * 0.7f) continue;
                             float cover = Noise(wx, wz, 1f / 18f, 2, 4f);
-                            float thresh = softwoodOrClearing ? 0.34f : 0.40f;
+                            float thresh = softwoodOrClearing ? 0.24f : 0.32f;
                             if (cover < thresh) continue;
-                            layer[z, x] = cover > 0.70f ? 4 : cover > 0.52f ? 2 : 1;
+                            layer[z, x] = cover > 0.62f ? 6 : cover > 0.44f ? 3 : 2;
                         }
                         else if (p == 1)
                         {
@@ -1800,31 +1800,31 @@ namespace DeforestTheForest.EditorTools
                                 continue;
                             }
 
-                            float cover = Noise(wx, wz, 1f / 14f, 2, 53f);
-                            float clearingFade = Mathf.InverseLerp(6f, ClearingFlatRadius * 1.05f, distance);
-                            float thresh = Mathf.Lerp(0.48f, softwoodOrClearing ? 0.22f : 0.32f, clearingFade);
+                            float cover = Noise(wx, wz, 1f / 12f, 2, 53f);
+                            float clearingFade = Mathf.InverseLerp(5f, ClearingFlatRadius * 1.05f, distance);
+                            float thresh = Mathf.Lerp(0.36f, softwoodOrClearing ? 0.12f : 0.22f, clearingFade);
                             if (cover < thresh) continue;
-                            int dense = softwoodOrClearing ? 7 : 5;
-                            layer[z, x] = cover > 0.70f ? dense : cover > 0.48f ? 4 : 2;
+                            int dense = softwoodOrClearing ? 12 : 8;
+                            layer[z, x] = cover > 0.58f ? dense : cover > 0.38f ? 6 : 3;
                         }
                         else if (p == 2)
                         {
                             // Low ferns in mossy canopy / swamp margins and clearing edge.
-                            if (distance < ClearingFlatRadius * 0.55f) continue;
-                            if (!ancientOrSwamp && distance > ClearingFlatRadius + 40f && !softwoodOrClearing)
+                            if (distance < ClearingFlatRadius * 0.42f) continue;
+                            if (!ancientOrSwamp && distance > ClearingFlatRadius + 55f && !softwoodOrClearing)
                             {
                                 continue;
                             }
 
-                            float cover = Noise(wx, wz, 1f / 15f, 2, 109f);
-                            float thresh = ancientOrSwamp ? 0.30f : 0.38f;
+                            float cover = Noise(wx, wz, 1f / 14f, 2, 109f);
+                            float thresh = ancientOrSwamp ? 0.20f : softwoodOrClearing ? 0.26f : 0.34f;
                             if (cover < thresh) continue;
-                            layer[z, x] = cover > 0.68f ? 5 : cover > 0.50f ? 3 : 1;
+                            layer[z, x] = cover > 0.58f ? 7 : cover > 0.40f ? 4 : 2;
                         }
                         else if (p == 3 || p == 4)
                         {
                             // Kenney mesh grass near clearing ring + softwood pockets (near-field blades).
-                            if (distance < ClearingFlatRadius * 0.42f || distance > ClearingFlatRadius + 90f)
+                            if (distance < ClearingFlatRadius * 0.28f || distance > ClearingFlatRadius + 130f)
                             {
                                 continue;
                             }
@@ -1834,17 +1834,17 @@ namespace DeforestTheForest.EditorTools
                                 continue;
                             }
 
-                            float cover = Noise(wx, wz, 1f / 11f, 2, p == 3 ? 211f : 307f);
-                            float ring = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(ClearingFlatRadius * 0.45f, ClearingFlatRadius * 0.95f, distance))
-                                         * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(ClearingFlatRadius + 18f, ClearingFlatRadius + 85f, distance)));
-                            float thresh = Mathf.Lerp(0.55f, 0.28f, ring);
+                            float cover = Noise(wx, wz, 1f / 9f, 2, p == 3 ? 211f : 307f);
+                            float ring = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(ClearingFlatRadius * 0.3f, ClearingFlatRadius * 0.9f, distance))
+                                         * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(ClearingFlatRadius + 24f, ClearingFlatRadius + 120f, distance)));
+                            float thresh = Mathf.Lerp(0.42f, 0.16f, ring);
                             if (!softwoodOrClearing)
                             {
-                                thresh += 0.12f;
+                                thresh += 0.08f;
                             }
 
                             if (cover < thresh) continue;
-                            layer[z, x] = cover > 0.72f ? 3 : cover > 0.5f ? 2 : 1;
+                            layer[z, x] = cover > 0.60f ? 5 : cover > 0.40f ? 3 : 2;
                         }
                     }
                 }
