@@ -49,6 +49,11 @@ namespace DeforestTheForest.UI
         public static readonly Color AccentGoldPressed = new Color(0.84f, 0.64f, 0.22f, 1f);
         public static readonly Color AccentEmerald = new Color(0.32f, 0.87f, 0.54f, 1f);
         public static readonly Color AccentEmeraldDeep = new Color(0.14f, 0.44f, 0.28f, 1f);
+        /// <summary>Neon emerald rim for inventory grid / Schnellzugriff / hotbar live selection.</summary>
+        public static readonly Color InventorySelectionRim = AccentEmerald;
+        /// <summary>Soft emerald fill behind a selected inventory cell (not gold — gold stays garage buy CTAs).</summary>
+        public static readonly Color InventorySelectionFill = new Color(0.12f, 0.32f, 0.22f, 1f);
+        public static readonly Color InventorySelectionHover = new Color(0.16f, 0.40f, 0.28f, 1f);
         public static readonly Color AccentTeal = new Color(0.24f, 0.78f, 0.80f, 1f);
         public static readonly Color AccentAmber = new Color(0.96f, 0.60f, 0.24f, 1f);
         public static readonly Color AccentDanger = new Color(0.90f, 0.34f, 0.32f, 1f);
