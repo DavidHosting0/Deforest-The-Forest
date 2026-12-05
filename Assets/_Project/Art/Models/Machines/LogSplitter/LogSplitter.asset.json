@@ -1,0 +1,64 @@
+{
+  "assetName": "LogSplitter",
+  "displayNameDe": "Stammzerteiler",
+  "source": "tripo",
+  "author": "cursor-agent (stammzerteiler-tripo)",
+  "created": "2026-12-05",
+  "license": "Project Generated",
+  "notes": "Single Tripo image_to_model (Smart Mesh Nexus-v2, texture+PBR standard, face_limit 12000). Reference PNG cleaned of Stammst\u00fccke before upload; residual wood-atlas faces deleted in Blender. Tripo motion presets are character-only \u2014 no Tripo rig/retarget/segment. Unity RotatingParts drives SawBlade + Rollers.",
+  "tripo": {
+    "taskId": "01a24443-5954-7279-9b0b-271f5992966e",
+    "modelId": "01a24444-21b5-7cfe-844b-9b827573d0cf",
+    "idempotencyKey": "dtf-100-stammzerteiler-i2m-n2-tex-pbr-std-v1",
+    "prompt": "image_to_model stammzerteiler-reference-no-logs.png",
+    "family": "smart_mesh",
+    "modelVersion": "Nexus-v2.0-20260801",
+    "texture": true,
+    "pbr": true,
+    "textureQuality": "standard",
+    "faceLimit": 12000,
+    "quad": false,
+    "creditsNote": "1x image_to_model only; upload grant free; no multiview/upscale/segment/rig/export."
+  },
+  "dimensionsMeters": {
+    "datasheet": {
+      "length": 6.0,
+      "width": 3.0,
+      "height": 3.0
+    },
+    "unity": {
+      "x": 3.0,
+      "y": 3.0,
+      "z": 6.0
+    },
+    "pivot": "bottom-center"
+  },
+  "animatableNodes": [
+    {
+      "name": "SawBlade",
+      "axis": "X",
+      "rpm": 900,
+      "role": "circular saw"
+    },
+    {
+      "name": "Rollers",
+      "axis": "X",
+      "rpm": 60,
+      "role": "conveyor rollers group"
+    }
+  ],
+  "rotatingParts": [
+    {
+      "node": "SawBlade",
+      "axis": "X",
+      "rpm": 900
+    },
+    {
+      "node": "Rollers",
+      "axis": "X",
+      "rpm": 60
+    }
+  ],
+  "logFacesRemoved": 2418,
+  "thumbnail": "LogSplitter_thumbnail.png"
+}
