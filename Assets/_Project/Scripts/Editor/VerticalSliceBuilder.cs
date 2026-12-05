@@ -1764,8 +1764,8 @@ namespace DeforestTheForest.EditorTools
         private static Transform _houseRoot;
 
         /// <summary>
-        /// Places the Tripo starter house (spawn hub): walk-in mesh collider, vehicle log delivery zone in the front bay
-        /// and a conveyor sell port at the rails. Shops are wired onto the counter by BuildCampShop / BuildUpgradeStations.
+        /// Places the Tripo starter cabin (spawn hub): walk-in mesh collider, vehicle log delivery zone at the open bay,
+        /// and a conveyor sell port at the log-side anchor. Shops are wired onto the cabin/lean-to by BuildCampShop / BuildUpgradeStations.
         /// </summary>
         private static void BuildStarterHouse(EconomyManager economy, UpgradeManager upgrades, SellZone primarySellZone)
         {
