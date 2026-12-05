@@ -28,7 +28,7 @@ namespace DeforestTheForest.EditorTools
     /// Builds the vertical slice for Unity 6.6 (6000.6.11f1). Layers are added to the existing
     /// ProjectSettings/TagManager.asset; the builder never creates that file itself.
     /// </summary>
-    public static class VerticalSliceBuilder
+    public static partial class VerticalSliceBuilder
     {
         internal const string Root = "Assets/_Project";
         private const string ScenePath = Root + "/Scenes/VerticalSlice.unity";
