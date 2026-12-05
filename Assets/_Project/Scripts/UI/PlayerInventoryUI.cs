@@ -392,9 +392,9 @@ namespace DeforestTheForest.UI
                 ?? bg.gameObject.AddComponent<InventoryHotbarDragRelay>();
             relay.Bind(this, captured);
 
-            InventoryHoverRelay hover = bg.gameObject.GetComponent<InventoryHoverRelay>()
+            InventoryHoverRelay hoverRelay = bg.gameObject.GetComponent<InventoryHoverRelay>()
                 ?? bg.gameObject.AddComponent<InventoryHoverRelay>();
-            hover.Bind(this, () => HotbarHoverText(captured), null);
+            hoverRelay.Bind(this, () => HotbarHoverText(captured), null);
 
             return new SlotView
             {
@@ -609,15 +609,15 @@ namespace DeforestTheForest.UI
 
             if (_sectionCaption != null)
             {
-                int tools = 0;
-                int lager = 0;
+                int toolCount = 0;
+                int lagerCount = 0;
                 for (int i = 0; i < _items.Count; i++)
                 {
-                    if (_items[i].Kind == SelectionKind.Tool) tools++;
-                    else lager++;
+                    if (_items[i].Kind == SelectionKind.Tool) toolCount++;
+                    else lagerCount++;
                 }
 
-                _sectionCaption.text = tools + " Werkzeuge  ·  " + lager + " Lager";
+                _sectionCaption.text = toolCount + " Werkzeuge  ·  " + lagerCount + " Lager";
             }
         }
 
@@ -655,8 +655,8 @@ namespace DeforestTheForest.UI
             Image cell = GarageUiKit.NewRounded("Cell_" + index, _gridContent, Color.white, 10f, true);
             Button btn = GarageUiKit.NewButton(_gridContent, cell.name, cell);
             Color fill = selected ? GarageUiKit.InventorySelectionFill : GarageUiKit.WellFill;
-            Color hover = selected ? GarageUiKit.InventorySelectionHover : GarageUiKit.RowHover;
-            GarageUiKit.StyleButton(btn, fill, hover, GarageUiKit.RowPressed, GarageUiKit.RowDisabled);
+            Color hoverColor = selected ? GarageUiKit.InventorySelectionHover : GarageUiKit.RowHover;
+            GarageUiKit.StyleButton(btn, fill, hoverColor, GarageUiKit.RowPressed, GarageUiKit.RowDisabled);
             _gridCells.Add(cell.gameObject);
 
             GarageUiKit.AddRim(
@@ -718,13 +718,13 @@ namespace DeforestTheForest.UI
             InventoryItem captured = item;
             btn.onClick.AddListener(() => SelectItem(captured, equipIfTool: false));
 
-            InventoryHoverRelay hover = cell.gameObject.GetComponent<InventoryHoverRelay>()
+            InventoryHoverRelay hoverRelay = cell.gameObject.GetComponent<InventoryHoverRelay>()
                 ?? cell.gameObject.AddComponent<InventoryHoverRelay>();
             string tipTitle = item.Title;
             string tipSub = item.Kind == SelectionKind.Tool
                 ? (item.Equipped ? "Aktiv" : "Taste " + item.KeyNumber)
                 : (item.Stock > 0 ? "×" + item.Stock : item.Subtitle);
-            hover.Bind(this, () => (tipTitle, tipSub), cell.rectTransform);
+            hoverRelay.Bind(this, () => (tipTitle, tipSub), cell.rectTransform);
         }
 
         private bool IsItemSelected(InventoryItem item)
