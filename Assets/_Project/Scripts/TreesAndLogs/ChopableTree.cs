@@ -433,6 +433,8 @@ namespace DeforestTheForest.TreesAndLogs
 
             if (stumpObject != null)
             {
+                // Strip any leftover Outline / placeholder shards and keep girth matched to the trunk.
+                ForestZoneStreamer.SanitizeAndFitStump(stumpObject, _trunkRadius, stumpObject.transform.localScale.x);
                 stumpObject.SetActive(true);
             }
 

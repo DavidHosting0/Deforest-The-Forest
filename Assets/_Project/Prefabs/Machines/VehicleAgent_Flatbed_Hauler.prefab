@@ -193,6 +193,7 @@ GameObject:
   - component: {fileID: 4404416442707552503}
   - component: {fileID: 521879745736801914}
   - component: {fileID: 6649582905116439941}
+  - component: {fileID: 4677004489034948921}
   m_Layer: 11
   m_Name: VehicleAgent_Flatbed_Hauler
   m_TagString: Untagged
@@ -300,6 +301,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DeforestTheForest.Machines.VehicleAgent
   definition: {fileID: 11400000, guid: 87839e000bc35b44382c998ab187f27d, type: 2}
+  definitionSO: {fileID: 0}
   initialState: 0
   hitchOffset: {x: 0, y: 0, z: -1.55}
   towFollowLerp: 14
@@ -325,6 +327,36 @@ MonoBehaviour:
   attachCue: {fileID: 0}
   loadCue: {fileID: 0}
   unloadCue: {fileID: 0}
+--- !u!114 &4677004489034948921
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 374816662387861748}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eefa693eb82f46c5b760b98020cb6962, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DeforestTheForest.Vehicles.VehicleCameraRig
+  definition: {fileID: 0}
+  toggleKey: 118
+  secondaryToggleKey: 99
+  chaseDistance: 7
+  chaseHeight: 1.85
+  chasePitchDegrees: 15
+  lookSensitivity: 1.75
+  followSharpness: 9
+  recenterDelay: 3.2
+  autoReturnToFollow: 1
+  chaseMinPitch: -12
+  chaseMaxPitch: 72
+  collisionRadius: 0.35
+  collisionMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  bellyDistance: 6.5
+  terrainClearance: 0.55
 --- !u!1 &376582315506439708
 GameObject:
   m_ObjectHideFlags: 0
