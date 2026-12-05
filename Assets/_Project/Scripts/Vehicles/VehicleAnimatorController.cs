@@ -257,8 +257,9 @@ namespace DeforestTheForest.Vehicles
             _cached = true;
             ResolveSiblings();
 
-            // Peel mudguards / Kotfänger / dirt shields off spinning wheel Geos onto chassis/pivot
-            // BEFORE we cache spin targets (covers named children and baked mesh islands).
+            // Peel named mudguards / Kotfänger / dirt shields off spinning wheel bones onto
+            // chassis/pivot BEFORE we cache spin targets. Do not split Wheel_*_Geo mesh islands —
+            // that destroyed Tripo tires into floating tread rings (see VehicleWheelMudguardDetacher).
             VehicleWheelMudguardDetacher.DetachAll(transform);
 
             Dictionary<string, Transform> nodes = new Dictionary<string, Transform>(64);

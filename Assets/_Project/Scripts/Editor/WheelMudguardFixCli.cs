@@ -9,9 +9,9 @@ using UnityEngine;
 namespace DeforestTheForest.EditorTools
 {
     /// <summary>
-    /// Reparents mudguards / Kotfänger / dirt shields off spinning wheel transforms onto
-    /// chassis/pivot for every Vehicle_* prefab, including peeling disconnected mudflap
-    /// islands out of Wheel_*_Geo meshes. Also dumps live scene vehicles when present.
+    /// Reparents named mudguards / Kotfänger / dirt shields off spinning wheel transforms onto
+    /// chassis/pivot for every Vehicle_* prefab. Mesh-island peeling is disabled (it shredded
+    /// Tripo Wheel_*_Geo tires). Also dumps live scene vehicles when present.
     /// Flag: %TEMP%\deforest-run-wheel-mudguard-fix.flag
     /// </summary>
     public static class WheelMudguardFixCli
@@ -120,9 +120,10 @@ namespace DeforestTheForest.EditorTools
             }
 
             report.AppendLine("runtimeDetachOnCacheRig=true");
+            report.AppendLine("meshIslandPeel=disabled");
             report.AppendLine($"vehiclesTouched={vehiclesTouched}");
             report.AppendLine($"partsMoved={partsMoved}");
-            report.AppendLine("RESULT=" + (partsMoved > 0 ? "OK" : "OK_NO_ISLANDS_RUNTIME_WILL_STILL_DETACH"));
+            report.AppendLine("RESULT=" + (partsMoved > 0 ? "OK" : "OK_NAMED_ONLY_NO_MESH_ISLAND_PEEL"));
 
             string text = report.ToString();
             Directory.CreateDirectory("Temp");
