@@ -265,24 +265,16 @@ namespace DeforestTheForest.EditorTools
             {
                 shopUi?.Close();
                 inventoryUi.Open();
-                report.AppendLine($"B-menu open locked={fpc.IsInputLocked} isOpen={inventoryUi.IsOpen}");
-                if (!inventoryUi.IsOpen || !fpc.IsInputLocked)
+                report.AppendLine($"B-menu removed: Open is no-op isOpen={inventoryUi.IsOpen} locked={fpc.IsInputLocked}");
+                if (inventoryUi.IsOpen)
                 {
-                    report.AppendLine("FAIL: FactoryInventoryUI.Open did not unlock cursor / open");
-                    return false;
-                }
-
-                inventoryUi.Close();
-                report.AppendLine($"B-menu close locked={fpc.IsInputLocked} isOpen={inventoryUi.IsOpen}");
-                if (inventoryUi.IsOpen || fpc.IsInputLocked)
-                {
-                    report.AppendLine("FAIL: FactoryInventoryUI.Close left menu open or input locked");
+                    report.AppendLine("FAIL: FactoryInventoryUI.Open should stay closed (B menu removed; place via Tab)");
                     return false;
                 }
             }
             else
             {
-                report.AppendLine("WARN: FactoryInventoryUI missing — skipped B-menu lock check");
+                report.AppendLine("WARN: FactoryInventoryUI missing — skipped removed-B-menu check");
             }
 
             Vector3 placePos = new Vector3(12f, 0.1f, -6f);
@@ -1042,9 +1034,10 @@ namespace DeforestTheForest.EditorTools
 
             string boardedPrompt = bought.InteractionPrompt;
             report.AppendLine($"boarded=true prompt={boardedPrompt}");
-            if (boardedPrompt == null || boardedPrompt.IndexOf("WASD", StringComparison.OrdinalIgnoreCase) < 0)
+            // GUI redesign: boarded help is VehicleHudOverlay-only; center InteractionPrompt must stay empty.
+            if (!string.IsNullOrEmpty(boardedPrompt))
             {
-                report.AppendLine("FAIL: boarded prompt missing WASD drive hint");
+                report.AppendLine("FAIL: boarded InteractionPrompt should be empty (dash owns keybinds)");
                 RestoreThreshold(garageSo, threshold, originalThreshold);
                 return false;
             }

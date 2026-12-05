@@ -209,7 +209,7 @@ namespace DeforestTheForest.UI.Map
                               && !g.gameObject.name.Contains("Placed", StringComparison.OrdinalIgnoreCase);
                 results.Add(new MapMarkerData
                 {
-                    Id = "scene_garage_" + g.GetInstanceID(),
+                    Id = "scene_garage_" + g.GetEntityId(),
                     Kind = isBase ? MapMarkerKind.Garage : MapMarkerKind.PlacedGarage,
                     Label = string.IsNullOrEmpty(g.ShopTitle) ? (isBase ? "Main Garage" : "Field Garage") : g.ShopTitle,
                     Subtitle = g.IsUnlocked ? "Unlocked" : $"Locked ({g.DepositedLogStems}/{g.UnlockLogStemThreshold})",
@@ -228,7 +228,7 @@ namespace DeforestTheForest.UI.Map
                 if (pad == null || !pad.gameObject.activeInHierarchy) continue;
                 results.Add(new MapMarkerData
                 {
-                    Id = "fuel_" + pad.GetInstanceID(),
+                    Id = "fuel_" + pad.GetEntityId(),
                     Kind = MapMarkerKind.FuelStation,
                     Label = "Fuel Station",
                     Subtitle = "Diesel & BioFuel",
@@ -245,7 +245,7 @@ namespace DeforestTheForest.UI.Map
                 if (sz == null || !sz.gameObject.activeInHierarchy) continue;
                 results.Add(new MapMarkerData
                 {
-                    Id = "sell_" + sz.GetInstanceID(),
+                    Id = "sell_" + sz.GetEntityId(),
                     Kind = MapMarkerKind.SellZone,
                     Label = "Timber Depot",
                     Subtitle = $"Stems sold: {sz.LogStemsDeposited}",
@@ -297,7 +297,7 @@ namespace DeforestTheForest.UI.Map
                     : (agent.Definition != null ? agent.Definition.DisplayName : agent.gameObject.name);
                 results.Add(new MapMarkerData
                 {
-                    Id = "agent_" + agent.GetInstanceID(),
+                    Id = "agent_" + agent.GetEntityId(),
                     Kind = MapMarkerKind.Vehicle,
                     Label = vName,
                     Subtitle = agent.IsBoarded ? "Driving" : (agent.IsTowing ? "Towing" : "Parked"),

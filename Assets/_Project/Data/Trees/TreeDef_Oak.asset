@@ -24,12 +24,14 @@ MonoBehaviour:
   baseLogValue: 12
   debarkedValueMultiplier: 1.6
   barkScrapValue: 3
-  logPiecePrefab: {fileID: 0}
+  wholeTrunkPrefab: {fileID: 418034045866165417, guid: 8b5381f560db432b9e81a798041292a4, type: 3}
+  logPiecePrefab: {fileID: 845574650018755746, guid: 964fa81b100b478db9cffa41cde3adb1, type: 3}
   barkScrapPrefab: {fileID: 0}
   toppleForce: 8
   toppleTorque: 18
-  barkMaterial: {fileID: 0}
-  debarkedWoodMaterial: {fileID: 0}
+  barkMaterial: {fileID: 2100000, guid: d667c035ed4d464cb9fb8ab41010d499, type: 2}
+  cutEndsMaterial: {fileID: 2100000, guid: 3606893798c14efe956eab43fb38bd6b, type: 2}
+  debarkedWoodMaterial: {fileID: 2100000, guid: 65de3b002b4042d89fb539fe89e4278a, type: 2}
   woodChipVfxPrefab: {fileID: 0}
   barkPeelVfxPrefab: {fileID: 0}
   chopHitCue: {fileID: 0}

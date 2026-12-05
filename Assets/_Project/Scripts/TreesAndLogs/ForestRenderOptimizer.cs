@@ -43,6 +43,7 @@ namespace DeforestTheForest.TreesAndLogs
         {
             public Mesh Mesh;
             public Material Material;
+            public Material[] Materials;
             public Matrix4x4 LocalMatrix;
             public ShadowCastingMode ShadowMode;
             public int Triangles;
@@ -520,18 +521,20 @@ namespace DeforestTheForest.TreesAndLogs
 
                     Renderer r = lods[srcIdx].renderers[0];
                     MeshFilter mf = r != null ? r.GetComponent<MeshFilter>() : null;
-                    Material mat = r != null ? r.sharedMaterial : null;
+                    Material[] mats = r != null ? r.sharedMaterials : null;
                     Mesh mesh = mf != null ? mf.sharedMesh : null;
-                    if (mesh == null || mat == null)
+                    if (mesh == null || mats == null || mats.Length == 0 || mats[0] == null)
                     {
                         data.Lods[l] = new PrototypeLodMesh { Valid = false };
                         continue;
                     }
 
+                    EnsureMaterialsGpuInstancing(mats);
                     data.Lods[l] = new PrototypeLodMesh
                     {
                         Mesh = mesh,
-                        Material = mat,
+                        Material = mats[0],
+                        Materials = mats,
                         LocalMatrix = prefab.transform.worldToLocalMatrix * r.transform.localToWorldMatrix,
                         ShadowMode = l == 0 ? ShadowCastingMode.On : ShadowCastingMode.Off,
                         Triangles = mesh.triangles.Length / 3,
@@ -543,12 +546,15 @@ namespace DeforestTheForest.TreesAndLogs
             {
                 MeshFilter mf = prefab.GetComponentInChildren<MeshFilter>();
                 MeshRenderer mr = prefab.GetComponentInChildren<MeshRenderer>();
-                if (mf != null && mf.sharedMesh != null && mr != null && mr.sharedMaterial != null)
+                if (mf != null && mf.sharedMesh != null && mr != null && mr.sharedMaterials != null && mr.sharedMaterials.Length > 0)
                 {
+                    Material[] mats = mr.sharedMaterials;
+                    EnsureMaterialsGpuInstancing(mats);
                     PrototypeLodMesh entry = new PrototypeLodMesh
                     {
                         Mesh = mf.sharedMesh,
-                        Material = mr.sharedMaterial,
+                        Material = mats[0],
+                        Materials = mats,
                         LocalMatrix = prefab.transform.worldToLocalMatrix * mf.transform.localToWorldMatrix,
                         ShadowMode = ShadowCastingMode.On,
                         Triangles = mf.sharedMesh.triangles.Length / 3,
@@ -719,27 +725,100 @@ namespace DeforestTheForest.TreesAndLogs
             LastSubmittedTriangles = totalTris;
         }
 
+        private static void EnsureMaterialsGpuInstancing(Material[] mats)
+        {
+            if (mats == null)
+            {
+                return;
+            }
+
+            for (int i = 0; i < mats.Length; i++)
+            {
+                Material mat = mats[i];
+                if (mat != null && !mat.enableInstancing)
+                {
+                    mat.enableInstancing = true;
+                }
+            }
+        }
+
         private void FlushBucket(Camera cam, ForestRenderSettings s, int protoIdx, int lod, int bucket, int count)
         {
             PrototypeLodMesh lodData = _prototypes[protoIdx].Lods[lod];
+            if (lodData == null || !lodData.Valid || lodData.Mesh == null)
+            {
+                return;
+            }
+
             bool castShadow = lod == 0 ? s.lod0CastShadows
                 : lod == 1 ? s.lod1CastShadows
                 : lod == 2 ? s.lod2CastShadows
                 : s.lod3CastShadows;
 
-            RenderParams rp = new RenderParams(lodData.Material)
+            Material[] mats = lodData.Materials;
+            if (mats == null || mats.Length == 0)
             {
-                camera = cam,
-                layer = 9,
-                shadowCastingMode = castShadow ? ShadowCastingMode.On : ShadowCastingMode.Off,
-                receiveShadows = true,
-                lightProbeUsage = LightProbeUsage.Off,
-                reflectionProbeUsage = ReflectionProbeUsage.Off,
-                motionVectorMode = MotionVectorGenerationMode.ForceNoMotion,
-                worldBounds = new Bounds(_terrainOrigin + _terrainSize * 0.5f, _terrainSize + Vector3.up * 200f)
-            };
+                mats = lodData.Material != null ? new[] { lodData.Material } : null;
+            }
 
-            Graphics.RenderMeshInstanced(rp, lodData.Mesh, 0, _batchBuffers[bucket], count);
+            if (mats == null || mats.Length == 0)
+            {
+                return;
+            }
+
+            Bounds worldBounds = new Bounds(_terrainOrigin + _terrainSize * 0.5f, _terrainSize + Vector3.up * 200f);
+            int submeshCount = Mathf.Min(mats.Length, lodData.Mesh.subMeshCount);
+            for (int sm = 0; sm < submeshCount; sm++)
+            {
+                Material mat = mats[sm];
+                if (mat == null)
+                {
+                    continue;
+                }
+
+                if (!mat.enableInstancing)
+                {
+                    mat.enableInstancing = true;
+                }
+
+                RenderParams rp = new RenderParams(mat)
+                {
+                    camera = cam,
+                    layer = 9,
+                    shadowCastingMode = castShadow ? ShadowCastingMode.On : ShadowCastingMode.Off,
+                    receiveShadows = true,
+                    lightProbeUsage = LightProbeUsage.Off,
+                    reflectionProbeUsage = ReflectionProbeUsage.Off,
+                    motionVectorMode = MotionVectorGenerationMode.ForceNoMotion,
+                    worldBounds = worldBounds
+                };
+
+                Graphics.RenderMeshInstanced(rp, lodData.Mesh, sm, _batchBuffers[bucket], count);
+            }
+        }
+
+        public void SetUndergrowthRoot(Transform root)
+        {
+            undergrowthRoot = root;
+        }
+
+        /// <summary>Rebuilds distance-cull cell cache after runtime undergrowth spawners finish.</summary>
+        public void RefreshUndergrowthCells()
+        {
+            if (undergrowthRoot == null)
+            {
+                GameObject ug = GameObject.Find("Undergrowth");
+                if (ug != null)
+                {
+                    undergrowthRoot = ug.transform;
+                }
+            }
+
+            CacheUndergrowthCells();
+            if (Application.isPlaying)
+            {
+                UpdateUndergrowthCells();
+            }
         }
 
         private void CacheUndergrowthCells()

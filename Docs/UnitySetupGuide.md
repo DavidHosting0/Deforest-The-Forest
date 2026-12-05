@@ -201,6 +201,9 @@ Wire component fields:
 | `Esc` | Close open shop / upgrade panel |
 | `F5` / `F6` / `F7` (Editor or Development builds only) | DEV cheats: +$10k cash / +SellZone stems + `raw_log` / spawn log near player |
 | `` ` `` then `#money` / `#logs` / `#spawnlog` / `#help` | DEV cheat console (same build guard); also `Tools/Deforest/Dev Cheats` |
+| `F8` (Editor or Development builds only) | DEV vehicle cheat toggle: while ON the Garage buys any vehicle for free and ignores garage tier, player level, stem count (Stämme-Zähler) and cash; the legacy Garage terminal also opens without the log-stem unlock. OFF = normal rules |
+| `F9` / `F10` | DEV: spawn the selected vehicle ~7 m in front of the player (no cost, no unlock check, registered in the fleet) / select the next catalog vehicle (current pick shown in the bottom hint bar) |
+| `#vehicles [on/off]` / `#spawnveh [id or n]` / `#vehicleids` | Console equivalents of F8 / F9 (`#spawnveh log_truck` or 1-based catalog index) / list catalog ids; also `Tools/Deforest/Dev Cheats` menu items |
 
 
 ## Troubleshooting: player cannot walk

@@ -71,9 +71,12 @@ DeforestTheForest.Audio        (AudioCueDefinition, AudioEventChannel, AudioEven
         │        │        ▲
         │        └── DeforestTheForest.Tools      (ToolDefinition, ToolController)
         │                 ▲
-        └─────────── DeforestTheForest.UI         (GameplayHudController, UpgradeMenuUI, UpgradeRowUI,
+        └─────────── DeforestTheForest.UI         (GameplayHudController, UiTheme / GarageUiKit,
+                                                   PlayerInventoryUI, PlayerHotbarUI, UpgradeMenuUI,
                                                    WorldSpaceFeedbackText, SalePopupSpawner)
 ```
+
+**UI look:** Vehicle / Garage panels are the visual source of truth. Shared colors and chrome live in `UiTheme`; runtime builders in `GarageUiKit`. See `Docs/UiThemeGuide.md`.
 
 ---
 
