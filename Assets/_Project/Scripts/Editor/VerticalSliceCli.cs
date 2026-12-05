@@ -1042,9 +1042,10 @@ namespace DeforestTheForest.EditorTools
 
             string boardedPrompt = bought.InteractionPrompt;
             report.AppendLine($"boarded=true prompt={boardedPrompt}");
-            if (boardedPrompt == null || boardedPrompt.IndexOf("WASD", StringComparison.OrdinalIgnoreCase) < 0)
+            // GUI redesign: boarded help is VehicleHudOverlay-only; center InteractionPrompt must stay empty.
+            if (!string.IsNullOrEmpty(boardedPrompt))
             {
-                report.AppendLine("FAIL: boarded prompt missing WASD drive hint");
+                report.AppendLine("FAIL: boarded InteractionPrompt should be empty (dash owns keybinds)");
                 RestoreThreshold(garageSo, threshold, originalThreshold);
                 return false;
             }

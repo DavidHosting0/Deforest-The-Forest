@@ -576,10 +576,12 @@ namespace DeforestTheForest.UI
 
             bool isCarrying = carryController != null && carryController.IsCarrying;
             VehicleAgent vehicle = interactionController.CurrentVehicle;
+            bool isBoarded = vehicle != null && vehicle.IsBoarded;
             bool hasTarget = (!isCarrying && interactionController.HasAnyTarget) ||
                              (isCarrying && vehicle != null && vehicle.CanAcceptLogFrom(carryController)) ||
                              (isCarrying && interactionController.CurrentInteractable is ICarryReceiver carryTarget && carryTarget.CanAcceptCarried(carryController)) ||
-                             (vehicle != null && (vehicle.IsTowing || vehicle.IsBoarded));
+                             (vehicle != null && vehicle.IsTowing) ||
+                             isBoarded;
 
             if (crosshairImage != null)
             {
@@ -588,6 +590,14 @@ namespace DeforestTheForest.UI
                 float targetScale = hasTarget ? 1.38f : 1f;
                 float currentScale = Mathf.Lerp(crosshairImage.rectTransform.localScale.x, targetScale, Time.deltaTime * 16f);
                 crosshairImage.rectTransform.localScale = new Vector3(currentScale, currentScale, 1f);
+            }
+
+            // While driving, vehicle dash owns help — keep center prompt empty.
+            if (isBoarded)
+            {
+                SetPromptsVisible(false, string.Empty, string.Empty);
+                SetDebarkBarVisible(false, 0f);
+                return;
             }
 
             if (isCarrying)
@@ -712,8 +722,11 @@ namespace DeforestTheForest.UI
                 int totalLines = CountPromptLines(interactLine) + CountPromptLines(toolLine);
                 if (card != null)
                 {
-                    float width = totalLines > 2 ? 560f : (twoLines ? 540f : 490f);
-                    float height = totalLines > 2 ? Mathf.Clamp(26f + totalLines * 22f, 78f, 172f) : (twoLines ? 78f : 48f);
+                    // Compact keychip budget (~280–340 × 28–36 single-line; tighter multi-line for wood inspect).
+                    float width = totalLines > 2 ? 360f : (twoLines ? 340f : 300f);
+                    float height = totalLines > 2
+                        ? Mathf.Clamp(22f + totalLines * 16f, 52f, 112f)
+                        : (twoLines ? 52f : 32f);
                     card.sizeDelta = new Vector2(width, height);
                 }
             }
@@ -721,12 +734,14 @@ namespace DeforestTheForest.UI
             if (interactPromptText != null)
             {
                 interactPromptText.text = interactLine;
+                interactPromptText.fontSize = CountPromptLines(interactLine) > 1 ? 13f : 15f;
                 interactPromptText.gameObject.SetActive(!string.IsNullOrEmpty(interactLine));
             }
 
             if (toolActionPromptText != null)
             {
                 toolActionPromptText.text = toolLine;
+                toolActionPromptText.fontSize = 13f;
                 toolActionPromptText.gameObject.SetActive(!string.IsNullOrEmpty(toolLine));
             }
         }

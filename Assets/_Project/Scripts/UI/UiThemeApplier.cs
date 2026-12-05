@@ -36,6 +36,8 @@ namespace DeforestTheForest.UI
             DressNamed(canvasRoot, "IndustryShopPanel", modal: true);
             DressNamed(canvasRoot, "FactoryInventoryPanel", modal: true);
 
+            CompactPromptChip(canvasRoot);
+            HideControlsHint(canvasRoot);
             RestyleCaptions(canvasRoot);
             RestyleGoldLabels(canvasRoot);
             _applied = true;
@@ -61,6 +63,56 @@ namespace DeforestTheForest.UI
             if (overlay) UiTheme.DressOverlay(img);
             else if (modal) UiTheme.DressModalPanel(img);
             else if (hud) UiTheme.DressHudCard(img);
+        }
+
+        /// <summary>Shrinks scene-stamped PromptContainer into a modern keychip without a slice rebuild.</summary>
+        private static void CompactPromptChip(Transform root)
+        {
+            Transform prompt = FindDeep(root, "PromptContainer");
+            if (prompt == null) return;
+
+            RectTransform card = prompt as RectTransform;
+            if (card != null && card.sizeDelta.x > 360f)
+            {
+                card.sizeDelta = new Vector2(300f, 32f);
+            }
+
+            Transform interact = FindDeep(prompt, "InteractPromptText");
+            TMP_Text interactLabel = interact != null ? interact.GetComponent<TMP_Text>() : null;
+            if (interactLabel != null)
+            {
+                interactLabel.fontSize = 15f;
+                interactLabel.fontStyle = FontStyles.Bold;
+                RectTransform ir = interact as RectTransform;
+                if (ir != null)
+                {
+                    ir.sizeDelta = new Vector2(284f, 22f);
+                    ir.anchoredPosition = new Vector2(0f, -5f);
+                }
+            }
+
+            Transform tool = FindDeep(prompt, "ToolActionPromptText");
+            TMP_Text toolLabel = tool != null ? tool.GetComponent<TMP_Text>() : null;
+            if (toolLabel != null)
+            {
+                toolLabel.fontSize = 13f;
+                RectTransform tr = tool as RectTransform;
+                if (tr != null)
+                {
+                    tr.sizeDelta = new Vector2(284f, 18f);
+                    tr.anchoredPosition = new Vector2(0f, -26f);
+                }
+            }
+        }
+
+        /// <summary>Persistent bottom ControlsHint is clutter — hide on existing scenes.</summary>
+        private static void HideControlsHint(Transform root)
+        {
+            Transform hint = FindDeep(root, "ControlsHint");
+            if (hint != null && hint.gameObject.activeSelf)
+            {
+                hint.gameObject.SetActive(false);
+            }
         }
 
         private static void RestyleCaptions(Transform root)
