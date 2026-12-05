@@ -214,11 +214,10 @@ namespace DeforestTheForest.TreesAndLogs
                 return WoodEconomyConstants.MsgTrunkTooMassive;
             }
 
-            string kg = Mathf.RoundToInt(CurrentWeightKg).ToString("N0", CultureInfo.InvariantCulture);
             string len = CurrentLengthMeters.ToString("0.0", CultureInfo.InvariantCulture);
             int pct = Mathf.FloorToInt(CutProgress * 100f);
-            return "Click to buck  ·  " + _spec.NameEn + " (" + len + " m · " + kg + " kg · "
-                   + _remainingPieces + " pieces)  ·  cut " + pct + "%";
+            return "Click to buck  ·  " + _spec.NameEn + "  ·  " + pct + "% · " + len + " m · "
+                   + _remainingPieces + " pcs";
         }
 
         public void ApplyChopHit(ToolHitInfo hitInfo)
@@ -397,7 +396,9 @@ namespace DeforestTheForest.TreesAndLogs
 
             WoodPieceData data = new WoodPieceData
             {
+                Definition = definition,
                 SpeciesId = spec.TreeId,
+                RadiusScale = radiusScale,
                 WeightKg = spec.ComputePieceWeightKg(radiusScale),
                 LengthMeters = spec.PieceLengthMeters,
                 DiameterMeters = spec.TrunkDiameterMeters * radiusScale,
@@ -745,10 +746,23 @@ namespace DeforestTheForest.TreesAndLogs
             {
                 if (_guideMaterial == null)
                 {
-                    Shader shader = Shader.Find("Sprites/Default");
+                    // Sprites/Default often draws black/unlit-wrong under Built-in+URP hybrid setups.
+                    Shader shader = Shader.Find("Unlit/Color")
+                                    ?? Shader.Find("Universal Render Pipeline/Unlit")
+                                    ?? Shader.Find("Sprites/Default")
+                                    ?? Shader.Find("Standard");
                     if (shader != null)
                     {
                         _guideMaterial = new Material(shader) { name = "Mat_WoodCutGuide_Runtime", color = cutGuideColor };
+                        if (_guideMaterial.HasProperty("_BaseColor"))
+                        {
+                            _guideMaterial.SetColor("_BaseColor", cutGuideColor);
+                        }
+
+                        if (_guideMaterial.HasProperty("_Color"))
+                        {
+                            _guideMaterial.SetColor("_Color", cutGuideColor);
+                        }
                     }
                 }
 

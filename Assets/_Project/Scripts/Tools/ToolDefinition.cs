@@ -28,8 +28,6 @@ namespace DeforestTheForest.Tools
         [SerializeField] private float hitRange = 3.2f;
         [Min(0f)]
         [SerializeField] private float hitSphereRadius = 0.15f;
-        [Min(0f)]
-        [SerializeField] private float staminaCost = 6f;
 
         [Header("Visuals & Feedback")]
         [SerializeField] private GameObject viewModelPrefab;
@@ -47,7 +45,6 @@ namespace DeforestTheForest.Tools
         public float HitDelaySeconds => hitDelaySeconds;
         public float HitRange => hitRange;
         public float HitSphereRadius => hitSphereRadius;
-        public float StaminaCost => staminaCost;
         public GameObject ViewModelPrefab => viewModelPrefab;
         public float CameraImpulseStrength => cameraImpulseStrength;
         public AudioCueDefinition SwingCue => swingCue;

@@ -2,15 +2,14 @@ using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
-using DeforestTheForest.Core;
 using DeforestTheForest.Player;
 using DeforestTheForest.UI;
 
 namespace DeForest.Factory
 {
     /// <summary>
-    /// Factory place/inventory menu (B). Lists owned unplaced machines/belts; selecting one starts free placement.
-    /// Not a second shop — Industry Shop remains buy-only.
+    /// Legacy factory place/inventory panel. The B-key build menu is disabled; placeables now live in
+    /// <see cref="PlayerInventoryUI"/> (Tab). Kept for scene wiring / deconstruct blockers / editor smoke helpers.
     /// </summary>
     public class FactoryInventoryUI : MonoBehaviour
     {
@@ -30,6 +29,8 @@ namespace DeForest.Factory
         [SerializeField] private TMP_Text emptyText;
 
         [Header("Input")]
+        [Tooltip("Disabled: build/place inventory moved to Tab (PlayerInventoryUI).")]
+        [SerializeField] private bool allowHotkeyToggle = false;
         [SerializeField] private KeyCode toggleKey = KeyCode.B;
         [SerializeField] private bool closeOnEscape = true;
 
@@ -110,22 +111,10 @@ namespace DeForest.Factory
                 return;
             }
 
-            bool shopOpen = factoryShopUi != null && factoryShopUi.IsOpen;
-            bool placing = placementController != null && placementController.IsPlacing;
-
-            if (!shopOpen && !placing && GameInput.GetKeyDown(toggleKey))
+            // B / build menu removed — keep this panel closed so it never steals HUD/input.
+            if (_isOpen)
             {
-                Toggle();
-            }
-
-            if (!_isOpen)
-            {
-                return;
-            }
-
-            if (closeOnEscape && GameInput.GetKeyDown(KeyCode.Escape))
-            {
-                Close();
+                SetOpen(false);
             }
         }
 
@@ -160,26 +149,11 @@ namespace DeForest.Factory
 
         public void Open()
         {
-            if (!GameplayLive)
-            {
-                return;
-            }
-
-            if (placementController != null && placementController.IsPlacing)
-            {
-                placementController.CancelPlacement();
-            }
-
-            if (factoryShopUi == null)
-            {
-                factoryShopUi = FindAnyObjectByType<FactoryShopUI>();
-            }
-
-            factoryShopUi?.Close();
-
-            EnsureRuntimeUi();
-            RebuildRows();
-            SetOpen(true);
+            // Intentionally disabled — place from Tab inventory instead of the old B menu.
+            _ = allowHotkeyToggle;
+            _ = toggleKey;
+            _ = closeOnEscape;
+            Close();
         }
 
         public void Close()
@@ -353,7 +327,7 @@ namespace DeForest.Factory
             if (emptyText != null)
             {
                 emptyText.gameObject.SetActive(listed == 0);
-                emptyText.text = "No factory items in stock.\nBuy from Industry Shop, then place here (B).";
+                emptyText.text = "B-Menue entfernt. Platzieren ueber Tab-Inventar.";
             }
         }
 

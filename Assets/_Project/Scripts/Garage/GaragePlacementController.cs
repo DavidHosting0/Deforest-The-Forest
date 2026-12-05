@@ -10,8 +10,8 @@ namespace DeforestTheForest.GarageSystem
 {
     /// <summary>
     /// Placement mode for bought garages: camera ray onto the terrain, terrain-aligned ghost with colour feedback,
-    /// Q/R/scroll rotate, E or left click confirm, Esc or right click cancel (the garage stays pending and can be placed
-    /// later with [H]). Reuses the factory Bauhammer viewmodel and blocks tools/interaction through
+    /// Q/R/scroll rotate, E or left click confirm, Esc or right click cancel (the garage stays in Tab inventory and can
+    /// be placed again from there). Reuses the factory Bauhammer viewmodel and blocks tools/interaction through
     /// <see cref="FactoryPlacementController.ExternalPlacing"/>.
     /// </summary>
     public sealed class GaragePlacementController : MonoBehaviour
@@ -207,7 +207,7 @@ namespace DeforestTheForest.GarageSystem
 
         private static string HintLine(string problem)
         {
-            string controls = "[E / LMB] Platzieren   [Q / R / Mausrad] Drehen   [RMB / Esc] Abbrechen (spaeter mit [H])";
+            string controls = "[E / LMB] Platzieren   [Q / R / Mausrad] Drehen   [RMB / Esc] Abbrechen (Inventar/Tab)";
             return string.IsNullOrEmpty(problem) ? controls : problem + "\n" + controls;
         }
 

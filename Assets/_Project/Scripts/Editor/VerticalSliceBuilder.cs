@@ -28,7 +28,7 @@ namespace DeforestTheForest.EditorTools
     /// Builds the vertical slice for Unity 6.6 (6000.6.11f1). Layers are added to the existing
     /// ProjectSettings/TagManager.asset; the builder never creates that file itself.
     /// </summary>
-    public static class VerticalSliceBuilder
+    public static partial class VerticalSliceBuilder
     {
         internal const string Root = "Assets/_Project";
         private const string ScenePath = Root + "/Scenes/VerticalSlice.unity";
@@ -125,11 +125,40 @@ namespace DeforestTheForest.EditorTools
                 Apply(_handCart, so => Set(so, "vehiclePrefab", handCartPrefab));
             }
 
-            GameObject logPrefab = SavePrefab("TreesAndLogs/Log", BuildLog);
+            // Prefer Tripo Softwood LogPiece from WoodAssetBuilder so play never falls back to the
+            // procedural cylinder Log mesh (DevCheats / legacy refs still resolve via TreesAndLogs/Log).
+            GameObject softwoodPiece = AssetDatabase.LoadAssetAtPath<GameObject>(
+                WoodAssetBuilder.PrefabRoot + "/LogPiece_Softwood.prefab");
+            GameObject logPrefab = softwoodPiece != null
+                ? softwoodPiece
+                : SavePrefab("TreesAndLogs/Log", BuildLog);
+
             GameObject scrapPrefab = GetPrefab("TreesAndLogs/BarkScrap", BuildBarkScrap);
+            GameObject softwoodTrunk = AssetDatabase.LoadAssetAtPath<GameObject>(
+                WoodAssetBuilder.PrefabRoot + "/LogTrunk_Softwood.prefab");
+            GameObject maplePiece = AssetDatabase.LoadAssetAtPath<GameObject>(
+                WoodAssetBuilder.PrefabRoot + "/LogPiece_GoldenMaple.prefab");
+            GameObject mapleTrunk = AssetDatabase.LoadAssetAtPath<GameObject>(
+                WoodAssetBuilder.PrefabRoot + "/LogTrunk_GoldenMaple.prefab");
             foreach (TreeDefinition def in new[] { _cedar, _mahogany })
             {
-                SetRefIfNull(def, "logPiecePrefab", logPrefab);
+                bool cedar = def == _cedar;
+                GameObject piece = cedar ? softwoodPiece : maplePiece;
+                GameObject trunk = cedar ? softwoodTrunk : mapleTrunk;
+                if (piece != null)
+                {
+                    Apply(def, so => Set(so, "logPiecePrefab", piece));
+                }
+                else
+                {
+                    SetRefIfNull(def, "logPiecePrefab", logPrefab);
+                }
+
+                if (trunk != null)
+                {
+                    Apply(def, so => Set(so, "wholeTrunkPrefab", trunk));
+                }
+
                 SetRefIfNull(def, "barkScrapPrefab", scrapPrefab);
             }
 
@@ -288,8 +317,18 @@ namespace DeforestTheForest.EditorTools
                 return true;
             }
 
+            Terrain terrain = Object.FindFirstObjectByType<Terrain>();
+            bool missingOpenWorld = terrain == null
+                || terrain.terrainData == null
+                || terrain.terrainData.size.x < 4000f
+                || GameObject.Find(WorldLandmarkBuilder.RootName) == null;
+
+            // Enclosing alpine ring is no longer part of the playable open world.
+            bool hasLegacyMountainRing = GameObject.Find("WorldMountainsAndCliffs") != null;
+
             return GameObject.Find("WorldWaterAndCrossings") == null
-                || GameObject.Find("WorldMountainsAndCliffs") == null;
+                || missingOpenWorld
+                || hasLegacyMountainRing;
         }
 
         private static bool TitleMenuRefsMissing()
@@ -485,7 +524,6 @@ namespace DeforestTheForest.EditorTools
                 Set(so, "hitDelaySeconds", 0.12f);
                 Set(so, "hitRange", 2.4f);
                 Set(so, "hitSphereRadius", 0.12f);
-                Set(so, "staminaCost", 4f);
                 Set(so, "cameraImpulseStrength", 0.04f);
             });
 
@@ -500,7 +538,6 @@ namespace DeforestTheForest.EditorTools
                 Set(so, "hitDelaySeconds", 0.14f);
                 Set(so, "hitRange", 2.8f);
                 Set(so, "hitSphereRadius", 0.15f);
-                Set(so, "staminaCost", 6f);
                 Set(so, "cameraImpulseStrength", 0.08f);
             });
             Apply(_axe, so => Set(so, "hitRange", 2.8f));
@@ -516,7 +553,6 @@ namespace DeforestTheForest.EditorTools
                 Set(so, "hitDelaySeconds", 0.13f);
                 Set(so, "hitRange", 3.4f);
                 Set(so, "hitSphereRadius", 0.16f);
-                Set(so, "staminaCost", 7f);
                 Set(so, "cameraImpulseStrength", 0.1f);
             });
 
@@ -531,7 +567,6 @@ namespace DeforestTheForest.EditorTools
                 Set(so, "hitDelaySeconds", 0.10f);
                 Set(so, "hitRange", 3.0f);
                 Set(so, "hitSphereRadius", 0.18f);
-                Set(so, "staminaCost", 3f);
                 Set(so, "cameraImpulseStrength", 0.04f);
             });
             Apply(_spud, so => Set(so, "hitRange", 3.0f));
@@ -547,7 +582,6 @@ namespace DeforestTheForest.EditorTools
                 Set(so, "hitDelaySeconds", 0.05f);
                 Set(so, "hitRange", 3.0f);
                 Set(so, "hitSphereRadius", 0.2f);
-                Set(so, "staminaCost", 1.5f);
                 Set(so, "cameraImpulseStrength", 0.02f);
             });
 
@@ -562,7 +596,6 @@ namespace DeforestTheForest.EditorTools
                 Set(so, "hitDelaySeconds", 0.05f);
                 Set(so, "hitRange", 3.1f);
                 Set(so, "hitSphereRadius", 0.2f);
-                Set(so, "staminaCost", 2f);
                 Set(so, "cameraImpulseStrength", 0.02f);
             });
 
@@ -577,7 +610,6 @@ namespace DeforestTheForest.EditorTools
                 Set(so, "hitDelaySeconds", 0.05f);
                 Set(so, "hitRange", 3.2f);
                 Set(so, "hitSphereRadius", 0.2f);
-                Set(so, "staminaCost", 2.5f);
                 Set(so, "cameraImpulseStrength", 0.02f);
             });
 
@@ -794,6 +826,18 @@ namespace DeforestTheForest.EditorTools
 
                     Set(so, "audioChannel", _channel);
                 });
+
+                if (def.IsDriveable)
+                {
+                    VehicleCameraRig legacyCam = root.AddComponent<VehicleCameraRig>();
+                    VehicleCameraProfile camProfile = VehicleDefinitionSO.GetPresetCameraProfile(def.VehicleId);
+                    Apply(legacyCam, camSo =>
+                    {
+                        Set(camSo, "chaseDistance", camProfile.chaseDistance);
+                        Set(camSo, "chaseHeight", camProfile.chasePivotOffset.y);
+                        Set(camSo, "chasePitchDegrees", camProfile.chasePitchDegrees);
+                    });
+                }
             }
 
             SetLayer(root, _layerInteractable);
@@ -1035,6 +1079,7 @@ namespace DeforestTheForest.EditorTools
 
         private static GameObject BuildLog()
         {
+            // Fallback only when WoodAssetBuilder Tripo prefabs are missing from PrefabRoot.
             GameObject root = new GameObject("Log");
             Rigidbody body = root.AddComponent<Rigidbody>();
             body.mass = 12f;
@@ -1043,17 +1088,27 @@ namespace DeforestTheForest.EditorTools
             body.collisionDetectionMode = CollisionDetectionMode.Continuous;
 
             CapsuleCollider capsule = root.AddComponent<CapsuleCollider>();
-            capsule.direction = 1;
-            capsule.radius = 0.24f;
-            capsule.height = 2.0f;
-            capsule.center = Vector3.zero;
+            capsule.direction = 2;
+            capsule.radius = 0.18f;
+            capsule.height = 1.8f;
+            capsule.center = new Vector3(0f, 0.2f, 0f);
 
             GameObject visual = new GameObject("Visual");
             visual.transform.SetParent(root.transform, false);
             MeshFilter mf = visual.AddComponent<MeshFilter>();
-            mf.sharedMesh = JungleEnvironmentBuilder.GetOrBuildLogMesh();
+            Mesh softwoodMesh = AssetDatabase.LoadAssetAtPath<Mesh>(
+                WoodAssetBuilder.ModelRoot + "/LogPiece_Softwood/LogPiece_Softwood.fbx");
+            mf.sharedMesh = softwoodMesh != null ? softwoodMesh : JungleEnvironmentBuilder.GetOrBuildLogMesh();
             MeshRenderer mr = visual.AddComponent<MeshRenderer>();
-            mr.sharedMaterials = new[] { _mBarkCedar, JungleEnvironmentBuilder.GetLogCutEndMaterial() };
+            Material bark = AssetDatabase.LoadAssetAtPath<Material>(
+                WoodAssetBuilder.MaterialRoot + "/Mat_LogPiece_Softwood_Bark.mat");
+            Material cutEnds = AssetDatabase.LoadAssetAtPath<Material>(
+                WoodAssetBuilder.MaterialRoot + "/Mat_LogPiece_Softwood_CutEnds.mat");
+            mr.sharedMaterials = new[]
+            {
+                bark != null ? bark : _mBarkCedar,
+                cutEnds != null ? cutEnds : JungleEnvironmentBuilder.GetLogCutEndMaterial()
+            };
 
             LogPiece piece = root.AddComponent<LogPiece>();
             Apply(piece, so =>
@@ -1204,6 +1259,7 @@ namespace DeforestTheForest.EditorTools
             TreeVariantInfo info = visualPrefab.GetComponent<TreeVariantInfo>();
 
             // "Stump" stays at unit scale so ForestZoneStreamer can scale it per instance; the mesh child carries the size.
+            // Stump_stump_round is Kenney stump_round (textured bark/cut) — not Stump_LowPoly (black Outline leftovers).
             GameObject stump = new GameObject("Stump");
             stump.transform.SetParent(root.transform, false);
             GameObject stumpPrefab = JungleEnvironmentBuilder.LoadEnvironmentPrefab("Stump_stump_round");
@@ -1211,13 +1267,7 @@ namespace DeforestTheForest.EditorTools
             {
                 GameObject stumpMesh = (GameObject)PrefabUtility.InstantiatePrefab(stumpPrefab, stump.transform);
                 stumpMesh.name = "StumpMesh";
-                stumpMesh.transform.localPosition = Vector3.zero;
-                stumpMesh.transform.localRotation = Quaternion.identity;
-                stumpMesh.transform.localScale = Vector3.one;
-                Bounds natural = ComputeRendererBounds(stumpMesh.transform);
-                float naturalRadius = Mathf.Max(natural.extents.x, natural.extents.z);
-                float k = naturalRadius > 0.01f ? info.TrunkRadiusMeters * 0.95f / naturalRadius : 1f;
-                stumpMesh.transform.localScale = Vector3.one * k;
+                ForestZoneStreamer.SanitizeAndFitStump(stump, info != null ? info.TrunkRadiusMeters : 0.35f, 1f);
             }
             else
             {
@@ -1336,7 +1386,7 @@ namespace DeforestTheForest.EditorTools
 
         private static GameObject BuildCampShopRow()
         {
-            Image background = Box("CampShopRowUI", null, new Color(0.10f, 0.14f, 0.11f, 1f), UiSkinBuilder.Rounded());
+            Image background = Box("CampShopRowUI", null, UiTheme.RowFill, UiSkinBuilder.Rounded());
             background.type = Image.Type.Sliced;
             background.gameObject.AddComponent<LayoutElement>().preferredHeight = 96f;
             Transform row = background.transform;
@@ -1458,10 +1508,18 @@ namespace DeforestTheForest.EditorTools
             Garage garage = BuildGarage(economy, tools, sellZone, handCartPrefab);
             UpgradeStation[] upgradeStations = BuildUpgradeStations(upgrades);
 
+            // Re-apply WoodAssetBuilder links after EnsureTreeDefinitions so biome TreeDefs keep
+            // Tripo LogTrunk/LogPiece prefabs (not the legacy cylinder Log alias).
             TreeDefinition[] biomeTreeDefs = WorldNodeScatterBuilder.EnsureTreeDefinitions();
+            WoodAssetBuilder.BuildAll(true);
             for (int i = 0; i < biomeTreeDefs.Length; i++)
             {
-                if (biomeTreeDefs[i] != null)
+                if (biomeTreeDefs[i] == null)
+                {
+                    continue;
+                }
+
+                if (biomeTreeDefs[i].LogPiecePrefab == null)
                 {
                     SetRefIfNull(biomeTreeDefs[i], "logPiecePrefab", logPrefab);
                 }
@@ -1482,12 +1540,14 @@ namespace DeforestTheForest.EditorTools
                 waterInstance.name = "WorldWaterAndCrossings";
             }
 
-            GameObject mountainsPrefab = WorldMountainBuilder.BuildAll();
-            if (mountainsPrefab != null)
+            // Do NOT spawn the enclosing alpine mountain-ring border — open world uses Blender terrain only.
+            GameObject legacyMountains = GameObject.Find("WorldMountainsAndCliffs");
+            if (legacyMountains != null)
             {
-                GameObject mountainsInstance = (GameObject)PrefabUtility.InstantiatePrefab(mountainsPrefab);
-                mountainsInstance.name = "WorldMountainsAndCliffs";
+                Object.DestroyImmediate(legacyMountains);
             }
+
+            WorldLandmarkBuilder.SpawnInActiveScene();
 
             WorldNodeCatalog worldNodeCatalog = AssetDatabase.LoadAssetAtPath<WorldNodeCatalog>(WorldNodeScatterBuilder.CatalogPath);
             if (worldNodeCatalog == null)
@@ -1507,6 +1567,7 @@ namespace DeforestTheForest.EditorTools
             WorldFogOfWarSystem fogOfWar = worldSystemsGo.AddComponent<WorldFogOfWarSystem>();
             Apply(fogOfWar, so =>
             {
+                Set(so, "enableVisualVeil", false);
                 Set(so, "veilMaterial", fogVeilMat);
             });
 
@@ -1516,6 +1577,13 @@ namespace DeforestTheForest.EditorTools
                 Set(so, "catalog", worldNodeCatalog);
                 Set(so, "player", player.transform);
                 Set(so, "gameManager", gameManager);
+            });
+
+            DecorativeGroundClutterStreamer groundClutter = worldSystemsGo.AddComponent<DecorativeGroundClutterStreamer>();
+            Apply(groundClutter, so =>
+            {
+                Set(so, "player", player.transform);
+                Set(so, "terrain", JungleEnvironmentBuilder.ActiveTerrain);
             });
 
             ForestZoneStreamer forest = new GameObject("ForestZones").AddComponent<ForestZoneStreamer>();
@@ -1547,6 +1615,27 @@ namespace DeforestTheForest.EditorTools
                 Set(so, "terrain", JungleEnvironmentBuilder.ActiveTerrain);
                 Set(so, "undergrowthRoot", null);
                 Set(so, "player", player.transform);
+            });
+            Apply(groundClutter, so =>
+            {
+                Set(so, "settings", renderSettings);
+                Set(so, "renderOptimizer", renderOptimizer);
+                Set(so, "grassLarge", JungleEnvironmentBuilder.LoadEnvironmentPrefab("Prop_grass_large"));
+                Set(so, "grassLeafs", JungleEnvironmentBuilder.LoadEnvironmentPrefab("Prop_grass_leafsLarge"));
+                Set(so, "plantFlatShort", JungleEnvironmentBuilder.LoadEnvironmentPrefab("Prop_plant_flatShort"));
+                Set(so, "plantFlatTall", JungleEnvironmentBuilder.LoadEnvironmentPrefab("Prop_plant_flatTall"));
+                Set(so, "plantBush", JungleEnvironmentBuilder.LoadEnvironmentPrefab("Prop_plant_bush"));
+                Set(so, "plantBushDetailed", JungleEnvironmentBuilder.LoadEnvironmentPrefab("Prop_plant_bushDetailed"));
+                Set(so, "plantBushLarge", JungleEnvironmentBuilder.LoadEnvironmentPrefab("Prop_plant_bushLarge"));
+                Set(so, "mushroomRed", JungleEnvironmentBuilder.LoadEnvironmentPrefab("Prop_mushroom_redGroup"));
+                Set(so, "mushroomTan", JungleEnvironmentBuilder.LoadEnvironmentPrefab("Prop_mushroom_tanGroup"));
+                Set(so, "rockLargeA", JungleEnvironmentBuilder.LoadEnvironmentPrefab("Prop_rock_largeA"));
+                Set(so, "rockLargeB", JungleEnvironmentBuilder.LoadEnvironmentPrefab("Prop_rock_largeB"));
+                Set(so, "rockTallA", JungleEnvironmentBuilder.LoadEnvironmentPrefab("Prop_rock_tallA"));
+                Set(so, "rockLowPoly", JungleEnvironmentBuilder.LoadEnvironmentPrefab("Prop_Rock_LowPoly"));
+                Set(so, "logLarge", JungleEnvironmentBuilder.LoadEnvironmentPrefab("Prop_log_large"));
+                Set(so, "stumpRound", JungleEnvironmentBuilder.LoadEnvironmentPrefab("Prop_stump_round"));
+                Set(so, "stumpOldTall", JungleEnvironmentBuilder.LoadEnvironmentPrefab("Prop_stump_oldTall"));
             });
 
             GameplayHudController hudController = BuildHud(rowPrefab, shopRowPrefab, economy, upgrades, controller, interaction, carry, tools, gameManager, forest, saveSystem, viewCamera, cameraRest, campShop, garage, upgradeStations);
@@ -1659,7 +1748,8 @@ namespace DeforestTheForest.EditorTools
                 player.transform.position = new Vector3(0f, JungleEnvironmentBuilder.GroundY(0f, -8f) + 0.2f, -8f);
             }
 
-            // ResourceNodeStreamer replaces legacy JungleEnvironmentBuilder.ScatterUndergrowth().
+            // DecorativeGroundClutterStreamer (on WorldSystems) restores dense non-harvestable near-field
+            // floor clutter at Play Mode. ResourceNodeStreamer still owns harvestable nodes.
             // Clearing plate removed — it z-fought / collided with Terrain. Terrain + SampleHeight stay walkable.
             // Upgrade Shop is spawned in BuildUpgradeStations (Shop_Camp_LowPoly) — no unused Camp landmark.
         }
@@ -1667,8 +1757,8 @@ namespace DeforestTheForest.EditorTools
         private static Transform _houseRoot;
 
         /// <summary>
-        /// Places the Tripo starter house (spawn hub): walk-in mesh collider, vehicle log delivery zone in the front bay
-        /// and a conveyor sell port at the rails. Shops are wired onto the counter by BuildCampShop / BuildUpgradeStations.
+        /// Places the Tripo starter cabin (spawn hub): walk-in mesh collider, vehicle log delivery zone at the open bay,
+        /// and a conveyor sell port at the log-side anchor. Shops are wired onto the cabin/lean-to by BuildCampShop / BuildUpgradeStations.
         /// </summary>
         private static void BuildStarterHouse(EconomyManager economy, UpgradeManager upgrades, SellZone primarySellZone)
         {
@@ -1692,7 +1782,7 @@ namespace DeforestTheForest.EditorTools
             delivery.transform.position = _houseRoot.Find("Anchors/DeliveryZone").position;
             BoxCollider deliveryTrigger = delivery.AddComponent<BoxCollider>();
             deliveryTrigger.isTrigger = true;
-            deliveryTrigger.size = new Vector3(8f, 3.2f, 5.5f);
+            deliveryTrigger.size = new Vector3(5.6f, 3.2f, 3.85f);
             Transform deliveryFx = Child("FeedbackPoint", delivery.transform, new Vector3(0f, -0.4f, 0f));
             SellZone deliveryZone = delivery.AddComponent<SellZone>();
             Apply(deliveryZone, so =>
@@ -1709,10 +1799,10 @@ namespace DeforestTheForest.EditorTools
             Material markMat = GetMaterial("Mat_DeliveryMarking", new Color(0.95f, 0.72f, 0.12f));
             Vector3 dc = _houseRoot.InverseTransformPoint(delivery.transform.position);
             float markY = 1.13f;
-            Prim(PrimitiveType.Cube, "DeliveryMark_N", _houseRoot, new Vector3(dc.x, markY, dc.z + 2.6f), new Vector3(7.6f, 0.03f, 0.14f), markMat, false);
-            Prim(PrimitiveType.Cube, "DeliveryMark_S", _houseRoot, new Vector3(dc.x, markY, dc.z - 2.6f), new Vector3(7.6f, 0.03f, 0.14f), markMat, false);
-            Prim(PrimitiveType.Cube, "DeliveryMark_W", _houseRoot, new Vector3(dc.x - 3.8f, markY, dc.z), new Vector3(0.14f, 0.03f, 5.2f), markMat, false);
-            Prim(PrimitiveType.Cube, "DeliveryMark_E", _houseRoot, new Vector3(dc.x + 3.8f, markY, dc.z), new Vector3(0.14f, 0.03f, 5.2f), markMat, false);
+            Prim(PrimitiveType.Cube, "DeliveryMark_N", _houseRoot, new Vector3(dc.x, markY, dc.z + 1.82f), new Vector3(5.32f, 0.03f, 0.14f), markMat, false);
+            Prim(PrimitiveType.Cube, "DeliveryMark_S", _houseRoot, new Vector3(dc.x, markY, dc.z - 1.82f), new Vector3(5.32f, 0.03f, 0.14f), markMat, false);
+            Prim(PrimitiveType.Cube, "DeliveryMark_W", _houseRoot, new Vector3(dc.x - 2.66f, markY, dc.z), new Vector3(0.14f, 0.03f, 3.64f), markMat, false);
+            Prim(PrimitiveType.Cube, "DeliveryMark_E", _houseRoot, new Vector3(dc.x + 2.66f, markY, dc.z), new Vector3(0.14f, 0.03f, 3.64f), markMat, false);
 
             GameObject port = new GameObject("ConveyorSellPort");
             port.transform.SetParent(_houseRoot, false);
@@ -1800,7 +1890,7 @@ namespace DeforestTheForest.EditorTools
                 Set(so, "toolController", tools);
                 Set(so, "vehicleSpawnPoint", spawn.transform);
                 Set(so, "defaultVehiclePrefab", handCartPrefab);
-                Set(so, "interactionPrompt", "[E] Open Tool Shop");
+                Set(so, "interactionPrompt", "[E] Open  ·  Tool Shop");
                 Set(so, "shopTitle", "Tool Shop");
                 Set(so, "audioChannel", _channel);
             });
@@ -1849,7 +1939,7 @@ namespace DeforestTheForest.EditorTools
             Apply(station, so =>
             {
                 Set(so, "stationTitle", "Upgrade Shop");
-                Set(so, "interactionPrompt", "[E] Open Upgrade Shop");
+                Set(so, "interactionPrompt", "[E] Open  ·  Upgrade Shop");
                 SetArray(so, "stationUpgrades", allUpgrades);
                 Set(so, "upgradeManager", upgrades);
             });
@@ -2148,7 +2238,7 @@ namespace DeforestTheForest.EditorTools
                 Set(so, "lockedVisual", locked);
                 Set(so, "unlockedVisual", unlocked);
                 Set(so, "progressLabelBehaviour", progressLabel);
-                Set(so, "unlockedPrompt", "[E] Open Garage");
+                Set(so, "unlockedPrompt", "[E] Open  ·  Garage");
                 Set(so, "shopTitle", "Garage");
                 Set(so, "audioChannel", _channel);
             });
@@ -2722,24 +2812,24 @@ namespace DeforestTheForest.EditorTools
             gameplayGroup.interactable = false;
             gameplayGroup.blocksRaycasts = false;
 
-            // Top-Center 100,000-Tree Progress Bar
+            // Top-Center 100,000-Tree Progress Bar (slim)
             Image progressCard = Box("ForestProgress", gameplay, UiTheme.PanelGlass, rounded);
             progressCard.type = Image.Type.Sliced;
             UiTheme.AttachSoftShadow(progressCard.transform, shadow, 14f, -4f);
             UiTheme.AttachBorder(progressCard.transform, border, UiTheme.BorderSubtle);
-            Place(progressCard.rectTransform, TopMid, TopMid, new Vector2(0f, -20f), new Vector2(560f, 64f));
+            Place(progressCard.rectTransform, TopMid, TopMid, new Vector2(0f, -16f), new Vector2(480f, 52f));
 
             Image treeIcon = Box("TreeIcon", progressCard.transform, UiTheme.AccentEmerald, UiSkinBuilder.IconTree());
-            Place(treeIcon.rectTransform, TopLeft, TopLeft, new Vector2(18f, -10f), new Vector2(20f, 20f));
-            TextMeshProUGUI progressCaption = Label("ProgressCaption", progressCard.transform, "DEFORESTATION GOAL", 12f, TextAlignmentOptions.Left, UiTheme.TextSecondary);
-            UiTheme.StyleCaption(progressCaption, 12f);
-            Place(progressCaption.rectTransform, TopLeft, TopLeft, new Vector2(44f, -11f), new Vector2(220f, 18f));
-            TextMeshProUGUI progressText = Label("ProgressText", progressCard.transform, "0 / 100,000   (0.00%)", 15f, TextAlignmentOptions.Right, UiTheme.AccentGold);
+            Place(treeIcon.rectTransform, TopLeft, TopLeft, new Vector2(14f, -8f), new Vector2(16f, 16f));
+            TextMeshProUGUI progressCaption = Label("ProgressCaption", progressCard.transform, "DEFORESTATION GOAL", 11f, TextAlignmentOptions.Left, UiTheme.TextSecondary);
+            UiTheme.StyleCaption(progressCaption, 11f);
+            Place(progressCaption.rectTransform, TopLeft, TopLeft, new Vector2(36f, -8f), new Vector2(200f, 16f));
+            TextMeshProUGUI progressText = Label("ProgressText", progressCard.transform, "0 / 100,000   (0.00%)", 14f, TextAlignmentOptions.Right, UiTheme.AccentGold);
             progressText.fontStyle = FontStyles.Bold;
-            Place(progressText.rectTransform, TopRight, TopRight, new Vector2(-18f, -9f), new Vector2(290f, 22f));
+            Place(progressText.rectTransform, TopRight, TopRight, new Vector2(-14f, -7f), new Vector2(250f, 20f));
 
             RectTransform progressBar = PillBar("ProgressBar", progressCard.transform, UiTheme.TrackDark, UiTheme.AccentEmerald, pill, glowBar, out Image progressFill);
-            Place(progressBar, BottomLeft, BottomLeft, new Vector2(18f, 12f), new Vector2(524f, 14f));
+            Place(progressBar, BottomLeft, BottomLeft, new Vector2(16f, 10f), new Vector2(448f, 12f));
             progressFill.fillAmount = 0f;
 
             // Top-Right Autosave Indicator Pill (driven by SaveSystem in Job 3)
@@ -2761,128 +2851,102 @@ namespace DeforestTheForest.EditorTools
             Image crosshairX = Box("Crosshair", gameplay, new Color(1f, 1f, 1f, 0.88f), pill);
             Place(crosshairX.rectTransform, Mid, Mid, Vector2.zero, new Vector2(8f, 8f));
 
-            // Top-Left Cash, Level, XP & Timber Stats Card
-            Image cashCard = Box("CashCard", gameplay, UiTheme.PanelGlass, rounded);
+            // Top-Left status cluster host (minimap + balance/LV/XP). Runtime applier + MinimapHudUI fill it.
+            Image statusCluster = Box("HudStatusCluster", gameplay, UiTheme.PanelGlass, rounded);
+            statusCluster.type = Image.Type.Sliced;
+            UiTheme.AttachSoftShadow(statusCluster.transform, shadow, 14f, -4f);
+            UiTheme.AttachBorder(statusCluster.transform, border, UiTheme.BorderSubtle);
+            Place(statusCluster.rectTransform, TopLeft, TopLeft, MinimapHudUI.ClusterAnchoredPosition, MinimapHudUI.ClusterFrameSize);
+
+            // Compact balance / level strip (sits under minimap inside the cluster)
+            Image cashCard = Box("CashCard", statusCluster.transform, UiTheme.PanelGlass, rounded);
             cashCard.type = Image.Type.Sliced;
-            UiTheme.AttachSoftShadow(cashCard.transform, shadow, 16f, -5f);
             UiTheme.AttachBorder(cashCard.transform, border, UiTheme.BorderSubtle);
-            Place(cashCard.rectTransform, TopLeft, TopLeft, new Vector2(24f, -20f), new Vector2(416f, 188f));
+            RectTransform cashRt = cashCard.rectTransform;
+            cashRt.anchorMin = new Vector2(0f, 0f);
+            cashRt.anchorMax = new Vector2(1f, 0f);
+            cashRt.pivot = new Vector2(0.5f, 0f);
+            cashRt.anchoredPosition = new Vector2(0f, 6f);
+            cashRt.sizeDelta = new Vector2(-12f, MinimapHudUI.StatusStripHeight);
 
             Image cashTopBar = Box("Accent", cashCard.transform, UiTheme.AccentGold, pill);
-            Place(cashTopBar.rectTransform, TopLeft, TopLeft, new Vector2(20f, -14f), new Vector2(56f, 4f));
+            Place(cashTopBar.rectTransform, TopLeft, TopLeft, new Vector2(10f, -8f), new Vector2(40f, 3f));
 
             Image cashIcon = Box("CashIcon", cashCard.transform, UiTheme.AccentGold, UiSkinBuilder.IconCash());
-            Place(cashIcon.rectTransform, TopLeft, TopLeft, new Vector2(20f, -34f), new Vector2(36f, 36f));
+            Place(cashIcon.rectTransform, TopLeft, TopLeft, new Vector2(10f, -18f), new Vector2(22f, 22f));
 
-            TextMeshProUGUI cashLabel = Label("CashLabel", cashCard.transform, "BALANCE", 12f, TextAlignmentOptions.Left, UiTheme.TextSecondary);
-            UiTheme.StyleCaption(cashLabel, 12f);
-            Place(cashLabel.rectTransform, TopLeft, TopLeft, new Vector2(66f, -24f), new Vector2(140f, 18f));
+            TextMeshProUGUI cashLabel = Label("CashLabel", cashCard.transform, "BALANCE", 10f, TextAlignmentOptions.Left, UiTheme.TextSecondary);
+            UiTheme.StyleCaption(cashLabel, 10f);
+            Place(cashLabel.rectTransform, TopLeft, TopLeft, new Vector2(38f, -14f), new Vector2(100f, 14f));
 
-            TextMeshProUGUI money = Label("MoneyText", cashCard.transform, "$0", 42f, TextAlignmentOptions.Left, UiTheme.AccentGold);
-            UiTheme.StyleNumber(money, 42f, UiTheme.AccentGold);
-            Place(money.rectTransform, TopLeft, TopLeft, new Vector2(64f, -42f), new Vector2(330f, 52f));
+            TextMeshProUGUI money = Label("MoneyText", cashCard.transform, "$0", 26f, TextAlignmentOptions.Left, UiTheme.AccentGold);
+            UiTheme.StyleNumber(money, 26f, UiTheme.AccentGold);
+            Place(money.rectTransform, TopLeft, TopLeft, new Vector2(36f, -28f), new Vector2(196f, 30f));
 
             Image levelBadge = Box("LevelBadge", cashCard.transform, UiTheme.TrackDark, pill);
             levelBadge.type = Image.Type.Sliced;
             UiTheme.AttachBorder(levelBadge.transform, border, new Color(UiTheme.AccentTeal.r, UiTheme.AccentTeal.g, UiTheme.AccentTeal.b, 0.45f));
-            Place(levelBadge.rectTransform, TopLeft, TopLeft, new Vector2(20f, -104f), new Vector2(88f, 28f));
-            TextMeshProUGUI level = Label("LevelText", levelBadge.transform, "LV. 1", 15f, TextAlignmentOptions.Center, UiTheme.AccentTeal);
+            Place(levelBadge.rectTransform, TopLeft, TopLeft, new Vector2(10f, -62f), new Vector2(72f, 22f));
+            TextMeshProUGUI level = Label("LevelText", levelBadge.transform, "LV. 1", 13f, TextAlignmentOptions.Center, UiTheme.AccentTeal);
             level.fontStyle = FontStyles.Bold;
             Stretch(level.rectTransform, 4f, 2f, 4f, 2f);
 
             RectTransform xpBar = PillBar("XpBar", cashCard.transform, UiTheme.TrackDark, UiTheme.AccentEmerald, pill, glowBar, out Image xpFill);
-            Place(xpBar, TopLeft, TopLeft, new Vector2(118f, -112f), new Vector2(276f, 13f));
+            Place(xpBar, TopLeft, TopLeft, new Vector2(90f, -66f), new Vector2(140f, 10f));
             xpFill.fillAmount = 0f;
 
-            // Felled & Logs stat chips
             Image felledChip = Box("FelledChip", cashCard.transform, UiTheme.TrackDark, pill);
             felledChip.type = Image.Type.Sliced;
-            Place(felledChip.rectTransform, BottomLeft, BottomLeft, new Vector2(20f, 14f), new Vector2(138f, 34f));
+            Place(felledChip.rectTransform, BottomLeft, BottomLeft, new Vector2(10f, 8f), new Vector2(100f, 24f));
             Image felledIcon = Box("FelledIcon", felledChip.transform, UiTheme.AccentEmerald, UiSkinBuilder.IconTree());
-            Place(felledIcon.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(12f, 0f), new Vector2(16f, 16f));
-            TextMeshProUGUI felled = Label("FelledText", felledChip.transform, "0", 17f, TextAlignmentOptions.Left, UiTheme.TextPrimary);
+            Place(felledIcon.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(10f, 0f), new Vector2(14f, 14f));
+            TextMeshProUGUI felled = Label("FelledText", felledChip.transform, "0", 14f, TextAlignmentOptions.Left, UiTheme.TextPrimary);
             felled.fontStyle = FontStyles.Bold;
-            Place(felled.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(36f, 0f), new Vector2(92f, 24f));
+            Place(felled.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(28f, 0f), new Vector2(66f, 18f));
 
             Image logsChip = Box("LogsChip", cashCard.transform, UiTheme.TrackDark, pill);
             logsChip.type = Image.Type.Sliced;
-            Place(logsChip.rectTransform, BottomLeft, BottomLeft, new Vector2(166f, 14f), new Vector2(114f, 34f));
+            Place(logsChip.rectTransform, BottomLeft, BottomLeft, new Vector2(116f, 8f), new Vector2(90f, 24f));
             Image logsIcon = Box("LogsIcon", logsChip.transform, UiTheme.AccentAmber, UiSkinBuilder.IconLog());
-            Place(logsIcon.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(12f, 0f), new Vector2(16f, 16f));
-            TextMeshProUGUI logs = Label("LogsText", logsChip.transform, "0", 17f, TextAlignmentOptions.Left, UiTheme.TextPrimary);
+            Place(logsIcon.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(10f, 0f), new Vector2(14f, 14f));
+            TextMeshProUGUI logs = Label("LogsText", logsChip.transform, "0", 14f, TextAlignmentOptions.Left, UiTheme.TextPrimary);
             logs.fontStyle = FontStyles.Bold;
-            Place(logs.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(36f, 0f), new Vector2(72f, 24f));
+            Place(logs.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(28f, 0f), new Vector2(56f, 18f));
 
             Image holdingPill = Box("HoldingPill", cashCard.transform, UiTheme.AccentGoldSoft, pill);
             holdingPill.type = Image.Type.Sliced;
             UiTheme.AttachBorder(holdingPill.transform, border, UiTheme.BorderGold);
-            Place(holdingPill.rectTransform, BottomRight, BottomRight, new Vector2(-18f, 14f), new Vector2(108f, 34f));
-            TextMeshProUGUI holding = Label("HoldingText", holdingPill.transform, "CARRYING LOG", 11f, TextAlignmentOptions.Center, UiTheme.AccentGold);
+            Place(holdingPill.rectTransform, BottomRight, BottomRight, new Vector2(-8f, 8f), new Vector2(88f, 24f));
+            TextMeshProUGUI holding = Label("HoldingText", holdingPill.transform, "CARRYING LOG", 10f, TextAlignmentOptions.Center, UiTheme.AccentGold);
             holding.fontStyle = FontStyles.Bold;
-            Stretch(holding.rectTransform, 6f, 2f, 6f, 2f);
+            Stretch(holding.rectTransform, 4f, 2f, 4f, 2f);
             holdingPill.gameObject.SetActive(false);
 
-            // Bottom-Right Active Tool Card
+            // Bottom-Right equipped chip (on foot only; hidden while boarded — vehicle dash owns BR)
             Image toolCard = Box("ToolCard", gameplay, UiTheme.PanelGlass, rounded);
             toolCard.type = Image.Type.Sliced;
-            UiTheme.AttachSoftShadow(toolCard.transform, shadow, 14f, -4f);
+            UiTheme.AttachSoftShadow(toolCard.transform, shadow, 12f, -3f);
             UiTheme.AttachBorder(toolCard.transform, border, UiTheme.BorderSubtle);
-            Place(toolCard.rectTransform, BottomRight, BottomRight, new Vector2(-24f, 28f), new Vector2(320f, 82f));
+            Place(toolCard.rectTransform, BottomRight, BottomRight, new Vector2(-20f, 22f), new Vector2(228f, 64f));
 
             Image toolIconBg = Box("ToolIconBg", toolCard.transform, UiTheme.TrackDark, rounded);
             toolIconBg.type = Image.Type.Sliced;
-            Place(toolIconBg.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(14f, 0f), new Vector2(54f, 54f));
+            Place(toolIconBg.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(10f, 0f), new Vector2(44f, 44f));
             Image toolIcon = Box("ToolIcon", toolIconBg.transform, UiTheme.AccentGold, UiSkinBuilder.IconAxe());
-            Place(toolIcon.rectTransform, Mid, Mid, Vector2.zero, new Vector2(32f, 32f));
+            Place(toolIcon.rectTransform, Mid, Mid, Vector2.zero, new Vector2(26f, 26f));
 
-            TextMeshProUGUI toolCaption = Label("ToolCaption", toolCard.transform, "EQUIPPED TOOL", 11f, TextAlignmentOptions.Left, UiTheme.TextSecondary);
-            UiTheme.StyleCaption(toolCaption, 11f);
-            Place(toolCaption.rectTransform, TopLeft, TopLeft, new Vector2(82f, -14f), new Vector2(210f, 16f));
-            TextMeshProUGUI toolName = Label("ActiveToolText", toolCard.transform, "Starter Axe", 22f, TextAlignmentOptions.Left, UiTheme.TextPrimary);
+            TextMeshProUGUI toolCaption = Label("ToolCaption", toolCard.transform, "AUSRÜSTUNG", 10f, TextAlignmentOptions.Left, UiTheme.TextSecondary);
+            UiTheme.StyleCaption(toolCaption, 10f);
+            Place(toolCaption.rectTransform, TopLeft, TopLeft, new Vector2(64f, -8f), new Vector2(150f, 14f));
+            TextMeshProUGUI toolName = Label("ActiveToolText", toolCard.transform, "Starter Axe", 18f, TextAlignmentOptions.Left, UiTheme.TextPrimary);
             toolName.fontStyle = FontStyles.Bold;
-            Place(toolName.rectTransform, TopLeft, TopLeft, new Vector2(82f, -34f), new Vector2(224f, 28f));
-            TextMeshProUGUI toolKeys = Label("ToolKeys", toolCard.transform, "[1-4] Switch tool   [E] Shop / Bench", 12f, TextAlignmentOptions.Left, UiTheme.TextMuted);
-            Place(toolKeys.rectTransform, BottomLeft, BottomLeft, new Vector2(82f, 10f), new Vector2(228f, 18f));
+            Place(toolName.rectTransform, TopLeft, TopLeft, new Vector2(64f, -24f), new Vector2(152f, 24f));
+            TextMeshProUGUI toolKeys = Label("ToolKeys", toolCard.transform, string.Empty, 11f, TextAlignmentOptions.Left, UiTheme.TextMuted);
+            Place(toolKeys.rectTransform, BottomLeft, BottomLeft, new Vector2(64f, 6f), new Vector2(152f, 14f));
+            toolKeys.gameObject.SetActive(false);
 
-            // Bottom-Center Stamina Bar
-            Image staminaCard = Box("StaminaCard", gameplay, UiTheme.PanelGlass, rounded);
-            staminaCard.type = Image.Type.Sliced;
-            UiTheme.AttachSoftShadow(staminaCard.transform, shadow, 12f, -4f);
-            UiTheme.AttachBorder(staminaCard.transform, border, UiTheme.BorderSubtle);
-            Place(staminaCard.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 34f), new Vector2(440f, 58f));
-
-            Image boltIcon = Box("BoltIcon", staminaCard.transform, UiTheme.AccentEmerald, UiSkinBuilder.IconBolt());
-            Place(boltIcon.rectTransform, TopLeft, TopLeft, new Vector2(16f, -10f), new Vector2(16f, 16f));
-            TextMeshProUGUI staminaLabel = Label("StaminaLabel", staminaCard.transform, "STAMINA", 12f, TextAlignmentOptions.Left, UiTheme.TextSecondary);
-            UiTheme.StyleCaption(staminaLabel, 12f);
-            Place(staminaLabel.rectTransform, TopLeft, TopLeft, new Vector2(36f, -10f), new Vector2(140f, 18f));
-            TextMeshProUGUI staminaVal = Label("StaminaValue", staminaCard.transform, "100%", 14f, TextAlignmentOptions.Right, UiTheme.TextPrimary);
-            staminaVal.fontStyle = FontStyles.Bold;
-            Place(staminaVal.rectTransform, TopRight, TopRight, new Vector2(-16f, -9f), new Vector2(72f, 20f));
-            RectTransform staminaBar = PillBar("StaminaBar", staminaCard.transform, UiTheme.TrackDark, UiTheme.AccentEmerald, pill, glowBar, out Image staminaFill);
-            Place(staminaBar, BottomLeft, BottomLeft, new Vector2(16f, 12f), new Vector2(408f, 12f));
-
-            // Center Contextual Prompt Pill
-            Image promptCard = Box("PromptContainer", gameplay, UiTheme.PanelGlass, pill);
-            promptCard.type = Image.Type.Sliced;
-            UiTheme.AttachSoftShadow(promptCard.transform, shadow, 12f, -4f);
-            UiTheme.AttachBorder(promptCard.transform, border, UiTheme.BorderStrong);
-            Place(promptCard.rectTransform, Mid, Mid, new Vector2(0f, -68f), new Vector2(490f, 48f));
-            TextMeshProUGUI interactPrompt = Label("InteractPromptText", promptCard.transform, string.Empty, 20f, TextAlignmentOptions.Center, UiTheme.TextPrimary);
-            interactPrompt.fontStyle = FontStyles.Bold;
-            Place(interactPrompt.rectTransform, TopMid, TopMid, new Vector2(0f, -10f), new Vector2(510f, 28f));
-            TextMeshProUGUI toolPrompt = Label("ToolActionPromptText", promptCard.transform, string.Empty, 15f, TextAlignmentOptions.Center, UiTheme.AccentGold);
-            Place(toolPrompt.rectTransform, TopMid, TopMid, new Vector2(0f, -42f), new Vector2(510f, 24f));
-            promptCard.gameObject.SetActive(false);
-
-            // Debark Progress Pill
-            RectTransform debarkBar = PillBar("DebarkProgressBar", gameplay, UiTheme.PanelGlass, UiTheme.AccentAmber, pill, glowBar, out Image debarkFill);
-            UiTheme.AttachBorder(debarkBar, border, UiTheme.BorderGold);
-            Place(debarkBar, Mid, Mid, new Vector2(0f, -138f), new Vector2(340f, 28f));
-            TextMeshProUGUI debarkText = Label("DebarkProgressText", debarkBar, "Stripping bark · 0%", 14f, TextAlignmentOptions.Center, UiTheme.TextPrimary);
-            debarkText.fontStyle = FontStyles.Bold;
-            Stretch(debarkText.rectTransform, 8f, 2f, 8f, 2f);
-            debarkBar.gameObject.SetActive(false);
+            // Lower-screen compact cyan keychip prompt (see VerticalSliceBuilder.InteractionPrompt.cs)
+            InteractionPromptUI promptUi = BuildInteractionPrompt(gameplay, rounded, border, pill, shadow, glowBar);
 
             // Animated Sale Toast Pill
             Image toastCard = Box("SaleToast", gameplay, UiTheme.PanelElevated, pill);
@@ -2912,10 +2976,7 @@ namespace DeforestTheForest.EditorTools
             Stretch(notice.rectTransform, 18f, 4f, 18f, 4f);
             noticeCard.gameObject.SetActive(false);
 
-            // Subtle bottom controls legend
-            TextMeshProUGUI hint = Label("ControlsHint", gameplay, "WASD Move   ·   Shift Sprint   ·   Click Punch / Chop   ·   E Shop / Upgrade Shop / Pick Up   ·   F Cart Load   ·   Right Click Throw", 13f,
-                TextAlignmentOptions.Center, new Color(0.92f, 0.96f, 0.92f, 0.44f));
-            Place(hint.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 8f), new Vector2(1400f, 22f));
+            // ControlsHint removed (GUI redesign PR-A) — learnable via play; no persistent legend.
 
             // --- CAMP UPGRADES MODAL ---
             Image overlay = Box("UpgradeMenuOverlay", gameplay, UiTheme.PanelOverlay);
@@ -3008,14 +3069,7 @@ namespace DeforestTheForest.EditorTools
                 Set(so, "activeToolNameText", toolName);
                 Set(so, "activeToolIcon", toolIcon);
                 Set(so, "crosshairImage", crosshairX);
-                Set(so, "promptContainer", promptCard.gameObject);
-                Set(so, "interactPromptText", interactPrompt);
-                Set(so, "toolActionPromptText", toolPrompt);
-                Set(so, "debarkProgressContainer", debarkBar.gameObject);
-                Set(so, "debarkProgressFill", debarkFill);
-                Set(so, "debarkProgressText", debarkText);
-                Set(so, "staminaFillImage", staminaFill);
-                Set(so, "staminaValueText", staminaVal);
+                Set(so, "promptUI", promptUi);
                 Set(so, "saleToastText", toast);
                 Set(so, "saleToastGroup", toastGroup);
                 Set(so, "gameManager", gameManager);
@@ -3290,6 +3344,45 @@ namespace DeforestTheForest.EditorTools
                 Set(so, "bakedWorldMap4096", map4096);
                 Set(so, "bakedMinimap512", mini512);
                 Set(so, "bakedContours2048", contours2048);
+            });
+
+            EnsureInventoryHotbarComponents(canvasObject, intro, controller);
+
+            // Playable terrain is the Blender 6144 m open world — force map UI onto the matching provider.
+            worldMap.UseBaked6144Provider(true);
+            minimap.UseBaked6144Provider(true);
+        }
+
+        private static void EnsureInventoryHotbarComponents(
+            GameObject canvasObject,
+            RainforestIntro intro,
+            FirstPersonController controller)
+        {
+            if (canvasObject == null) return;
+
+            ToolController tools = Object.FindAnyObjectByType<ToolController>();
+            GameManager gameManager = Object.FindAnyObjectByType<GameManager>();
+            EconomyManager economy = Object.FindAnyObjectByType<EconomyManager>();
+
+            PlayerInventoryUI inventory = canvasObject.GetComponent<PlayerInventoryUI>()
+                ?? canvasObject.AddComponent<PlayerInventoryUI>();
+            Apply(inventory, so =>
+            {
+                Set(so, "toolController", tools);
+                Set(so, "gameManager", gameManager);
+                Set(so, "economyManager", economy);
+                Set(so, "playerController", controller);
+                Set(so, "rainforestIntro", intro);
+            });
+
+            PlayerHotbarUI hotbar = canvasObject.GetComponent<PlayerHotbarUI>()
+                ?? canvasObject.AddComponent<PlayerHotbarUI>();
+            Apply(hotbar, so =>
+            {
+                Set(so, "toolController", tools);
+                Set(so, "rainforestIntro", intro);
+                Set(so, "inventoryUi", inventory);
+                Set(so, "playerController", controller);
             });
         }
 

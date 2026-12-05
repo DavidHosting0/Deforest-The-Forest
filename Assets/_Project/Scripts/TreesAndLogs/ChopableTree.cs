@@ -359,13 +359,13 @@ namespace DeforestTheForest.TreesAndLogs
             if (_state == TreeState.Standing)
             {
                 int hpPct = Mathf.CeilToInt(StandingHealthNormalized * 100f);
-                return $"Click to chop  ·  {treeDefinition.DisplayName}  ·  {hpPct}% left";
+                return $"Click to chop  ·  {treeDefinition.DisplayName}  ·  {hpPct}%";
             }
 
             if (_state == TreeState.FallenForBucking)
             {
                 int buckPct = Mathf.FloorToInt(BuckProgressNormalized * 100f);
-                return $"Click to cut  ·  {treeDefinition.DisplayName}  ·  {buckPct}% through";
+                return $"Click to cut  ·  {treeDefinition.DisplayName}  ·  {buckPct}%";
             }
 
             return string.Empty;
@@ -433,6 +433,8 @@ namespace DeforestTheForest.TreesAndLogs
 
             if (stumpObject != null)
             {
+                // Strip any leftover Outline / placeholder shards and keep girth matched to the trunk.
+                ForestZoneStreamer.SanitizeAndFitStump(stumpObject, _trunkRadius, stumpObject.transform.localScale.x);
                 stumpObject.SetActive(true);
             }
 

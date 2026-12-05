@@ -74,14 +74,14 @@ namespace DeforestTheForest.TreesAndLogs
         }
 
         public string InteractionPrompt => IsHandCarryable
-            ? $"Pick up  ·  {DisplayName}"
-            : $"{DisplayName} ({Mathf.RoundToInt(WeightKg)} kg — too heavy, use vehicle)";
+            ? $"[E] Pick up  ·  {DisplayName}"
+            : $"{DisplayName} needs a vehicle  ·  {Mathf.RoundToInt(WeightKg)} kg";
         public bool CanBeDebarked => !_isDebarked && !_isHeld && !_isSold && treeDefinition != null;
         public float DebarkProgress => treeDefinition != null && treeDefinition.DebarkWorkRequired > 0f
             ? Mathf.Clamp01(_debarkWorkDone / treeDefinition.DebarkWorkRequired)
             : (_isDebarked ? 1f : 0f);
         public string DebarkPrompt => CanBeDebarked
-            ? $"Click to strip bark  ·  {Mathf.FloorToInt(DebarkProgress * 100f)}%"
+            ? $"Click to strip bark  ·  Rinde  ·  {Mathf.FloorToInt(DebarkProgress * 100f)}%"
             : string.Empty;
         public bool CanBeSold => !_isSold;
 

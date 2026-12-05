@@ -34,7 +34,7 @@ namespace DeforestTheForest.Machines
             get
             {
                 string label = machineDefinition != null ? machineDefinition.DisplayName : name;
-                return _isPowered ? $"Turn off  ·  {label}" : $"Turn on  ·  {label}";
+                return _isPowered ? $"[E] Turn off  ·  {label}" : $"[E] Turn on  ·  {label}";
             }
         }
 

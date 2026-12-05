@@ -11,10 +11,10 @@ namespace DeforestTheForest.UI
     /// </summary>
     public static class UiJuice
     {
-        public static readonly Color Gold = new Color(0.95f, 0.82f, 0.46f, 1f);
-        public static readonly Color Cream = new Color(0.93f, 0.95f, 0.90f, 1f);
-        public static readonly Color GainGreen = new Color(0.55f, 0.95f, 0.55f, 1f);
-        public static readonly Color SpendAmber = new Color(1f, 0.72f, 0.35f, 1f);
+        public static readonly Color Gold = UiTheme.AccentGold;
+        public static readonly Color Cream = UiTheme.TextPrimary;
+        public static readonly Color GainGreen = UiTheme.AccentEmerald;
+        public static readonly Color SpendAmber = UiTheme.AccentAmber;
 
         public static void PunchScale(Transform target, ref float punchEnergy, float amount = 1f)
         {
