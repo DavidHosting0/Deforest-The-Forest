@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.IO;
 using UnityEditor;
 using UnityEditor.Animations;
+using UnityEditor.SceneManagement;
 using UnityEngine;
 using DeforestTheForest.Player;
 
@@ -84,6 +85,10 @@ namespace DeforestTheForest.EditorTools
             {
                 ApplySkin(body);
             }
+            else if (body.GetComponent<ForestryWorkerMarker>() == null)
+            {
+                body.AddComponent<ForestryWorkerMarker>();
+            }
 
             StripColliders(body);
 
@@ -108,9 +113,43 @@ namespace DeforestTheForest.EditorTools
             so.FindProperty("animator").objectReferenceValue = animator;
             so.ApplyModifiedPropertiesWithoutUndo();
 
+            if (useForestry)
+            {
+                PlayerAvatarRuntime.ConfigureFirstPersonVisibility(body, controller);
+            }
+
             Debug.Log(useForestry
                 ? "[Deforest] Attached Tripo ForestryWorker player body."
                 : "[Deforest] Attached legacy Kenney player body.");
+        }
+
+        [MenuItem("Tools/Deforest/Player/Swap Scene Player To ForestryWorker")]
+        public static void SwapScenePlayerMenu()
+        {
+            GameObject player = GameObject.Find("Player");
+            FirstPersonController controller = player != null
+                ? player.GetComponent<FirstPersonController>()
+                : Object.FindFirstObjectByType<FirstPersonController>();
+            if (controller == null)
+            {
+                Debug.LogError("[Deforest] No FirstPersonController in the open scene.");
+                return;
+            }
+
+            Attach(controller.transform, controller);
+            EditorSceneManager.MarkSceneDirty(controller.gameObject.scene);
+            EditorSceneManager.SaveOpenScenes();
+            Debug.Log("[Deforest] Scene PlayerBody swapped to ForestryWorker and scene saved.");
+        }
+
+        /// <summary>
+        /// Batchmode: -executeMethod DeforestTheForest.EditorTools.PlayerAvatarBuilder.SwapScenePlayerCli
+        /// </summary>
+        public static void SwapScenePlayerCli()
+        {
+            string scenePath = VerticalSliceBuilder.Root + "/Scenes/VerticalSlice.unity";
+            EditorSceneManager.OpenScene(scenePath);
+            SwapScenePlayerMenu();
         }
 
         private static void FitToHeight(GameObject body, float targetHeight)

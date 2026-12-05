@@ -18,10 +18,25 @@ namespace DeforestTheForest.Player
         private Transform _tool;
         private bool _armed;
 
+        public void Configure(FirstPersonController controller, Animator bodyAnimator)
+        {
+            playerController = controller;
+            animator = bodyAnimator;
+            CacheBones();
+            EnableShadows();
+            PlayerAvatarRuntime.ConfigureFirstPersonVisibility(gameObject, playerController);
+        }
+
         private void Start()
         {
-            _player = playerController != null ? playerController.transform : transform.parent;
+            CacheBones();
             EnableShadows();
+            PlayerAvatarRuntime.ConfigureFirstPersonVisibility(gameObject, playerController);
+        }
+
+        private void CacheBones()
+        {
+            _player = playerController != null ? playerController.transform : transform.parent;
             _upperArm = FindBone("RightUpperArm", "RightArm", "mixamorig:RightArm");
             _foreArm = FindBone("RightLowerArm", "RightForeArm", "mixamorig:RightForeArm");
             _hand = FindBone("RightHand", "mixamorig:RightHand");

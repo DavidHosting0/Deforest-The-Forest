@@ -2,6 +2,7 @@ using UnityEngine;
 
 namespace DeforestTheForest.Player
 {
+    [DefaultExecutionOrder(-100)]
     [RequireComponent(typeof(CharacterController))]
     public class PlayerSpawnGuard : MonoBehaviour
     {
@@ -19,6 +20,14 @@ namespace DeforestTheForest.Player
         {
             _controller = GetComponent<CharacterController>();
             _spawnPosition = transform.position;
+
+            // VerticalSlice.unity still bakes the legacy Kenney PlayerBody PrefabInstance.
+            // Swap to ForestryWorker before the first camera frame so FPV is never inside the hood.
+            FirstPersonController fpc = GetComponent<FirstPersonController>();
+            if (fpc != null)
+            {
+                PlayerAvatarRuntime.Ensure(fpc);
+            }
         }
 
         private void Start()

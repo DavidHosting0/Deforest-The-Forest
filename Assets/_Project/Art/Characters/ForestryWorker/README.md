@@ -11,6 +11,13 @@ Tripo-generated stylized forestry worker for **Deforest the Forest**.
 | `Animations/FW_*.fbx` | 24 separate Humanoid clips (skeleton-only) |
 | `Textures/` | Reference + preview stills |
 
+## Runtime note (important)
+
+`VerticalSlice.unity` historically baked a PrefabInstance of legacy `character-medium.fbx` as `PlayerBody`.
+`PlayerAvatarBuilder` only runs from **Tools → Deforest → Build Vertical Slice** (or **Player/Swap Scene Player To ForestryWorker**).
+
+On Play, `PlayerSpawnGuard` → `PlayerAvatarRuntime.Ensure` destroys that legacy body and instantiates this ForestryWorker, then zeros head/helmet/neck bones so FPV is never inside a hood/helmet.
+
 ## Animator wiring (after Unity reimport)
 
 1. Open project once so FBX reimports (Humanoid + Create From This Model on mesh; **Copy From Other Avatar** on clips → use `ForestryWorker` avatar).
