@@ -86,8 +86,10 @@ namespace DeforestTheForest.Machines
 
         private readonly List<LogPiece> _cargo = new List<LogPiece>(8);
         private readonly Collider[] _fellHits = new Collider[24];
+        private readonly RaycastHit[] _trunkCastHits = new RaycastHit[24];
         private readonly List<Transform> _seats = new List<Transform>(4);
         private static int _treeLayerMask = int.MinValue;
+        private float _trunkPhysicsRefreshTimer;
         private readonly List<Renderer> _hiddenBoardedRenderers = new List<Renderer>(16);
         private VehicleUpgradeComponent _upgrades;
         private VehicleFuelComponent _fuel;
@@ -1270,25 +1272,82 @@ namespace DeforestTheForest.Machines
                 return;
             }
 
-            ForestZoneStreamer.Instance?.EnsurePhysicsNear(from, Mathf.Max(4.5f, dist + 3.5f));
+            float enableRadius = Mathf.Max(6f, dist + 5f);
+            ForestZoneStreamer.Instance?.EnsurePhysicsNear(from, enableRadius);
+            _trunkPhysicsRefreshTimer -= Time.deltaTime;
+            if (_trunkPhysicsRefreshTimer <= 0f)
+            {
+                _trunkPhysicsRefreshTimer = 0.2f;
+                EnableNearbyChopableTrunkPhysics(from, enableRadius);
+                Physics.SyncTransforms();
+            }
 
             GetDriveBodyCapsule(from, out Vector3 p1, out Vector3 p2, out float radius);
             Vector3 dir = delta / dist;
             int mask = ResolveTreeLayerMask();
 
-            if (!Physics.CapsuleCast(p1, p2, radius, dir, out RaycastHit hit, dist + 0.08f, mask, QueryTriggerInteraction.Ignore))
+            // Already overlapping a standing trunk (cast from inside returns nothing).
+            int overlapCount = Physics.OverlapCapsuleNonAlloc(p1, p2, radius, _fellHits, mask, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < overlapCount; i++)
+            {
+                if (!IsStandingTrunkCollider(_fellHits[i]))
+                {
+                    continue;
+                }
+
+                next = from;
+                ZeroVelocityIntoHit((from - _fellHits[i].bounds.center).normalized, ref moveVelocity, ref driveSpeed, ref planarVelXZ);
+                return;
+            }
+
+            int hitCount = Physics.CapsuleCastNonAlloc(p1, p2, radius, dir, _trunkCastHits, dist + 0.12f, mask, QueryTriggerInteraction.Ignore);
+            float best = float.MaxValue;
+            Vector3 bestNormal = -dir;
+            bool blocked = false;
+            for (int i = 0; i < hitCount; i++)
+            {
+                RaycastHit hit = _trunkCastHits[i];
+                if (!IsStandingTrunkCollider(hit.collider) || hit.distance >= best)
+                {
+                    continue;
+                }
+
+                best = hit.distance;
+                bestNormal = hit.normal;
+                blocked = true;
+            }
+
+            if (!blocked)
             {
                 return;
             }
 
-            if (!IsStandingTrunkCollider(hit.collider))
-            {
-                return;
-            }
-
-            float stop = Mathf.Max(0f, hit.distance - 0.04f);
+            float stop = Mathf.Max(0f, best - 0.08f);
             next = from + dir * stop;
-            ZeroVelocityIntoHit(hit.normal, ref moveVelocity, ref driveSpeed, ref planarVelXZ);
+            ZeroVelocityIntoHit(bestNormal, ref moveVelocity, ref driveSpeed, ref planarVelXZ);
+        }
+
+        private static void EnableNearbyChopableTrunkPhysics(Vector3 worldPos, float radius)
+        {
+            ChopableTree[] trees = Object.FindObjectsByType<ChopableTree>(FindObjectsInactive.Exclude);
+            float sqr = radius * radius;
+            for (int i = 0; i < trees.Length; i++)
+            {
+                ChopableTree tree = trees[i];
+                if (tree == null || tree.CurrentState != ChopableTree.TreeState.Standing)
+                {
+                    continue;
+                }
+
+                Vector3 delta = tree.transform.position - worldPos;
+                delta.y = 0f;
+                if (delta.sqrMagnitude > sqr)
+                {
+                    continue;
+                }
+
+                tree.SetPhysicsEnabled(true);
+            }
         }
 
         private void GetDriveBodyCapsule(Vector3 at, out Vector3 p1, out Vector3 p2, out float radius)
@@ -1311,7 +1370,7 @@ namespace DeforestTheForest.Machines
                 float sx = Mathf.Abs(solid.size.x * lossy.x);
                 float sy = Mathf.Abs(solid.size.y * lossy.y);
                 float sz = Mathf.Abs(solid.size.z * lossy.z);
-                radius = Mathf.Clamp(Mathf.Min(sx, sz) * 0.42f, 0.45f, 1.65f);
+                radius = Mathf.Clamp(Mathf.Min(sx, sz) * 0.48f, 0.55f, 1.85f);
                 float half = Mathf.Max(0.2f, sy * 0.5f - radius);
                 p1 = worldCenter - Vector3.up * half;
                 p2 = worldCenter + Vector3.up * half;
