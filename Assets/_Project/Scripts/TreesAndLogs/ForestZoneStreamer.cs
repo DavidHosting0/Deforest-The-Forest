@@ -179,6 +179,40 @@ namespace DeforestTheForest.TreesAndLogs
         }
 
         /// <summary>
+        /// Enables trunk colliders on live streamed trees within <paramref name="radius"/> of
+        /// <paramref name="worldPos"/> (vehicles / harvester heads that sit away from the player LOD).
+        /// Does not promote new trees — call <see cref="TryPromoteNearRay"/> first when needed.
+        /// </summary>
+        public void EnsurePhysicsNear(Vector3 worldPos, float radius)
+        {
+            if (_live.Count == 0 || radius <= 0.01f)
+            {
+                return;
+            }
+
+            float enableSqr = radius * radius;
+            for (int i = 0; i < _live.Count; i++)
+            {
+                LiveChop live = _live[i];
+                if (live.Felled || live.Chop == null || live.PhysicsEnabled)
+                {
+                    continue;
+                }
+
+                float dx = live.FlatX - worldPos.x;
+                float dz = live.FlatZ - worldPos.z;
+                if ((dx * dx + dz * dz) > enableSqr)
+                {
+                    continue;
+                }
+
+                live.Chop.SetPhysicsEnabled(true);
+                live.PhysicsEnabled = true;
+                _live[i] = live;
+            }
+        }
+
+        /// <summary>
         /// Instant on-demand promotion if the player aims at a terrain tree before the periodic tick runs.
         /// Cap at one closest candidate so aiming cannot sync-Instantiate a whole stand.
         /// </summary>

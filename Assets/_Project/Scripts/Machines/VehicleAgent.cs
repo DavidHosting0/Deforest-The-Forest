@@ -87,6 +87,7 @@ namespace DeforestTheForest.Machines
         private readonly List<LogPiece> _cargo = new List<LogPiece>(8);
         private readonly Collider[] _fellHits = new Collider[24];
         private readonly List<Transform> _seats = new List<Transform>(4);
+        private static int _treeLayerMask = int.MinValue;
         private readonly List<Renderer> _hiddenBoardedRenderers = new List<Renderer>(16);
         private VehicleUpgradeComponent _upgrades;
         private VehicleFuelComponent _fuel;
@@ -1189,6 +1190,8 @@ namespace DeforestTheForest.Machines
                 moveVelocity = Vector3.zero;
             }
 
+            ResolveStandingTrunkBlock(transform.position, ref next, ref moveVelocity, ref _driveSpeed, ref _planarVelXZ);
+
             float alignMult = profile.antiRollStiffness * (1f + stability * 0.35f);
             ApplyGroundPose(ref next, dt, align: true, alignMultiplier: alignMult);
             transform.position = next;
@@ -1240,9 +1243,167 @@ namespace DeforestTheForest.Machines
                 next = transform.position;
             }
 
+            Vector3 parkedMove = _worldVelocity;
+            ResolveStandingTrunkBlock(transform.position, ref next, ref parkedMove, ref _driveSpeed, ref _planarVelXZ);
+            _worldVelocity = parkedMove;
+
             ApplyGroundPose(ref next, dt, align: true);
             transform.position = next;
             RefreshCargoLayout();
+        }
+
+        /// <summary>
+        /// Kinematic drive teleports past Unity contacts — stop against standing Madajo trunk capsules only
+        /// (Tree layer / <see cref="ChopableTree"/> Standing). Felled logs, bucked trunks and stumps do not block.
+        /// </summary>
+        private void ResolveStandingTrunkBlock(
+            Vector3 from,
+            ref Vector3 next,
+            ref Vector3 moveVelocity,
+            ref float driveSpeed,
+            ref Vector3 planarVelXZ)
+        {
+            Vector3 delta = next - from;
+            float dist = delta.magnitude;
+            if (dist < 0.0005f)
+            {
+                return;
+            }
+
+            ForestZoneStreamer.Instance?.EnsurePhysicsNear(from, Mathf.Max(4.5f, dist + 3.5f));
+
+            GetDriveBodyCapsule(from, out Vector3 p1, out Vector3 p2, out float radius);
+            Vector3 dir = delta / dist;
+            int mask = ResolveTreeLayerMask();
+
+            if (!Physics.CapsuleCast(p1, p2, radius, dir, out RaycastHit hit, dist + 0.08f, mask, QueryTriggerInteraction.Ignore))
+            {
+                return;
+            }
+
+            if (!IsStandingTrunkCollider(hit.collider))
+            {
+                return;
+            }
+
+            float stop = Mathf.Max(0f, hit.distance - 0.04f);
+            next = from + dir * stop;
+            ZeroVelocityIntoHit(hit.normal, ref moveVelocity, ref driveSpeed, ref planarVelXZ);
+        }
+
+        private void GetDriveBodyCapsule(Vector3 at, out Vector3 p1, out Vector3 p2, out float radius)
+        {
+            BoxCollider solid = null;
+            BoxCollider[] boxes = GetComponents<BoxCollider>();
+            for (int i = 0; i < boxes.Length; i++)
+            {
+                if (boxes[i] != null && boxes[i].enabled && !boxes[i].isTrigger)
+                {
+                    solid = boxes[i];
+                    break;
+                }
+            }
+
+            if (solid != null)
+            {
+                Vector3 worldCenter = at + (transform.TransformPoint(solid.center) - transform.position);
+                Vector3 lossy = transform.lossyScale;
+                float sx = Mathf.Abs(solid.size.x * lossy.x);
+                float sy = Mathf.Abs(solid.size.y * lossy.y);
+                float sz = Mathf.Abs(solid.size.z * lossy.z);
+                radius = Mathf.Clamp(Mathf.Min(sx, sz) * 0.42f, 0.45f, 1.65f);
+                float half = Mathf.Max(0.2f, sy * 0.5f - radius);
+                p1 = worldCenter - Vector3.up * half;
+                p2 = worldCenter + Vector3.up * half;
+                return;
+            }
+
+            radius = 0.95f;
+            p1 = at + Vector3.up * 0.55f;
+            p2 = at + Vector3.up * 1.85f;
+        }
+
+        private static int ResolveTreeLayerMask()
+        {
+            if (_treeLayerMask == int.MinValue)
+            {
+                int tree = LayerMask.NameToLayer("Tree");
+                _treeLayerMask = tree >= 0 ? (1 << tree) : ~0;
+            }
+
+            return _treeLayerMask;
+        }
+
+        private static bool IsStandingTrunkCollider(Collider col)
+        {
+            if (col == null || col.isTrigger)
+            {
+                return false;
+            }
+
+            ChopableTree tree = col.GetComponentInParent<ChopableTree>();
+            if (tree == null || tree.CurrentState != ChopableTree.TreeState.Standing)
+            {
+                return false;
+            }
+
+            // Stumps stay under the ChopableTree but should not block driving.
+            Transform t = col.transform;
+            while (t != null && t != tree.transform)
+            {
+                if (string.Equals(t.name, "Stump", StringComparison.OrdinalIgnoreCase))
+                {
+                    return false;
+                }
+
+                t = t.parent;
+            }
+
+            return true;
+        }
+
+        private static void ZeroVelocityIntoHit(
+            Vector3 hitNormal,
+            ref Vector3 moveVelocity,
+            ref float driveSpeed,
+            ref Vector3 planarVelXZ)
+        {
+            Vector3 n = hitNormal;
+            n.y = 0f;
+            if (n.sqrMagnitude < 0.0001f)
+            {
+                moveVelocity = Vector3.zero;
+                planarVelXZ = Vector3.zero;
+                driveSpeed = 0f;
+                return;
+            }
+
+            n.Normalize();
+            float into = Vector3.Dot(moveVelocity, -n);
+            if (into > 0f)
+            {
+                moveVelocity += n * into;
+            }
+
+            planarVelXZ = new Vector3(moveVelocity.x, 0f, moveVelocity.z);
+            Vector3 flatN = n;
+            float planarInto = Vector3.Dot(planarVelXZ, -flatN);
+            if (planarInto > 0f)
+            {
+                planarVelXZ += flatN * planarInto;
+            }
+
+            driveSpeed = Vector3.Dot(planarVelXZ, flatN) > 0.01f
+                ? 0f
+                : Vector3.Dot(planarVelXZ, planarVelXZ) > 0.0001f
+                    ? Mathf.Sign(driveSpeed) * planarVelXZ.magnitude
+                    : 0f;
+            if (Mathf.Abs(driveSpeed) < 0.05f)
+            {
+                driveSpeed = 0f;
+                planarVelXZ = Vector3.zero;
+                moveVelocity = new Vector3(0f, moveVelocity.y, 0f);
+            }
         }
 
         /// <summary>Flat unit vector toward the vehicle nose (W direction).</summary>
