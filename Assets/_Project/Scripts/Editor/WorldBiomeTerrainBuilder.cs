@@ -70,16 +70,17 @@ namespace DeforestTheForest.EditorTools
         public static TerrainLayer[] EnsureTerrainLayers()
         {
             EnsureFolder(Root + "/Data", "Terrain");
+            // Stylized tiled LP albedo + light normals. Keep 8-layer / 2-pass contract for TerrainWearSystem.
             return new[]
             {
-                MakeLayer("TerrainLayer_ForestFloor", "LP_Grass.png", 8f),
-                MakeLayer("TerrainLayer_Moss", "LP_GrassDark.png", 8f),
-                MakeLayer("TerrainLayer_Mud", "LP_Dirt.png", 10f),
-                MakeLayer("TerrainLayer_RootsMulch", "LP_Path.png", 10f),
-                MakeLayer("TerrainLayer_Rock", "LP_Rock.png", 12f),
-                MakeLayer("TerrainLayer_SwampPeat", "LP_SwampPeat.png", 8f),
-                MakeLayer("TerrainLayer_Riverbed", "LP_Riverbed.png", 8f),
-                MakeLayer("TerrainLayer_CharredAsh", "LP_CharredAsh.png", 8f)
+                MakeLayer("TerrainLayer_ForestFloor", "LP_Grass.png", "LP_Grass_N.png", 8f, 0.45f, 0f),
+                MakeLayer("TerrainLayer_Moss", "LP_GrassDark.png", "LP_GrassDark_N.png", 8f, 0.4f, 0f),
+                MakeLayer("TerrainLayer_Mud", "LP_Dirt.png", "LP_Dirt_N.png", 10f, 0.5f, 0f),
+                MakeLayer("TerrainLayer_RootsMulch", "LP_Path.png", "LP_Path_N.png", 10f, 0.4f, 0f),
+                MakeLayer("TerrainLayer_Rock", "LP_Rock.png", "LP_Rock_N.png", 14f, 0.55f, 0f),
+                MakeLayer("TerrainLayer_SwampPeat", "LP_SwampPeat.png", "LP_SwampPeat_N.png", 9f, 0.35f, 0.05f),
+                MakeLayer("TerrainLayer_Riverbed", "LP_Riverbed.png", "LP_Riverbed_N.png", 10f, 0.5f, 0f),
+                MakeLayer("TerrainLayer_CharredAsh", "LP_CharredAsh.png", "LP_CharredAsh_N.png", 9f, 0.35f, 0f)
             };
         }
 
@@ -252,11 +253,22 @@ namespace DeforestTheForest.EditorTools
             return t * t * (3f - 2f * t);
         }
 
-        private static TerrainLayer MakeLayer(string assetName, string textureFile, float tileSize)
+        private static TerrainLayer MakeLayer(
+            string assetName,
+            string textureFile,
+            string normalFile,
+            float tileSize,
+            float normalScale,
+            float smoothness)
         {
             string path = TerrainDataFolder + "/" + assetName + ".terrainlayer";
             string texturePath = GroundTextureFolder + textureFile;
+            string normalPath = string.IsNullOrEmpty(normalFile) ? null : GroundTextureFolder + normalFile;
             AssetDatabase.ImportAsset(texturePath, ImportAssetOptions.Default);
+            if (!string.IsNullOrEmpty(normalPath))
+            {
+                AssetDatabase.ImportAsset(normalPath, ImportAssetOptions.Default);
+            }
 
             TerrainLayer layer = AssetDatabase.LoadAssetAtPath<TerrainLayer>(path);
             bool created = layer == null;
@@ -266,11 +278,13 @@ namespace DeforestTheForest.EditorTools
             }
 
             layer.diffuseTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(texturePath);
-            layer.normalMapTexture = null;
+            layer.normalMapTexture = string.IsNullOrEmpty(normalPath)
+                ? null
+                : AssetDatabase.LoadAssetAtPath<Texture2D>(normalPath);
             layer.tileSize = new Vector2(tileSize, tileSize);
-            layer.smoothness = 0f;
+            layer.smoothness = smoothness;
             layer.metallic = 0f;
-            layer.normalScale = 0f;
+            layer.normalScale = normalScale;
 
             if (created)
             {

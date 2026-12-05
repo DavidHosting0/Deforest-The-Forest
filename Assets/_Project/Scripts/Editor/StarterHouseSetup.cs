@@ -7,9 +7,9 @@ using UnityEngine;
 namespace DeforestTheForest.EditorTools
 {
     /// <summary>
-    /// Imports the Tripo-generated Starter House ("Trade &amp; Supply") FBX: texture settings, packed
-    /// metallic/smoothness map, Standard material and the environment prefab used by the VerticalSlice builder.
-    /// Batch: -executeMethod DeforestTheForest.EditorTools.StarterHouseSetup.Run
+    /// Imports the Tripo-generated starter cabin FBX (green plank walls, open workshop/carport, metal roof):
+    /// texture settings, packed metallic/smoothness map, Standard material and the environment prefab used by
+    /// the VerticalSlice builder. Batch: -executeMethod DeforestTheForest.EditorTools.StarterHouseSetup.Run
     /// </summary>
     public static class StarterHouseSetup
     {
@@ -22,15 +22,18 @@ namespace DeforestTheForest.EditorTools
         /// <summary>Target footprint width (longest horizontal side) in metres.</summary>
         public const float TargetWidthMeters = 24f;
 
-        /// <summary>Prefab-local anchors measured from the scaled mesh (floor about y 1.05, counter face at z 3.0, rails run to +x).</summary>
+        /// <summary>
+        /// Prefab-local anchors for the cabin hub: doors/ramp face -Z, lean-to workshop on +X, log pile on -X.
+        /// Re-measure in Unity after a Tripo mesh swap if the silhouette changes.
+        /// </summary>
         public static readonly System.Collections.Generic.KeyValuePair<string, Vector3>[] Anchors =
         {
-            new System.Collections.Generic.KeyValuePair<string, Vector3>("Spawn", new Vector3(-0.8f, 1.1f, 0.0f)),
-            new System.Collections.Generic.KeyValuePair<string, Vector3>("ToolShop", new Vector3(-2.0f, 2.05f, 2.4f)),
-            new System.Collections.Generic.KeyValuePair<string, Vector3>("UpgradeShop", new Vector3(0.6f, 2.05f, 2.4f)),
-            new System.Collections.Generic.KeyValuePair<string, Vector3>("VehicleSpawn", new Vector3(2.5f, 1.2f, -4.6f)),
-            new System.Collections.Generic.KeyValuePair<string, Vector3>("DeliveryZone", new Vector3(1.5f, 2.7f, -3.0f)),
-            new System.Collections.Generic.KeyValuePair<string, Vector3>("ConveyorPort", new Vector3(12.4f, 0.35f, -3.6f)),
+            new System.Collections.Generic.KeyValuePair<string, Vector3>("Spawn", new Vector3(0.0f, 1.15f, -7.5f)),
+            new System.Collections.Generic.KeyValuePair<string, Vector3>("ToolShop", new Vector3(5.5f, 2.0f, 0.5f)),
+            new System.Collections.Generic.KeyValuePair<string, Vector3>("UpgradeShop", new Vector3(0.2f, 2.0f, 1.2f)),
+            new System.Collections.Generic.KeyValuePair<string, Vector3>("VehicleSpawn", new Vector3(0.0f, 1.2f, -10.0f)),
+            new System.Collections.Generic.KeyValuePair<string, Vector3>("DeliveryZone", new Vector3(0.0f, 1.6f, -5.5f)),
+            new System.Collections.Generic.KeyValuePair<string, Vector3>("ConveyorPort", new Vector3(-7.5f, 0.4f, -1.5f)),
         };
 
         [MenuItem("Tools/Deforest/Setup Starter House Model")]
@@ -104,7 +107,7 @@ namespace DeforestTheForest.EditorTools
             ti.alphaSource = wantAlpha;
             ti.alphaIsTransparency = false;
             ti.mipmapEnabled = true;
-            ti.maxTextureSize = 2048;
+            ti.maxTextureSize = 4096;
             ti.isReadable = false;
             ti.SaveAndReimport();
         }

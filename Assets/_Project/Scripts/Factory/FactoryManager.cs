@@ -1076,10 +1076,12 @@ namespace DeForest.Factory
             double unit = config.GetSaleValue(type);
             double payout;
             WoodValueLedger ledger = seller.GetComponent<WoodValueLedger>();
-            if (ledger != null && ledger.TakeInputValue(sold, out WoodValueLot takenLot) && takenLot.units > 0)
+            WoodValueLot takenLot = default;
+            double ledgerValue = ledger != null ? ledger.TakeInputValue(sold, out takenLot) : 0d;
+            if (ledger != null && takenLot.units > 0)
             {
                 int fallbackUnits = Math.Max(0, sold - takenLot.units);
-                payout = takenLot.totalValue + unit * fallbackUnits;
+                payout = ledgerValue + unit * fallbackUnits;
             }
             else
             {

@@ -397,10 +397,12 @@ namespace DeforestTheForest.TreesAndLogs
 
             WoodPieceData data = new WoodPieceData
             {
+                Definition = definition,
                 SpeciesId = spec.TreeId,
                 WeightKg = spec.ComputePieceWeightKg(radiusScale),
                 LengthMeters = spec.PieceLengthMeters,
                 DiameterMeters = spec.TrunkDiameterMeters * radiusScale,
+                RadiusScale = radiusScale,
                 IsDebarked = debarked
             };
 
@@ -745,10 +747,23 @@ namespace DeforestTheForest.TreesAndLogs
             {
                 if (_guideMaterial == null)
                 {
-                    Shader shader = Shader.Find("Sprites/Default");
+                    // Sprites/Default often draws black/unlit-wrong under Built-in+URP hybrid setups.
+                    Shader shader = Shader.Find("Unlit/Color")
+                                    ?? Shader.Find("Universal Render Pipeline/Unlit")
+                                    ?? Shader.Find("Sprites/Default")
+                                    ?? Shader.Find("Standard");
                     if (shader != null)
                     {
                         _guideMaterial = new Material(shader) { name = "Mat_WoodCutGuide_Runtime", color = cutGuideColor };
+                        if (_guideMaterial.HasProperty("_BaseColor"))
+                        {
+                            _guideMaterial.SetColor("_BaseColor", cutGuideColor);
+                        }
+
+                        if (_guideMaterial.HasProperty("_Color"))
+                        {
+                            _guideMaterial.SetColor("_Color", cutGuideColor);
+                        }
                     }
                 }
 

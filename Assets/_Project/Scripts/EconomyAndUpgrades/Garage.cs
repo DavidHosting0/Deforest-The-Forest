@@ -35,8 +35,8 @@ namespace DeforestTheForest.EconomyAndUpgrades
         [SerializeField] private MonoBehaviour shopUiBehaviour;
 
         [Header("Prompt")]
-        [SerializeField] private string lockedPromptFormat = "[E] Garage locked ({0}/{1} stems)";
-        [SerializeField] private string unlockedPrompt = "[E] Open Garage";
+        [SerializeField] private string lockedPromptFormat = "[E] Locked  ·  Garage  ·  {0}/{1} stems";
+        [SerializeField] private string unlockedPrompt = "[E] Open  ·  Garage";
         [SerializeField] private string shopTitle = "Garage";
 
         [Header("Visuals")]
@@ -59,7 +59,7 @@ namespace DeforestTheForest.EconomyAndUpgrades
         public IReadOnlyList<ShopOfferDefinition> Offers => offers;
         public int UnlockLogStemThreshold => unlockLogStemThreshold;
         public int DepositedLogStems => sellZone != null ? sellZone.LogStemsDeposited : 0;
-        public bool IsUnlocked => DepositedLogStems >= unlockLogStemThreshold;
+        public bool IsUnlocked => DepositedLogStems >= unlockLogStemThreshold || DevCheats.VehicleCheatActive;
 
         public string InteractionPrompt
         {

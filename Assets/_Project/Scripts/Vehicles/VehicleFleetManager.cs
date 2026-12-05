@@ -84,6 +84,7 @@ namespace DeforestTheForest.Vehicles
         private readonly List<FleetVehicle> _vehicles = new List<FleetVehicle>(16);
         private readonly List<SavedCargoEntry> _cargoScratch = new List<SavedCargoEntry>(16);
         private bool _subscribed;
+        private bool _forestSubscribed;
         private bool _initialLoadDone;
 
         public static VehicleFleetManager Instance
@@ -129,15 +130,19 @@ namespace DeforestTheForest.Vehicles
         private void OnEnable()
         {
             Subscribe();
+            SubscribeForest();
         }
 
         private void OnDisable()
         {
             Unsubscribe();
+            UnsubscribeForest();
         }
 
         private void OnDestroy()
         {
+            Unsubscribe();
+            UnsubscribeForest();
             if (_instance == this)
             {
                 _instance = null;
@@ -148,6 +153,7 @@ namespace DeforestTheForest.Vehicles
         {
             ResolveReferences();
             Subscribe();
+            SubscribeForest();
             if (!_initialLoadDone && _vehicles.Count == 0)
             {
                 TryLoadFromSaveSystem();
@@ -159,6 +165,7 @@ namespace DeforestTheForest.Vehicles
         public void SetReferences(SaveSystem save, EconomyManager eco, GameManager gm, ForestZoneStreamer forest)
         {
             Unsubscribe();
+            UnsubscribeForest();
             saveSystem = save;
             economy = eco;
             gameManager = gm;
@@ -166,6 +173,7 @@ namespace DeforestTheForest.Vehicles
             if (isActiveAndEnabled)
             {
                 Subscribe();
+                SubscribeForest();
             }
         }
 
@@ -179,7 +187,11 @@ namespace DeforestTheForest.Vehicles
             if (saveSystem == null) saveSystem = FindFirstObjectByType<SaveSystem>();
             if (economy == null) economy = FindFirstObjectByType<EconomyManager>();
             if (gameManager == null) gameManager = FindFirstObjectByType<GameManager>();
-            if (forestZones == null) forestZones = FindFirstObjectByType<ForestZoneStreamer>();
+            if (forestZones == null)
+            {
+                UnsubscribeForest();
+                forestZones = FindFirstObjectByType<ForestZoneStreamer>();
+            }
         }
 
         private void Subscribe()
@@ -205,6 +217,37 @@ namespace DeforestTheForest.Vehicles
             saveSystem.OnSaveStarted -= HandleSaveStarted;
             saveSystem.OnLoadCompleted -= HandleLoadCompleted;
             _subscribed = false;
+        }
+
+        private void SubscribeForest()
+        {
+            if (_forestSubscribed || forestZones == null)
+            {
+                return;
+            }
+
+            forestZones.OnFelledCountChanged += HandleFelledCountChanged;
+            _forestSubscribed = true;
+        }
+
+        private void UnsubscribeForest()
+        {
+            if (!_forestSubscribed)
+            {
+                return;
+            }
+
+            if (forestZones != null)
+            {
+                forestZones.OnFelledCountChanged -= HandleFelledCountChanged;
+            }
+
+            _forestSubscribed = false;
+        }
+
+        private void HandleFelledCountChanged(int _)
+        {
+            OnFleetChanged?.Invoke();
         }
 
         // ------------------------------------------------------------------ catalog + gating
@@ -246,12 +289,26 @@ namespace DeforestTheForest.Vehicles
             return def != null ? def.GetPurchaseCost(GetOwnedCount(def.vehicleId)) : 0d;
         }
 
+        /// <summary>True while the DEV vehicle cheat (<see cref="DevCheats"/> F8) waives cash and unlock requirements.</summary>
+        public static bool IsDevFreePurchase => DevCheats.VehicleCheatActive;
+
+        /// <summary>Lets open Garage UI refresh after the DEV vehicle cheat is toggled.</summary>
+        public void NotifyDevCheatChanged()
+        {
+            OnFleetChanged?.Invoke();
+        }
+
         /// <summary>Empty string when the vehicle may be bought, otherwise a lock reason (German).</summary>
         public string GetLockReason(VehicleDefinitionSO def)
         {
             if (def == null)
             {
                 return "Unbekanntes Fahrzeug";
+            }
+
+            if (IsDevFreePurchase)
+            {
+                return string.Empty;
             }
 
             if (garageTierUnlocked < def.requiredGarageTier)
@@ -268,7 +325,8 @@ namespace DeforestTheForest.Vehicles
             int stems = forestZones != null ? forestZones.TreesFelled : int.MaxValue;
             if (stems < def.requiredStemsFelled)
             {
-                return def.requiredStemsFelled.ToString("N0") + " Stämme gefällt";
+                // Show live progress so the garage footer ticks up as trees fall (gate still Madajo TreesFelled).
+                return stems.ToString("N0") + "/" + def.requiredStemsFelled.ToString("N0") + " Stämme gefällt";
             }
 
             return string.Empty;
@@ -278,6 +336,11 @@ namespace DeforestTheForest.Vehicles
 
         public bool CanAfford(VehicleDefinitionSO def)
         {
+            if (def != null && IsDevFreePurchase)
+            {
+                return true;
+            }
+
             return economy != null && def != null && economy.CurrentMoney + 0.0001d >= GetNextPurchaseCost(def);
         }
 
@@ -303,8 +366,9 @@ namespace DeforestTheForest.Vehicles
                 return null;
             }
 
-            double cost = GetNextPurchaseCost(def);
-            if (economy == null || !economy.TrySpend(cost))
+            bool devFree = IsDevFreePurchase;
+            double cost = devFree ? 0d : GetNextPurchaseCost(def);
+            if (!devFree && (economy == null || !economy.TrySpend(cost)))
             {
                 failReason = "Nicht genug Geld";
                 return null;
@@ -313,10 +377,14 @@ namespace DeforestTheForest.Vehicles
             FleetVehicle vehicle = SpawnVehicle(def, position, rotation, null);
             if (vehicle == null)
             {
-                economy.AddMoney(cost);
+                if (!devFree)
+                {
+                    economy.AddMoney(cost);
+                }
+
                 failReason = "Fahrzeug-Prefab fehlt";
             }
-            else
+            else if (!devFree)
             {
                 GarageLedger.Record(GarageLedgerCategory.VehiclePurchase, cost);
             }
@@ -522,6 +590,14 @@ namespace DeforestTheForest.Vehicles
                     }
                 }
             }
+
+            VehicleCargoBedVisual bedVisual = instance.GetComponent<VehicleCargoBedVisual>();
+            if (bedVisual == null)
+            {
+                bedVisual = instance.AddComponent<VehicleCargoBedVisual>();
+            }
+
+            bedVisual.ForceRefresh();
 
             _vehicles.Add(vehicle);
             OnVehicleSpawned?.Invoke(vehicle);

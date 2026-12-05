@@ -30,7 +30,7 @@ namespace DeforestTheForest.EconomyAndUpgrades
         [SerializeField] private MonoBehaviour shopUiBehaviour;
 
         [Header("Prompt")]
-        [SerializeField] private string interactionPrompt = "[E] Open Tool Shop";
+        [SerializeField] private string interactionPrompt = "[E] Open  ·  Tool Shop";
         [SerializeField] private string shopTitle = "Tool Shop";
 
         [Header("Audio")]
@@ -216,8 +216,14 @@ namespace DeforestTheForest.EconomyAndUpgrades
 
             if (offer.OfferKind == ShopOfferKind.Building)
             {
-                if (!GarageManager.Instance.TryPurchaseGarage(out _))
+                GarageManager garageManager = GarageManager.Instance;
+                if (garageManager == null || !garageManager.TryPurchaseGarage(out _))
                 {
+                    if (audioChannel != null && purchaseFailedCue != null)
+                    {
+                        audioChannel.RaisePlay2D(purchaseFailedCue);
+                    }
+
                     return false;
                 }
 
@@ -226,7 +232,7 @@ namespace DeforestTheForest.EconomyAndUpgrades
                     audioChannel.RaisePlay2D(purchaseCue);
                 }
 
-                OnOfferPurchased?.Invoke(offer, GarageManager.Instance.PurchasedCount);
+                OnOfferPurchased?.Invoke(offer, garageManager.PurchasedCount);
                 return true;
             }
 

@@ -9,6 +9,7 @@ using DeforestTheForest.Machines;
 using DeforestTheForest.Player;
 using DeforestTheForest.TreesAndLogs;
 using DeforestTheForest.UI;
+using DeforestTheForest.Vehicles;
 using TMPro;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -34,6 +35,7 @@ namespace DeforestTheForest.EditorTools
         private const string IndustryUnlockReportPath = "Logs/industry-sell-unlock-smoke-report.txt";
         private const string WalkReportPath = "Logs/walk-locomotion-smoke-report.txt";
         private const string FactoryInventoryReportPath = "Logs/factory-inventory-place-smoke-report.txt";
+        private const string VehicleStemsUnlockReportPath = "Logs/vehicle-stems-unlock-smoke-report.txt";
 
         [MenuItem("Tools/Deforest/Open Vertical Slice Scene")]
         public static void OpenSliceScene()
@@ -125,6 +127,22 @@ namespace DeforestTheForest.EditorTools
             else
             {
                 Debug.LogError("[Deforest] Walk locomotion smoke FAIL\n" + report);
+            }
+        }
+
+        [MenuItem("Tools/Deforest/Verify Vehicle Stems Unlock")]
+        public static void VerifyVehicleStemsUnlockMenu()
+        {
+            var report = new StringBuilder();
+            bool ok = VerifyVehicleStemsUnlock(report);
+            WriteVehicleStemsUnlockReport(report);
+            if (ok)
+            {
+                Debug.Log("[Deforest] Vehicle stems-unlock smoke PASS\n" + report);
+            }
+            else
+            {
+                Debug.LogError("[Deforest] Vehicle stems-unlock smoke FAIL\n" + report);
             }
         }
 
@@ -265,24 +283,16 @@ namespace DeforestTheForest.EditorTools
             {
                 shopUi?.Close();
                 inventoryUi.Open();
-                report.AppendLine($"B-menu open locked={fpc.IsInputLocked} isOpen={inventoryUi.IsOpen}");
-                if (!inventoryUi.IsOpen || !fpc.IsInputLocked)
+                report.AppendLine($"B-menu removed: Open is no-op isOpen={inventoryUi.IsOpen} locked={fpc.IsInputLocked}");
+                if (inventoryUi.IsOpen)
                 {
-                    report.AppendLine("FAIL: FactoryInventoryUI.Open did not unlock cursor / open");
-                    return false;
-                }
-
-                inventoryUi.Close();
-                report.AppendLine($"B-menu close locked={fpc.IsInputLocked} isOpen={inventoryUi.IsOpen}");
-                if (inventoryUi.IsOpen || fpc.IsInputLocked)
-                {
-                    report.AppendLine("FAIL: FactoryInventoryUI.Close left menu open or input locked");
+                    report.AppendLine("FAIL: FactoryInventoryUI.Open should stay closed (B menu removed; place via Tab)");
                     return false;
                 }
             }
             else
             {
-                report.AppendLine("WARN: FactoryInventoryUI missing — skipped B-menu lock check");
+                report.AppendLine("WARN: FactoryInventoryUI missing — skipped removed-B-menu check");
             }
 
             Vector3 placePos = new Vector3(12f, 0.1f, -6f);
@@ -546,6 +556,30 @@ namespace DeforestTheForest.EditorTools
         }
 
         /// <summary>
+        /// Batch: confirm ForestZoneStreamer felled count advances vehicle catalog unlock.
+        /// -executeMethod DeforestTheForest.EditorTools.VerticalSliceCli.VerifyVehicleStemsUnlockBatch
+        /// </summary>
+        public static void VerifyVehicleStemsUnlockBatch()
+        {
+            var report = new StringBuilder();
+            report.AppendLine($"start utc={DateTime.UtcNow:o}");
+            try
+            {
+                bool ok = VerifyVehicleStemsUnlock(report);
+                WriteVehicleStemsUnlockReport(report);
+                Debug.Log($"[Deforest] VerifyVehicleStemsUnlockBatch done. ok={ok} Report: {VehicleStemsUnlockReportPath}");
+                Exit(ok ? 0 : 4);
+            }
+            catch (Exception ex)
+            {
+                report.AppendLine("EXCEPTION: " + ex);
+                WriteVehicleStemsUnlockReport(report);
+                Debug.LogException(ex);
+                Exit(1);
+            }
+        }
+
+        /// <summary>
         /// Batch: confirm SellZone deposits advance FactoryManager unlock progress.
         /// -executeMethod DeforestTheForest.EditorTools.VerticalSliceCli.VerifyIndustryUnlockOnSellBatch
         /// </summary>
@@ -707,9 +741,15 @@ namespace DeforestTheForest.EditorTools
                 report.Append(hitchReport);
                 WriteTreeHitchReport(hitchReport);
 
+                var stemsReport = new StringBuilder();
+                bool stemsOk = VerifyVehicleStemsUnlock(stemsReport);
+                report.AppendLine("--- vehicle stems unlock smoke ---");
+                report.Append(stemsReport);
+                WriteVehicleStemsUnlockReport(stemsReport);
+
                 WriteReport(report);
                 Debug.Log($"[Deforest] VerticalSliceCli done. Report: {ReportPath}");
-                Exit(driveOk && hitchOk ? 0 : 4);
+                Exit(driveOk && hitchOk && stemsOk ? 0 : 4);
             }
             catch (Exception ex)
             {
@@ -1042,9 +1082,10 @@ namespace DeforestTheForest.EditorTools
 
             string boardedPrompt = bought.InteractionPrompt;
             report.AppendLine($"boarded=true prompt={boardedPrompt}");
-            if (boardedPrompt == null || boardedPrompt.IndexOf("WASD", StringComparison.OrdinalIgnoreCase) < 0)
+            // GUI redesign: boarded help is VehicleHudOverlay-only; center InteractionPrompt must stay empty.
+            if (!string.IsNullOrEmpty(boardedPrompt))
             {
-                report.AppendLine("FAIL: boarded prompt missing WASD drive hint");
+                report.AppendLine("FAIL: boarded InteractionPrompt should be empty (dash owns keybinds)");
                 RestoreThreshold(garageSo, threshold, originalThreshold);
                 return false;
             }
@@ -1141,6 +1182,129 @@ namespace DeforestTheForest.EditorTools
             RestoreThreshold(garageSo, threshold, originalThreshold);
             // Do not save scene — smoke mutated runtime/serialized unlock only for the check.
             report.AppendLine("PASS: garage buy → enter → drive step → exit (scale stable)");
+            return true;
+        }
+
+        private static bool VerifyVehicleStemsUnlock(StringBuilder report)
+        {
+            report.AppendLine($"vehicle-stems-unlock verify utc={DateTime.UtcNow:o}");
+
+            if (!File.Exists(ScenePath))
+            {
+                report.AppendLine("FAIL: VerticalSlice scene missing");
+                return false;
+            }
+
+            EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+
+            VehicleFleetManager fleet = UnityEngine.Object.FindAnyObjectByType<VehicleFleetManager>();
+            ForestZoneStreamer forest = UnityEngine.Object.FindAnyObjectByType<ForestZoneStreamer>();
+            GameManager gm = UnityEngine.Object.FindAnyObjectByType<GameManager>();
+            EconomyManager eco = UnityEngine.Object.FindAnyObjectByType<EconomyManager>();
+            SaveSystem save = UnityEngine.Object.FindAnyObjectByType<SaveSystem>();
+            if (fleet == null || forest == null)
+            {
+                report.AppendLine($"FAIL: VehicleFleetManager={(fleet != null)} ForestZoneStreamer={(forest != null)}");
+                return false;
+            }
+
+            fleet.SetReferences(save, eco, gm, forest);
+            fleet.SetGarageTier(1);
+
+            VehicleDefinitionSO pickup = fleet.FindDefinition("Pickup")
+                ?? fleet.FindDefinition("pickup")
+                ?? fleet.FindDefinition("pickup_truck")
+                ?? fleet.FindDefinition("LogTruck");
+
+            if (pickup == null && fleet.Catalog != null)
+            {
+                for (int i = 0; i < fleet.Catalog.Count; i++)
+                {
+                    VehicleDefinitionSO def = fleet.Catalog[i];
+                    if (def != null && def.requiredStemsFelled > 0 && def.requiredGarageTier <= 1)
+                    {
+                        pickup = def;
+                        break;
+                    }
+                }
+            }
+
+            if (pickup == null)
+            {
+                report.AppendLine("FAIL: no gated catalog vehicle found");
+                return false;
+            }
+
+            int required = Mathf.Max(1, pickup.requiredStemsFelled);
+            // Edit-mode OpenScene skips GameManager.Awake — seed runtime level so the stems gate is reachable.
+            int seedLevel = Mathf.Max(1, pickup.requiredPlayerLevel);
+            gm?.ApplyLoadedState(seedLevel, 0d, 0d, Array.Empty<GameManager.ResourceAmount>());
+
+            report.AppendLine(
+                $"vehicle={pickup.vehicleId} requiredStems={required} garageTier={pickup.requiredGarageTier} playerLevel={gm?.Level ?? -1}");
+
+            forest.ApplyLoadedState(Array.Empty<int>(), 0, 0);
+            string locked0 = fleet.GetLockReason(pickup);
+            report.AppendLine($"felled=0 lock='{locked0}' unlocked={fleet.IsUnlocked(pickup)}");
+            if (fleet.IsUnlocked(pickup) || locked0 == null || !locked0.StartsWith("0/", StringComparison.Ordinal))
+            {
+                report.AppendLine("FAIL: expected locked progress footer starting with 0/");
+                EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+                return false;
+            }
+
+            // Drive ForestZoneStreamer.HandleAnyFelled (same sink ChopableTree.AnyTreeFelled uses at runtime).
+            GameObject probe = new GameObject("StemsUnlockProbeTree");
+            ChopableTree chop = probe.AddComponent<ChopableTree>();
+            try
+            {
+                MethodInfo handle = typeof(ForestZoneStreamer).GetMethod(
+                    "HandleAnyFelled",
+                    BindingFlags.Instance | BindingFlags.NonPublic);
+                if (handle == null)
+                {
+                    report.AppendLine("FAIL: ForestZoneStreamer.HandleAnyFelled missing");
+                    UnityEngine.Object.DestroyImmediate(probe);
+                    EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+                    return false;
+                }
+
+                handle.Invoke(forest, new object[] { chop });
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(probe);
+            }
+
+            int afterOne = forest.TreesFelled;
+            string locked1 = fleet.GetLockReason(pickup);
+            report.AppendLine($"after HandleAnyFelled felled={afterOne} lock='{locked1}'");
+            if (afterOne < 1)
+            {
+                report.AppendLine("FAIL: ForestZoneStreamer.TreesFelled did not increment on HandleAnyFelled");
+                EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+                return false;
+            }
+
+            if (locked1 == null || !locked1.StartsWith(afterOne.ToString("N0") + "/", StringComparison.Ordinal))
+            {
+                report.AppendLine("FAIL: lock footer did not show live felled progress");
+                EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+                return false;
+            }
+
+            forest.ApplyLoadedState(Array.Empty<int>(), required, 0);
+            string unlockedReason = fleet.GetLockReason(pickup);
+            report.AppendLine($"felled={forest.TreesFelled} lock='{unlockedReason}' unlocked={fleet.IsUnlocked(pickup)}");
+            if (!fleet.IsUnlocked(pickup) || !string.IsNullOrEmpty(unlockedReason))
+            {
+                report.AppendLine("FAIL: vehicle stayed locked after TreesFelled reached requiredStemsFelled");
+                EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+                return false;
+            }
+
+            EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            report.AppendLine("PASS: felled count advances lock footer and unlocks catalog vehicle");
             return true;
         }
 
@@ -1490,7 +1654,7 @@ namespace DeforestTheForest.EditorTools
                 report.AppendLine($"hudLabels={labels.Length} fixedNullFonts={fixedFonts} emptyText={emptyText}");
 
                 // Spot-check key captions that Carlo reported missing.
-                string[] requiredNames = { "CashLabel", "MoneyText", "LevelText", "StaminaLabel", "ProgressCaption", "ActiveToolText" };
+                string[] requiredNames = { "CashLabel", "MoneyText", "LevelText", "ProgressCaption", "ActiveToolText" };
                 int missing = 0;
                 for (int i = 0; i < requiredNames.Length; i++)
                 {
@@ -1543,7 +1707,7 @@ namespace DeforestTheForest.EditorTools
                 proof.alignment = TextAlignmentOptions.Center;
                 proof.color = Color.white;
                 proof.enableAutoSizing = false;
-                proof.text = "BALANCE  $45    LV. 1    STAMINA  100%\nDEFORESTATION GOAL";
+                proof.text = "BALANCE  $45    LV. 1\nDEFORESTATION GOAL";
                 RectTransform proofRect = proof.rectTransform;
                 StretchFull(proofRect);
                 proof.ForceMeshUpdate();
@@ -2184,6 +2348,12 @@ namespace DeforestTheForest.EditorTools
         {
             Directory.CreateDirectory(Path.GetDirectoryName(IndustryUnlockReportPath) ?? "Logs");
             File.WriteAllText(IndustryUnlockReportPath, report.ToString());
+        }
+
+        private static void WriteVehicleStemsUnlockReport(StringBuilder report)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(VehicleStemsUnlockReportPath) ?? "Logs");
+            File.WriteAllText(VehicleStemsUnlockReportPath, report.ToString());
         }
 
         private static void Exit(int code)
