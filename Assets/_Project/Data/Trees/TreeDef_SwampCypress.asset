@@ -35,11 +35,11 @@ MonoBehaviour:
   trunkDiameterMeters: 0.6
   woodDensityKgPerM3: 720
   pieceLengthMeters: 2.1
-  debarkWorkRequired: 40
+  debarkWorkRequired: 32
   wholeTrunkSaleValue: 150
   baseLogValue: 38
-  debarkedValueMultiplier: 1.3684211
-  barkScrapValue: 2
+  debarkedValueMultiplier: 1.368421
+  barkScrapValue: 6
   planksPerPiece: 3
   plankUnitSaleValue: 21
   chipsPerPiece: 10
@@ -51,8 +51,8 @@ MonoBehaviour:
   barkMaterial: {fileID: 2100000, guid: 49d6cf8a7e0846abac2900ee26419a4d, type: 2}
   debarkedWoodMaterial: {fileID: 2100000, guid: 63694c1345d64955bebb5e818191dc50, type: 2}
   cutEndsMaterial: {fileID: 2100000, guid: 655754dafdf941cdb7e02d925b8449f0, type: 2}
-  barkAccentColor: {r: 0.290196, g: 0.400000, b: 0.219608, a: 1}
-  heartwoodAccentColor: {r: 0.541176, g: 0.321569, b: 0.231373, a: 1}
+  barkAccentColor: {r: 0.2901961, g: 0.4, b: 0.21960784, a: 1}
+  heartwoodAccentColor: {r: 0.5411765, g: 0.32156864, b: 0.23137255, a: 1}
   woodChipVfxPrefab: {fileID: 0}
   barkPeelVfxPrefab: {fileID: 0}
   chopHitCue: {fileID: 0}

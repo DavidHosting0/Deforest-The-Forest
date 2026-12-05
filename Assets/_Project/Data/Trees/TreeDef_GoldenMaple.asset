@@ -17,9 +17,9 @@ MonoBehaviour:
   speciesTier: 2
   requiredToolTier: 2
   maxHealth: 900
-  buckingHealthPerCut: 70.0
+  buckingHealthPerCut: 70
   logSegmentCount: 6
-  logLength: 2.0
+  logLength: 2
   referenceHeight: 16.5
   healthSizeExponent: 1.35
   minHealthMultiplier: 0.4
@@ -31,15 +31,15 @@ MonoBehaviour:
   maxLogSegments: 10
   xpSizeExponent: 1.25
   rarity: 5
-  trunkLengthMeters: 12.0
+  trunkLengthMeters: 12
   trunkDiameterMeters: 0.64
   woodDensityKgPerM3: 740
-  pieceLengthMeters: 2.0
-  debarkWorkRequired: 45
+  pieceLengthMeters: 2
+  debarkWorkRequired: 30
   wholeTrunkSaleValue: 265
   baseLogValue: 56
   debarkedValueMultiplier: 1.4107143
-  barkScrapValue: 2
+  barkScrapValue: 5
   planksPerPiece: 3
   plankUnitSaleValue: 32
   chipsPerPiece: 11
@@ -51,8 +51,8 @@ MonoBehaviour:
   barkMaterial: {fileID: 2100000, guid: bfb049f164d64fffbd024780ea4d9dea, type: 2}
   debarkedWoodMaterial: {fileID: 2100000, guid: 569199ccb2084396833e23b86d738a15, type: 2}
   cutEndsMaterial: {fileID: 2100000, guid: 66309b1e2dff4e459345bce55a2023ba, type: 2}
-  barkAccentColor: {r: 0.784314, g: 0.541176, b: 0.196078, a: 1}
-  heartwoodAccentColor: {r: 0.831373, g: 0.447059, b: 0.164706, a: 1}
+  barkAccentColor: {r: 0.78431374, g: 0.5411765, b: 0.19607843, a: 1}
+  heartwoodAccentColor: {r: 0.83137256, g: 0.44705883, b: 0.16470589, a: 1}
   woodChipVfxPrefab: {fileID: 0}
   barkPeelVfxPrefab: {fileID: 0}
   chopHitCue: {fileID: 0}
