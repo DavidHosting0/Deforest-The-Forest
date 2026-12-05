@@ -5,8 +5,10 @@ namespace DeforestTheForest.Vehicles
 {
     /// <summary>
     /// Detaches mudguard / fender / dirt-shield geometry from spinning wheel transforms.
-    /// Handles both named child transforms and disconnected mesh islands baked into Wheel_*_Geo
-    /// (Tripo often merges a rectangular mudflap into the tire mesh).
+    /// Only reparents <b>named</b> child transforms (Mudguard / Fender / Dreckschutz / …).
+    /// Mesh-island splitting is intentionally disabled: Tripo Wheel_*_Geo tires are hard-edged
+    /// with hundreds of disconnected islands (tread/sidewall/hub fragments). Treating those as
+    /// mudflaps left only a partial tread ring spinning and floating “transparent” tire pieces.
     /// </summary>
     public static class VehicleWheelMudguardDetacher
     {
@@ -50,21 +52,18 @@ namespace DeforestTheForest.Vehicles
                     continue;
                 }
 
-                if (IsTireOrHubName(t.name, wheelBone != null ? wheelBone.name : t.parent.name)
-                    && !LooksLikeMudguardOrShield(t.name))
+                // Named guards only — never move anonymous mesh children (tire/hub fragments).
+                if (!LooksLikeMudguardOrShield(t.name))
                 {
                     continue;
                 }
 
-                bool namedGuard = LooksLikeMudguardOrShield(t.name);
-                bool meshChild = t.GetComponent<MeshFilter>() != null || t.GetComponent<Renderer>() != null;
-                if (!namedGuard && !meshChild)
+                if (IsTireOrHubName(t.name, wheelBone != null ? wheelBone.name : t.parent.name))
                 {
                     continue;
                 }
 
-                // Keep the primary Wheel_*_Geo tire host; only peel off extras / named guards.
-                if (!namedGuard && IsPrimaryWheelGeo(t, wheelBone))
+                if (IsPrimaryWheelGeo(t, wheelBone))
                 {
                     continue;
                 }
@@ -81,338 +80,8 @@ namespace DeforestTheForest.Vehicles
                 report?.Add($"reparent {from} -> {dest.name}");
             }
 
-            // Pass 2: split disconnected mudflap islands out of Wheel_* / Wheel_*_Geo meshes.
-            for (int w = 0; w < WheelNames.Length; w++)
-            {
-                Transform wheel = FindDeep(vehicleRoot, WheelNames[w]);
-                if (wheel == null)
-                {
-                    continue;
-                }
-
-                Transform meshHost = ResolveMeshHost(wheel);
-                if (meshHost == null)
-                {
-                    continue;
-                }
-
-                MeshFilter mf = meshHost.GetComponent<MeshFilter>();
-                MeshRenderer mr = meshHost.GetComponent<MeshRenderer>();
-                if (mf == null || mf.sharedMesh == null || mr == null)
-                {
-                    continue;
-                }
-
-                int split = SplitMudguardIslands(meshHost, mf, mr, ResolveStableForWheel(wheel, stableRoot), report);
-                moved += split;
-            }
-
+            // Pass 2 (mesh-island peel) removed — see class summary. Named children only.
             return moved;
-        }
-
-        private static int SplitMudguardIslands(
-            Transform meshHost,
-            MeshFilter mf,
-            MeshRenderer mr,
-            Transform stableParent,
-            List<string> report)
-        {
-            Mesh src = mf.sharedMesh;
-            if (src == null || src.vertexCount < 12 || src.triangles == null || src.triangles.Length < 36)
-            {
-                return 0;
-            }
-
-            if (!src.isReadable)
-            {
-                report?.Add($"skip-unreadable {meshHost.name}/{src.name}");
-                return 0;
-            }
-
-            Vector3[] verts = src.vertices;
-            int[] tris = src.triangles;
-            int vertCount = verts.Length;
-            int[] parent = new int[vertCount];
-            for (int i = 0; i < vertCount; i++)
-            {
-                parent[i] = i;
-            }
-
-            for (int i = 0; i < tris.Length; i += 3)
-            {
-                int a = tris[i];
-                int b = tris[i + 1];
-                int c = tris[i + 2];
-                Union(parent, a, b);
-                Union(parent, a, c);
-            }
-
-            Dictionary<int, int> rootToComp = new Dictionary<int, int>(16);
-            int[] vertComp = new int[vertCount];
-            int compCount = 0;
-            for (int i = 0; i < vertCount; i++)
-            {
-                int r = Find(parent, i);
-                if (!rootToComp.TryGetValue(r, out int comp))
-                {
-                    comp = compCount++;
-                    rootToComp[r] = comp;
-                }
-
-                vertComp[i] = comp;
-            }
-
-            if (compCount <= 1)
-            {
-                return 0;
-            }
-
-            int[] triCount = new int[compCount];
-            Vector3[] sum = new Vector3[compCount];
-            int[] vertTally = new int[compCount];
-            bool[] seenVert = new bool[vertCount];
-            for (int i = 0; i < tris.Length; i += 3)
-            {
-                int comp = vertComp[tris[i]];
-                triCount[comp]++;
-            }
-
-            for (int i = 0; i < vertCount; i++)
-            {
-                int comp = vertComp[i];
-                if (seenVert[i])
-                {
-                    continue;
-                }
-
-                // Count unique verts per component via first visit.
-                seenVert[i] = true;
-                sum[comp] += verts[i];
-                vertTally[comp]++;
-            }
-
-            int tireComp = 0;
-            int bestTris = -1;
-            for (int c = 0; c < compCount; c++)
-            {
-                if (triCount[c] > bestTris)
-                {
-                    bestTris = triCount[c];
-                    tireComp = c;
-                }
-            }
-
-            Bounds tireBounds = ComponentBounds(verts, vertComp, tireComp);
-            Vector3 axle = tireBounds.center;
-            int moved = 0;
-
-            for (int c = 0; c < compCount; c++)
-            {
-                if (c == tireComp || triCount[c] < 2)
-                {
-                    continue;
-                }
-
-                Bounds b = ComponentBounds(verts, vertComp, c);
-                // Mudflaps / dirt shields are smaller islands, typically hanging below the axle.
-                bool smaller = triCount[c] < bestTris * 0.55f;
-                bool hangsBelow = b.center.y < axle.y - tireBounds.extents.y * 0.15f;
-                bool offsetBeside = Mathf.Abs(b.center.z - axle.z) > tireBounds.extents.z * 0.35f
-                                    || Mathf.Abs(b.center.x - axle.x) > tireBounds.extents.x * 0.55f;
-                if (!(smaller && (hangsBelow || offsetBeside || triCount[c] < bestTris * 0.25f)))
-                {
-                    continue;
-                }
-
-                Mesh island = BuildSubmesh(src, vertComp, c);
-                if (island == null || island.vertexCount < 3)
-                {
-                    continue;
-                }
-
-                GameObject go = new GameObject(meshHost.name + "_Mudguard_" + c);
-                // Inherit the tire host's local pose first, then reparent world-stable so spin no longer carries it.
-                Transform poseParent = meshHost.parent != null ? meshHost.parent : stableParent;
-                go.transform.SetParent(poseParent, false);
-                go.transform.localPosition = meshHost.localPosition;
-                go.transform.localRotation = meshHost.localRotation;
-                go.transform.localScale = meshHost.localScale;
-                go.transform.SetParent(stableParent, true);
-
-                MeshFilter nmf = go.AddComponent<MeshFilter>();
-                nmf.sharedMesh = island;
-                MeshRenderer nmr = go.AddComponent<MeshRenderer>();
-                nmr.sharedMaterials = mr.sharedMaterials;
-                nmr.shadowCastingMode = mr.shadowCastingMode;
-                nmr.receiveShadows = mr.receiveShadows;
-
-                moved++;
-                report?.Add($"split-island {meshHost.name} comp={c} tris={triCount[c]} -> {stableParent.name}/{go.name}");
-            }
-
-            if (moved > 0)
-            {
-                Mesh tireOnly = BuildSubmesh(src, vertComp, tireComp);
-                if (tireOnly != null)
-                {
-                    tireOnly.name = src.name + "_TireOnly";
-                    mf.sharedMesh = tireOnly;
-                    report?.Add($"tire-mesh {meshHost.name} tris={triCount[tireComp]} (mudguards peeled)");
-                }
-            }
-
-            return moved;
-        }
-
-        private static Mesh BuildSubmesh(Mesh src, int[] vertComp, int keepComp)
-        {
-            Vector3[] srcV = src.vertices;
-            Vector3[] srcN = src.normals;
-            Vector2[] srcUv = src.uv;
-            Vector4[] srcT = src.tangents;
-            Color[] srcC = src.colors;
-            int[] srcTris = src.triangles;
-
-            List<Vector3> v = new List<Vector3>(srcV.Length / 2);
-            List<Vector3> n = new List<Vector3>(srcV.Length / 2);
-            List<Vector2> uv = new List<Vector2>(srcV.Length / 2);
-            List<Vector4> tan = new List<Vector4>(srcV.Length / 2);
-            List<Color> col = new List<Color>(srcV.Length / 2);
-            List<int> tris = new List<int>(srcTris.Length / 2);
-            int[] map = new int[srcV.Length];
-            for (int i = 0; i < map.Length; i++)
-            {
-                map[i] = -1;
-            }
-
-            bool hasN = srcN != null && srcN.Length == srcV.Length;
-            bool hasUv = srcUv != null && srcUv.Length == srcV.Length;
-            bool hasT = srcT != null && srcT.Length == srcV.Length;
-            bool hasC = srcC != null && srcC.Length == srcV.Length;
-
-            for (int i = 0; i < srcTris.Length; i += 3)
-            {
-                int a = srcTris[i];
-                if (vertComp[a] != keepComp)
-                {
-                    continue;
-                }
-
-                int b = srcTris[i + 1];
-                int c = srcTris[i + 2];
-                tris.Add(MapVert(a, srcV, srcN, srcUv, srcT, srcC, hasN, hasUv, hasT, hasC, map, v, n, uv, tan, col));
-                tris.Add(MapVert(b, srcV, srcN, srcUv, srcT, srcC, hasN, hasUv, hasT, hasC, map, v, n, uv, tan, col));
-                tris.Add(MapVert(c, srcV, srcN, srcUv, srcT, srcC, hasN, hasUv, hasT, hasC, map, v, n, uv, tan, col));
-            }
-
-            if (tris.Count < 3)
-            {
-                return null;
-            }
-
-            Mesh mesh = new Mesh { name = src.name + "_part" };
-            mesh.SetVertices(v);
-            if (hasN) mesh.SetNormals(n);
-            if (hasUv) mesh.SetUVs(0, uv);
-            if (hasT) mesh.SetTangents(tan);
-            if (hasC) mesh.SetColors(col);
-            mesh.SetTriangles(tris, 0);
-            if (!hasN) mesh.RecalculateNormals();
-            mesh.RecalculateBounds();
-            return mesh;
-        }
-
-        private static int MapVert(
-            int idx,
-            Vector3[] srcV, Vector3[] srcN, Vector2[] srcUv, Vector4[] srcT, Color[] srcC,
-            bool hasN, bool hasUv, bool hasT, bool hasC,
-            int[] map, List<Vector3> v, List<Vector3> n, List<Vector2> uv, List<Vector4> tan, List<Color> col)
-        {
-            if (map[idx] >= 0)
-            {
-                return map[idx];
-            }
-
-            int ni = v.Count;
-            map[idx] = ni;
-            v.Add(srcV[idx]);
-            if (hasN) n.Add(srcN[idx]);
-            if (hasUv) uv.Add(srcUv[idx]);
-            if (hasT) tan.Add(srcT[idx]);
-            if (hasC) col.Add(srcC[idx]);
-            return ni;
-        }
-
-        private static Bounds ComponentBounds(Vector3[] verts, int[] vertComp, int comp)
-        {
-            bool any = false;
-            Bounds b = new Bounds();
-            for (int i = 0; i < verts.Length; i++)
-            {
-                if (vertComp[i] != comp)
-                {
-                    continue;
-                }
-
-                if (!any)
-                {
-                    b = new Bounds(verts[i], Vector3.zero);
-                    any = true;
-                }
-                else
-                {
-                    b.Encapsulate(verts[i]);
-                }
-            }
-
-            return b;
-        }
-
-        private static int Find(int[] parent, int i)
-        {
-            while (parent[i] != i)
-            {
-                parent[i] = parent[parent[i]];
-                i = parent[i];
-            }
-
-            return i;
-        }
-
-        private static void Union(int[] parent, int a, int b)
-        {
-            int ra = Find(parent, a);
-            int rb = Find(parent, b);
-            if (ra != rb)
-            {
-                parent[rb] = ra;
-            }
-        }
-
-        private static Transform ResolveMeshHost(Transform wheel)
-        {
-            Transform geo = wheel.Find(wheel.name + "_Geo");
-            if (geo != null && geo.GetComponent<MeshFilter>() != null)
-            {
-                return geo;
-            }
-
-            if (wheel.GetComponent<MeshFilter>() != null)
-            {
-                return wheel;
-            }
-
-            for (int i = 0; i < wheel.childCount; i++)
-            {
-                Transform c = wheel.GetChild(i);
-                if (c.GetComponent<MeshFilter>() != null && !LooksLikeMudguardOrShield(c.name))
-                {
-                    return c;
-                }
-            }
-
-            MeshFilter any = wheel.GetComponentInChildren<MeshFilter>(true);
-            return any != null ? any.transform : null;
         }
 
         private static bool IsUnderWheelSpinHierarchy(Transform t, out Transform wheelBone)
