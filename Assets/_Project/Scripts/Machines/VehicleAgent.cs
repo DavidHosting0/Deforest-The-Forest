@@ -1329,7 +1329,7 @@ namespace DeforestTheForest.Machines
 
         private static void EnableNearbyChopableTrunkPhysics(Vector3 worldPos, float radius)
         {
-            ChopableTree[] trees = Object.FindObjectsByType<ChopableTree>(FindObjectsInactive.Exclude);
+            ChopableTree[] trees = UnityEngine.Object.FindObjectsByType<ChopableTree>(FindObjectsInactive.Exclude);
             float sqr = radius * radius;
             for (int i = 0; i < trees.Length; i++)
             {
