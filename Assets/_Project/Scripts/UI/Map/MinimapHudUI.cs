@@ -22,7 +22,7 @@ namespace DeforestTheForest.UI.Map
         private const float DefaultZoom = 1f;
         private const float BaseSpanMeters6144 = 1150f;
         private const float BaseSpanMeters1400 = 420f;
-        private const int TreeOverlayRes = 192;
+        private const int TreeOverlayRes = 768;
 
         [Header("Scene References (auto-resolved if null)")]
         [SerializeField] private FirstPersonController playerController;
@@ -234,7 +234,7 @@ namespace DeforestTheForest.UI.Map
             float scroll = GameInput.ScrollAxis;
             if (Mathf.Abs(scroll) > 0.001f)
             {
-                float factor = scroll > 0f ? 1.16f : 1f / 1.16f;
+                float factor = scroll > 0f ? 1.2f : 1f / 1.2f;
                 SetZoom(_zoom * factor);
             }
         }
@@ -430,8 +430,9 @@ namespace DeforestTheForest.UI.Map
             if (_treeOverlayTex != null) return;
             _treeOverlayTex = new Texture2D(TreeOverlayRes, TreeOverlayRes, TextureFormat.RGBA32, false)
             {
-                filterMode = FilterMode.Point,
+                filterMode = FilterMode.Bilinear,
                 wrapMode = TextureWrapMode.Clamp,
+                anisoLevel = 4,
                 name = "MinimapTreeOverlay"
             };
             _treePixels = new Color32[TreeOverlayRes * TreeOverlayRes];
@@ -456,14 +457,29 @@ namespace DeforestTheForest.UI.Map
             if (_provider == null) return;
             if (_mapImage != null)
             {
-                _mapImage.texture = _provider.MinimapTexture;
-                _mapImage.color = _provider.MinimapTexture != null ? Color.white : new Color(0.10f, 0.16f, 0.12f, 1f);
+                // Prefer the high-res world map bake (2048/4096) over the 512 minimap atlas — sharp under HUD scale.
+                Texture2D sharp = _provider.MainMapTexture != null ? _provider.MainMapTexture : _provider.MinimapTexture;
+                if (sharp != null)
+                {
+                    sharp.filterMode = FilterMode.Bilinear;
+                    sharp.anisoLevel = Mathf.Max(4, sharp.anisoLevel);
+                }
+
+                _mapImage.texture = sharp;
+                _mapImage.color = sharp != null ? Color.white : new Color(0.10f, 0.16f, 0.12f, 1f);
             }
 
             if (_contourImage != null)
             {
-                _contourImage.texture = _provider.ContourTexture;
-                _contourImage.gameObject.SetActive(_provider.ContourTexture != null);
+                Texture2D contours = _provider.ContourTexture;
+                if (contours != null)
+                {
+                    contours.filterMode = FilterMode.Bilinear;
+                    contours.anisoLevel = Mathf.Max(4, contours.anisoLevel);
+                }
+
+                _contourImage.texture = contours;
+                _contourImage.gameObject.SetActive(contours != null);
                 _contourImage.color = new Color(1f, 1f, 1f, 0.45f);
             }
 

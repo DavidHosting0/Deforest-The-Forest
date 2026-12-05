@@ -374,6 +374,13 @@ namespace DeforestTheForest.Tools
                 }
             }
 
+            // Don't steal mouse-wheel when the world map is open (map owns zoom).
+            if (DeforestTheForest.UI.Map.WorldMapScreenUI.Instance != null
+                && DeforestTheForest.UI.Map.WorldMapScreenUI.Instance.IsOpen)
+            {
+                return;
+            }
+
             float scroll = GameInput.ScrollAxis;
             if (scroll > 0.05f)
             {

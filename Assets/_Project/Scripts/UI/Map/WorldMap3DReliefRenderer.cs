@@ -112,7 +112,7 @@ namespace DeforestTheForest.UI.Map
         {
             if (provider == null) return;
             EnsureRig();
-            EnsureRenderTexture(1280, 780);
+            EnsureRenderTexture(1920, 1080);
 
             if (_builtProviderId == provider.ProviderId && _ownedMeshes.Count > 0)
             {

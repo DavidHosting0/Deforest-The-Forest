@@ -1170,11 +1170,14 @@ namespace DeforestTheForest.UI.Map
                 : null;
             Vector2 mouseScreen = GameInput.MousePosition;
             bool insideViewport = RectTransformUtility.RectangleContainsScreenPoint(_viewportRect, mouseScreen, cam);
+            // While the world map modal is open, accept wheel zoom over the whole modal (not only the viewport hole).
+            bool scrollTarget = insideViewport
+                || (_modalRect != null && RectTransformUtility.RectangleContainsScreenPoint(_modalRect, mouseScreen, cam));
 
             float scroll = GameInput.ScrollAxis;
-            if (insideViewport && Mathf.Abs(scroll) > 0.001f)
+            if (scrollTarget && Mathf.Abs(scroll) > 0.0001f)
             {
-                float factor = scroll > 0f ? 1.18f : 1f / 1.18f;
+                float factor = scroll > 0f ? 1.22f : 1f / 1.22f;
                 if (_use3DRelief && _reliefRenderer != null)
                 {
                     SetZoom(_zoom * factor);
