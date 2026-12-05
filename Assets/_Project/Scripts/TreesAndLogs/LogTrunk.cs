@@ -60,6 +60,9 @@ namespace DeforestTheForest.TreesAndLogs
         private Coroutine _guideRoutine;
         private readonly List<Transform> _guides = new List<Transform>();
         private Collider[] _colliders;
+        /// <summary>0=X, 1=Y, 2=Z — mesh local long axis after optional align. Length scale applies on this axis.</summary>
+        private int _meshLengthAxis = 2;
+        private bool _visualPrepared;
 
         public static IReadOnlyCollection<LogTrunk> ActiveTrunks => ActiveSet;
 
@@ -175,6 +178,7 @@ namespace DeforestTheForest.TreesAndLogs
             _isSold = false;
             _finished = false;
             _initialized = true;
+            EnsureVisualReady();
             ApplyGeometry();
             ConfigureRigidbody();
         }
@@ -574,6 +578,252 @@ namespace DeforestTheForest.TreesAndLogs
             trunkRigidbody.sleepThreshold = WoodEconomyConstants.TrunkSleepVelocityThreshold;
         }
 
+        /// <summary>
+        /// Guarantees the felled trunk can render: active hierarchy, non-zero scale, aligned long axis,
+        /// repaired null materials (pink), and a procedural fallback mesh if the FBX mesh failed to bind.
+        /// </summary>
+        private void EnsureVisualReady()
+        {
+            if (!gameObject.activeSelf)
+            {
+                gameObject.SetActive(true);
+            }
+
+            if (visualRoot == null)
+            {
+                visualRoot = transform.Find("Mesh");
+            }
+
+            if (_lod1Root == null)
+            {
+                _lod1Root = transform.Find("Mesh_LOD1");
+            }
+
+            EnsureMeshFiltersHaveMesh();
+            AlignMeshLongAxisToZ();
+            RepairRendererMaterials();
+
+            LODGroup lod = GetComponent<LODGroup>();
+            if (lod != null)
+            {
+                lod.enabled = true;
+                lod.RecalculateBounds();
+            }
+
+            if (visualRoot != null)
+            {
+                Vector3 s = visualRoot.localScale;
+                if (Mathf.Abs(s.x * s.y * s.z) < 1e-6f)
+                {
+                    visualRoot.localScale = Vector3.one;
+                    _visualBaseScale = Vector3.one;
+                }
+            }
+
+            _visualPrepared = true;
+        }
+
+        private void AlignMeshLongAxisToZ()
+        {
+            if (_visualPrepared || visualRoot == null)
+            {
+                return;
+            }
+
+            MeshFilter filter = visualRoot.GetComponentInChildren<MeshFilter>(true);
+            if (filter == null || filter.sharedMesh == null)
+            {
+                _meshLengthAxis = 2;
+                return;
+            }
+
+            Vector3 size = filter.sharedMesh.bounds.size;
+            int longAxis = 0;
+            if (size.y >= size.x && size.y >= size.z)
+            {
+                longAxis = 1;
+            }
+            else if (size.z >= size.x && size.z >= size.y)
+            {
+                longAxis = 2;
+            }
+
+            // Prefab contract is +Z long. Y-long Tripo/Blender meshes need a local Rx(90) so
+            // LookRotation(fallDir) lays the trunk on the ground instead of standing it up.
+            if (longAxis == 1)
+            {
+                visualRoot.localRotation = Quaternion.Euler(90f, 0f, 0f) * visualRoot.localRotation;
+                if (_lod1Root != null)
+                {
+                    _lod1Root.localRotation = Quaternion.Euler(90f, 0f, 0f) * _lod1Root.localRotation;
+                }
+
+                // After Rx(90), mesh-local Y (length) is driven by parent localScale.y (Unity TRS = R*S).
+                _meshLengthAxis = 1;
+            }
+            else
+            {
+                _meshLengthAxis = 2;
+            }
+        }
+
+        private void EnsureMeshFiltersHaveMesh()
+        {
+            float length = _hasSpec ? Mathf.Max(_spec.PieceLengthMeters, _spec.PieceLengthMeters * _totalPieces) : 7.2f;
+            float diameter = _hasSpec ? DiameterMeters : 0.4f;
+            EnsureFilterMesh(visualRoot, length, diameter);
+            EnsureFilterMesh(_lod1Root, length, diameter);
+        }
+
+        private static void EnsureFilterMesh(Transform root, float length, float diameter)
+        {
+            if (root == null)
+            {
+                return;
+            }
+
+            MeshFilter filter = root.GetComponent<MeshFilter>();
+            if (filter == null)
+            {
+                filter = root.gameObject.AddComponent<MeshFilter>();
+            }
+
+            if (filter.sharedMesh != null)
+            {
+                return;
+            }
+
+            filter.sharedMesh = BuildFallbackCylinderMesh(Mathf.Max(0.5f, length), Mathf.Max(0.08f, diameter * 0.5f));
+            if (root.GetComponent<MeshRenderer>() == null)
+            {
+                root.gameObject.AddComponent<MeshRenderer>();
+            }
+        }
+
+        private static Mesh BuildFallbackCylinderMesh(float length, float radius)
+        {
+            GameObject temp = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            Mesh source = temp.GetComponent<MeshFilter>().sharedMesh;
+            Mesh mesh = Object.Instantiate(source);
+            mesh.name = "LogTrunk_FallbackCylinder";
+            // Unity cylinder is Y-long height=2; scale vertices to Z-long length and radius.
+            Vector3[] verts = mesh.vertices;
+            float yScale = length * 0.5f;
+            for (int i = 0; i < verts.Length; i++)
+            {
+                Vector3 v = verts[i];
+                verts[i] = new Vector3(v.x * radius, v.z * radius, v.y * yScale);
+            }
+
+            mesh.vertices = verts;
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            Object.Destroy(temp);
+            return mesh;
+        }
+
+        private void RepairRendererMaterials()
+        {
+            Material bark = definition != null ? definition.BarkMaterial : null;
+            Material cut = definition != null ? definition.CutEndsMaterial : null;
+            if (bark == null)
+            {
+                bark = RuntimeBarkFallback();
+            }
+
+            if (cut == null)
+            {
+                cut = RuntimeCutFallback();
+            }
+
+            Renderer[] renderers = GetComponentsInChildren<Renderer>(true);
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                Renderer r = renderers[i];
+                if (r == null)
+                {
+                    continue;
+                }
+
+                r.enabled = true;
+                if (!r.gameObject.activeSelf)
+                {
+                    r.gameObject.SetActive(true);
+                }
+
+                Material[] mats = r.sharedMaterials;
+                if (mats == null || mats.Length == 0)
+                {
+                    r.sharedMaterials = new[] { bark, cut };
+                    continue;
+                }
+
+                bool dirty = false;
+                for (int m = 0; m < mats.Length; m++)
+                {
+                    if (mats[m] != null)
+                    {
+                        continue;
+                    }
+
+                    mats[m] = m == 1 ? cut : bark;
+                    dirty = true;
+                }
+
+                if (dirty)
+                {
+                    r.sharedMaterials = mats;
+                }
+            }
+        }
+
+        private static Material _runtimeBark;
+        private static Material _runtimeCut;
+
+        private static Material RuntimeBarkFallback()
+        {
+            if (_runtimeBark != null)
+            {
+                return _runtimeBark;
+            }
+
+            _runtimeBark = CreateRuntimeLit("Mat_LogTrunkBark_Runtime", new Color(0.48f, 0.32f, 0.18f, 1f));
+            return _runtimeBark;
+        }
+
+        private static Material RuntimeCutFallback()
+        {
+            if (_runtimeCut != null)
+            {
+                return _runtimeCut;
+            }
+
+            _runtimeCut = CreateRuntimeLit("Mat_LogTrunkCut_Runtime", new Color(0.85f, 0.72f, 0.5f, 1f));
+            return _runtimeCut;
+        }
+
+        private static Material CreateRuntimeLit(string matName, Color color)
+        {
+            Shader shader = Shader.Find("Standard")
+                            ?? Shader.Find("Universal Render Pipeline/Lit")
+                            ?? Shader.Find("Unlit/Color")
+                            ?? Shader.Find("Sprites/Default");
+            Material material = shader != null ? new Material(shader) : new Material(Shader.Find("Sprites/Default"));
+            material.name = matName;
+            if (material.HasProperty("_Color"))
+            {
+                material.SetColor("_Color", color);
+            }
+
+            if (material.HasProperty("_BaseColor"))
+            {
+                material.SetColor("_BaseColor", color);
+            }
+
+            material.color = color;
+            return material;
+        }
+
         private void ApplyGeometry()
         {
             if (!_hasSpec)
@@ -584,11 +834,12 @@ namespace DeforestTheForest.TreesAndLogs
             float length = Mathf.Max(_spec.PieceLengthMeters, CurrentLengthMeters);
             float diameter = DiameterMeters;
             float nominalLength = _spec.PieceLengthMeters * _spec.PieceCount;
+            float lengthScale = length / Mathf.Max(0.01f, nominalLength);
 
-            Vector3 scaleFactor = new Vector3(
-                _radiusScale,
-                _radiusScale,
-                length / nominalLength);
+            // Length scale on the mesh long axis; radius on the other two (see AlignMeshLongAxisToZ).
+            Vector3 scaleFactor = _meshLengthAxis == 1
+                ? new Vector3(_radiusScale, lengthScale, _radiusScale)
+                : new Vector3(_radiusScale, _radiusScale, lengthScale);
 
             if (visualRoot != null)
             {
