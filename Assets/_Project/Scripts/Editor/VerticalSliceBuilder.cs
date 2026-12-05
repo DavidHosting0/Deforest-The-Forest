@@ -125,11 +125,40 @@ namespace DeforestTheForest.EditorTools
                 Apply(_handCart, so => Set(so, "vehiclePrefab", handCartPrefab));
             }
 
-            GameObject logPrefab = SavePrefab("TreesAndLogs/Log", BuildLog);
+            // Prefer Tripo Softwood LogPiece from WoodAssetBuilder so play never falls back to the
+            // procedural cylinder Log mesh (DevCheats / legacy refs still resolve via TreesAndLogs/Log).
+            GameObject softwoodPiece = AssetDatabase.LoadAssetAtPath<GameObject>(
+                WoodAssetBuilder.PrefabRoot + "/LogPiece_Softwood.prefab");
+            GameObject logPrefab = softwoodPiece != null
+                ? softwoodPiece
+                : SavePrefab("TreesAndLogs/Log", BuildLog);
+
             GameObject scrapPrefab = GetPrefab("TreesAndLogs/BarkScrap", BuildBarkScrap);
+            GameObject softwoodTrunk = AssetDatabase.LoadAssetAtPath<GameObject>(
+                WoodAssetBuilder.PrefabRoot + "/LogTrunk_Softwood.prefab");
+            GameObject maplePiece = AssetDatabase.LoadAssetAtPath<GameObject>(
+                WoodAssetBuilder.PrefabRoot + "/LogPiece_GoldenMaple.prefab");
+            GameObject mapleTrunk = AssetDatabase.LoadAssetAtPath<GameObject>(
+                WoodAssetBuilder.PrefabRoot + "/LogTrunk_GoldenMaple.prefab");
             foreach (TreeDefinition def in new[] { _cedar, _mahogany })
             {
-                SetRefIfNull(def, "logPiecePrefab", logPrefab);
+                bool cedar = def == _cedar;
+                GameObject piece = cedar ? softwoodPiece : maplePiece;
+                GameObject trunk = cedar ? softwoodTrunk : mapleTrunk;
+                if (piece != null)
+                {
+                    Apply(def, so => Set(so, "logPiecePrefab", piece));
+                }
+                else
+                {
+                    SetRefIfNull(def, "logPiecePrefab", logPrefab);
+                }
+
+                if (trunk != null)
+                {
+                    Apply(def, so => Set(so, "wholeTrunkPrefab", trunk));
+                }
+
                 SetRefIfNull(def, "barkScrapPrefab", scrapPrefab);
             }
 
@@ -1057,6 +1086,7 @@ namespace DeforestTheForest.EditorTools
 
         private static GameObject BuildLog()
         {
+            // Fallback only when WoodAssetBuilder Tripo prefabs are missing from PrefabRoot.
             GameObject root = new GameObject("Log");
             Rigidbody body = root.AddComponent<Rigidbody>();
             body.mass = 12f;
@@ -1065,17 +1095,27 @@ namespace DeforestTheForest.EditorTools
             body.collisionDetectionMode = CollisionDetectionMode.Continuous;
 
             CapsuleCollider capsule = root.AddComponent<CapsuleCollider>();
-            capsule.direction = 1;
-            capsule.radius = 0.24f;
-            capsule.height = 2.0f;
-            capsule.center = Vector3.zero;
+            capsule.direction = 2;
+            capsule.radius = 0.18f;
+            capsule.height = 1.8f;
+            capsule.center = new Vector3(0f, 0.2f, 0f);
 
             GameObject visual = new GameObject("Visual");
             visual.transform.SetParent(root.transform, false);
             MeshFilter mf = visual.AddComponent<MeshFilter>();
-            mf.sharedMesh = JungleEnvironmentBuilder.GetOrBuildLogMesh();
+            Mesh softwoodMesh = AssetDatabase.LoadAssetAtPath<Mesh>(
+                WoodAssetBuilder.ModelRoot + "/LogPiece_Softwood/LogPiece_Softwood.fbx");
+            mf.sharedMesh = softwoodMesh != null ? softwoodMesh : JungleEnvironmentBuilder.GetOrBuildLogMesh();
             MeshRenderer mr = visual.AddComponent<MeshRenderer>();
-            mr.sharedMaterials = new[] { _mBarkCedar, JungleEnvironmentBuilder.GetLogCutEndMaterial() };
+            Material bark = AssetDatabase.LoadAssetAtPath<Material>(
+                WoodAssetBuilder.MaterialRoot + "/Mat_LogPiece_Softwood_Bark.mat");
+            Material cutEnds = AssetDatabase.LoadAssetAtPath<Material>(
+                WoodAssetBuilder.MaterialRoot + "/Mat_LogPiece_Softwood_CutEnds.mat");
+            mr.sharedMaterials = new[]
+            {
+                bark != null ? bark : _mBarkCedar,
+                cutEnds != null ? cutEnds : JungleEnvironmentBuilder.GetLogCutEndMaterial()
+            };
 
             LogPiece piece = root.AddComponent<LogPiece>();
             Apply(piece, so =>
@@ -1480,10 +1520,18 @@ namespace DeforestTheForest.EditorTools
             Garage garage = BuildGarage(economy, tools, sellZone, handCartPrefab);
             UpgradeStation[] upgradeStations = BuildUpgradeStations(upgrades);
 
+            // Re-apply WoodAssetBuilder links after EnsureTreeDefinitions so biome TreeDefs keep
+            // Tripo LogTrunk/LogPiece prefabs (not the legacy cylinder Log alias).
             TreeDefinition[] biomeTreeDefs = WorldNodeScatterBuilder.EnsureTreeDefinitions();
+            WoodAssetBuilder.BuildAll(true);
             for (int i = 0; i < biomeTreeDefs.Length; i++)
             {
-                if (biomeTreeDefs[i] != null)
+                if (biomeTreeDefs[i] == null)
+                {
+                    continue;
+                }
+
+                if (biomeTreeDefs[i].LogPiecePrefab == null)
                 {
                     SetRefIfNull(biomeTreeDefs[i], "logPiecePrefab", logPrefab);
                 }
