@@ -13,7 +13,8 @@ using UnityEngine;
 namespace DeforestTheForest.EditorTools
 {
     /// <summary>
-    /// Raises / verifies forest GPU draw distance so trees are visible well ahead (no ~18m pop-in).
+    /// Raises / verifies forest GPU planar draw distance so trees stay visible on foot and while heli-flying
+    /// (no altitude-driven 3D-distance pop-out).
     /// Flag: %TEMP%\deforest-run-tree-distance-fix.flag
     /// Report: Temp/tree-distance-fix-report.txt and %TEMP%\deforest-tree-distance-fix-report.txt
     /// </summary>
@@ -90,10 +91,13 @@ namespace DeforestTheForest.EditorTools
                 return;
             }
 
-            settings.maxTreeDrawDistance = Mathf.Max(settings.maxTreeDrawDistance, 900f);
-            settings.treeLayerCullDistance = Mathf.Max(settings.treeLayerCullDistance, 900f);
-            settings.lod1MaxDistance = Mathf.Max(settings.lod1MaxDistance, 110f);
-            settings.lod2MaxDistance = Mathf.Max(settings.lod2MaxDistance, 280f);
+            settings.maxTreeDrawDistance = Mathf.Max(settings.maxTreeDrawDistance, 2200f);
+            settings.treeLayerCullDistance = Mathf.Max(settings.treeLayerCullDistance, 2200f);
+            settings.lod1MaxDistance = Mathf.Max(settings.lod1MaxDistance, 140f);
+            settings.lod2MaxDistance = Mathf.Max(settings.lod2MaxDistance, 420f);
+            settings.undergrowthActiveRadius = Mathf.Max(settings.undergrowthActiveRadius, 360f);
+            settings.propMaxDistance = Mathf.Max(settings.propMaxDistance, 260f);
+            settings.cameraFarClipPlane = Mathf.Max(settings.cameraFarClipPlane, 3200f);
             settings.treeZoneCellSize = Mathf.Clamp(settings.treeZoneCellSize, 40f, 64f);
             settings.useZoneInstancedTreeRenderer = true;
             EditorUtility.SetDirty(settings);
@@ -268,16 +272,17 @@ namespace DeforestTheForest.EditorTools
             Report.AppendLine($"terrain.treeDistance={terrain.treeDistance:0} (0 expected when zone GPU on)");
             Report.AppendLine($"useZoneInstanced={s.useZoneInstancedTreeRenderer}");
 
-            bool distanceOk = s.maxTreeDrawDistance >= 700f && s.treeLayerCullDistance >= 700f;
+            bool distanceOk = s.maxTreeDrawDistance >= 1800f && s.treeLayerCullDistance >= 1800f;
             bool dataAtRange = far800 >= 80;
             bool gpuDrawing = visible >= 40 && drawCalls > 0;
             Report.AppendLine("distanceOk=" + distanceOk);
             Report.AppendLine("dataAtRangeOk=" + dataAtRange);
             Report.AppendLine("gpuDrawingOk=" + gpuDrawing);
+            Report.AppendLine("note=cull+LOD use planar XZ (heli altitude stable)");
 
             if (!distanceOk)
             {
-                Fail("draw distance still too low");
+                Fail("planar draw distance still too low for heli/open-world");
             }
 
             if (!dataAtRange)
