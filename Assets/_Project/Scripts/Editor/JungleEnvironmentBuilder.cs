@@ -1855,7 +1855,7 @@ namespace DeforestTheForest.EditorTools
 
         /// <summary>
         /// Writes solid LP fallbacks only when tiled authored maps are missing.
-        /// Never clobber stylized LP_* albedo / normals produced by tools/generate_lp_ground_textures.py.
+        /// Never clobber Kenney-like Voronoi LP_* albedo / normals from tools/generate_lp_ground_textures.py.
         /// </summary>
         private static void PrepareLowPolyGroundTextures()
         {
