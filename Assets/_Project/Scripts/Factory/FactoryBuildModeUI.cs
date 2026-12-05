@@ -980,13 +980,17 @@ namespace DeForest.Factory
             so.metaLineDe = "22 kW";
             so.isMachine = true;
             so.motion = FactoryMachineMotionSpec.StammzerteilerDefault();
-            // Card thumb: reference PNG is a Platzhalter (may show demo logs) until Tripo thumb ohne Stämme.
             Sprite preview = Resources.Load<Sprite>("UI/Factory/Stammzerteiler_Preview");
             if (preview == null)
             {
 #if UNITY_EDITOR
                 preview = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>(
-                    "Assets/_Project/Art/UI/Factory/Stammzerteiler_Preview.png");
+                    "Assets/_Project/Art/Models/Machines/LogSplitter/LogSplitter_thumbnail.png");
+                if (preview == null)
+                {
+                    preview = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>(
+                        "Assets/_Project/Art/UI/Factory/Stammzerteiler_Preview.png");
+                }
 #endif
             }
 

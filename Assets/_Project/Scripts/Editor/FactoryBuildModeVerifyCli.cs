@@ -36,10 +36,11 @@ namespace DeforestTheForest.EditorTools
                 }
 
                 errors += SmokeVisual("entrinder", "Roller_01", "Roller_04", catalog);
-                errors += SmokeVisual("stammzerteiler", "SawBlade", "Roller_0", catalog);
+                errors += SmokeVisual("stammzerteiler", "SawBlade", "Rollers", catalog);
                 errors += AssertNoDemoLogs("entrinder", new[] { "InLogBark", "OutLogClean", "BarkPile" });
                 errors += AssertNoDemoLogs("stammzerteiler", new[] { "InTrunk", "OutPiece0", "OutPiece1" });
                 errors += AssertEntrinderTripoPrefab();
+                errors += AssertStammzerteilerTripoPrefab();
 
                 // Touch the Bau-UI type so deleting it fails this editor assembly at compile time.
                 _ = typeof(FactoryBuildModeUI).FullName;
@@ -181,6 +182,50 @@ namespace DeforestTheForest.EditorTools
             Debug.Log(
                 "[FactoryBuildModeVerify] Entrinder Tripo prefab OK size=" + size +
                 " rollers=" + rollers + " preview=" + preview.name);
+            return 0;
+        }
+
+        private static int AssertStammzerteilerTripoPrefab()
+        {
+            GameObject prefab = Resources.Load<GameObject>("Machines/Machine_Stammzerteiler");
+            if (prefab == null)
+            {
+                Debug.LogError("[FactoryBuildModeVerify] Resources/Machines/Machine_Stammzerteiler missing.");
+                return 1;
+            }
+
+            BoxCollider box = prefab.GetComponent<BoxCollider>();
+            if (box == null)
+            {
+                Debug.LogError("[FactoryBuildModeVerify] Stammzerteiler prefab has no BoxCollider.");
+                return 1;
+            }
+
+            if (FindDeep(prefab.transform, "SawBlade") == null || FindDeep(prefab.transform, "Rollers") == null)
+            {
+                Debug.LogError("[FactoryBuildModeVerify] Stammzerteiler missing SawBlade/Rollers nodes.");
+                return 1;
+            }
+
+            // Belt-aligned visual ~6×3×3; allow small import drift.
+            Vector3 size = box.size;
+            if (size.x < 5.5f || size.x > 6.5f || size.y < 2.5f || size.y > 3.5f || size.z < 2.5f || size.z > 3.5f)
+            {
+                Debug.LogError("[FactoryBuildModeVerify] Stammzerteiler collider size off: " + size);
+                return 1;
+            }
+
+            Sprite preview = AssetDatabase.LoadAssetAtPath<Sprite>(
+                "Assets/_Project/Art/Models/Machines/LogSplitter/LogSplitter_thumbnail.png");
+            if (preview == null)
+            {
+                Debug.LogError("[FactoryBuildModeVerify] LogSplitter_thumbnail.png sprite missing.");
+                return 1;
+            }
+
+            Debug.Log(
+                "[FactoryBuildModeVerify] Stammzerteiler Tripo prefab OK size=" + size +
+                " preview=" + preview.name);
             return 0;
         }
 

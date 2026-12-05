@@ -98,7 +98,7 @@ namespace DeForest.Factory
 
             if (string.Equals(machineId, "stammzerteiler", StringComparison.OrdinalIgnoreCase))
             {
-                // Design sheet: 6×3×3 m (X×Z×Y).
+                // Tripo prefab aligned to belt: ~6×3×3 m (X length × Y height × Z width).
                 fp.size = new Vector3(6f, 3f, 3f);
                 fp.center = new Vector3(0f, 1.5f, 0f);
                 fp.portHalfSpan = 3.2f;
@@ -204,6 +204,7 @@ namespace DeForest.Factory
             {
                 case "kreissaege_station": return "Machines/Machine_Kreissaege_Station";
                 case "entrinder": return "Machines/Machine_Entrinder";
+                case "stammzerteiler": return "Machines/Machine_Stammzerteiler";
                 default: return null;
             }
         }

@@ -132,11 +132,14 @@ namespace DeForest.Factory
         }
 
         /// <summary>
-        /// Stammzerteiler: vertical circular saw (SawBlade) + feed rollers.
-        /// Blade shaft = local Y after Euler(0,0,90); rollers axis across belt = local Y after Euler(90,0,0).
+        /// Stammzerteiler: Tripo nodes SawBlade (~900 RPM) + Rollers (~60 RPM) on local X.
+        /// Procedural placeholder names (Roller_0..) kept as fallback with prior axes.
         /// </summary>
         public static FactoryMachineMotionSpec StammzerteilerDefault()
         {
+            // RPM → °/s: deg = rpm * 360 / 60 = rpm * 6
+            const float SawDegPerSec = 900f * 6f;   // 5400
+            const float RollerDegPerSec = 60f * 6f; // 360
             return new FactoryMachineMotionSpec
             {
                 spinUpSeconds = 0.7f,
@@ -147,10 +150,18 @@ namespace DeForest.Factory
                     new FactoryRotatingPartSpec
                     {
                         nodeName = "SawBlade",
-                        axis = FactoryRotationAxis.Y,
-                        degreesPerSecond = 720f,
+                        axis = FactoryRotationAxis.X,
+                        degreesPerSecond = SawDegPerSec,
                         reverse = false
                     },
+                    new FactoryRotatingPartSpec
+                    {
+                        nodeName = "Rollers",
+                        axis = FactoryRotationAxis.X,
+                        degreesPerSecond = RollerDegPerSec,
+                        reverse = false
+                    },
+                    // Procedural fallback (pre-Tripo placeholder mesh).
                     new FactoryRotatingPartSpec
                     {
                         nodeName = "Roller_0",

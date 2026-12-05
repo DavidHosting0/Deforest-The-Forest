@@ -16,7 +16,8 @@ namespace DeforestTheForest.EditorTools
         private const string EntrinderPath = DataFolder + "/BuildEntry_Entrinder.asset";
         private const string StammzerteilerPath = DataFolder + "/BuildEntry_Stammzerteiler.asset";
         private const string EntrinderPreview = "Assets/_Project/Art/Models/Machines/Entrinder/Entrinder_preview.png";
-        private const string StammzerteilerPreview = "Assets/_Project/Art/UI/Factory/Stammzerteiler_Preview.png";
+        private const string StammzerteilerPreview =
+            "Assets/_Project/Art/Models/Machines/LogSplitter/LogSplitter_thumbnail.png";
 
         [MenuItem("Deforest The Forest/Factory/Build Catalog Assets")]
         public static void Build()
@@ -63,7 +64,7 @@ namespace DeforestTheForest.EditorTools
             AssetDatabase.Refresh();
             Debug.Log(
                 "[FactoryBuildCatalogBuilder] Wrote " + CatalogPath +
-                " with Entrinder (Tripo) + Stammzerteiler (reference thumb bis Tripo).");
+                " with Entrinder + Stammzerteiler (both Tripo).");
         }
 
         private static FactoryBuildCatalogEntrySO UpsertEntry(

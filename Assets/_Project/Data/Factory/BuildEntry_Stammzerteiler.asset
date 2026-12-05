@@ -26,13 +26,17 @@ MonoBehaviour:
   metaLineDe: 22 kW
   isMachine: 1
   placePrefab: {fileID: 0}
-  previewSprite: {fileID: 21300000, guid: 41f1ffcb0736447fb84b23011c73e052, type: 3}
+  previewSprite: {fileID: 21300000, guid: b6700ae6468ef34183e033d7d508a14c, type: 3}
   previewPrefab: {fileID: 0}
   motion:
     rotatingParts:
     - nodeName: SawBlade
-      axis: 1
-      degreesPerSecond: 720
+      axis: 0
+      degreesPerSecond: 5400
+      reverse: 0
+    - nodeName: Rollers
+      axis: 0
+      degreesPerSecond: 360
       reverse: 0
     - nodeName: Roller_0
       axis: 1
