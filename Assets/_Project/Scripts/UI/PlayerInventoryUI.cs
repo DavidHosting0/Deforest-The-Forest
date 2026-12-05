@@ -4,6 +4,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using DeforestTheForest.Core;
 using DeforestTheForest.EconomyAndUpgrades;
+using DeforestTheForest.GarageSystem;
 using DeforestTheForest.Player;
 using DeforestTheForest.Tools;
 using DeforestTheForest.UI.Map;
@@ -13,8 +14,9 @@ using DeForest.Factory;
 namespace DeforestTheForest.UI
 {
     /// <summary>
-    /// Player inventory modal (Tab). Unlocked tools (equip on click / slots 1–9) and
-    /// <see cref="GameManager"/> resource stacks. GarageUiKit / GarageModalShell chrome.
+    /// Player inventory modal (Tab). Unlocked tools (equip on click / slots 1–9),
+    /// placeable buildings/factory stock, and <see cref="GameManager"/> resource stacks.
+    /// GarageUiKit / GarageModalShell chrome. Replaces the removed B build menu for placement.
     /// </summary>
     public sealed class PlayerInventoryUI : MonoBehaviour
     {
@@ -37,6 +39,9 @@ namespace DeforestTheForest.UI
         private readonly List<GameObject> _toolRows = new List<GameObject>(16);
         private readonly List<GameObject> _resourceRows = new List<GameObject>(32);
         private readonly List<InventoryHotbarSlot> _stripSlots = new List<InventoryHotbarSlot>(HotbarSlots);
+        private GarageManager _garageManager;
+        private FactoryManager _factoryManager;
+        private FactoryPlacementController _factoryPlacement;
         private bool _built;
         private bool _isOpen;
 
@@ -71,6 +76,7 @@ namespace DeforestTheForest.UI
             if (toolController != null) toolController.OnToolEquipped += HandleToolEquipped;
             if (gameManager != null) gameManager.OnResourceChanged += HandleResourceChanged;
             if (economyManager != null) economyManager.OnMoneyChanged += HandleMoneyChanged;
+            BindPlaceableSources();
         }
 
         private void OnDisable()
@@ -78,6 +84,7 @@ namespace DeforestTheForest.UI
             if (toolController != null) toolController.OnToolEquipped -= HandleToolEquipped;
             if (gameManager != null) gameManager.OnResourceChanged -= HandleResourceChanged;
             if (economyManager != null) economyManager.OnMoneyChanged -= HandleMoneyChanged;
+            UnbindPlaceableSources();
             if (_isOpen)
             {
                 SetOpen(false);
@@ -87,6 +94,7 @@ namespace DeforestTheForest.UI
         private void Start()
         {
             ResolveRefs();
+            BindPlaceableSources();
             EnsureBuilt();
             SetOpen(false);
         }
@@ -171,7 +179,7 @@ namespace DeforestTheForest.UI
                 transform,
                 "PlayerInventoryModal",
                 "Inventar",
-                "Werkzeuge 1–9  ·  Ressourcen  ·  [Tab]",
+                "Werkzeuge 1–9  ·  Gebaeude/Fabrik platzieren  ·  Ressourcen  ·  [Tab]",
                 GarageIcon.Box,
                 100f,
                 56f);
@@ -222,11 +230,12 @@ namespace DeforestTheForest.UI
             _resourcesCaption.characterSpacing = 2.2f;
             GarageUiKit.SetLayout(_resourcesCaption.gameObject, -1f, -1f, 22f, 22f, 1f);
 
-            TMP_Text head = GarageUiKit.NewText(panel, "Title", "Lagerbestand", 26f, FontStyles.Bold, GarageUiKit.TextPrimary);
+            TMP_Text head = GarageUiKit.NewText(panel, "Title", "Lager & Platzieren", 26f, FontStyles.Bold, GarageUiKit.TextPrimary);
             GarageUiKit.SetLayout(head.gameObject, -1f, -1f, 34f, 34f, 1f);
             GarageUiKit.NewDivider(panel);
 
             GarageUiKit.NewVerticalList(panel, "List", out RectTransform content);
+            _resourcesContent = content;
             return content;
         }
 
@@ -395,49 +404,229 @@ namespace DeforestTheForest.UI
         private void RefreshResources()
         {
             GarageUiKit.ClearChildren(_resourceRows);
-            if (_resourcesContent == null || gameManager == null)
+            if (_resourcesContent == null)
             {
                 return;
             }
 
-            List<string> ordered = new List<string>(24);
-            for (int i = 1; i <= 17; i++)
-            {
-                string id = FactoryItemIds.ToResourceId((FactoryItemType)i);
-                if (!string.IsNullOrEmpty(id) && !ordered.Contains(id))
-                {
-                    ordered.Add(id);
-                }
-            }
-
-            foreach (KeyValuePair<string, double> pair in gameManager.Resources)
-            {
-                if (!ordered.Contains(pair.Key))
-                {
-                    ordered.Add(pair.Key);
-                }
-            }
+            int placeables = 0;
+            placeables += AddGaragePlaceableRows();
+            placeables += AddFactoryPlaceableRows();
 
             int shown = 0;
-            for (int i = 0; i < ordered.Count; i++)
+            if (gameManager != null)
             {
-                string id = ordered[i];
-                double amount = gameManager.GetResource(id);
-                if (amount <= 0.0001d) continue;
-                AddResourceSlot(id, amount);
-                shown++;
+                List<string> ordered = new List<string>(24);
+                for (int i = 1; i <= 17; i++)
+                {
+                    string id = FactoryItemIds.ToResourceId((FactoryItemType)i);
+                    if (!string.IsNullOrEmpty(id) && !ordered.Contains(id))
+                    {
+                        ordered.Add(id);
+                    }
+                }
+
+                foreach (KeyValuePair<string, double> pair in gameManager.Resources)
+                {
+                    if (!ordered.Contains(pair.Key))
+                    {
+                        ordered.Add(pair.Key);
+                    }
+                }
+
+                for (int i = 0; i < ordered.Count; i++)
+                {
+                    string id = ordered[i];
+                    double amount = gameManager.GetResource(id);
+                    if (amount <= 0.0001d) continue;
+                    AddResourceSlot(id, amount);
+                    shown++;
+                }
             }
 
             if (_resourcesCaption != null)
             {
-                _resourcesCaption.text = shown > 0
-                    ? "RESSOURCEN  ·  " + shown + " Arten"
-                    : "RESSOURCEN";
+                if (placeables > 0 || shown > 0)
+                {
+                    _resourcesCaption.text = "LAGER  ·  " + placeables + " platzierbar  ·  " + shown + " Ressourcen";
+                }
+                else
+                {
+                    _resourcesCaption.text = "LAGER";
+                }
             }
 
-            if (shown == 0)
+            if (placeables == 0 && shown == 0)
             {
                 AddEmptyResourceNote();
+            }
+        }
+
+        private int AddGaragePlaceableRows()
+        {
+            if (_garageManager == null)
+            {
+                _garageManager = GarageManager.Instance;
+            }
+
+            if (_garageManager == null || _garageManager.PendingPlacements <= 0)
+            {
+                return 0;
+            }
+
+            int pending = _garageManager.PendingPlacements;
+            AddPlaceableRow(
+                "Garage",
+                "Werkstatt  ·  Inventar ×" + pending,
+                GarageIcon.Target,
+                GarageUiKit.Gold,
+                pending,
+                BeginPlaceGarage);
+            return 1;
+        }
+
+        private int AddFactoryPlaceableRows()
+        {
+            if (_factoryManager == null)
+            {
+                return 0;
+            }
+
+            IndustryConfigSO config = _factoryManager.Config;
+            int listed = 0;
+
+            if (config?.Machines != null)
+            {
+                for (int i = 0; i < config.Machines.Length; i++)
+                {
+                    FactoryMachineCatalogEntry entry = config.Machines[i];
+                    int stock = _factoryManager.GetInventoryMachineCount(entry.machineId);
+                    if (stock <= 0) continue;
+
+                    string id = entry.machineId;
+                    string title = string.IsNullOrEmpty(entry.displayName) ? id : entry.displayName;
+                    AddPlaceableRow(
+                        title,
+                        "Maschine  ·  Inventar ×" + stock,
+                        GarageIcon.Bolt,
+                        GarageUiKit.Teal,
+                        stock,
+                        () => BeginPlaceFactory(id, title, isMachine: true));
+                    listed++;
+                }
+            }
+
+            if (config?.Belts != null)
+            {
+                for (int i = 0; i < config.Belts.Length; i++)
+                {
+                    FactoryBeltCatalogEntry entry = config.Belts[i];
+                    int stock = _factoryManager.GetInventoryBeltCount(entry.beltId);
+                    if (stock <= 0) continue;
+
+                    string id = entry.beltId;
+                    string title = string.IsNullOrEmpty(entry.displayName) ? id : entry.displayName;
+                    AddPlaceableRow(
+                        title,
+                        "Foerderband  ·  Inventar ×" + stock,
+                        GarageIcon.Board,
+                        GarageUiKit.Teal,
+                        stock,
+                        () => BeginPlaceFactory(id, title, isMachine: false));
+                    listed++;
+                }
+            }
+
+            return listed;
+        }
+
+        private void AddPlaceableRow(string title, string meta, GarageIcon icon, Color iconColor, int stock, System.Action onPlace)
+        {
+            Image row = GarageUiKit.NewRounded("Placeable_" + title, _resourcesContent, GarageUiKit.RowFill, 16f);
+            GarageUiKit.AddHorizontal(row.gameObject, 14f, 16, 16, 0, 0, TextAnchor.MiddleLeft, false, true);
+            GarageUiKit.SetLayout(row.gameObject, -1f, -1f, 84f, 84f, 1f);
+            GarageUiKit.AddRim(row.transform, GarageUiKit.Gold, 16f);
+            _resourceRows.Add(row.gameObject);
+
+            Image emblem = GarageUiKit.NewRounded("Emblem", row.transform, GarageUiKit.WellFill, 14f);
+            GarageUiKit.SetLayout(emblem.gameObject, 48f, 48f, 48f, 48f);
+            Image glyph = GarageUiKit.NewIcon(emblem.transform, "Icon", icon, iconColor, 30f);
+            GarageUiKit.SetLayout(glyph.gameObject).ignoreLayout = true;
+            RectTransform grt = glyph.rectTransform;
+            grt.anchorMin = grt.anchorMax = new Vector2(0.5f, 0.5f);
+            grt.sizeDelta = new Vector2(30f, 30f);
+
+            RectTransform col = GarageUiKit.NewRect("Col", row.transform);
+            GarageUiKit.AddVertical(col.gameObject, 2f, 0, 0, 0, 0, TextAnchor.MiddleLeft);
+            GarageUiKit.SetLayout(col.gameObject, 120f, -1f, -1f, -1f, 1f);
+
+            TMP_Text name = GarageUiKit.NewText(col, "Name", title, 20f, FontStyles.Bold, GarageUiKit.TextPrimary);
+            name.overflowMode = TextOverflowModes.Ellipsis;
+            name.textWrappingMode = TextWrappingModes.NoWrap;
+            GarageUiKit.SetLayout(name.gameObject, -1f, -1f, 26f, 26f, 1f);
+
+            TMP_Text metaLabel = GarageUiKit.NewText(col, "Meta", meta, 13f, FontStyles.Normal, GarageUiKit.TextMuted);
+            metaLabel.overflowMode = TextOverflowModes.Overflow;
+            GarageUiKit.SetLayout(metaLabel.gameObject, -1f, -1f, 20f, 20f, 1f);
+
+            GarageUiKit.NewQuantityBadge(row.transform, "× " + stock, 72f, 40f);
+
+            Image placeChip = GarageUiKit.NewRounded("PlaceChip", row.transform, GarageUiKit.ChipGreen, 12f);
+            GarageUiKit.AddHorizontal(placeChip.gameObject, 0f, 10, 10, 0, 0, TextAnchor.MiddleCenter);
+            GarageUiKit.SetLayout(placeChip.gameObject, 118f, 118f, 40f, 40f);
+            Button placeBtn = GarageUiKit.NewButton(row.transform, placeChip.name, placeChip);
+            GarageUiKit.StyleButton(placeBtn, GarageUiKit.ChipGreen, GarageUiKit.RowHover, GarageUiKit.RowPressed, GarageUiKit.RowDisabled);
+            TMP_Text placeLabel = GarageUiKit.NewText(
+                placeChip.transform,
+                "Label",
+                "Platzieren",
+                15f,
+                FontStyles.Bold,
+                GarageUiKit.ChipGreenText,
+                TextAlignmentOptions.Center);
+            placeLabel.overflowMode = TextOverflowModes.Overflow;
+            GarageUiKit.SetLayout(placeLabel.gameObject, 98f, -1f, 40f, 40f, 1f);
+            placeBtn.onClick.AddListener(() => onPlace?.Invoke());
+        }
+
+        private void BeginPlaceGarage()
+        {
+            if (_garageManager == null)
+            {
+                _garageManager = GarageManager.Instance;
+            }
+
+            if (_garageManager == null || _garageManager.PendingPlacements <= 0)
+            {
+                return;
+            }
+
+            SetOpen(false);
+            if (!_garageManager.BeginPlacement())
+            {
+                GarageToast.Show("Garage konnte nicht platziert werden.", new Color(1f, 0.55f, 0.4f));
+            }
+        }
+
+        private void BeginPlaceFactory(string catalogId, string displayName, bool isMachine)
+        {
+            if (_factoryPlacement == null)
+            {
+                _factoryPlacement = FindFirstObjectByType<FactoryPlacementController>();
+            }
+
+            if (_factoryPlacement == null)
+            {
+                return;
+            }
+
+            SetOpen(false);
+            bool started = isMachine
+                ? _factoryPlacement.BeginPlaceMachine(catalogId, displayName)
+                : _factoryPlacement.BeginPlaceBelt(catalogId, displayName);
+            if (!started)
+            {
+                GarageToast.Show("Platzierung nicht moeglich.", new Color(1f, 0.55f, 0.4f));
             }
         }
 
@@ -497,7 +686,7 @@ namespace DeforestTheForest.UI
             TMP_Text note = GarageUiKit.NewText(
                 cell.transform,
                 "Note",
-                "Keine Ressourcen im Lager — faelle Baeume oder sammle Material.",
+                "Kein Lagerinhalt — kaufe eine Garage im Tool Shop oder sammele Material.",
                 17f,
                 FontStyles.Normal,
                 GarageUiKit.TextSecondary);
@@ -587,6 +776,47 @@ namespace DeforestTheForest.UI
             if (_isOpen && _shell != null) _shell.SetBalance(balance);
         }
 
+        private void HandlePlaceableInventoryChanged()
+        {
+            if (_isOpen) RefreshResources();
+        }
+
+        private void HandleGarageChanged()
+        {
+            HandlePlaceableInventoryChanged();
+        }
+
+        private void BindPlaceableSources()
+        {
+            if (_garageManager != null)
+            {
+                _garageManager.Changed -= HandleGarageChanged;
+                _garageManager.Changed += HandleGarageChanged;
+            }
+
+            if (_factoryManager != null)
+            {
+                _factoryManager.OnInventoryChanged -= HandlePlaceableInventoryChanged;
+                _factoryManager.OnFactoryStateChanged -= HandlePlaceableInventoryChanged;
+                _factoryManager.OnInventoryChanged += HandlePlaceableInventoryChanged;
+                _factoryManager.OnFactoryStateChanged += HandlePlaceableInventoryChanged;
+            }
+        }
+
+        private void UnbindPlaceableSources()
+        {
+            if (_garageManager != null)
+            {
+                _garageManager.Changed -= HandleGarageChanged;
+            }
+
+            if (_factoryManager != null)
+            {
+                _factoryManager.OnInventoryChanged -= HandlePlaceableInventoryChanged;
+                _factoryManager.OnFactoryStateChanged -= HandlePlaceableInventoryChanged;
+            }
+        }
+
         private void ResolveRefs()
         {
             if (toolController == null) toolController = FindFirstObjectByType<ToolController>();
@@ -598,6 +828,9 @@ namespace DeforestTheForest.UI
 
             if (playerController == null) playerController = FindFirstObjectByType<FirstPersonController>();
             if (rainforestIntro == null) rainforestIntro = FindFirstObjectByType<RainforestIntro>();
+            if (_garageManager == null) _garageManager = GarageManager.Instance ?? FindFirstObjectByType<GarageManager>();
+            if (_factoryManager == null) _factoryManager = FindFirstObjectByType<FactoryManager>();
+            if (_factoryPlacement == null) _factoryPlacement = FindFirstObjectByType<FactoryPlacementController>();
         }
 
         private bool OtherBlockingMenuOpen()
