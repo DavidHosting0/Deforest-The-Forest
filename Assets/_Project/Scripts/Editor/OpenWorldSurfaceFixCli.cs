@@ -148,8 +148,13 @@ namespace DeforestTheForest.EditorTools
                     terrain.treeDistance = 900f;
                     terrain.treeBillboardDistance = 420f;
                     terrain.heightmapPixelError = 5f;
+                    terrain.detailObjectDistance = 100f;
+                    terrain.detailObjectDensity = 0.9f;
                     terrain.Flush();
                     EditorUtility.SetDirty(terrain);
+                    report.AppendLine("detail_distance=" + terrain.detailObjectDistance);
+                    report.AppendLine("detail_density=" + terrain.detailObjectDensity);
+                    report.AppendLine("detail_prototypes=" + (data.detailPrototypes != null ? data.detailPrototypes.Length : 0));
                 }
 
                 EditorUtility.SetDirty(data);

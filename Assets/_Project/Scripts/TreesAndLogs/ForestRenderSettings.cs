@@ -67,10 +67,10 @@ namespace DeforestTheForest.TreesAndLogs
         [Range(80f, 240f)] public float undergrowthActiveRadius = 140f;
 
         [Tooltip("Terrain detail grass distance in metres.")]
-        [Range(30f, 150f)] public float terrainDetailDistance = 80f;
+        [Range(30f, 150f)] public float terrainDetailDistance = 100f;
 
         [Tooltip("Terrain detail grass density (0..1).")]
-        [Range(0.1f, 1f)] public float terrainDetailDensity = 0.75f;
+        [Range(0.1f, 1f)] public float terrainDetailDensity = 0.9f;
 
         [Tooltip("Main camera far clip plane (metres). Keeps distant hills visible through the rainforest mist.")]
         [Range(400f, 3000f)] public float cameraFarClipPlane = 2350f;
