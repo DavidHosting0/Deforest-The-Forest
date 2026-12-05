@@ -1652,6 +1652,7 @@ namespace DeforestTheForest.EditorTools
                 Set(so, "saveSystem", saveSystem);
             });
             BuildIndustryShopUi(factoryManager, controller);
+            BuildFactoryBuildModeUi(factoryManager, controller);
             BuildFactoryInventoryUi(factoryManager, controller);
             BuildVehicleSystems(managers, economy, gameManager, forest, saveSystem, controller, garage);
             GaragePrefabBuilder.EnsureSceneWiring();
@@ -2434,11 +2435,85 @@ namespace DeforestTheForest.EditorTools
                 Set(so, "shopUi", shopUi);
             });
 
+            // Legacy shop panel stays in scene for migration but starts closed; Baumodus owns B / terminal.
             rootPanel.gameObject.SetActive(false);
         }
 
         /// <summary>
-        /// Factory place/inventory overlay (B). Buy stays on Industry Shop; this menu only places stock.
+        /// Baumodus (Taste B): runtime dock via <see cref="FactoryBuildModeUI"/> — buy-on-place, chips, Entrinder first.
+        /// </summary>
+        private static void BuildFactoryBuildModeUi(FactoryManager factoryManager, FirstPersonController controller)
+        {
+            GameObject canvasObject = GameObject.Find("HUDCanvas");
+            if (canvasObject == null)
+            {
+                canvasObject = new GameObject(
+                    "FactoryBuildModeHost",
+                    typeof(RectTransform),
+                    typeof(Canvas),
+                    typeof(CanvasScaler),
+                    typeof(GraphicRaycaster));
+                Canvas canvas = canvasObject.GetComponent<Canvas>();
+                canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+                canvas.sortingOrder = 42;
+            }
+
+            RainforestIntro intro = canvasObject.GetComponent<RainforestIntro>()
+                ?? Object.FindAnyObjectByType<RainforestIntro>();
+            Camera viewCamera = controller != null ? controller.GetComponentInChildren<Camera>() : Camera.main;
+            ToolController tools = Object.FindAnyObjectByType<ToolController>();
+
+            FactoryPlacementController placement = canvasObject.GetComponent<FactoryPlacementController>()
+                ?? Object.FindAnyObjectByType<FactoryPlacementController>();
+            if (placement == null)
+            {
+                placement = canvasObject.AddComponent<FactoryPlacementController>();
+            }
+
+            Apply(placement, so =>
+            {
+                Set(so, "factoryManager", factoryManager);
+                Set(so, "playerController", controller);
+                Set(so, "viewCamera", viewCamera);
+                Set(so, "rainforestIntro", intro);
+                Set(so, "toolController", tools);
+            });
+
+            FactoryBuildCatalogSO catalog = AssetDatabase.LoadAssetAtPath<FactoryBuildCatalogSO>(
+                "Assets/_Project/Data/Factory/FactoryBuildCatalog.asset");
+            FactoryBuildModeUI buildMode = canvasObject.GetComponent<FactoryBuildModeUI>()
+                ?? canvasObject.AddComponent<FactoryBuildModeUI>();
+            Apply(buildMode, so =>
+            {
+                Set(so, "factoryManager", factoryManager);
+                Set(so, "placementController", placement);
+                Set(so, "playerController", controller);
+                Set(so, "rainforestIntro", intro);
+                Set(so, "catalog", catalog);
+            });
+
+            FactoryShopTerminal terminal = Object.FindAnyObjectByType<FactoryShopTerminal>();
+            if (terminal != null)
+            {
+                Apply(terminal, so =>
+                {
+                    Set(so, "factoryManager", factoryManager);
+                    Set(so, "buildModeUi", buildMode);
+                });
+            }
+
+            FactoryDeconstructController deconstruct = Object.FindAnyObjectByType<FactoryDeconstructController>();
+            if (deconstruct != null)
+            {
+                Apply(deconstruct, so =>
+                {
+                    Set(so, "buildModeUi", buildMode);
+                });
+            }
+        }
+
+        /// <summary>
+        /// Legacy factory place/inventory overlay. Placeables moved to Baumodus buy-on-place; kept for deconstruct wiring.
         /// </summary>
         private static void BuildFactoryInventoryUi(FactoryManager factoryManager, FirstPersonController controller)
         {

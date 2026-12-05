@@ -165,6 +165,16 @@ namespace DeForest.Factory
                     rainforestIntro,
                     playerController != null ? playerController.GetComponentInChildren<Camera>() : Camera.main);
             }
+
+            if (FindAnyObjectByType<FactoryBuildModeUI>() == null)
+            {
+                FactoryBuildModeUI buildMode = gameObject.AddComponent<FactoryBuildModeUI>();
+                buildMode.SetReferences(
+                    factoryManager,
+                    placement,
+                    playerController,
+                    rainforestIntro);
+            }
         }
 
         private void Update()
@@ -207,6 +217,14 @@ namespace DeForest.Factory
         {
             if (!GameplayLive)
             {
+                return;
+            }
+
+            // Kap. 13: Industry Shop replaced by Baumodus (B). Redirect any leftover callers.
+            FactoryBuildModeUI buildMode = FindAnyObjectByType<FactoryBuildModeUI>();
+            if (buildMode != null)
+            {
+                buildMode.Open();
                 return;
             }
 

@@ -440,6 +440,38 @@ namespace DeForest.Factory
             return true;
         }
 
+        /// <summary>
+        /// Baumodus buy-on-place (A20): spend currency then spawn immediately — no inventory stock hop.
+        /// </summary>
+        public bool TryBuyAndPlaceMachine(string machineId, Vector3 worldPosition, Quaternion rotation)
+        {
+            if (!_unlocked || gameManager == null)
+            {
+                return false;
+            }
+
+            EnsureConfig();
+            if (!config.TryGetMachine(machineId, out FactoryMachineCatalogEntry entry))
+            {
+                return false;
+            }
+
+            double cost = GetMachinePurchaseCost(machineId);
+            if (!gameManager.TrySpendCurrency(cost))
+            {
+                return false;
+            }
+
+            ProcessingMachine machine = SpawnMachine(entry, worldPosition, rotation, registerOwned: true);
+            AutoLinkPlacedObjects();
+            AutoLinkPlacements();
+            OnMachinePurchased?.Invoke(machineId);
+            OnMachinePlaced?.Invoke(machine);
+            OnFactoryStateChanged?.Invoke();
+            PersistToSaveSystem();
+            return true;
+        }
+
         public bool TryPlaceBelt(string beltId, Vector3 worldPosition, Quaternion rotation)
         {
             if (!_unlocked || GetInventoryBeltCount(beltId) <= 0)
@@ -462,6 +494,105 @@ namespace DeForest.Factory
             AutoLinkPlacedObjects();
             AutoLinkPlacements();
             OnBeltPlaced?.Invoke(belt);
+            OnInventoryChanged?.Invoke();
+            OnFactoryStateChanged?.Invoke();
+            PersistToSaveSystem();
+            return true;
+        }
+
+        /// <summary>Baumodus buy-on-place for belts (A20).</summary>
+        public bool TryBuyAndPlaceBelt(string beltId, Vector3 worldPosition, Quaternion rotation)
+        {
+            if (!_unlocked || gameManager == null)
+            {
+                return false;
+            }
+
+            EnsureConfig();
+            if (!config.TryGetBelt(beltId, out FactoryBeltCatalogEntry entry))
+            {
+                return false;
+            }
+
+            double cost = GetBeltPurchaseCost(beltId);
+            if (!gameManager.TrySpendCurrency(cost))
+            {
+                return false;
+            }
+
+            ConveyorLine belt = SpawnBelt(entry, worldPosition, rotation, registerOwned: true);
+            AutoLinkPlacedObjects();
+            AutoLinkPlacements();
+            OnBeltPurchased?.Invoke(beltId);
+            OnBeltPlaced?.Invoke(belt);
+            OnFactoryStateChanged?.Invoke();
+            PersistToSaveSystem();
+            return true;
+        }
+
+        /// <summary>Abriss refund fraction (design A19).</summary>
+        public const float DemolishRefundFraction = 0.75f;
+
+        /// <summary>Removes a placed machine and refunds 75% of its last purchase tier cost.</summary>
+        public bool TryDemolishMachine(ProcessingMachine machine)
+        {
+            if (machine == null || !_machines.Contains(machine) || gameManager == null)
+            {
+                return false;
+            }
+
+            string id = machine.CatalogMachineId;
+            EnsureConfig();
+            double refund = 0d;
+            if (config.TryGetMachine(id, out FactoryMachineCatalogEntry entry))
+            {
+                int owned = Mathf.Max(1, GetOwnedMachineCount(id));
+                double lastPaid = FactoryUpgradeCosts.GetMachinePurchaseCost(entry.basePurchaseCost, owned - 1);
+                refund = lastPaid * DemolishRefundFraction;
+            }
+
+            UnlinkMachineFromBelts(machine);
+            _machines.Remove(machine);
+            Destroy(machine.gameObject);
+            TryDecrement(_ownedMachineCounts, id);
+            if (refund > 0d)
+            {
+                gameManager.TryAddCurrency(refund, "Abriss " + id, Vector3.zero);
+            }
+
+            OnInventoryChanged?.Invoke();
+            OnFactoryStateChanged?.Invoke();
+            PersistToSaveSystem();
+            return true;
+        }
+
+        /// <summary>Removes a placed belt and refunds 75% of its last purchase tier cost.</summary>
+        public bool TryDemolishBelt(ConveyorLine belt)
+        {
+            if (belt == null || !_belts.Contains(belt) || gameManager == null)
+            {
+                return false;
+            }
+
+            string id = belt.CatalogBeltId;
+            EnsureConfig();
+            double refund = 0d;
+            if (config.TryGetBelt(id, out FactoryBeltCatalogEntry entry))
+            {
+                int owned = Mathf.Max(1, GetOwnedBeltCount(id));
+                double lastPaid = FactoryUpgradeCosts.GetBeltPurchaseCost(entry.basePurchaseCost, owned - 1);
+                refund = lastPaid * DemolishRefundFraction;
+            }
+
+            UnlinkBeltFromOthers(belt);
+            _belts.Remove(belt);
+            Destroy(belt.gameObject);
+            TryDecrement(_ownedBeltCounts, id);
+            if (refund > 0d)
+            {
+                gameManager.TryAddCurrency(refund, "Abriss " + id, Vector3.zero);
+            }
+
             OnInventoryChanged?.Invoke();
             OnFactoryStateChanged?.Invoke();
             PersistToSaveSystem();
@@ -1136,6 +1267,7 @@ namespace DeForest.Factory
             MachineRecipeSO recipe = config.FindRecipe(entry.recipeId) ?? config.FindRecipeForMachine(entry.machineId);
             machine.ConfigureFromCatalog(entry, recipe);
             FactoryMachineVisualFactory.BuildInto(machine.gameObject, entry.machineId);
+            FactoryMachineMotion.ApplyForMachineId(machine.gameObject, entry.machineId, machine);
             FactoryMachineVisualFactory.MachineFootprint footprint = FactoryMachineVisualFactory.FootprintFor(entry.machineId);
             EnsurePickupCollider(machine.gameObject, footprint.size, footprint.center);
             WoodValueLedger ledger = machine.gameObject.GetComponent<WoodValueLedger>();

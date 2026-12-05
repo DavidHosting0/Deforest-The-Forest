@@ -14,6 +14,7 @@ namespace DeForest.Factory
         [SerializeField] private FactoryManager factoryManager;
         [SerializeField] private FactoryPlacementController placementController;
         [SerializeField] private FactoryShopUI factoryShopUi;
+        [SerializeField] private FactoryBuildModeUI buildModeUi;
         [SerializeField] private FactoryInventoryUI inventoryUi;
         [SerializeField] private FirstPersonController playerController;
         [SerializeField] private RainforestIntro rainforestIntro;
@@ -27,6 +28,8 @@ namespace DeForest.Factory
         private readonly InteractionPromptModel _supplement = new InteractionPromptModel();
         private ProcessingMachine _focusedMachine;
         private ConveyorLine _focusedBelt;
+        private bool _demolishRefundMode;
+        private bool _demolishArmedPrev;
 
         private bool GameplayLive => rainforestIntro == null || rainforestIntro.HandoffComplete;
 
@@ -37,11 +40,35 @@ namespace DeForest.Factory
 
         private void Update()
         {
+            if (buildModeUi == null)
+            {
+                buildModeUi = FindAnyObjectByType<FactoryBuildModeUI>();
+            }
+
+            bool buildOpen = buildModeUi != null && buildModeUi.IsOpen;
+            bool demolishActive = _demolishRefundMode || (buildModeUi != null && buildModeUi.IsDemolishMode);
+
             if (!GameplayLive ||
-                (playerController != null && playerController.IsInputLocked) ||
                 FactoryPlacementController.IsAnyPlacing ||
                 (factoryShopUi != null && factoryShopUi.IsOpen) ||
                 (inventoryUi != null && inventoryUi.IsOpen))
+            {
+                ClearFocus();
+                SetPrompt(null);
+                return;
+            }
+
+            // Baumodus: Del/X only while Abriss is armed. World: Del/X pickup when input free.
+            if (buildOpen)
+            {
+                if (!demolishActive)
+                {
+                    ClearFocus();
+                    SetPrompt(null);
+                    return;
+                }
+            }
+            else if (playerController != null && playerController.IsInputLocked)
             {
                 ClearFocus();
                 SetPrompt(null);
@@ -58,7 +85,31 @@ namespace DeForest.Factory
 
             if (GameInput.GetKeyDown(primaryDeleteKey) || GameInput.GetKeyDown(alternateDeleteKey))
             {
-                TryPickupFocused();
+                if (demolishActive)
+                {
+                    // Skip the same frame Baumodus arms Abriss (X toggles mode in FactoryBuildModeUI).
+                    if (!buildOpen || _demolishArmedPrev)
+                    {
+                        TryDemolishFocused();
+                    }
+                }
+                else if (!buildOpen)
+                {
+                    TryPickupFocused();
+                }
+            }
+
+            _demolishArmedPrev = demolishActive;
+        }
+
+        /// <summary>Baumodus Abriss: refund 75% instead of returning stock.</summary>
+        public void SetDemolishRefundMode(bool enabled)
+        {
+            _demolishRefundMode = enabled;
+            if (!enabled)
+            {
+                ClearFocus();
+                SetPrompt(null);
             }
         }
 
@@ -158,23 +209,57 @@ namespace DeForest.Factory
             }
         }
 
+        private void TryDemolishFocused()
+        {
+            if (factoryManager == null)
+            {
+                ResolveRefs();
+            }
+
+            if (factoryManager == null)
+            {
+                return;
+            }
+
+            bool ok = false;
+            if (_focusedMachine != null)
+            {
+                ok = factoryManager.TryDemolishMachine(_focusedMachine);
+            }
+            else if (_focusedBelt != null)
+            {
+                ok = factoryManager.TryDemolishBelt(_focusedBelt);
+            }
+
+            if (ok)
+            {
+                ClearFocus();
+                SetPrompt(null);
+            }
+        }
+
         private void UpdatePrompt()
         {
+            bool demolish = _demolishRefundMode || (buildModeUi != null && buildModeUi.IsDemolishMode);
             if (_focusedMachine != null)
             {
                 string name = string.IsNullOrEmpty(_focusedMachine.DisplayName)
-                    ? "machine"
+                    ? "Maschine"
                     : _focusedMachine.DisplayName;
-                SetPrompt($"[Del/X] Pick up  ·  {name}");
+                SetPrompt(demolish
+                    ? $"[Del/X] Abriss 75%  ·  {name}"
+                    : $"[Del/X] Aufnehmen  ·  {name}");
                 return;
             }
 
             if (_focusedBelt != null)
             {
                 string name = string.IsNullOrEmpty(_focusedBelt.DisplayName)
-                    ? "belt"
+                    ? "Band"
                     : _focusedBelt.DisplayName;
-                SetPrompt($"[Del/X] Pick up  ·  {name}");
+                SetPrompt(demolish
+                    ? $"[Del/X] Abriss 75%  ·  {name}"
+                    : $"[Del/X] Aufnehmen  ·  {name}");
                 return;
             }
 

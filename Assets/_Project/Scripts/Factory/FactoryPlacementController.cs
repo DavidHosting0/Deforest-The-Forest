@@ -23,6 +23,7 @@ namespace DeForest.Factory
 
         private bool _active;
         private bool _isMachine;
+        private bool _buyOnPlace;
         private string _catalogId;
         private string _displayName;
         private GameObject _ghost;
@@ -33,6 +34,7 @@ namespace DeForest.Factory
         private float _placeYaw;
         private bool _snapped;
         private bool _holdingBauhammer;
+        private FactoryBuildCatalogSO _buildCatalog;
 
         /// <summary>True while any placement controller is aiming a ghost (blocks tool swing / E interact).</summary>
         private static bool _isPlacing;
@@ -170,7 +172,7 @@ namespace DeForest.Factory
                 return false;
             }
 
-            return Begin(machineId, displayName, isMachine: true);
+            return Begin(machineId, displayName, isMachine: true, buyOnPlace: false);
         }
 
         public bool BeginPlaceBelt(string beltId, string displayName = null)
@@ -185,7 +187,30 @@ namespace DeForest.Factory
                 return false;
             }
 
-            return Begin(beltId, displayName, isMachine: false);
+            return Begin(beltId, displayName, isMachine: false, buyOnPlace: false);
+        }
+
+        /// <summary>Baumodus (A20): ghost then spend+spawn on confirm.</summary>
+        public bool BeginBuyAndPlaceMachine(string machineId, string displayName = null, FactoryBuildCatalogSO catalog = null)
+        {
+            if (factoryManager == null || string.IsNullOrEmpty(machineId) || !factoryManager.IsUnlocked)
+            {
+                return false;
+            }
+
+            _buildCatalog = catalog;
+            return Begin(machineId, displayName, isMachine: true, buyOnPlace: true);
+        }
+
+        public bool BeginBuyAndPlaceBelt(string beltId, string displayName = null, FactoryBuildCatalogSO catalog = null)
+        {
+            if (factoryManager == null || string.IsNullOrEmpty(beltId) || !factoryManager.IsUnlocked)
+            {
+                return false;
+            }
+
+            _buildCatalog = catalog;
+            return Begin(beltId, displayName, isMachine: false, buyOnPlace: true);
         }
 
         public void CancelPlacement()
@@ -204,18 +229,20 @@ namespace DeForest.Factory
             ClearBauhammer();
             _active = false;
             _isPlacing = false;
+            _buyOnPlace = false;
             _catalogId = null;
             _displayName = null;
             _hasValidHit = false;
             OnPlacementEnded?.Invoke();
         }
 
-        private bool Begin(string catalogId, string displayName, bool isMachine)
+        private bool Begin(string catalogId, string displayName, bool isMachine, bool buyOnPlace)
         {
             CancelPlacement();
             _catalogId = catalogId;
             _displayName = string.IsNullOrEmpty(displayName) ? catalogId : displayName;
             _isMachine = isMachine;
+            _buyOnPlace = buyOnPlace;
             _yaw = playerController != null ? playerController.transform.eulerAngles.y : 0f;
             _active = true;
             _isPlacing = true;
@@ -263,9 +290,19 @@ namespace DeForest.Factory
             }
 
             Quaternion rot = Quaternion.Euler(0f, _placeYaw, 0f);
-            bool ok = _isMachine
-                ? factoryManager.TryPlaceMachine(_catalogId, _placePosition, rot)
-                : factoryManager.TryPlaceBelt(_catalogId, _placePosition, rot);
+            bool ok;
+            if (_buyOnPlace)
+            {
+                ok = _isMachine
+                    ? factoryManager.TryBuyAndPlaceMachine(_catalogId, _placePosition, rot)
+                    : factoryManager.TryBuyAndPlaceBelt(_catalogId, _placePosition, rot);
+            }
+            else
+            {
+                ok = _isMachine
+                    ? factoryManager.TryPlaceMachine(_catalogId, _placePosition, rot)
+                    : factoryManager.TryPlaceBelt(_catalogId, _placePosition, rot);
+            }
 
             if (!ok)
             {
@@ -342,6 +379,7 @@ namespace DeForest.Factory
             if (_isMachine)
             {
                 FactoryMachineVisualFactory.BuildInto(_ghost, _catalogId);
+                FactoryMachineMotion.ApplyForMachineId(_ghost, _catalogId, null, _buildCatalog, forcePreview: true);
             }
             else
             {

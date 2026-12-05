@@ -1184,6 +1184,8 @@ namespace DeforestTheForest.UI
             if (factoryInv != null && factoryInv.IsOpen) return true;
             FactoryShopUI factoryShop = FindFirstObjectByType<FactoryShopUI>();
             if (factoryShop != null && factoryShop.IsOpen) return true;
+            FactoryBuildModeUI buildMode = FindFirstObjectByType<FactoryBuildModeUI>();
+            if (buildMode != null && buildMode.IsOpen) return true;
             return false;
         }
 
