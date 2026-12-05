@@ -42,8 +42,9 @@ namespace DeforestTheForest.TreesAndLogs
         public const string MsgTrunkTooMassive = "Stamm zu massiv - Kettensaege Tier 3/4 oder Harvester noetig!";
         public const string MsgNeedStrongerSaw = "Stamm zu massiv - staerkere Kettensaege noetig!";
 
-        public const float BarkGlossiness = 0.06f;
-        public const float PremiumDebarkedGlossiness = 0.12f;
+        /// <summary>Kenney / low-poly wood: nearly matte so Tripo meshes do not read as wet plastic.</summary>
+        public const float BarkGlossiness = 0.02f;
+        public const float PremiumDebarkedGlossiness = 0.03f;
 
         /// <summary>
         /// Bucking speed multiplier by tool (design 4.2): Hands 0.5x, Axe T1 1.0x, Axe T2 1.2x,
