@@ -228,35 +228,23 @@ namespace DeforestTheForest.Machines
             {
                 if (IsDriveable)
                 {
+                    // Boarded help belongs on VehicleHudOverlay only — never center PromptContainer.
                     if (_boarded)
                     {
-                        if (HasFunctionModule)
-                        {
-                            string modStatus = _modules[0] != null ? _modules[0].HudStatusText : string.Empty;
-                            string seatHint = _seats.Count > 1 ? $"  |  [1-{_seats.Count}] Seat" : string.Empty;
-                            string moveHint = _skycrane != null ? "WASD/Space/Ctrl Fly" : "WASD Drive";
-                            string statusPart = string.IsNullOrEmpty(modStatus) ? string.Empty : $"  |  {modStatus}";
-                            return $"[E] Exit  |  {moveHint}  |  [V] Cam{seatHint}{statusPart}";
-                        }
-
-                        string cargo = _cargo.Count > 0
-                            ? $"  |  [F] Take log ({_cargo.Count}/{CargoCapacity})"
-                            : string.Empty;
-                        string fell = IsTreeFell ? "  |  Auto-fell ON" : string.Empty;
-                        return $"[E] Exit  |  WASD Drive{cargo}{fell}";
+                        return string.Empty;
                     }
 
                     if (!HasFunctionModule && _cargo.Count > 0)
                     {
-                        return $"[E] Enter {DisplayName}  |  [F] Take log ({_cargo.Count}/{CargoCapacity})";
+                        return $"[E] Betreten — {DisplayName}  |  [F] Stamm nehmen ({_cargo.Count}/{CargoCapacity})";
                     }
 
                     if (_fuel != null && _fuel.IsEmpty)
                     {
-                        return $"[E] Enter {DisplayName} (Empty Tank)";
+                        return $"[E] Betreten — {DisplayName} (Tank leer)";
                     }
 
-                    return $"[E] Enter {DisplayName}";
+                    return $"[E] Betreten — {DisplayName}";
                 }
 
                 if (IsTowing)

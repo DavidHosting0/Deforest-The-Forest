@@ -2959,17 +2959,17 @@ namespace DeforestTheForest.EditorTools
             RectTransform staminaBar = PillBar("StaminaBar", staminaCard.transform, UiTheme.TrackDark, UiTheme.AccentEmerald, pill, glowBar, out Image staminaFill);
             Place(staminaBar, BottomLeft, BottomLeft, new Vector2(16f, 12f), new Vector2(408f, 12f));
 
-            // Center Contextual Prompt Pill
+            // Center contextual keychip prompt (compact; runtime resizes for multi-line inspect)
             Image promptCard = Box("PromptContainer", gameplay, UiTheme.PanelGlass, pill);
             promptCard.type = Image.Type.Sliced;
-            UiTheme.AttachSoftShadow(promptCard.transform, shadow, 12f, -4f);
+            UiTheme.AttachSoftShadow(promptCard.transform, shadow, 8f, -3f);
             UiTheme.AttachBorder(promptCard.transform, border, UiTheme.BorderStrong);
-            Place(promptCard.rectTransform, Mid, Mid, new Vector2(0f, -68f), new Vector2(490f, 48f));
-            TextMeshProUGUI interactPrompt = Label("InteractPromptText", promptCard.transform, string.Empty, 20f, TextAlignmentOptions.Center, UiTheme.TextPrimary);
+            Place(promptCard.rectTransform, Mid, Mid, new Vector2(0f, -72f), new Vector2(300f, 32f));
+            TextMeshProUGUI interactPrompt = Label("InteractPromptText", promptCard.transform, string.Empty, 15f, TextAlignmentOptions.Center, UiTheme.TextPrimary);
             interactPrompt.fontStyle = FontStyles.Bold;
-            Place(interactPrompt.rectTransform, TopMid, TopMid, new Vector2(0f, -10f), new Vector2(510f, 28f));
-            TextMeshProUGUI toolPrompt = Label("ToolActionPromptText", promptCard.transform, string.Empty, 15f, TextAlignmentOptions.Center, UiTheme.AccentGold);
-            Place(toolPrompt.rectTransform, TopMid, TopMid, new Vector2(0f, -42f), new Vector2(510f, 24f));
+            Place(interactPrompt.rectTransform, TopMid, TopMid, new Vector2(0f, -5f), new Vector2(284f, 22f));
+            TextMeshProUGUI toolPrompt = Label("ToolActionPromptText", promptCard.transform, string.Empty, 13f, TextAlignmentOptions.Center, UiTheme.AccentGold);
+            Place(toolPrompt.rectTransform, TopMid, TopMid, new Vector2(0f, -26f), new Vector2(284f, 18f));
             promptCard.gameObject.SetActive(false);
 
             // Debark Progress Pill
@@ -3009,10 +3009,7 @@ namespace DeforestTheForest.EditorTools
             Stretch(notice.rectTransform, 18f, 4f, 18f, 4f);
             noticeCard.gameObject.SetActive(false);
 
-            // Subtle bottom controls legend
-            TextMeshProUGUI hint = Label("ControlsHint", gameplay, "WASD Bewegen   ·   Shift Sprint   ·   Klick Hacken   ·   E Interagieren   ·   Tab Inventar   ·   1-9 Werkzeug   ·   M Karte", 13f,
-                TextAlignmentOptions.Center, new Color(0.92f, 0.96f, 0.92f, 0.44f));
-            Place(hint.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 132f), new Vector2(1400f, 22f));
+            // ControlsHint removed (GUI redesign PR-A) — learnable via play; no persistent legend.
 
             // --- CAMP UPGRADES MODAL ---
             Image overlay = Box("UpgradeMenuOverlay", gameplay, UiTheme.PanelOverlay);
