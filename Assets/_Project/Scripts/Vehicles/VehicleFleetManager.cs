@@ -547,6 +547,14 @@ namespace DeforestTheForest.Vehicles
                 }
             }
 
+            VehicleCargoBedVisual bedVisual = instance.GetComponent<VehicleCargoBedVisual>();
+            if (bedVisual == null)
+            {
+                bedVisual = instance.AddComponent<VehicleCargoBedVisual>();
+            }
+
+            bedVisual.ForceRefresh();
+
             _vehicles.Add(vehicle);
             OnVehicleSpawned?.Invoke(vehicle);
             OnFleetChanged?.Invoke();
