@@ -59,6 +59,8 @@ namespace DeforestTheForest.Machines
         [SerializeField] private float minSteerSpeed = 1.5f;
         [Tooltip("Also require this fraction of MoveSpeed before coast-steering engages.")]
         [SerializeField] [Range(0.08f, 0.45f)] private float minSteerSpeedFraction = 0.2f;
+        [Tooltip("Max mid-joint fold (degrees) for articulated forestry machines.")]
+        [SerializeField] [Range(12f, 48f)] private float maxArticulationDegrees = 34f;
         [SerializeField] private float groundProbeHeight = 2.5f;
         [SerializeField] private float groundOffset = 0.05f;
         [Tooltip("How quickly the chassis pitches/rolls to match the ground normal.")]
@@ -125,6 +127,13 @@ namespace DeforestTheForest.Machines
         private Vector3 _groundNormal = Vector3.up;
         private bool _grounded;
         private Vector3 _worldVelocity;
+        private bool _articulationReady;
+        private bool _usesArticulatedSteering;
+        private Transform _articulationJoint;
+        private Transform _frontChassis;
+        private Transform _rearChassis;
+        private float _articulationAngleDeg;
+        private Vector3 _articulationLocalPivot;
 
         public static VehicleAgent ActiveTow => _activeTow;
         public static VehicleAgent ActiveDriver => _activeDriver;
@@ -140,6 +149,17 @@ namespace DeforestTheForest.Machines
                 return _driveForwardSign;
             }
         }
+        /// <summary>True for mid-joint forestry machines (Harvester / Forwarder / Skidder).</summary>
+        public bool UsesArticulatedSteering
+        {
+            get
+            {
+                EnsureArticulationRig();
+                return _usesArticulatedSteering;
+            }
+        }
+        /// <summary>Current mid-joint fold in degrees (positive = nose left relative to rear).</summary>
+        public float ArticulationAngleDegrees => _articulationAngleDeg;
         public Vector3 PlanarVelocity => _planarVelXZ;
         public float SignedDriveSpeed => _driveSpeed;
         public float SteerNormalized => _steerAngleNorm;
@@ -272,6 +292,7 @@ namespace DeforestTheForest.Machines
             EnsurePhysicsSetup();
             EnsureCargoAnchor();
             EnsureSeat();
+            EnsureArticulationRig();
         }
 
         private void OnEnable()
@@ -707,10 +728,12 @@ namespace DeforestTheForest.Machines
             _isBraking = false;
             _isHandbraking = false;
             _activeSeatIndex = 0;
+            ResetArticulationPose();
 
             // Always re-resolve nose + seat yaw — prefab-wired seatPoint used to skip ApplySeatFacing.
             EnsureSeat();
             EnsureDriveAxis(force: true);
+            EnsureArticulationRig();
             ApplySeatFacing();
             if (_driverCc != null)
             {
@@ -804,6 +827,7 @@ namespace DeforestTheForest.Machines
             _isBraking = false;
             _isHandbraking = false;
             _activeSeatIndex = 0;
+            ResetArticulationPose();
             _driverController = null;
             _driverRoot = null;
             _driverOriginalParent = null;
@@ -1122,8 +1146,10 @@ namespace DeforestTheForest.Machines
             if (steerAuthority > 0.001f && Mathf.Abs(_steerAngleNorm) > 0.005f)
             {
                 float yawDelta = _steerAngleNorm * steerMoveSign * activeTurn * steerAuthority * cruiseScale * dt;
-                transform.Rotate(0f, yawDelta, 0f, Space.World);
+                ApplySteerYaw(yawDelta);
             }
+
+            UpdateArticulationVisual();
 
             // Recompute ground-projected axes after steering & damp lateral slip
             fwdFlat = DriveForwardFlat();
@@ -1747,6 +1773,35 @@ namespace DeforestTheForest.Machines
         /// </summary>
         private float ResolveDriveForwardSign()
         {
+            // Harvester-class: CargoAnchor is near the boom/head (+Z), not behind the cab.
+            // Seat-vs-cargo would flip W/S; resolve from boom/head or Tripo +Z contract instead.
+            if (IsHarvesterDriveClass())
+            {
+                Transform boomNose = FindPartNamed(transform, "HarvesterHead");
+                if (boomNose == null)
+                {
+                    boomNose = FindPartNamed(transform, "CraneBoom");
+                }
+
+                if (boomNose == null)
+                {
+                    boomNose = FindPartNamed(transform, "CraneBase");
+                }
+
+                Transform seatHint = seatPoint != null ? seatPoint : transform.Find("Seat");
+                if (boomNose != null && seatHint != null)
+                {
+                    float boomZ = transform.InverseTransformPoint(boomNose.position).z;
+                    float seatZ = transform.InverseTransformPoint(seatHint.position).z;
+                    if (Mathf.Abs(boomZ - seatZ) > 0.05f)
+                    {
+                        return boomZ > seatZ ? 1f : -1f;
+                    }
+                }
+
+                return 1f;
+            }
+
             // Prefer promoted Seat vs CargoAnchor — these survive visual yaw and encode intended nose.
             Transform seat = seatPoint != null ? seatPoint : transform.Find("Seat");
             Transform cargo = cargoAnchor != null ? cargoAnchor : transform.Find("CargoAnchor");
@@ -1812,6 +1867,295 @@ namespace DeforestTheForest.Machines
             }
 
             return 1f;
+        }
+
+        private bool IsHarvesterDriveClass()
+        {
+            if (definitionSO != null)
+            {
+                if (definitionSO.functionType == VehicleFunctionType.HarvesterFell)
+                {
+                    return true;
+                }
+
+                string id = definitionSO.vehicleId;
+                if (string.Equals(id, "Harvester", StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+
+            if (definition != null)
+            {
+                string id = definition.VehicleId;
+                if (string.Equals(id, "forest_harvester", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(id, "feller_buncher", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(id, "mega_saw_crawler", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(id, "Harvester", StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private bool ResolveUsesArticulatedSteering()
+        {
+            string id = definitionSO != null
+                ? definitionSO.vehicleId
+                : (definition != null ? definition.VehicleId : null);
+            if (string.IsNullOrEmpty(id))
+            {
+                return definitionSO != null && (
+                    definitionSO.functionType == VehicleFunctionType.HarvesterFell
+                    || definitionSO.functionType == VehicleFunctionType.ForwarderCrane
+                    || definitionSO.functionType == VehicleFunctionType.SkidderWinch);
+            }
+
+            switch (id)
+            {
+                case "Harvester":
+                case "Forwarder":
+                case "Skidder":
+                case "forest_harvester":
+                case "feller_buncher":
+                case "chainsaw_skidder":
+                    return true;
+                default:
+                    return definitionSO != null && (
+                        definitionSO.functionType == VehicleFunctionType.HarvesterFell
+                        || definitionSO.functionType == VehicleFunctionType.ForwarderCrane
+                        || definitionSO.functionType == VehicleFunctionType.SkidderWinch);
+            }
+        }
+
+        private void EnsureArticulationRig()
+        {
+            if (_articulationReady)
+            {
+                return;
+            }
+
+            _articulationReady = true;
+            _usesArticulatedSteering = ResolveUsesArticulatedSteering();
+            if (!_usesArticulatedSteering)
+            {
+                return;
+            }
+
+            Transform visualRoot = transform.Find("VisualRoot");
+            if (visualRoot == null)
+            {
+                // Nested FBX instance: VisualRoot may sit under the model root child.
+                visualRoot = FindPartNamed(transform, "VisualRoot");
+            }
+
+            if (visualRoot == null)
+            {
+                _usesArticulatedSteering = false;
+                return;
+            }
+
+            _articulationJoint = visualRoot.Find("ArticulationJoint");
+            if (_articulationJoint == null)
+            {
+                var jointGo = new GameObject("ArticulationJoint");
+                _articulationJoint = jointGo.transform;
+                _articulationJoint.SetParent(visualRoot, false);
+            }
+
+            _frontChassis = _articulationJoint.Find("FrontChassis");
+            if (_frontChassis == null)
+            {
+                var frontGo = new GameObject("FrontChassis");
+                _frontChassis = frontGo.transform;
+                _frontChassis.SetParent(_articulationJoint, false);
+            }
+
+            _rearChassis = _articulationJoint.Find("RearChassis");
+            if (_rearChassis == null)
+            {
+                var rearGo = new GameObject("RearChassis");
+                _rearChassis = rearGo.transform;
+                _rearChassis.SetParent(_articulationJoint, false);
+            }
+
+            // Place the hinge between front and rear axle Z averages.
+            float frontZ = 0f;
+            float rearZ = 0f;
+            int frontN = 0;
+            int rearN = 0;
+            CollectAxleZ(visualRoot, ref frontZ, ref frontN, ref rearZ, ref rearN);
+            if (frontN > 0 && rearN > 0)
+            {
+                float midZ = 0.5f * (frontZ / frontN + rearZ / rearN);
+                _articulationLocalPivot = new Vector3(0f, 0f, midZ);
+            }
+            else
+            {
+                _articulationLocalPivot = Vector3.zero;
+            }
+
+            _articulationJoint.localPosition = _articulationLocalPivot;
+            _articulationJoint.localRotation = Quaternion.identity;
+            _frontChassis.localPosition = Vector3.zero;
+            _rearChassis.localPosition = Vector3.zero;
+            _frontChassis.localRotation = Quaternion.identity;
+            _rearChassis.localRotation = Quaternion.identity;
+
+            // Reparent rig parts once (skip if already under chassis).
+            if (_frontChassis.childCount == 0 && _rearChassis.childCount == 0)
+            {
+                ReparentArticulationParts(visualRoot);
+            }
+        }
+
+        private static void CollectAxleZ(Transform visualRoot, ref float frontZ, ref int frontN, ref float rearZ, ref int rearN)
+        {
+            for (int i = 0; i < visualRoot.childCount; i++)
+            {
+                Transform child = visualRoot.GetChild(i);
+                string n = child.name;
+                if (n.StartsWith("WheelPivot_FL", StringComparison.Ordinal)
+                    || n.StartsWith("WheelPivot_FR", StringComparison.Ordinal)
+                    || n.Equals("Wheel_FL", StringComparison.Ordinal)
+                    || n.Equals("Wheel_FR", StringComparison.Ordinal))
+                {
+                    frontZ += child.localPosition.z;
+                    frontN++;
+                }
+                else if (n.StartsWith("Wheel_RL", StringComparison.Ordinal)
+                         || n.StartsWith("Wheel_RR", StringComparison.Ordinal))
+                {
+                    rearZ += child.localPosition.z;
+                    rearN++;
+                }
+            }
+        }
+
+        private void ReparentArticulationParts(Transform visualRoot)
+        {
+            // Snapshot children — reparenting mutates the list.
+            var children = new List<Transform>(visualRoot.childCount);
+            for (int i = 0; i < visualRoot.childCount; i++)
+            {
+                children.Add(visualRoot.GetChild(i));
+            }
+
+            for (int i = 0; i < children.Count; i++)
+            {
+                Transform child = children[i];
+                if (child == null || child == _articulationJoint)
+                {
+                    continue;
+                }
+
+                if (IsRearArticulationPart(child.name))
+                {
+                    child.SetParent(_rearChassis, true);
+                }
+                else if (IsFrontArticulationPart(child.name))
+                {
+                    child.SetParent(_frontChassis, true);
+                }
+            }
+        }
+
+        private static bool IsFrontArticulationPart(string name)
+        {
+            if (string.IsNullOrEmpty(name))
+            {
+                return false;
+            }
+
+            return name.Equals("Body", StringComparison.Ordinal)
+                   || name.Equals("Hardware", StringComparison.Ordinal)
+                   || name.Equals("SteeringWheel", StringComparison.Ordinal)
+                   || name.Equals("BeaconLight", StringComparison.Ordinal)
+                   || name.Equals("ExhaustOrigin", StringComparison.Ordinal)
+                   || name.StartsWith("WheelPivot_FL", StringComparison.Ordinal)
+                   || name.StartsWith("WheelPivot_FR", StringComparison.Ordinal)
+                   || name.Equals("Wheel_FL", StringComparison.Ordinal)
+                   || name.Equals("Wheel_FR", StringComparison.Ordinal)
+                   || name.StartsWith("Crane", StringComparison.Ordinal)
+                   || name.StartsWith("Harvester", StringComparison.Ordinal)
+                   || name.StartsWith("ClampArm", StringComparison.Ordinal)
+                   || name.StartsWith("FeedRoller", StringComparison.Ordinal)
+                   || name.StartsWith("Grapple", StringComparison.Ordinal)
+                   || name.StartsWith("SawBlade", StringComparison.Ordinal);
+        }
+
+        private static bool IsRearArticulationPart(string name)
+        {
+            if (string.IsNullOrEmpty(name))
+            {
+                return false;
+            }
+
+            return name.StartsWith("Wheel_RL", StringComparison.Ordinal)
+                   || name.StartsWith("Wheel_RR", StringComparison.Ordinal)
+                   || name.StartsWith("Winch", StringComparison.Ordinal);
+        }
+
+        private void ApplySteerYaw(float yawDeltaDegrees)
+        {
+            if (Mathf.Abs(yawDeltaDegrees) < 0.00001f)
+            {
+                return;
+            }
+
+            EnsureArticulationRig();
+            if (_usesArticulatedSteering && _articulationJoint != null)
+            {
+                // Yaw about the mid-joint so the machine folds instead of spinning as a rigid body.
+                Vector3 pivot = _articulationJoint.position;
+                transform.RotateAround(pivot, Vector3.up, yawDeltaDegrees);
+            }
+            else
+            {
+                transform.Rotate(0f, yawDeltaDegrees, 0f, Space.World);
+            }
+        }
+
+        private void UpdateArticulationVisual()
+        {
+            EnsureArticulationRig();
+            if (!_usesArticulatedSteering || _frontChassis == null || _rearChassis == null)
+            {
+                _articulationAngleDeg = 0f;
+                return;
+            }
+
+            // Fold follows the steering wheel; reverse keeps the same visual fold direction as A/D.
+            float target = _steerAngleNorm * maxArticulationDegrees;
+            _articulationAngleDeg = Mathf.MoveTowards(
+                _articulationAngleDeg,
+                target,
+                maxArticulationDegrees * 4.5f * Time.deltaTime);
+
+            ApplyArticulationPose(_articulationAngleDeg);
+        }
+
+        private void ResetArticulationPose()
+        {
+            _articulationAngleDeg = 0f;
+            if (_frontChassis != null && _rearChassis != null)
+            {
+                ApplyArticulationPose(0f);
+            }
+        }
+
+        private void ApplyArticulationPose(float angleDeg)
+        {
+            if (_frontChassis == null || _rearChassis == null)
+            {
+                return;
+            }
+
+            float half = angleDeg * 0.5f;
+            _frontChassis.localRotation = Quaternion.Euler(0f, half, 0f);
+            _rearChassis.localRotation = Quaternion.Euler(0f, -half, 0f);
         }
 
         /// <summary>Like FindChildNamed but also accepts mesh parts (Hood/Bed/Boom/etc.).</summary>

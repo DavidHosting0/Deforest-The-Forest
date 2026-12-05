@@ -257,6 +257,9 @@ namespace DeforestTheForest.Vehicles
             _cached = true;
             ResolveSiblings();
 
+            // Build mid-joint Front/Rear chassis before indexing so wheel/crane paths are final.
+            _ = _agent != null && _agent.UsesArticulatedSteering;
+
             // Peel mudguards / Kotfänger / dirt shields off spinning wheel Geos onto chassis/pivot
             // BEFORE we cache spin targets (covers named children and baked mesh islands).
             VehicleWheelMudguardDetacher.DetachAll(transform);
@@ -659,7 +662,10 @@ namespace DeforestTheForest.Vehicles
                 }
             }
 
-            _steerAngle = Mathf.MoveTowards(_steerAngle, _steerNorm * MaxSteerDegrees, 240f * dt);
+            // Articulated machines fold at the mid-joint; keep kingpins straight.
+            bool articulated = _agent != null && _agent.UsesArticulatedSteering;
+            float pivotTarget = articulated ? 0f : _steerNorm * MaxSteerDegrees;
+            _steerAngle = Mathf.MoveTowards(_steerAngle, pivotTarget, 240f * dt);
             Quaternion steerRot = Quaternion.AngleAxis(_steerAngle, Vector3.up);
             if (_pivotFL != null) _pivotFL.localRotation = _pivotFLBase * steerRot;
             if (_pivotFR != null) _pivotFR.localRotation = _pivotFRBase * steerRot;
