@@ -1322,7 +1322,7 @@ namespace DeforestTheForest.Machines
                 return;
             }
 
-            float stop = Mathf.Max(0f, best - 0.08f);
+            float stop = Mathf.Max(0f, best - 0.22f);
             next = from + dir * stop;
             ZeroVelocityIntoHit(bestNormal, ref moveVelocity, ref driveSpeed, ref planarVelXZ);
         }
