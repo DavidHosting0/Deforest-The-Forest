@@ -68,17 +68,17 @@ namespace DeforestTheForest.EditorTools
 
             Leg[] legs =
             {
-                new Leg { Name = "spawn -> counter (tool shop)", LocalTarget = new Vector3(-2.0f, 0f, 1.9f) },
-                new Leg { Name = "counter tool -> upgrade", LocalTarget = new Vector3(0.6f, 0f, 1.9f) },
-                new Leg { Name = "-> delivery zone centre", LocalTarget = new Vector3(1.5f, 0f, -3.0f) },
-                new Leg { Name = "-> garage bay arch mouth", LocalTarget = new Vector3(-3.0f, 0f, -4.6f) },
-                new Leg { Name = "-> back bay (right storage)", LocalTarget = new Vector3(4.2f, 0f, 1.4f) },
-                new Leg { Name = "-> front edge", LocalTarget = new Vector3(2.0f, 0f, -6.0f) },
-                new Leg { Name = "-> apron", LocalTarget = new Vector3(2.0f, 0f, -13.0f) },
-                new Leg { Name = "-> road start", LocalTarget = new Vector3(1.5f, 0f, -19.0f) },
-                new Leg { Name = "road -> back to house front", LocalTarget = new Vector3(2.0f, 0f, -6.0f) },
-                new Leg { Name = "-> rail head (right side)", LocalTarget = new Vector3(6.2f, 0f, -3.8f) },
-                new Leg { Name = "-> spawn", LocalTarget = new Vector3(-0.8f, 0f, 0f) },
+                new Leg { Name = "spawn -> lean-to (tool shop)", LocalTarget = new Vector3(5.5f, 0f, 0.5f) },
+                new Leg { Name = "lean-to -> cabin interior (upgrade)", LocalTarget = new Vector3(0.2f, 0f, 1.2f) },
+                new Leg { Name = "-> delivery zone centre", LocalTarget = new Vector3(0.0f, 0f, -5.5f) },
+                new Leg { Name = "-> open bay mouth", LocalTarget = new Vector3(0.0f, 0f, -4.0f) },
+                new Leg { Name = "-> lean-to workshop", LocalTarget = new Vector3(6.0f, 0f, 0.0f) },
+                new Leg { Name = "-> front edge", LocalTarget = new Vector3(0.0f, 0f, -7.5f) },
+                new Leg { Name = "-> apron", LocalTarget = new Vector3(0.0f, 0f, -13.0f) },
+                new Leg { Name = "-> road start", LocalTarget = new Vector3(0.0f, 0f, -19.0f) },
+                new Leg { Name = "road -> back to cabin front", LocalTarget = new Vector3(0.0f, 0f, -7.5f) },
+                new Leg { Name = "-> log-side sell port", LocalTarget = new Vector3(-7.5f, 0f, -1.5f) },
+                new Leg { Name = "-> spawn", LocalTarget = new Vector3(0.0f, 0f, -7.5f) },
             };
 
             bool all = true;
@@ -92,7 +92,7 @@ namespace DeforestTheForest.EditorTools
             }
 
             int mask = LayerMask.GetMask("Default", "Tree", "Log", "Interactable");
-            (string shopName, float x)[] shops = { ("CampShop", -2.0f), ("UpgradeShop", 0.6f) };
+            (string shopName, float x)[] shops = { ("CampShop", 5.5f), ("UpgradeShop", 0.2f) };
             foreach ((string shopName, float x) in shops)
             {
                 GameObject shop = GameObject.Find(shopName);
