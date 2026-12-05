@@ -2952,7 +2952,7 @@ namespace DeforestTheForest.EditorTools
             Place(toolKeys.rectTransform, BottomLeft, BottomLeft, new Vector2(64f, 6f), new Vector2(152f, 14f));
             toolKeys.gameObject.SetActive(false);
 
-            // Stamina above the bottom-center hotbar (hotbar y≈18, height ~96)
+            // Stamina above the bottom-center hotbar (hotbar y≈56, height ~94)
             Image staminaCard = Box("StaminaCard", gameplay, UiTheme.PanelGlass, rounded);
             staminaCard.type = Image.Type.Sliced;
             UiTheme.AttachSoftShadow(staminaCard.transform, shadow, 12f, -4f);

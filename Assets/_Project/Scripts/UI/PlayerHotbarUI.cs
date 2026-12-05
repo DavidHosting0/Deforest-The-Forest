@@ -11,13 +11,18 @@ using DeforestTheForest.UI.Vehicle;
 namespace DeforestTheForest.UI
 {
     /// <summary>
-    /// True bottom-center hotbar for unlocked tools (slots 1–9). Drag slots to rearrange;
+    /// True bottom-center hotbar for unlocked tools (slots 1–9). Always shows nine
+    /// Minecraft-like square frames (empty wells included). Drag slots to rearrange;
     /// equip via click / ToolController keys 1–9 / scroll. Neon emerald rim on the active slot.
     /// Hidden while inventory open, title screen, or boarded (vehicle dash owns BR).
     /// </summary>
     public sealed class PlayerHotbarUI : MonoBehaviour
     {
         public const int MaxSlots = 9;
+        private const float SlotSize = 70f;
+        private const float SlotGap = 8f;
+        // Lift above bottom debug / ControlsHint strip; stamina stays higher (~y 128).
+        private const float BottomOffset = 56f;
 
         [SerializeField] private ToolController toolController;
         [SerializeField] private RainforestIntro rainforestIntro;
@@ -42,6 +47,7 @@ namespace DeforestTheForest.UI
             public Image Icon;
             public TMP_Text KeyLabel;
             public TMP_Text NameLabel;
+            public Image FrameRim;
             public Image SelRim;
             public Button Button;
             public int Index;
@@ -148,16 +154,16 @@ namespace DeforestTheForest.UI
             scaler.referenceResolution = new Vector2(1920f, 1080f);
             scaler.matchWidthOrHeight = 0.5f;
 
-            RectTransform root = GarageUiKit.Panel(canvasGo.transform, "PlayerHotbar", GarageUiKit.PanelFill, 18f, false, false);
+            RectTransform root = GarageUiKit.Panel(canvasGo.transform, "PlayerHotbar", GarageUiKit.PanelFill, 16f, false, false);
             _root = root;
-            // Truly bottom-center; stamina sits above this strip (see UiThemeApplier / VerticalSliceBuilder).
             root.anchorMin = new Vector2(0.5f, 0f);
             root.anchorMax = new Vector2(0.5f, 0f);
             root.pivot = new Vector2(0.5f, 0f);
-            root.anchoredPosition = new Vector2(0f, 18f);
-            root.sizeDelta = new Vector2(78f * MaxSlots + 28f, 96f);
+            root.anchoredPosition = new Vector2(0f, BottomOffset);
+            float innerW = SlotSize * MaxSlots + SlotGap * (MaxSlots - 1);
+            root.sizeDelta = new Vector2(innerW + 24f, SlotSize + 24f);
 
-            GarageUiKit.AddHorizontal(root.gameObject, 8f, 12, 12, 10, 10, TextAnchor.MiddleCenter, false, true);
+            GarageUiKit.AddHorizontal(root.gameObject, SlotGap, 12, 12, 12, 12, TextAnchor.MiddleCenter, false, false);
 
             for (int i = 0; i < MaxSlots; i++)
             {
@@ -169,26 +175,35 @@ namespace DeforestTheForest.UI
         {
             Image bg = GarageUiKit.NewRounded("Slot_" + (index + 1), parent, Color.white, 12f, true);
             Button btn = GarageUiKit.NewButton(parent, bg.name, bg);
-            GarageUiKit.StyleButton(btn, GarageUiKit.RowFill, GarageUiKit.RowHover, GarageUiKit.RowPressed, GarageUiKit.RowDisabled);
-            GarageUiKit.SetLayout(bg.gameObject, 70f, 70f, 70f, 70f);
+            GarageUiKit.StyleButton(btn, EmptySlotFill, GarageUiKit.RowHover, GarageUiKit.RowPressed, GarageUiKit.RowDisabled);
+            GarageUiKit.SetLayout(bg.gameObject, SlotSize, SlotSize, SlotSize, SlotSize, 0f, 0f);
 
-            // Neon emerald selection rim (inventory / HUD live accent).
-            Image rim = GarageUiKit.AddRim(bg.transform, GarageUiKit.Emerald, 12f);
+            // Always-visible Minecraft-like slot frame (empty slots keep this rim).
+            Image frame = GarageUiKit.AddRim(bg.transform, GarageUiKit.PanelRim, 12f);
+            frame.name = "FrameRim";
+            frame.gameObject.SetActive(true);
+
+            Image rim = GarageUiKit.AddRim(bg.transform, GarageUiKit.InventorySelectionRim, 12f);
             rim.name = "SelRim";
             rim.gameObject.SetActive(false);
 
             Image icon = GarageUiKit.NewImage("Icon", bg.transform, null, Color.white, false);
             icon.preserveAspect = true;
-            GarageUiKit.SetAnchoredBox(icon.rectTransform, new Vector2(0.18f, 0.28f), new Vector2(0.82f, 0.90f));
+            icon.enabled = false;
+            GarageUiKit.SetAnchoredBox(icon.rectTransform, new Vector2(0.18f, 0.26f), new Vector2(0.82f, 0.88f));
 
             TMP_Text key = GarageUiKit.NewText(bg.transform, "Key", (index + 1).ToString(), 13f, FontStyles.Bold, GarageUiKit.Gold, TextAlignmentOptions.TopLeft);
             key.overflowMode = TextOverflowModes.Overflow;
+            key.raycastTarget = false;
+            GarageUiKit.SetLayout(key.gameObject).ignoreLayout = true;
             GarageUiKit.SetAnchoredBox(key.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), 5f, 4f, 2f, 0f);
             key.rectTransform.sizeDelta = new Vector2(0f, 16f);
 
             TMP_Text name = GarageUiKit.NewText(bg.transform, "Name", string.Empty, 10f, FontStyles.Bold, GarageUiKit.TextMuted, TextAlignmentOptions.Bottom);
             name.textWrappingMode = TextWrappingModes.NoWrap;
             name.overflowMode = TextOverflowModes.Overflow;
+            name.raycastTarget = false;
+            GarageUiKit.SetLayout(name.gameObject).ignoreLayout = true;
             GarageUiKit.SetAnchoredBox(name.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), 2f, 2f, 0f, 2f);
             name.rectTransform.sizeDelta = new Vector2(0f, 16f);
 
@@ -217,11 +232,14 @@ namespace DeforestTheForest.UI
                 Icon = icon,
                 KeyLabel = key,
                 NameLabel = name,
+                FrameRim = frame,
                 SelRim = rim,
                 Button = btn,
                 Index = index
             };
         }
+
+        private static readonly Color EmptySlotFill = new Color(0.055f, 0.090f, 0.072f, 1f);
 
         internal void BeginSlotDrag(int index)
         {
@@ -269,57 +287,95 @@ namespace DeforestTheForest.UI
             _lastToolCount = tools.Count;
             _lastActive = active;
 
-            if (tools.Count == 0)
-            {
-                for (int i = 0; i < MaxSlots; i++)
-                {
-                    _slots[i].Background.gameObject.SetActive(i == 0);
-                }
-
-                HotbarSlot empty = _slots[0];
-                GarageUiKit.StyleButton(empty.Button, GarageUiKit.WellFill, GarageUiKit.RowHover, GarageUiKit.RowPressed, GarageUiKit.RowDisabled);
-                empty.Icon.enabled = true;
-                empty.Icon.sprite = GarageUiKit.Icon(GarageIcon.Person);
-                empty.Icon.color = GarageUiKit.Emerald;
-                empty.NameLabel.text = "Hände";
-                empty.NameLabel.color = GarageUiKit.TextMuted;
-                empty.KeyLabel.color = GarageUiKit.Gold;
-                empty.SelRim.color = GarageUiKit.Emerald;
-                empty.SelRim.gameObject.SetActive(true);
-                return;
-            }
-
             for (int i = 0; i < MaxSlots; i++)
             {
                 HotbarSlot slot = _slots[i];
-                bool has = i < tools.Count && tools[i] != null;
-                slot.Background.gameObject.SetActive(has);
-                if (!has) continue;
+                // Always keep all 9 square frames visible (Minecraft-style empty wells).
+                slot.Background.gameObject.SetActive(true);
+                if (slot.FrameRim != null)
+                {
+                    slot.FrameRim.gameObject.SetActive(true);
+                }
+
+                bool bareHandsOnly = tools.Count == 0 && i == 0;
+                bool has = bareHandsOnly || (i < tools.Count && tools[i] != null);
+                if (!has)
+                {
+                    ApplyEmpty(slot);
+                    continue;
+                }
+
+                if (bareHandsOnly)
+                {
+                    ApplyFilled(
+                        slot,
+                        GarageUiKit.Icon(GarageIcon.Person),
+                        GarageUiKit.Emerald,
+                        "Hände",
+                        selected: true);
+                    continue;
+                }
 
                 ToolDefinition tool = tools[i];
                 bool selected = i == active;
-                Color selectedFill = new Color(
-                    GarageUiKit.Emerald.r * 0.22f,
-                    GarageUiKit.Emerald.g * 0.22f,
-                    GarageUiKit.Emerald.b * 0.22f,
-                    0.95f);
-                GarageUiKit.StyleButton(
-                    slot.Button,
-                    selected ? selectedFill : GarageUiKit.RowFill,
-                    selected ? GarageUiKit.RowSelectedHover : GarageUiKit.RowHover,
-                    GarageUiKit.RowPressed,
-                    GarageUiKit.RowDisabled);
-                slot.SelRim.color = GarageUiKit.Emerald;
-                slot.SelRim.gameObject.SetActive(selected);
-
-                slot.Icon.enabled = true;
-                slot.Icon.sprite = InventoryPresentation.ToolIcon(tool);
-                slot.Icon.color = InventoryPresentation.ToolIconTint(tool, selected);
-
-                slot.NameLabel.text = InventoryPresentation.ToolShortNameDe(tool);
-                slot.NameLabel.color = selected ? GarageUiKit.Emerald : GarageUiKit.TextMuted;
-                slot.KeyLabel.color = selected ? GarageUiKit.Emerald : GarageUiKit.Gold;
+                ApplyFilled(
+                    slot,
+                    InventoryPresentation.ToolIcon(tool),
+                    InventoryPresentation.ToolIconTint(tool, selected),
+                    InventoryPresentation.ToolShortNameDe(tool),
+                    selected);
             }
+        }
+
+        private static void ApplyEmpty(HotbarSlot slot)
+        {
+            GarageUiKit.StyleButton(slot.Button, EmptySlotFill, GarageUiKit.RowHover, GarageUiKit.RowPressed, GarageUiKit.RowDisabled);
+            if (slot.FrameRim != null)
+            {
+                slot.FrameRim.color = GarageUiKit.PanelRim;
+            }
+
+            if (slot.SelRim != null)
+            {
+                slot.SelRim.gameObject.SetActive(false);
+            }
+
+            slot.Icon.enabled = false;
+            slot.NameLabel.text = string.Empty;
+            slot.KeyLabel.color = GarageUiKit.TextSecondary;
+        }
+
+        private static void ApplyFilled(HotbarSlot slot, Sprite icon, Color iconTint, string shortName, bool selected)
+        {
+            Color selectedFill = new Color(
+                GarageUiKit.Emerald.r * 0.22f,
+                GarageUiKit.Emerald.g * 0.22f,
+                GarageUiKit.Emerald.b * 0.22f,
+                0.95f);
+            GarageUiKit.StyleButton(
+                slot.Button,
+                selected ? selectedFill : GarageUiKit.WellFill,
+                selected ? GarageUiKit.InventorySelectionHover : GarageUiKit.RowHover,
+                GarageUiKit.RowPressed,
+                GarageUiKit.RowDisabled);
+
+            if (slot.FrameRim != null)
+            {
+                slot.FrameRim.color = selected ? GarageUiKit.InventorySelectionRim : GarageUiKit.PanelRim;
+            }
+
+            if (slot.SelRim != null)
+            {
+                slot.SelRim.color = GarageUiKit.InventorySelectionRim;
+                slot.SelRim.gameObject.SetActive(selected);
+            }
+
+            slot.Icon.enabled = true;
+            slot.Icon.sprite = icon;
+            slot.Icon.color = iconTint;
+            slot.NameLabel.text = shortName ?? string.Empty;
+            slot.NameLabel.color = selected ? GarageUiKit.Emerald : GarageUiKit.TextMuted;
+            slot.KeyLabel.color = selected ? GarageUiKit.Emerald : GarageUiKit.Gold;
         }
 
         /// <summary>EventSystem drag relay so slots can rearrange without stealing click-to-equip.</summary>
