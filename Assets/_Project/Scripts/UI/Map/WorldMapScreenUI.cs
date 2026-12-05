@@ -510,7 +510,8 @@ namespace DeforestTheForest.UI.Map
 
         public void SetShowFog(bool show)
         {
-            _showFog = show;
+            // Fog-of-war veil is disabled for open-world play — keep map fully visible.
+            _showFog = false;
             RefreshFogOverlay();
             RefreshLayerButtons();
         }

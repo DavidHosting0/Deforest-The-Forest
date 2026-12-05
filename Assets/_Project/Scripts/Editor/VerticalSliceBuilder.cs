@@ -1531,6 +1531,7 @@ namespace DeforestTheForest.EditorTools
             WorldFogOfWarSystem fogOfWar = worldSystemsGo.AddComponent<WorldFogOfWarSystem>();
             Apply(fogOfWar, so =>
             {
+                Set(so, "enableVisualVeil", false);
                 Set(so, "veilMaterial", fogVeilMat);
             });
 
