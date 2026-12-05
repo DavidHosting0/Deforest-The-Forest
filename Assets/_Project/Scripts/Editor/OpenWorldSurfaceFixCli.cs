@@ -159,9 +159,16 @@ namespace DeforestTheForest.EditorTools
 
                     // Ensure DecorativeGroundClutterStreamer is on WorldSystems for Desktop play tip density.
                     GameObject worldSystems = GameObject.Find("WorldSystems");
-                    if (worldSystems != null && worldSystems.GetComponent<DeforestTheForest.World.DecorativeGroundClutterStreamer>() == null)
+                    if (worldSystems != null)
                     {
-                        var clutter = worldSystems.AddComponent<DeforestTheForest.World.DecorativeGroundClutterStreamer>();
+                        var clutter = worldSystems.GetComponent<DeforestTheForest.World.DecorativeGroundClutterStreamer>();
+                        bool added = false;
+                        if (clutter == null)
+                        {
+                            clutter = worldSystems.AddComponent<DeforestTheForest.World.DecorativeGroundClutterStreamer>();
+                            added = true;
+                        }
+
                         Transform playerTf = GameObject.FindGameObjectWithTag("Player") != null
                             ? GameObject.FindGameObjectWithTag("Player").transform
                             : null;
@@ -172,11 +179,30 @@ namespace DeforestTheForest.EditorTools
                         clutter.SetTerrain(terrain);
                         clutter.SetSettings(renderSettings);
                         clutter.SetRenderOptimizer(opt);
-                        report.AppendLine("decorative_clutter_streamer=added");
+                        // Re-bind prefab roots (PR #50 scene YAML used legacy fileID 100100000 — broken in Unity 6).
+                        clutter.SetPrefabs(
+                            JungleEnvironmentBuilder.LoadEnvironmentPrefab("Prop_grass_large"),
+                            JungleEnvironmentBuilder.LoadEnvironmentPrefab("Prop_grass_leafsLarge"),
+                            JungleEnvironmentBuilder.LoadEnvironmentPrefab("Prop_plant_flatShort"),
+                            JungleEnvironmentBuilder.LoadEnvironmentPrefab("Prop_plant_flatTall"),
+                            JungleEnvironmentBuilder.LoadEnvironmentPrefab("Prop_plant_bush"),
+                            JungleEnvironmentBuilder.LoadEnvironmentPrefab("Prop_plant_bushDetailed"),
+                            JungleEnvironmentBuilder.LoadEnvironmentPrefab("Prop_plant_bushLarge"),
+                            JungleEnvironmentBuilder.LoadEnvironmentPrefab("Prop_mushroom_redGroup"),
+                            JungleEnvironmentBuilder.LoadEnvironmentPrefab("Prop_mushroom_tanGroup"),
+                            JungleEnvironmentBuilder.LoadEnvironmentPrefab("Prop_rock_largeA"),
+                            JungleEnvironmentBuilder.LoadEnvironmentPrefab("Prop_rock_largeB"),
+                            JungleEnvironmentBuilder.LoadEnvironmentPrefab("Prop_rock_tallA"),
+                            JungleEnvironmentBuilder.LoadEnvironmentPrefab("Prop_Rock_LowPoly"),
+                            JungleEnvironmentBuilder.LoadEnvironmentPrefab("Prop_log_large"),
+                            JungleEnvironmentBuilder.LoadEnvironmentPrefab("Prop_stump_round"),
+                            JungleEnvironmentBuilder.LoadEnvironmentPrefab("Prop_stump_oldTall"));
+                        EditorUtility.SetDirty(clutter);
+                        report.AppendLine(added ? "decorative_clutter_streamer=added" : "decorative_clutter_streamer=prefabs_rewired");
                     }
                     else
                     {
-                        report.AppendLine("decorative_clutter_streamer=" + (worldSystems != null ? "present" : "no_worldsystems"));
+                        report.AppendLine("decorative_clutter_streamer=no_worldsystems");
                     }
                 }
 

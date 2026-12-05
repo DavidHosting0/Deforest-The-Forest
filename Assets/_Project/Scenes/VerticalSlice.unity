@@ -24959,8 +24959,8 @@ Terrain:
   m_TreeBillboardDistance: 220
   m_TreeCrossFadeLength: 0
   m_TreeMaximumFullLODCount: 4500
-  m_DetailObjectDistance: 80
-  m_DetailObjectDensity: 0.75
+  m_DetailObjectDistance: 120
+  m_DetailObjectDensity: 1
   m_HeightmapPixelError: 5
   m_SplatMapDistance: 1200
   m_HeightmapMinimumLODSimplification: 0
@@ -33641,26 +33641,27 @@ MonoBehaviour:
   terrain: {fileID: 1274764258}
   settings: {fileID: 11400000, guid: 67d9d36ec23fa7547a16c9879794cd55, type: 2}
   renderOptimizer: {fileID: 967447548}
-  grassLarge: {fileID: 100100000, guid: e79ea5c5ebaa04443a60f5060f2f8de9, type: 3}
-  grassLeafs: {fileID: 100100000, guid: 95eaf4a945543da4292aa6eb0d349b5a, type: 3}
-  plantFlatShort: {fileID: 100100000, guid: 89f7895e0a3808343900d793a4b62639, type: 3}
-  plantFlatTall: {fileID: 100100000, guid: 2e5c158cdb3e7c54da524453b8e4cd31, type: 3}
-  plantBush: {fileID: 100100000, guid: b4eb0a300c2b68448b67ad3b26f34a2f, type: 3}
-  plantBushDetailed: {fileID: 100100000, guid: 952a02a214a07c248bbbb9f3736c530b, type: 3}
-  plantBushLarge: {fileID: 100100000, guid: 801e43924a15268458f772c928c14f13, type: 3}
-  mushroomRed: {fileID: 100100000, guid: c958ad0fd8f02fb469295c186dd7f9a5, type: 3}
-  mushroomTan: {fileID: 100100000, guid: 681e703374cbc0e4796813d042867c85, type: 3}
-  rockLargeA: {fileID: 100100000, guid: 54af1f74b3583cd41885caf328cb50b2, type: 3}
-  rockLargeB: {fileID: 100100000, guid: c39ab4e29cf709d41bf73b039f62161d, type: 3}
-  rockTallA: {fileID: 100100000, guid: ce8ec9ead5901db40b15e206c049b461, type: 3}
-  rockLowPoly: {fileID: 100100000, guid: 18701893a5488ed4ba6bf109960ff7de, type: 3}
-  logLarge: {fileID: 100100000, guid: 0ba2a6486100a5742ad2f468e09a76de, type: 3}
-  stumpRound: {fileID: 100100000, guid: 7ac2f586062a3e549a31f83d2824b0fd, type: 3}
-  stumpOldTall: {fileID: 100100000, guid: cd11034c6658cb24c95373cd30431d70, type: 3}
+  grassLarge: {fileID: 2494074878805626438, guid: e79ea5c5ebaa04443a60f5060f2f8de9, type: 3}
+  grassLeafs: {fileID: 6313247563004376049, guid: 95eaf4a945543da4292aa6eb0d349b5a, type: 3}
+  plantFlatShort: {fileID: 2732628761505133536, guid: 89f7895e0a3808343900d793a4b62639, type: 3}
+  plantFlatTall: {fileID: 6973732926752485341, guid: 2e5c158cdb3e7c54da524453b8e4cd31, type: 3}
+  plantBush: {fileID: 6222735044827274093, guid: b4eb0a300c2b68448b67ad3b26f34a2f, type: 3}
+  plantBushDetailed: {fileID: 363513220247723416, guid: 952a02a214a07c248bbbb9f3736c530b, type: 3}
+  plantBushLarge: {fileID: 1415017105088363119, guid: 801e43924a15268458f772c928c14f13, type: 3}
+  mushroomRed: {fileID: 4120268733134117688, guid: c958ad0fd8f02fb469295c186dd7f9a5, type: 3}
+  mushroomTan: {fileID: 8753675670626151011, guid: 681e703374cbc0e4796813d042867c85, type: 3}
+  rockLargeA: {fileID: 3530182562630788119, guid: 54af1f74b3583cd41885caf328cb50b2, type: 3}
+  rockLargeB: {fileID: 7145925091487132556, guid: c39ab4e29cf709d41bf73b039f62161d, type: 3}
+  rockTallA: {fileID: 6688469941863687688, guid: ce8ec9ead5901db40b15e206c049b461, type: 3}
+  rockLowPoly: {fileID: 5045096483925842150, guid: 18701893a5488ed4ba6bf109960ff7de, type: 3}
+  logLarge: {fileID: 6250865518666295301, guid: 0ba2a6486100a5742ad2f468e09a76de, type: 3}
+  stumpRound: {fileID: 3266655755768954272, guid: 7ac2f586062a3e549a31f83d2824b0fd, type: 3}
+  stumpOldTall: {fileID: 7870479613613616166, guid: cd11034c6658cb24c95373cd30431d70, type: 3}
   hubTargetCount: 7800
   hubRadius: 210
-  minClearingDistance: 10
+  minClearingDistance: 4
   stampDirtAroundRocks: 1
+  useLodGroups: 0
 
 --- !u!114 &1706690891
 MonoBehaviour:
