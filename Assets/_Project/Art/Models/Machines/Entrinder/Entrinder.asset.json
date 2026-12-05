@@ -1,0 +1,29 @@
+{
+  "assetName": "Entrinder",
+  "source": "tripo",
+  "author": "cursor-agent (machine-entrinder-tripo)",
+  "created": "2026-12-05",
+  "license": "Project Generated",
+  "notes": "Debarker/Entrindungsmaschine from factory reference. Log removed from mesh. Four Roller_* child nodes (local X spin axis) for Unity script animation — Tripo motion presets are character-only, not used. Orientation: intake toward local -X (FactoryPorts), pivot grounded center, ~6.0 x 2.28 x 2.69 m. Datasheet footprint 4x2x3 m; visual includes walkway.",
+  "tripo": {
+    "taskId": "01a2443c-4012-74dc-a7c5-fbbe18d38828",
+    "modelId": "01a2443d-0af5-74e1-808b-949bdec1bfc8",
+    "segmentTaskId": "01a2443e-5742-7b73-a687-c671e06c6258",
+    "segmentModelId": "01a24441-1e83-7cd3-9c41-f1bb2305d939",
+    "prompt": "Image-to-model Entrindungsmaschine reference (Nexus-v2.0-20260801, texture standard/PBR, face_limit 10000)",
+    "model_version": "Nexus-v2.0-20260801",
+    "texture_quality": "standard",
+    "delight": true,
+    "pbr": true,
+    "quad": false,
+    "face_limit": 10000,
+    "idempotency_key": "deforest-entrinder-debarker-i2m-v1"
+  },
+  "animatableNodes": [
+    { "name": "Roller_01", "spinAxisLocal": "X", "tris": 237 },
+    { "name": "Roller_02", "spinAxisLocal": "X", "tris": 174 },
+    { "name": "Roller_03", "spinAxisLocal": "X", "tris": 264 },
+    { "name": "Roller_04", "spinAxisLocal": "X", "tris": 147 }
+  ],
+  "size_m_xyz": [6.0, 2.28, 2.69]
+}
