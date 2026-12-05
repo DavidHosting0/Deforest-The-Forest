@@ -440,6 +440,13 @@ namespace DeforestTheForest.EditorTools
                 so.ApplyModifiedPropertiesWithoutUndo();
             }
 
+            VehicleCargoBedVisual cargoBed = root.AddComponent<VehicleCargoBedVisual>();
+            using (SerializedObject so = new SerializedObject(cargoBed))
+            {
+                so.FindProperty("cargoAnchor").objectReferenceValue = cargoAnchor;
+                so.ApplyModifiedPropertiesWithoutUndo();
+            }
+
             VehicleCameraRig cameraRig = root.AddComponent<VehicleCameraRig>();
             VehicleCameraProfile camProfile = definition != null
                 ? definition.GetEffectiveCameraProfile()

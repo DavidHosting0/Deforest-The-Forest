@@ -299,6 +299,13 @@ namespace DeforestTheForest.Machines
             _logHauler = GetComponent<LogHaulerModule>();
             _tanker = GetComponent<TankerRefuelModule>();
 
+            // Bed cargo (baked Tripo logs / chips) must track real fill — ensure the driver exists
+            // even on prefabs built before VehicleCargoBedVisual shipped.
+            if (GetComponent<VehicleCargoBedVisual>() == null)
+            {
+                gameObject.AddComponent<VehicleCargoBedVisual>();
+            }
+
             if (definitionSO == null && _upgrades != null)
             {
                 definitionSO = _upgrades.Definition;
