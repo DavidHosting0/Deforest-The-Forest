@@ -17,6 +17,7 @@ namespace DeforestTheForest.World
     public class DecorativeGroundClutterStreamer : MonoBehaviour
     {
         private const string PrefabFolder = "Assets/_Project/Prefabs/Environment/";
+        private const string ResourcesFolder = "Environment/";
         private const string UndergrowthRootName = "Undergrowth";
         private const float CellSize = 14f;
         private const int HubSeed = 9041;
@@ -26,7 +27,7 @@ namespace DeforestTheForest.World
         [SerializeField] private ForestRenderSettings settings;
         [SerializeField] private ForestRenderOptimizer renderOptimizer;
 
-        [Header("Prefabs (optional — editor play resolves by path if empty)")]
+        [Header("Prefabs (optional — editor play resolves by path if empty/broken)")]
         [SerializeField] private GameObject grassLarge;
         [SerializeField] private GameObject grassLeafs;
         [SerializeField] private GameObject plantFlatShort;
@@ -47,8 +48,10 @@ namespace DeforestTheForest.World
         [Header("Density")]
         [SerializeField] private int hubTargetCount = 7800;
         [SerializeField] private float hubRadius = 210f;
-        [SerializeField] private float minClearingDistance = 10f;
+        // Keep pads around the house clean, but let blades start close to camp walk paths.
+        [SerializeField] private float minClearingDistance = 4f;
         [SerializeField] private bool stampDirtAroundRocks = true;
+        [SerializeField] private bool useLodGroups = false;
 
         private struct PropKind
         {
@@ -64,6 +67,7 @@ namespace DeforestTheForest.World
         private Transform _root;
         private readonly List<Vector3> _dirtStamps = new List<Vector3>(256);
         private bool _dirtApplied;
+        private bool _built;
 
         public void SetPlayer(Transform value) => player = value;
         public void SetTerrain(Terrain value) => terrain = value;
@@ -114,7 +118,14 @@ namespace DeforestTheForest.World
 
         private void Start()
         {
-            if (renderOptimizer != null)
+            // Retry once if Awake ran before Terrain/assets were ready, or prefab refs were broken.
+            if (!_built)
+            {
+                ResolveReferences();
+                BuildHubClutter();
+            }
+
+            if (renderOptimizer != null && _root != null)
             {
                 renderOptimizer.SetUndergrowthRoot(_root);
                 renderOptimizer.RefreshUndergrowthCells();
@@ -177,18 +188,44 @@ namespace DeforestTheForest.World
             stumpOldTall = ResolvePrefab(stumpOldTall, "Prop_stump_oldTall");
         }
 
+        /// <summary>
+        /// Scene YAML from PR #50 used legacy <c>fileID: 100100000</c> for GameObject prefab fields.
+        /// Unity 6 does not bind that id to modern Prefab roots, so serialized refs arrive null/broken.
+        /// Always prefer a fresh AssetDatabase/Resources load so Desktop Play still gets Kenney meshes.
+        /// </summary>
         private static GameObject ResolvePrefab(GameObject existing, string prefabName)
         {
-            if (existing != null)
+#if UNITY_EDITOR
+            GameObject fromDisk = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabFolder + prefabName + ".prefab");
+            if (fromDisk != null)
+            {
+                return fromDisk;
+            }
+#endif
+            if (IsUsablePrefab(existing))
             {
                 return existing;
             }
 
-#if UNITY_EDITOR
-            return AssetDatabase.LoadAssetAtPath<GameObject>(PrefabFolder + prefabName + ".prefab");
-#else
-            return Resources.Load<GameObject>("Environment/" + prefabName);
-#endif
+            GameObject fromResources = Resources.Load<GameObject>(ResourcesFolder + prefabName);
+            if (fromResources != null)
+            {
+                return fromResources;
+            }
+
+            return null;
+        }
+
+        private static bool IsUsablePrefab(GameObject prefab)
+        {
+            if (prefab == null)
+            {
+                return false;
+            }
+
+            // Reject empty wrapper shells that would Instantiate with zero renderers.
+            return prefab.GetComponentsInChildren<Renderer>(true).Length > 0
+                   || prefab.GetComponentsInChildren<MeshFilter>(true).Length > 0;
         }
 
         private PropKind[] BuildKinds()
@@ -217,6 +254,11 @@ namespace DeforestTheForest.World
 
         private void BuildHubClutter()
         {
+            if (_built)
+            {
+                return;
+            }
+
             GameObject existing = GameObject.Find(UndergrowthRootName);
             if (existing != null)
             {
@@ -280,15 +322,15 @@ namespace DeforestTheForest.World
                     continue;
                 }
 
-                // Keep pads around spawn a bit cleaner, then ramp density hard into the ring + softwood.
+                // Dense blades start just outside the house pad, then ramp into the ring + softwood.
                 float clearingFade = Mathf.InverseLerp(minClearingDistance, WorldBiomeMap.ClearingFlatRadius + 8f, distance);
-                float density = Mathf.Lerp(0.55f, 1f, Noise01(x, z, 17f, 2.3f));
+                float density = Mathf.Lerp(0.7f, 1f, Noise01(x, z, 17f, 2.3f));
                 if (biome == BiomeType.SoftwoodLowlands || biome == BiomeType.StarterClearing || biome == BiomeType.HillyHardwood)
                 {
-                    density *= 1.15f;
+                    density *= 1.2f;
                 }
 
-                if ((float)random.NextDouble() > density * Mathf.Lerp(0.62f, 1f, clearingFade))
+                if ((float)random.NextDouble() > density * Mathf.Lerp(0.78f, 1f, clearingFade))
                 {
                     continue;
                 }
@@ -305,10 +347,12 @@ namespace DeforestTheForest.World
                     continue;
                 }
 
-                if (terrain != null)
+                if (terrain != null && terrain.terrainData != null)
                 {
                     float nx = (x + WorldBiomeMap.HalfSize) / WorldBiomeMap.TerrainSize;
                     float nz = (z + WorldBiomeMap.HalfSize) / WorldBiomeMap.TerrainSize;
+                    nx = Mathf.Clamp01(nx);
+                    nz = Mathf.Clamp01(nz);
                     float slope = terrain.terrainData.GetSteepness(nx, nz);
                     if (slope > 48f || (kind.Solid && slope > 32f))
                     {
@@ -328,6 +372,11 @@ namespace DeforestTheForest.World
                 {
                     Transform cellGo = new GameObject($"UGCell_{cx}_{cz}").transform;
                     cellGo.SetParent(_root, false);
+                    // Anchor the cell at its world centre so distance cull + optional LOD use local bounds.
+                    float cellWorldX = (cx + 0.5f) * CellSize;
+                    float cellWorldZ = (cz + 0.5f) * CellSize;
+                    cellGo.position = new Vector3(cellWorldX, SampleGroundY(cellWorldX, cellWorldZ), cellWorldZ);
+
                     Transform clutterGo = new GameObject("Clutter").transform;
                     clutterGo.SetParent(cellGo, false);
                     Transform propsGo = new GameObject("Props").transform;
@@ -361,13 +410,17 @@ namespace DeforestTheForest.World
                 placed++;
             }
 
-            foreach (var bucket in cells.Values)
+            if (useLodGroups)
             {
-                ConfigureLodBucket(bucket.clutter.gameObject, clutterCull);
-                ConfigureLodBucket(bucket.props.gameObject, propCull);
+                foreach (var bucket in cells.Values)
+                {
+                    ConfigureLodBucket(bucket.clutter.gameObject, clutterCull);
+                    ConfigureLodBucket(bucket.props.gameObject, propCull);
+                }
             }
 
-            Debug.Log($"[DecorativeGroundClutter] Placed {placed} props in {cells.Count} cells (attempts={attempts}).");
+            _built = placed > 0;
+            Debug.Log($"[DecorativeGroundClutter] Placed {placed} props in {cells.Count} cells (attempts={attempts}, usablePrefabs={usable}).");
         }
 
         private void ApplyDirtStamps()
