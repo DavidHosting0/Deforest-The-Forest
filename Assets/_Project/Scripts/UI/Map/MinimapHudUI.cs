@@ -9,13 +9,19 @@ using DeforestTheForest.UI.Vehicle;
 namespace DeforestTheForest.UI.Map
 {
     /// <summary>
-    /// Compact corner minimap (Top-Left below CashCard). North-Up / Heading-Up, wheel zoom,
-    /// live forest-stand dots (felled trees culled), player arrow + FOV. POI landmarks are secondary.
+    /// Compact corner minimap hosted in the top-left HUD status cluster (above balance / LV / XP).
+    /// North-Up / Heading-Up, wheel zoom, live forest-stand dots (felled trees culled), player arrow + FOV.
     /// </summary>
     public sealed class MinimapHudUI : MonoBehaviour
     {
-        public static readonly Vector2 DefaultAnchoredPosition = new Vector2(24f, -222f);
-        public static readonly Vector2 DefaultFrameSize = new Vector2(236f, 264f);
+        /// <summary>Outer TL cluster frame (minimap + status strip).</summary>
+        public static readonly Vector2 ClusterAnchoredPosition = new Vector2(16f, -14f);
+        public static readonly Vector2 ClusterFrameSize = new Vector2(260f, 356f);
+        public static readonly float MapPaneHeight = 236f;
+        public static readonly float StatusStripHeight = 100f;
+
+        public static readonly Vector2 DefaultAnchoredPosition = new Vector2(16f, -14f);
+        public static readonly Vector2 DefaultFrameSize = new Vector2(248f, MapPaneHeight);
 
         private const float MinZoom = 0.55f;
         private const float MaxZoom = 2.8f;
@@ -125,6 +131,17 @@ namespace DeforestTheForest.UI.Map
             if (_frameRect.gameObject.activeSelf != shouldShow)
             {
                 _frameRect.gameObject.SetActive(shouldShow);
+            }
+
+            // Keep the shared TL cluster chrome in sync (cash strip stays; map pane toggles with us).
+            if (_frameRect.parent != null && _frameRect.parent.name == "HudStatusCluster")
+            {
+                // Cluster host stays visible so the status strip remains while the map modal is closed.
+                bool clusterShow = GameplayLive;
+                if (_frameRect.parent.gameObject.activeSelf != clusterShow)
+                {
+                    _frameRect.parent.gameObject.SetActive(clusterShow);
+                }
             }
 
             if (!shouldShow) return;
@@ -253,11 +270,18 @@ namespace DeforestTheForest.UI.Map
             if (existing != null) Destroy(existing.gameObject);
 
             _frameRect = GarageUiKit.Panel(host, "MinimapHud", GarageUiKit.PanelFill, 14f, false, false);
-            _frameRect.anchorMin = new Vector2(0f, 1f);
-            _frameRect.anchorMax = new Vector2(0f, 1f);
-            _frameRect.pivot = new Vector2(0f, 1f);
-            _frameRect.anchoredPosition = DefaultAnchoredPosition;
-            _frameRect.sizeDelta = DefaultFrameSize;
+            if (host.name == "HudStatusCluster")
+            {
+                UiThemeApplier.PlaceMinimapInCluster(_frameRect);
+            }
+            else
+            {
+                _frameRect.anchorMin = new Vector2(0f, 1f);
+                _frameRect.anchorMax = new Vector2(0f, 1f);
+                _frameRect.pivot = new Vector2(0f, 1f);
+                _frameRect.anchoredPosition = DefaultAnchoredPosition;
+                _frameRect.sizeDelta = DefaultFrameSize;
+            }
 
             GameObject topBar = new GameObject("TopBar", typeof(RectTransform));
             topBar.transform.SetParent(_frameRect, false);
@@ -449,7 +473,14 @@ namespace DeforestTheForest.UI.Map
             if (canvas == null) return null;
 
             Transform gameplayRoot = canvas.transform.Find("GameplayRoot");
-            return gameplayRoot != null ? gameplayRoot : canvas.transform;
+            if (gameplayRoot != null)
+            {
+                Transform cluster = gameplayRoot.Find("HudStatusCluster");
+                if (cluster != null) return cluster;
+                return gameplayRoot;
+            }
+
+            return canvas.transform;
         }
 
         private void ApplyProviderTextures()

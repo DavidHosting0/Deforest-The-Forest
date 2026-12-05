@@ -2819,24 +2819,24 @@ namespace DeforestTheForest.EditorTools
             gameplayGroup.interactable = false;
             gameplayGroup.blocksRaycasts = false;
 
-            // Top-Center 100,000-Tree Progress Bar
+            // Top-Center 100,000-Tree Progress Bar (slim)
             Image progressCard = Box("ForestProgress", gameplay, UiTheme.PanelGlass, rounded);
             progressCard.type = Image.Type.Sliced;
             UiTheme.AttachSoftShadow(progressCard.transform, shadow, 14f, -4f);
             UiTheme.AttachBorder(progressCard.transform, border, UiTheme.BorderSubtle);
-            Place(progressCard.rectTransform, TopMid, TopMid, new Vector2(0f, -20f), new Vector2(560f, 64f));
+            Place(progressCard.rectTransform, TopMid, TopMid, new Vector2(0f, -16f), new Vector2(480f, 52f));
 
             Image treeIcon = Box("TreeIcon", progressCard.transform, UiTheme.AccentEmerald, UiSkinBuilder.IconTree());
-            Place(treeIcon.rectTransform, TopLeft, TopLeft, new Vector2(18f, -10f), new Vector2(20f, 20f));
-            TextMeshProUGUI progressCaption = Label("ProgressCaption", progressCard.transform, "DEFORESTATION GOAL", 12f, TextAlignmentOptions.Left, UiTheme.TextSecondary);
-            UiTheme.StyleCaption(progressCaption, 12f);
-            Place(progressCaption.rectTransform, TopLeft, TopLeft, new Vector2(44f, -11f), new Vector2(220f, 18f));
-            TextMeshProUGUI progressText = Label("ProgressText", progressCard.transform, "0 / 100,000   (0.00%)", 15f, TextAlignmentOptions.Right, UiTheme.AccentGold);
+            Place(treeIcon.rectTransform, TopLeft, TopLeft, new Vector2(14f, -8f), new Vector2(16f, 16f));
+            TextMeshProUGUI progressCaption = Label("ProgressCaption", progressCard.transform, "DEFORESTATION GOAL", 11f, TextAlignmentOptions.Left, UiTheme.TextSecondary);
+            UiTheme.StyleCaption(progressCaption, 11f);
+            Place(progressCaption.rectTransform, TopLeft, TopLeft, new Vector2(36f, -8f), new Vector2(200f, 16f));
+            TextMeshProUGUI progressText = Label("ProgressText", progressCard.transform, "0 / 100,000   (0.00%)", 14f, TextAlignmentOptions.Right, UiTheme.AccentGold);
             progressText.fontStyle = FontStyles.Bold;
-            Place(progressText.rectTransform, TopRight, TopRight, new Vector2(-18f, -9f), new Vector2(290f, 22f));
+            Place(progressText.rectTransform, TopRight, TopRight, new Vector2(-14f, -7f), new Vector2(250f, 20f));
 
             RectTransform progressBar = PillBar("ProgressBar", progressCard.transform, UiTheme.TrackDark, UiTheme.AccentEmerald, pill, glowBar, out Image progressFill);
-            Place(progressBar, BottomLeft, BottomLeft, new Vector2(18f, 12f), new Vector2(524f, 14f));
+            Place(progressBar, BottomLeft, BottomLeft, new Vector2(16f, 10f), new Vector2(448f, 12f));
             progressFill.fillAmount = 0f;
 
             // Top-Right Autosave Indicator Pill (driven by SaveSystem in Job 3)
@@ -2858,106 +2858,117 @@ namespace DeforestTheForest.EditorTools
             Image crosshairX = Box("Crosshair", gameplay, new Color(1f, 1f, 1f, 0.88f), pill);
             Place(crosshairX.rectTransform, Mid, Mid, Vector2.zero, new Vector2(8f, 8f));
 
-            // Top-Left Cash, Level, XP & Timber Stats Card
-            Image cashCard = Box("CashCard", gameplay, UiTheme.PanelGlass, rounded);
+            // Top-Left status cluster host (minimap + balance/LV/XP). Runtime applier + MinimapHudUI fill it.
+            Image statusCluster = Box("HudStatusCluster", gameplay, UiTheme.PanelGlass, rounded);
+            statusCluster.type = Image.Type.Sliced;
+            UiTheme.AttachSoftShadow(statusCluster.transform, shadow, 14f, -4f);
+            UiTheme.AttachBorder(statusCluster.transform, border, UiTheme.BorderSubtle);
+            Place(statusCluster.rectTransform, TopLeft, TopLeft, MinimapHudUI.ClusterAnchoredPosition, MinimapHudUI.ClusterFrameSize);
+
+            // Compact balance / level strip (sits under minimap inside the cluster)
+            Image cashCard = Box("CashCard", statusCluster.transform, UiTheme.PanelGlass, rounded);
             cashCard.type = Image.Type.Sliced;
-            UiTheme.AttachSoftShadow(cashCard.transform, shadow, 16f, -5f);
             UiTheme.AttachBorder(cashCard.transform, border, UiTheme.BorderSubtle);
-            Place(cashCard.rectTransform, TopLeft, TopLeft, new Vector2(24f, -20f), new Vector2(416f, 188f));
+            RectTransform cashRt = cashCard.rectTransform;
+            cashRt.anchorMin = new Vector2(0f, 0f);
+            cashRt.anchorMax = new Vector2(1f, 0f);
+            cashRt.pivot = new Vector2(0.5f, 0f);
+            cashRt.anchoredPosition = new Vector2(0f, 6f);
+            cashRt.sizeDelta = new Vector2(-12f, MinimapHudUI.StatusStripHeight);
 
             Image cashTopBar = Box("Accent", cashCard.transform, UiTheme.AccentGold, pill);
-            Place(cashTopBar.rectTransform, TopLeft, TopLeft, new Vector2(20f, -14f), new Vector2(56f, 4f));
+            Place(cashTopBar.rectTransform, TopLeft, TopLeft, new Vector2(10f, -8f), new Vector2(40f, 3f));
 
             Image cashIcon = Box("CashIcon", cashCard.transform, UiTheme.AccentGold, UiSkinBuilder.IconCash());
-            Place(cashIcon.rectTransform, TopLeft, TopLeft, new Vector2(20f, -34f), new Vector2(36f, 36f));
+            Place(cashIcon.rectTransform, TopLeft, TopLeft, new Vector2(10f, -18f), new Vector2(22f, 22f));
 
-            TextMeshProUGUI cashLabel = Label("CashLabel", cashCard.transform, "BALANCE", 12f, TextAlignmentOptions.Left, UiTheme.TextSecondary);
-            UiTheme.StyleCaption(cashLabel, 12f);
-            Place(cashLabel.rectTransform, TopLeft, TopLeft, new Vector2(66f, -24f), new Vector2(140f, 18f));
+            TextMeshProUGUI cashLabel = Label("CashLabel", cashCard.transform, "BALANCE", 10f, TextAlignmentOptions.Left, UiTheme.TextSecondary);
+            UiTheme.StyleCaption(cashLabel, 10f);
+            Place(cashLabel.rectTransform, TopLeft, TopLeft, new Vector2(38f, -14f), new Vector2(100f, 14f));
 
-            TextMeshProUGUI money = Label("MoneyText", cashCard.transform, "$0", 42f, TextAlignmentOptions.Left, UiTheme.AccentGold);
-            UiTheme.StyleNumber(money, 42f, UiTheme.AccentGold);
-            Place(money.rectTransform, TopLeft, TopLeft, new Vector2(64f, -42f), new Vector2(330f, 52f));
+            TextMeshProUGUI money = Label("MoneyText", cashCard.transform, "$0", 26f, TextAlignmentOptions.Left, UiTheme.AccentGold);
+            UiTheme.StyleNumber(money, 26f, UiTheme.AccentGold);
+            Place(money.rectTransform, TopLeft, TopLeft, new Vector2(36f, -28f), new Vector2(196f, 30f));
 
             Image levelBadge = Box("LevelBadge", cashCard.transform, UiTheme.TrackDark, pill);
             levelBadge.type = Image.Type.Sliced;
             UiTheme.AttachBorder(levelBadge.transform, border, new Color(UiTheme.AccentTeal.r, UiTheme.AccentTeal.g, UiTheme.AccentTeal.b, 0.45f));
-            Place(levelBadge.rectTransform, TopLeft, TopLeft, new Vector2(20f, -104f), new Vector2(88f, 28f));
-            TextMeshProUGUI level = Label("LevelText", levelBadge.transform, "LV. 1", 15f, TextAlignmentOptions.Center, UiTheme.AccentTeal);
+            Place(levelBadge.rectTransform, TopLeft, TopLeft, new Vector2(10f, -62f), new Vector2(72f, 22f));
+            TextMeshProUGUI level = Label("LevelText", levelBadge.transform, "LV. 1", 13f, TextAlignmentOptions.Center, UiTheme.AccentTeal);
             level.fontStyle = FontStyles.Bold;
             Stretch(level.rectTransform, 4f, 2f, 4f, 2f);
 
             RectTransform xpBar = PillBar("XpBar", cashCard.transform, UiTheme.TrackDark, UiTheme.AccentEmerald, pill, glowBar, out Image xpFill);
-            Place(xpBar, TopLeft, TopLeft, new Vector2(118f, -112f), new Vector2(276f, 13f));
+            Place(xpBar, TopLeft, TopLeft, new Vector2(90f, -66f), new Vector2(140f, 10f));
             xpFill.fillAmount = 0f;
 
-            // Felled & Logs stat chips
             Image felledChip = Box("FelledChip", cashCard.transform, UiTheme.TrackDark, pill);
             felledChip.type = Image.Type.Sliced;
-            Place(felledChip.rectTransform, BottomLeft, BottomLeft, new Vector2(20f, 14f), new Vector2(138f, 34f));
+            Place(felledChip.rectTransform, BottomLeft, BottomLeft, new Vector2(10f, 8f), new Vector2(100f, 24f));
             Image felledIcon = Box("FelledIcon", felledChip.transform, UiTheme.AccentEmerald, UiSkinBuilder.IconTree());
-            Place(felledIcon.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(12f, 0f), new Vector2(16f, 16f));
-            TextMeshProUGUI felled = Label("FelledText", felledChip.transform, "0", 17f, TextAlignmentOptions.Left, UiTheme.TextPrimary);
+            Place(felledIcon.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(10f, 0f), new Vector2(14f, 14f));
+            TextMeshProUGUI felled = Label("FelledText", felledChip.transform, "0", 14f, TextAlignmentOptions.Left, UiTheme.TextPrimary);
             felled.fontStyle = FontStyles.Bold;
-            Place(felled.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(36f, 0f), new Vector2(92f, 24f));
+            Place(felled.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(28f, 0f), new Vector2(66f, 18f));
 
             Image logsChip = Box("LogsChip", cashCard.transform, UiTheme.TrackDark, pill);
             logsChip.type = Image.Type.Sliced;
-            Place(logsChip.rectTransform, BottomLeft, BottomLeft, new Vector2(166f, 14f), new Vector2(114f, 34f));
+            Place(logsChip.rectTransform, BottomLeft, BottomLeft, new Vector2(116f, 8f), new Vector2(90f, 24f));
             Image logsIcon = Box("LogsIcon", logsChip.transform, UiTheme.AccentAmber, UiSkinBuilder.IconLog());
-            Place(logsIcon.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(12f, 0f), new Vector2(16f, 16f));
-            TextMeshProUGUI logs = Label("LogsText", logsChip.transform, "0", 17f, TextAlignmentOptions.Left, UiTheme.TextPrimary);
+            Place(logsIcon.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(10f, 0f), new Vector2(14f, 14f));
+            TextMeshProUGUI logs = Label("LogsText", logsChip.transform, "0", 14f, TextAlignmentOptions.Left, UiTheme.TextPrimary);
             logs.fontStyle = FontStyles.Bold;
-            Place(logs.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(36f, 0f), new Vector2(72f, 24f));
+            Place(logs.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(28f, 0f), new Vector2(56f, 18f));
 
             Image holdingPill = Box("HoldingPill", cashCard.transform, UiTheme.AccentGoldSoft, pill);
             holdingPill.type = Image.Type.Sliced;
             UiTheme.AttachBorder(holdingPill.transform, border, UiTheme.BorderGold);
-            Place(holdingPill.rectTransform, BottomRight, BottomRight, new Vector2(-18f, 14f), new Vector2(108f, 34f));
-            TextMeshProUGUI holding = Label("HoldingText", holdingPill.transform, "CARRYING LOG", 11f, TextAlignmentOptions.Center, UiTheme.AccentGold);
+            Place(holdingPill.rectTransform, BottomRight, BottomRight, new Vector2(-8f, 8f), new Vector2(88f, 24f));
+            TextMeshProUGUI holding = Label("HoldingText", holdingPill.transform, "CARRYING LOG", 10f, TextAlignmentOptions.Center, UiTheme.AccentGold);
             holding.fontStyle = FontStyles.Bold;
-            Stretch(holding.rectTransform, 6f, 2f, 6f, 2f);
+            Stretch(holding.rectTransform, 4f, 2f, 4f, 2f);
             holdingPill.gameObject.SetActive(false);
 
-            // Bottom-Right Active Tool Card
+            // Bottom-Right equipped chip (on foot only; hidden while boarded — vehicle dash owns BR)
             Image toolCard = Box("ToolCard", gameplay, UiTheme.PanelGlass, rounded);
             toolCard.type = Image.Type.Sliced;
-            UiTheme.AttachSoftShadow(toolCard.transform, shadow, 14f, -4f);
+            UiTheme.AttachSoftShadow(toolCard.transform, shadow, 12f, -3f);
             UiTheme.AttachBorder(toolCard.transform, border, UiTheme.BorderSubtle);
-            Place(toolCard.rectTransform, BottomRight, BottomRight, new Vector2(-24f, 28f), new Vector2(320f, 82f));
+            Place(toolCard.rectTransform, BottomRight, BottomRight, new Vector2(-20f, 22f), new Vector2(228f, 64f));
 
             Image toolIconBg = Box("ToolIconBg", toolCard.transform, UiTheme.TrackDark, rounded);
             toolIconBg.type = Image.Type.Sliced;
-            Place(toolIconBg.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(14f, 0f), new Vector2(54f, 54f));
+            Place(toolIconBg.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(10f, 0f), new Vector2(44f, 44f));
             Image toolIcon = Box("ToolIcon", toolIconBg.transform, UiTheme.AccentGold, UiSkinBuilder.IconAxe());
-            Place(toolIcon.rectTransform, Mid, Mid, Vector2.zero, new Vector2(32f, 32f));
+            Place(toolIcon.rectTransform, Mid, Mid, Vector2.zero, new Vector2(26f, 26f));
 
-            TextMeshProUGUI toolCaption = Label("ToolCaption", toolCard.transform, "EQUIPPED TOOL", 11f, TextAlignmentOptions.Left, UiTheme.TextSecondary);
-            UiTheme.StyleCaption(toolCaption, 11f);
-            Place(toolCaption.rectTransform, TopLeft, TopLeft, new Vector2(82f, -14f), new Vector2(210f, 16f));
-            TextMeshProUGUI toolName = Label("ActiveToolText", toolCard.transform, "Starter Axe", 22f, TextAlignmentOptions.Left, UiTheme.TextPrimary);
+            TextMeshProUGUI toolCaption = Label("ToolCaption", toolCard.transform, "AUSRÜSTUNG", 10f, TextAlignmentOptions.Left, UiTheme.TextSecondary);
+            UiTheme.StyleCaption(toolCaption, 10f);
+            Place(toolCaption.rectTransform, TopLeft, TopLeft, new Vector2(64f, -8f), new Vector2(150f, 14f));
+            TextMeshProUGUI toolName = Label("ActiveToolText", toolCard.transform, "Starter Axe", 18f, TextAlignmentOptions.Left, UiTheme.TextPrimary);
             toolName.fontStyle = FontStyles.Bold;
-            Place(toolName.rectTransform, TopLeft, TopLeft, new Vector2(82f, -34f), new Vector2(224f, 28f));
-            TextMeshProUGUI toolKeys = Label("ToolKeys", toolCard.transform, "[1-4] Switch tool   [E] Shop / Bench", 12f, TextAlignmentOptions.Left, UiTheme.TextMuted);
-            Place(toolKeys.rectTransform, BottomLeft, BottomLeft, new Vector2(82f, 10f), new Vector2(228f, 18f));
+            Place(toolName.rectTransform, TopLeft, TopLeft, new Vector2(64f, -24f), new Vector2(152f, 24f));
+            TextMeshProUGUI toolKeys = Label("ToolKeys", toolCard.transform, string.Empty, 11f, TextAlignmentOptions.Left, UiTheme.TextMuted);
+            Place(toolKeys.rectTransform, BottomLeft, BottomLeft, new Vector2(64f, 6f), new Vector2(152f, 14f));
+            toolKeys.gameObject.SetActive(false);
 
-            // Bottom-Center Stamina Bar
+            // Stamina above the bottom-center hotbar (hotbar y≈18, height ~96)
             Image staminaCard = Box("StaminaCard", gameplay, UiTheme.PanelGlass, rounded);
             staminaCard.type = Image.Type.Sliced;
             UiTheme.AttachSoftShadow(staminaCard.transform, shadow, 12f, -4f);
             UiTheme.AttachBorder(staminaCard.transform, border, UiTheme.BorderSubtle);
-            Place(staminaCard.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 34f), new Vector2(440f, 58f));
+            Place(staminaCard.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 128f), new Vector2(400f, 48f));
 
             Image boltIcon = Box("BoltIcon", staminaCard.transform, UiTheme.AccentEmerald, UiSkinBuilder.IconBolt());
-            Place(boltIcon.rectTransform, TopLeft, TopLeft, new Vector2(16f, -10f), new Vector2(16f, 16f));
-            TextMeshProUGUI staminaLabel = Label("StaminaLabel", staminaCard.transform, "STAMINA", 12f, TextAlignmentOptions.Left, UiTheme.TextSecondary);
-            UiTheme.StyleCaption(staminaLabel, 12f);
-            Place(staminaLabel.rectTransform, TopLeft, TopLeft, new Vector2(36f, -10f), new Vector2(140f, 18f));
-            TextMeshProUGUI staminaVal = Label("StaminaValue", staminaCard.transform, "100%", 14f, TextAlignmentOptions.Right, UiTheme.TextPrimary);
+            Place(boltIcon.rectTransform, TopLeft, TopLeft, new Vector2(12f, -8f), new Vector2(14f, 14f));
+            TextMeshProUGUI staminaLabel = Label("StaminaLabel", staminaCard.transform, "STAMINA", 10f, TextAlignmentOptions.Left, UiTheme.TextSecondary);
+            UiTheme.StyleCaption(staminaLabel, 10f);
+            Place(staminaLabel.rectTransform, TopLeft, TopLeft, new Vector2(30f, -8f), new Vector2(120f, 14f));
+            TextMeshProUGUI staminaVal = Label("StaminaValue", staminaCard.transform, "100%", 13f, TextAlignmentOptions.Right, UiTheme.TextPrimary);
             staminaVal.fontStyle = FontStyles.Bold;
-            Place(staminaVal.rectTransform, TopRight, TopRight, new Vector2(-16f, -9f), new Vector2(72f, 20f));
+            Place(staminaVal.rectTransform, TopRight, TopRight, new Vector2(-12f, -7f), new Vector2(64f, 16f));
             RectTransform staminaBar = PillBar("StaminaBar", staminaCard.transform, UiTheme.TrackDark, UiTheme.AccentEmerald, pill, glowBar, out Image staminaFill);
-            Place(staminaBar, BottomLeft, BottomLeft, new Vector2(16f, 12f), new Vector2(408f, 12f));
+            Place(staminaBar, BottomLeft, BottomLeft, new Vector2(12f, 10f), new Vector2(376f, 10f));
 
             // Center contextual keychip prompt (compact; runtime resizes for multi-line inspect)
             Image promptCard = Box("PromptContainer", gameplay, UiTheme.PanelGlass, pill);

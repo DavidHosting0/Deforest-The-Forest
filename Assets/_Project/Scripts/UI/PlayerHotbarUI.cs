@@ -1,7 +1,9 @@
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
+using DeforestTheForest.Machines;
 using DeforestTheForest.Player;
 using DeforestTheForest.Tools;
 using DeforestTheForest.UI.Vehicle;
@@ -9,9 +11,9 @@ using DeforestTheForest.UI.Vehicle;
 namespace DeforestTheForest.UI
 {
     /// <summary>
-    /// Bottom-center hotbar for unlocked tools (slots 1–9). Slot order matches
-    /// <see cref="PlayerInventoryUI"/> / <see cref="ToolController.UnlockedTools"/>.
-    /// Equipping still goes through <see cref="ToolController"/> (number keys / scroll / click).
+    /// True bottom-center hotbar for unlocked tools (slots 1–9). Drag slots to rearrange;
+    /// equip via click / ToolController keys 1–9 / scroll. Neon emerald rim on the active slot.
+    /// Hidden while inventory open, title screen, or boarded (vehicle dash owns BR).
     /// </summary>
     public sealed class PlayerHotbarUI : MonoBehaviour
     {
@@ -22,6 +24,7 @@ namespace DeforestTheForest.UI
         [SerializeField] private PlayerInventoryUI inventoryUi;
         [SerializeField] private FirstPersonController playerController;
         [SerializeField] private bool hideWhileInventoryOpen = true;
+        [SerializeField] private bool hideWhileBoarded = true;
         [SerializeField] private bool hideOnTitleMenu = true;
 
         private RectTransform _root;
@@ -30,6 +33,8 @@ namespace DeforestTheForest.UI
         private bool _built;
         private int _lastToolCount = -1;
         private int _lastActive = -2;
+        private int _dragFromIndex = -1;
+        private bool _suppressClick;
 
         private struct HotbarSlot
         {
@@ -39,9 +44,13 @@ namespace DeforestTheForest.UI
             public TMP_Text NameLabel;
             public Image SelRim;
             public Button Button;
+            public int Index;
         }
 
         private bool GameplayLive => rainforestIntro == null || rainforestIntro.HandoffComplete;
+
+        private static bool IsBoarded =>
+            VehicleAgent.ActiveDriver != null && VehicleAgent.ActiveDriver.IsBoarded;
 
         private void Awake()
         {
@@ -86,6 +95,11 @@ namespace DeforestTheForest.UI
             EnsureBuilt();
             bool show = GameplayLive || !hideOnTitleMenu;
             if (hideWhileInventoryOpen && inventoryUi != null && inventoryUi.IsOpen)
+            {
+                show = false;
+            }
+
+            if (hideWhileBoarded && IsBoarded)
             {
                 show = false;
             }
@@ -136,13 +150,14 @@ namespace DeforestTheForest.UI
 
             RectTransform root = GarageUiKit.Panel(canvasGo.transform, "PlayerHotbar", GarageUiKit.PanelFill, 18f, false, false);
             _root = root;
+            // Truly bottom-center; stamina sits above this strip (see UiThemeApplier / VerticalSliceBuilder).
             root.anchorMin = new Vector2(0.5f, 0f);
             root.anchorMax = new Vector2(0.5f, 0f);
             root.pivot = new Vector2(0.5f, 0f);
-            root.anchoredPosition = new Vector2(0f, 28f);
-            root.sizeDelta = new Vector2(86f * MaxSlots + 36f, 108f);
+            root.anchoredPosition = new Vector2(0f, 18f);
+            root.sizeDelta = new Vector2(78f * MaxSlots + 28f, 96f);
 
-            GarageUiKit.AddHorizontal(root.gameObject, 10f, 16, 16, 14, 14, TextAnchor.MiddleCenter, false, true);
+            GarageUiKit.AddHorizontal(root.gameObject, 8f, 12, 12, 10, 10, TextAnchor.MiddleCenter, false, true);
 
             for (int i = 0; i < MaxSlots; i++)
             {
@@ -152,12 +167,13 @@ namespace DeforestTheForest.UI
 
         private HotbarSlot BuildSlot(Transform parent, int index)
         {
-            Image bg = GarageUiKit.NewRounded("Slot_" + (index + 1), parent, Color.white, 14f, true);
+            Image bg = GarageUiKit.NewRounded("Slot_" + (index + 1), parent, Color.white, 12f, true);
             Button btn = GarageUiKit.NewButton(parent, bg.name, bg);
             GarageUiKit.StyleButton(btn, GarageUiKit.RowFill, GarageUiKit.RowHover, GarageUiKit.RowPressed, GarageUiKit.RowDisabled);
-            GarageUiKit.SetLayout(bg.gameObject, 76f, 76f, 76f, 76f);
+            GarageUiKit.SetLayout(bg.gameObject, 70f, 70f, 70f, 70f);
 
-            Image rim = GarageUiKit.AddRim(bg.transform, GarageUiKit.Gold, 14f);
+            // Neon emerald selection rim (inventory / HUD live accent).
+            Image rim = GarageUiKit.AddRim(bg.transform, GarageUiKit.Emerald, 12f);
             rim.name = "SelRim";
             rim.gameObject.SetActive(false);
 
@@ -165,25 +181,35 @@ namespace DeforestTheForest.UI
             icon.preserveAspect = true;
             GarageUiKit.SetAnchoredBox(icon.rectTransform, new Vector2(0.18f, 0.28f), new Vector2(0.82f, 0.90f));
 
-            TMP_Text key = GarageUiKit.NewText(bg.transform, "Key", (index + 1).ToString(), 14f, FontStyles.Bold, GarageUiKit.Gold, TextAlignmentOptions.TopLeft);
+            TMP_Text key = GarageUiKit.NewText(bg.transform, "Key", (index + 1).ToString(), 13f, FontStyles.Bold, GarageUiKit.Gold, TextAlignmentOptions.TopLeft);
             key.overflowMode = TextOverflowModes.Overflow;
-            GarageUiKit.SetAnchoredBox(key.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), 6f, 4f, 3f, 0f);
-            key.rectTransform.sizeDelta = new Vector2(0f, 18f);
+            GarageUiKit.SetAnchoredBox(key.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), 5f, 4f, 2f, 0f);
+            key.rectTransform.sizeDelta = new Vector2(0f, 16f);
 
-            TMP_Text name = GarageUiKit.NewText(bg.transform, "Name", string.Empty, 11f, FontStyles.Bold, GarageUiKit.TextMuted, TextAlignmentOptions.Bottom);
+            TMP_Text name = GarageUiKit.NewText(bg.transform, "Name", string.Empty, 10f, FontStyles.Bold, GarageUiKit.TextMuted, TextAlignmentOptions.Bottom);
             name.textWrappingMode = TextWrappingModes.NoWrap;
             name.overflowMode = TextOverflowModes.Overflow;
-            GarageUiKit.SetAnchoredBox(name.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), 3f, 3f, 0f, 3f);
-            name.rectTransform.sizeDelta = new Vector2(0f, 18f);
+            GarageUiKit.SetAnchoredBox(name.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), 2f, 2f, 0f, 2f);
+            name.rectTransform.sizeDelta = new Vector2(0f, 16f);
 
             int captured = index;
             btn.onClick.AddListener(() =>
             {
+                if (_suppressClick || _dragFromIndex >= 0)
+                {
+                    _suppressClick = false;
+                    return;
+                }
+
                 if (toolController != null && captured < toolController.UnlockedTools.Count)
                 {
                     toolController.EquipTool(captured);
                 }
             });
+
+            HotbarDragRelay relay = bg.gameObject.GetComponent<HotbarDragRelay>()
+                ?? bg.gameObject.AddComponent<HotbarDragRelay>();
+            relay.Bind(this, captured);
 
             return new HotbarSlot
             {
@@ -192,8 +218,41 @@ namespace DeforestTheForest.UI
                 KeyLabel = key,
                 NameLabel = name,
                 SelRim = rim,
-                Button = btn
+                Button = btn,
+                Index = index
             };
+        }
+
+        internal void BeginSlotDrag(int index)
+        {
+            _dragFromIndex = index;
+            _suppressClick = true;
+        }
+
+        internal void DropOnSlot(int toIndex)
+        {
+            int from = _dragFromIndex;
+            _dragFromIndex = -1;
+            _suppressClick = true;
+            if (from < 0 || toIndex < 0 || from == toIndex || toolController == null)
+            {
+                return;
+            }
+
+            if (toolController.SwapUnlockedTools(from, toIndex))
+            {
+                Refresh(force: true);
+            }
+        }
+
+        internal void CancelSlotDrag()
+        {
+            if (_dragFromIndex >= 0)
+            {
+                _suppressClick = true;
+            }
+
+            _dragFromIndex = -1;
         }
 
         private void Refresh(bool force)
@@ -221,10 +280,11 @@ namespace DeforestTheForest.UI
                 GarageUiKit.StyleButton(empty.Button, GarageUiKit.WellFill, GarageUiKit.RowHover, GarageUiKit.RowPressed, GarageUiKit.RowDisabled);
                 empty.Icon.enabled = true;
                 empty.Icon.sprite = GarageUiKit.Icon(GarageIcon.Person);
-                empty.Icon.color = GarageUiKit.Gold;
-                empty.NameLabel.text = "Haende";
+                empty.Icon.color = GarageUiKit.Emerald;
+                empty.NameLabel.text = "Hände";
                 empty.NameLabel.color = GarageUiKit.TextMuted;
                 empty.KeyLabel.color = GarageUiKit.Gold;
+                empty.SelRim.color = GarageUiKit.Emerald;
                 empty.SelRim.gameObject.SetActive(true);
                 return;
             }
@@ -238,12 +298,18 @@ namespace DeforestTheForest.UI
 
                 ToolDefinition tool = tools[i];
                 bool selected = i == active;
+                Color selectedFill = new Color(
+                    GarageUiKit.Emerald.r * 0.22f,
+                    GarageUiKit.Emerald.g * 0.22f,
+                    GarageUiKit.Emerald.b * 0.22f,
+                    0.95f);
                 GarageUiKit.StyleButton(
                     slot.Button,
-                    selected ? GarageUiKit.RowSelected : GarageUiKit.RowFill,
+                    selected ? selectedFill : GarageUiKit.RowFill,
                     selected ? GarageUiKit.RowSelectedHover : GarageUiKit.RowHover,
                     GarageUiKit.RowPressed,
                     GarageUiKit.RowDisabled);
+                slot.SelRim.color = GarageUiKit.Emerald;
                 slot.SelRim.gameObject.SetActive(selected);
 
                 slot.Icon.enabled = true;
@@ -251,8 +317,58 @@ namespace DeforestTheForest.UI
                 slot.Icon.color = InventoryPresentation.ToolIconTint(tool, selected);
 
                 slot.NameLabel.text = InventoryPresentation.ToolShortNameDe(tool);
-                slot.NameLabel.color = selected ? GarageUiKit.TextOnGold : GarageUiKit.TextMuted;
-                slot.KeyLabel.color = selected ? GarageUiKit.TextOnGold : GarageUiKit.Gold;
+                slot.NameLabel.color = selected ? GarageUiKit.Emerald : GarageUiKit.TextMuted;
+                slot.KeyLabel.color = selected ? GarageUiKit.Emerald : GarageUiKit.Gold;
+            }
+        }
+
+        /// <summary>EventSystem drag relay so slots can rearrange without stealing click-to-equip.</summary>
+        private sealed class HotbarDragRelay : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler, IDropHandler
+        {
+            private PlayerHotbarUI _owner;
+            private int _index;
+            private bool _dragging;
+            private Vector2 _startPos;
+
+            public void Bind(PlayerHotbarUI owner, int index)
+            {
+                _owner = owner;
+                _index = index;
+            }
+
+            public void OnBeginDrag(PointerEventData eventData)
+            {
+                _dragging = false;
+                _startPos = eventData.position;
+            }
+
+            public void OnDrag(PointerEventData eventData)
+            {
+                if (_owner == null) return;
+                if (!_dragging && (eventData.position - _startPos).sqrMagnitude > 36f)
+                {
+                    _dragging = true;
+                    _owner.BeginSlotDrag(_index);
+                }
+            }
+
+            public void OnEndDrag(PointerEventData eventData)
+            {
+                if (_owner == null) return;
+                if (_dragging)
+                {
+                    // Drop may have already handled swap; clear residual drag state.
+                    _owner.CancelSlotDrag();
+                }
+
+                _dragging = false;
+            }
+
+            public void OnDrop(PointerEventData eventData)
+            {
+                if (_owner == null) return;
+                _owner.DropOnSlot(_index);
+                _dragging = false;
             }
         }
     }

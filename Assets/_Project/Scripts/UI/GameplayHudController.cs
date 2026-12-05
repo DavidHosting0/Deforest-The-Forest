@@ -89,6 +89,8 @@ namespace DeforestTheForest.UI
         private Vector2 _toastBasePos;
         private Vector2 _noticeBasePos;
         private bool _capturedPositions;
+        private RectTransform _toolCardRect;
+        private PlayerInventoryUI _inventoryUi;
 
         public bool IsWorldMapOpen => WorldMapScreenUI.Instance != null && WorldMapScreenUI.Instance.IsOpen;
 
@@ -209,9 +211,11 @@ namespace DeforestTheForest.UI
 
             RefreshProgressLabels();
             RefreshHolding();
+            // Cluster first so MinimapHudUI parents into HudStatusCluster on build.
+            UiThemeApplier.ApplyToHudCanvas(transform);
             EnsureMapUiComponents();
             EnsureInventoryAndHotbar();
-            UiThemeApplier.ApplyToHudCanvas(transform);
+            CacheEquippedChip();
         }
 
         private void Update()
@@ -222,6 +226,53 @@ namespace DeforestTheForest.UI
             UpdateNotice();
             UpdateSaveIndicator();
             RefreshHolding();
+            UpdateEquippedChipVisibility();
+        }
+
+        private void CacheEquippedChip()
+        {
+            if (_toolCardRect == null)
+            {
+                Transform tool = transform.Find("GameplayRoot/ToolCard");
+                if (tool == null)
+                {
+                    tool = FindDeepChild(transform, "ToolCard");
+                }
+
+                _toolCardRect = tool as RectTransform;
+            }
+
+            if (_inventoryUi == null)
+            {
+                _inventoryUi = FindFirstObjectByType<PlayerInventoryUI>();
+            }
+        }
+
+        private void UpdateEquippedChipVisibility()
+        {
+            if (_toolCardRect == null) return;
+
+            bool boarded = VehicleAgent.ActiveDriver != null && VehicleAgent.ActiveDriver.IsBoarded;
+            bool inventoryOpen = _inventoryUi != null && _inventoryUi.IsOpen;
+            bool mapOpen = IsWorldMapOpen;
+            bool show = !boarded && !inventoryOpen && !mapOpen;
+            if (_toolCardRect.gameObject.activeSelf != show)
+            {
+                _toolCardRect.gameObject.SetActive(show);
+            }
+        }
+
+        private static Transform FindDeepChild(Transform root, string name)
+        {
+            if (root == null) return null;
+            if (root.name == name) return root;
+            for (int i = 0; i < root.childCount; i++)
+            {
+                Transform found = FindDeepChild(root.GetChild(i), name);
+                if (found != null) return found;
+            }
+
+            return null;
         }
 
         public void SetWorldMapOpen(bool open)

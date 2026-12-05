@@ -24,13 +24,16 @@ All in-game GUIs share the **Garage / vehicle** look: deep forest panels, mint r
 8. Keep **German** player-facing strings unless the existing screen is already localized otherwise.
 9. **Interact prompts** = compact keychip (`PromptContainer` ~300×32 single-line). Never dump boarded vehicle help into center HUD — that lives on `VehicleHudOverlay` keybind footer.
 10. **Vehicle dash** = dense bottom-right `VehicleHudOverlay` (~312×152): name, mode badge, gold km/h, neon diesel, cargo/work, muted micro-binds. No persistent `ControlsHint` legend.
+11. **Top-left cluster** = one `HudStatusCluster` frame: minimap above, compact CashCard strip (`$` / LV / XP / felled) below. Runtime via `UiThemeApplier.ApplyTopLeftCluster`.
+12. **Hotbar** = true bottom-center (`PlayerHotbarUI`); neon emerald selected rim; drag slots to rearrange (`ToolController.SwapUnlockedTools`); keys **1–9**. Hide while inventory open or boarded.
+13. **Equipped chip** = compact BR `ToolCard` (`AUSRÜSTUNG`) on foot only — hide while boarded (dash owns BR) or inventory/map open. Stamina sits above the hotbar (~y 128).
 
 ## Inventory & hotbar
 
 - **Tab** toggles `PlayerInventoryUI` (tools from `ToolController`, resources from `GameManager`).
 - Layout: Werkzeuge list (slot key + icon well + German name + Aktiv chip) and Ressourcen **slot rows** with icon + fixed quantity badge.
 - In-modal **hotbar strip** mirrors slots **1–9** so selection stays aligned with the gameplay hotbar.
-- **Hotbar** (`PlayerHotbarUI`) uses the same slot order; **1–9** / scroll / click still go through `ToolController`.
+- **Hotbar** (`PlayerHotbarUI`) uses the same slot order; **1–9** / scroll / click / drag-rearrange go through `ToolController`.
 - German labels + procedural fallback icons live in `InventoryPresentation` (tool sprites optional).
 - Both self-bootstrap on `GameplayHudController` Start if missing from the scene.
 
