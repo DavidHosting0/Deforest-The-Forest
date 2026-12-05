@@ -1,0 +1,26 @@
+{
+  "machineId": "LogSplitter",
+  "displayNameDe": "Stammzerteiler",
+  "dimensionsUnity": [
+    3.0,
+    3.0,
+    6.0
+  ],
+  "specialNodes": [
+    "SawBlade",
+    "Rollers"
+  ],
+  "rotatingParts": [
+    {
+      "node": "SawBlade",
+      "axis": "X",
+      "rpm": 900
+    },
+    {
+      "node": "Rollers",
+      "axis": "X",
+      "rpm": 60
+    }
+  ],
+  "pivot": "bottom-center"
+}
