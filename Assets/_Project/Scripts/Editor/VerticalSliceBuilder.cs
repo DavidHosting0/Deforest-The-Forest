@@ -1782,7 +1782,7 @@ namespace DeforestTheForest.EditorTools
             delivery.transform.position = _houseRoot.Find("Anchors/DeliveryZone").position;
             BoxCollider deliveryTrigger = delivery.AddComponent<BoxCollider>();
             deliveryTrigger.isTrigger = true;
-            deliveryTrigger.size = new Vector3(5.6f, 3.2f, 3.85f);
+            deliveryTrigger.size = new Vector3(4.0f, 3.2f, 2.75f);
             Transform deliveryFx = Child("FeedbackPoint", delivery.transform, new Vector3(0f, -0.4f, 0f));
             SellZone deliveryZone = delivery.AddComponent<SellZone>();
             Apply(deliveryZone, so =>
@@ -1799,10 +1799,10 @@ namespace DeforestTheForest.EditorTools
             Material markMat = GetMaterial("Mat_DeliveryMarking", new Color(0.95f, 0.72f, 0.12f));
             Vector3 dc = _houseRoot.InverseTransformPoint(delivery.transform.position);
             float markY = 1.13f;
-            Prim(PrimitiveType.Cube, "DeliveryMark_N", _houseRoot, new Vector3(dc.x, markY, dc.z + 1.82f), new Vector3(5.32f, 0.03f, 0.14f), markMat, false);
-            Prim(PrimitiveType.Cube, "DeliveryMark_S", _houseRoot, new Vector3(dc.x, markY, dc.z - 1.82f), new Vector3(5.32f, 0.03f, 0.14f), markMat, false);
-            Prim(PrimitiveType.Cube, "DeliveryMark_W", _houseRoot, new Vector3(dc.x - 2.66f, markY, dc.z), new Vector3(0.14f, 0.03f, 3.64f), markMat, false);
-            Prim(PrimitiveType.Cube, "DeliveryMark_E", _houseRoot, new Vector3(dc.x + 2.66f, markY, dc.z), new Vector3(0.14f, 0.03f, 3.64f), markMat, false);
+            Prim(PrimitiveType.Cube, "DeliveryMark_N", _houseRoot, new Vector3(dc.x, markY, dc.z + 1.3f), new Vector3(3.8f, 0.03f, 0.14f), markMat, false);
+            Prim(PrimitiveType.Cube, "DeliveryMark_S", _houseRoot, new Vector3(dc.x, markY, dc.z - 1.3f), new Vector3(3.8f, 0.03f, 0.14f), markMat, false);
+            Prim(PrimitiveType.Cube, "DeliveryMark_W", _houseRoot, new Vector3(dc.x - 1.9f, markY, dc.z), new Vector3(0.14f, 0.03f, 2.6f), markMat, false);
+            Prim(PrimitiveType.Cube, "DeliveryMark_E", _houseRoot, new Vector3(dc.x + 1.9f, markY, dc.z), new Vector3(0.14f, 0.03f, 2.6f), markMat, false);
 
             GameObject port = new GameObject("ConveyorSellPort");
             port.transform.SetParent(_houseRoot, false);
