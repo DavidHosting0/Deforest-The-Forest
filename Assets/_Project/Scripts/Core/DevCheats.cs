@@ -50,7 +50,7 @@ namespace DeforestTheForest.Core
         {
             get
             {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if UNITY_EDITOR || DEBUG
                 return _instance != null && _instance._vehicleCheat;
 #else
                 return false;
@@ -58,7 +58,7 @@ namespace DeforestTheForest.Core
             }
         }
 
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if UNITY_EDITOR || DEBUG
         private static DevCheats _instance;
         private bool _vehicleCheat;
         private bool _flyCheat;

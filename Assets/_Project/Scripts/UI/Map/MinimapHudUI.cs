@@ -589,7 +589,7 @@ namespace DeforestTheForest.UI.Map
                     && m.Kind != MapMarkerKind.PlacedGarage
                     && m.Kind != MapMarkerKind.CampHub
                     && m.Kind != MapMarkerKind.SellZone
-                    && m.Kind != MapMarkerKind.Fuel)
+                    && m.Kind != MapMarkerKind.FuelStation)
                 {
                     continue;
                 }

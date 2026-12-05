@@ -55,9 +55,9 @@ namespace DeforestTheForest.Machines
         [SerializeField] private float coastDeceleration = 3.2f;
         [Tooltip("Reverse top speed as a fraction of MoveSpeed.")]
         [SerializeField] [Range(0.2f, 0.8f)] private float reverseSpeedFraction = 0.35f;
-        [Tooltip("Absolute minimum |speed| before steering engages (no turn-in-place).")]
+        [Tooltip("Absolute minimum |speed| before coast-steering engages (no turn-in-place without throttle).")]
         [SerializeField] private float minSteerSpeed = 1.5f;
-        [Tooltip("Also require this fraction of MoveSpeed before steering engages.")]
+        [Tooltip("Also require this fraction of MoveSpeed before coast-steering engages.")]
         [SerializeField] [Range(0.08f, 0.45f)] private float minSteerSpeedFraction = 0.2f;
         [SerializeField] private float groundProbeHeight = 2.5f;
         [SerializeField] private float groundOffset = 0.05f;
@@ -1112,7 +1112,9 @@ namespace DeforestTheForest.Machines
                 steerAuthority = 0f;
             }
 
-            float cruiseScale = Mathf.Lerp(1f, profile.highSpeedSteerScale, Mathf.Clamp01(absSpeed / Mathf.Max(0.5f, maxSpeed)));
+            // High-speed steer taper uses inspector minSteerSpeed / fraction as the cruise reference.
+            float cruiseRef = Mathf.Max(0.5f, Mathf.Max(minSteerSpeed, maxSpeed * minSteerSpeedFraction));
+            float cruiseScale = Mathf.Lerp(1f, profile.highSpeedSteerScale, Mathf.Clamp01(absSpeed / cruiseRef));
             float steerMoveSign = absSpeed > 0.18f
                 ? (forwardSpeed >= 0f ? 1f : -1f)
                 : (_driveGear < 0 ? -1f : 1f);

@@ -137,7 +137,7 @@ namespace DeforestTheForest.EditorTools
 
         private static DevCheats FindCheats()
         {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if UNITY_EDITOR || DEBUG
             return DevCheats.Instance != null
                 ? DevCheats.Instance
                 : Object.FindFirstObjectByType<DevCheats>();

@@ -59,13 +59,14 @@ namespace DeForest.Factory
                 return;
             }
 
-            double cost = _isMachine
+            bool isMachine = _category == FactoryShopCategory.Machine || _isMachine;
+            double cost = isMachine
                 ? _manager.GetMachinePurchaseCost(_catalogId)
                 : _manager.GetBeltPurchaseCost(_catalogId);
-            int stock = _isMachine
+            int stock = isMachine
                 ? _manager.GetInventoryMachineCount(_catalogId)
                 : _manager.GetInventoryBeltCount(_catalogId);
-            int owned = _isMachine
+            int owned = isMachine
                 ? _manager.GetOwnedMachineCount(_catalogId)
                 : _manager.GetOwnedBeltCount(_catalogId);
 
@@ -131,7 +132,7 @@ namespace DeForest.Factory
                 return;
             }
 
-            if (_isMachine)
+            if (_category == FactoryShopCategory.Machine || _isMachine)
             {
                 _manager.TryPurchaseMachine(_catalogId);
             }

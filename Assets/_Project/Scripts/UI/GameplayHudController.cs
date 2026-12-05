@@ -387,9 +387,17 @@ namespace DeforestTheForest.UI
 
         private void HandleLevelUp(int level)
         {
+            // First sync from save/progress should not toast a "LEVEL UP".
+            bool announce = _initializedLevel && level != _level;
             _level = level;
-            _levelPunch = 1f;
+            _initializedLevel = true;
             RefreshProgressLabels();
+            if (!announce)
+            {
+                return;
+            }
+
+            _levelPunch = 1f;
             ShowNotice($"LEVEL UP — Lv {level}");
 
             RectTransform parent = ResolveJuiceParent();
