@@ -256,6 +256,11 @@ namespace DeforestTheForest.Vehicles
 
             _cached = true;
             ResolveSiblings();
+
+            // Peel mudguards / Kotfänger / dirt shields off spinning wheel Geos onto chassis/pivot
+            // BEFORE we cache spin targets (covers named children and baked mesh islands).
+            VehicleWheelMudguardDetacher.DetachAll(transform);
+
             Dictionary<string, Transform> nodes = new Dictionary<string, Transform>(64);
             Index(transform, nodes);
 
@@ -283,7 +288,7 @@ namespace DeforestTheForest.Vehicles
                 }
 
                 // Spin only the tire/hub mesh, never the Wheel_* bone itself — mudguards / Dreckschutz /
-                // fenders are often parented under Wheel_* and must stay fixed relative to the chassis/pivot.
+                // fenders are reparented onto chassis/pivot by VehicleWheelMudguardDetacher.
                 Transform spinTarget = ResolveTireSpinTransform(wheel);
                 wheels.Add(new WheelEntry
                 {

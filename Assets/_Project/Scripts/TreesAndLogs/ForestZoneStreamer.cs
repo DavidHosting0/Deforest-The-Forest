@@ -261,6 +261,27 @@ namespace DeforestTheForest.TreesAndLogs
             return result;
         }
 
+        /// <summary>World XZ of a terrain tree instance (for map live-progress culling).</summary>
+        public bool TryGetInstanceWorldXZ(int index, out float wx, out float wz)
+        {
+            EnsureRuntimeTerrain();
+            wx = 0f;
+            wz = 0f;
+            if (_instances == null || terrain == null || index < 0 || index >= _instances.Length)
+            {
+                return false;
+            }
+
+            Vector3 origin = terrain.transform.position;
+            Vector3 size = terrain.terrainData.size;
+            TreeInstance inst = _instances[index];
+            wx = origin.x + inst.position.x * size.x;
+            wz = origin.z + inst.position.z * size.z;
+            return true;
+        }
+
+        public bool IsTerrainTreeFelled(int index) => _felledTerrainIndices.Contains(index);
+
         public void ApplyLoadedState(int[] felledIndices, int totalFelled, int totalLogs)
         {
             EnsureRuntimeTerrain();
