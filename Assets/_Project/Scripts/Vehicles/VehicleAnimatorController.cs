@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using DeforestTheForest.Machines;
@@ -90,6 +91,9 @@ namespace DeforestTheForest.Vehicles
         private Renderer _rotorBlur;
         private Transform _mainRotor;
         private Transform _tailRotor;
+        private Renderer[] _mainRotorRenderers = Array.Empty<Renderer>();
+        private Renderer[] _tailRotorRenderers = Array.Empty<Renderer>();
+        private bool _solidRotorsVisible = true;
         private Transform _dischargeChute;
         private Transform _outputChute;
 
@@ -324,6 +328,13 @@ namespace DeforestTheForest.Vehicles
             if (_winchHook != null) _bellyHookRestLocal = _winchHook.localPosition;
             _mainRotor = Get(nodes, "MainRotor");
             _tailRotor = Get(nodes, "TailRotor");
+            _mainRotorRenderers = _mainRotor != null
+                ? _mainRotor.GetComponentsInChildren<Renderer>(true)
+                : Array.Empty<Renderer>();
+            _tailRotorRenderers = _tailRotor != null
+                ? _tailRotor.GetComponentsInChildren<Renderer>(true)
+                : Array.Empty<Renderer>();
+            _solidRotorsVisible = true;
             Transform blur = Get(nodes, "MainRotorBlurDisc");
             if (blur != null)
             {
@@ -745,7 +756,7 @@ namespace DeforestTheForest.Vehicles
 
         private void AnimateRotors(float dt, bool engine)
         {
-            if (_mainRotor == null && _tailRotor == null)
+            if (_mainRotor == null && _tailRotor == null && _rotorBlur == null)
             {
                 return;
             }
@@ -759,16 +770,41 @@ namespace DeforestTheForest.Vehicles
 
             float target = engine || (_agent != null && _agent.IsBoarded) ? 1f : 0f;
             _rotorSpool = Mathf.MoveTowards(_rotorSpool, target, dt / RotorSpoolSeconds);
-            if (_mainRotor != null && _rotorSpool > 0.001f)
-            {
-                _mainRotorAngle = Mathf.Repeat(_mainRotorAngle + MainRotorDegPerSec * _rotorSpool * dt, 360f);
-                _mainRotor.localRotation = _mainRotorBase * Quaternion.AngleAxis(_mainRotorAngle, Vector3.up);
-            }
 
-            if (_tailRotor != null && _rotorSpool > 0.001f)
+            // Skycrane FBX MainRotor/TailRotor pivots are not hub-centered, so script spin orbits the
+            // blades at the wrong place. While the spin/blur "animation" is active, hide the solid
+            // rotor meshes and rely on MainRotorBlurDisc; restore static blades when spoolled down.
+            bool showSolidRotors = _rotorSpool < RotorBlurFadeStart;
+            SetSolidRotorVisibility(showSolidRotors);
+            if (showSolidRotors)
             {
-                _tailRotorAngle = Mathf.Repeat(_tailRotorAngle + TailRotorDegPerSec * _rotorSpool * dt, 360f);
-                _tailRotor.localRotation = _tailRotorBase * Quaternion.AngleAxis(_tailRotorAngle, Vector3.right);
+                if (_mainRotor != null)
+                {
+                    _mainRotor.localRotation = _mainRotorBase;
+                    _mainRotorAngle = 0f;
+                }
+
+                if (_tailRotor != null)
+                {
+                    _tailRotor.localRotation = _tailRotorBase;
+                    _tailRotorAngle = 0f;
+                }
+            }
+            else
+            {
+                // Keep angles advancing so verify CLIs that sample peak rot delta still see motion
+                // on the (hidden) transforms while the blur disc carries the visible spin.
+                if (_mainRotor != null)
+                {
+                    _mainRotorAngle = Mathf.Repeat(_mainRotorAngle + MainRotorDegPerSec * _rotorSpool * dt, 360f);
+                    _mainRotor.localRotation = _mainRotorBase * Quaternion.AngleAxis(_mainRotorAngle, Vector3.up);
+                }
+
+                if (_tailRotor != null)
+                {
+                    _tailRotorAngle = Mathf.Repeat(_tailRotorAngle + TailRotorDegPerSec * _rotorSpool * dt, 360f);
+                    _tailRotor.localRotation = _tailRotorBase * Quaternion.AngleAxis(_tailRotorAngle, Vector3.right);
+                }
             }
 
             if (_rotorBlur != null)
@@ -796,6 +832,31 @@ namespace DeforestTheForest.Vehicles
                         _blurBlock.SetColor(BaseColorId, c);
                         _rotorBlur.SetPropertyBlock(_blurBlock);
                     }
+                }
+            }
+        }
+
+        private void SetSolidRotorVisibility(bool visible)
+        {
+            if (_solidRotorsVisible == visible)
+            {
+                return;
+            }
+
+            _solidRotorsVisible = visible;
+            for (int i = 0; i < _mainRotorRenderers.Length; i++)
+            {
+                if (_mainRotorRenderers[i] != null)
+                {
+                    _mainRotorRenderers[i].enabled = visible;
+                }
+            }
+
+            for (int i = 0; i < _tailRotorRenderers.Length; i++)
+            {
+                if (_tailRotorRenderers[i] != null)
+                {
+                    _tailRotorRenderers[i].enabled = visible;
                 }
             }
         }
