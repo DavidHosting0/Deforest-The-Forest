@@ -88,7 +88,7 @@ namespace DeforestTheForest.TreesAndLogs
         [SerializeField] private double barkScrapValue = 4d;
         [Min(1)]
         [SerializeField] private int planksPerPiece = 4;
-        [Min(0d)]
+        [Min(0f)]
         [SerializeField] private double plankUnitSaleValue = 5d;
         [Min(1)]
         [SerializeField] private int chipsPerPiece = 6;

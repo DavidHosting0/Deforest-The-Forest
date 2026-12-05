@@ -46,7 +46,25 @@ namespace DeforestTheForest.Core
             {
 #if ENABLE_INPUT_SYSTEM
                 Mouse mouse = Mouse.current;
-                return mouse != null ? mouse.scroll.ReadValue().y / ScrollNotchPixels * ScrollNotchAxis : 0f;
+                if (mouse == null)
+                {
+                    return 0f;
+                }
+
+                float y = mouse.scroll.ReadValue().y;
+                if (Mathf.Abs(y) < 0.0001f)
+                {
+                    return 0f;
+                }
+
+                // Windows often reports ±120 per notch; some backends report ±1 (or small floats).
+                // Normalize to a stable ±ScrollNotchAxis so UI zoom thresholds stay reliable.
+                if (Mathf.Abs(y) >= ScrollNotchPixels * 0.5f)
+                {
+                    return Mathf.Sign(y) * ScrollNotchAxis * (Mathf.Abs(y) / ScrollNotchPixels);
+                }
+
+                return Mathf.Sign(y) * ScrollNotchAxis;
 #elif ENABLE_LEGACY_INPUT_MANAGER
                 return ReadLegacyAxis("Mouse ScrollWheel");
 #else
