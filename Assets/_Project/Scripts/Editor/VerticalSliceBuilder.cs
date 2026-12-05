@@ -1226,6 +1226,7 @@ namespace DeforestTheForest.EditorTools
             TreeVariantInfo info = visualPrefab.GetComponent<TreeVariantInfo>();
 
             // "Stump" stays at unit scale so ForestZoneStreamer can scale it per instance; the mesh child carries the size.
+            // Stump_stump_round is Kenney stump_round (textured bark/cut) — not Stump_LowPoly (black Outline leftovers).
             GameObject stump = new GameObject("Stump");
             stump.transform.SetParent(root.transform, false);
             GameObject stumpPrefab = JungleEnvironmentBuilder.LoadEnvironmentPrefab("Stump_stump_round");
@@ -1233,13 +1234,7 @@ namespace DeforestTheForest.EditorTools
             {
                 GameObject stumpMesh = (GameObject)PrefabUtility.InstantiatePrefab(stumpPrefab, stump.transform);
                 stumpMesh.name = "StumpMesh";
-                stumpMesh.transform.localPosition = Vector3.zero;
-                stumpMesh.transform.localRotation = Quaternion.identity;
-                stumpMesh.transform.localScale = Vector3.one;
-                Bounds natural = ComputeRendererBounds(stumpMesh.transform);
-                float naturalRadius = Mathf.Max(natural.extents.x, natural.extents.z);
-                float k = naturalRadius > 0.01f ? info.TrunkRadiusMeters * 0.95f / naturalRadius : 1f;
-                stumpMesh.transform.localScale = Vector3.one * k;
+                ForestZoneStreamer.SanitizeAndFitStump(stump, info != null ? info.TrunkRadiusMeters : 0.35f, 1f);
             }
             else
             {
