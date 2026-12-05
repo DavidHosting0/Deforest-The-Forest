@@ -26,8 +26,8 @@ MonoBehaviour:
   requiredStemsFelled: 700
   basePurchaseCost: 24000
   costGrowthFactor: 1.45
-  maxSpeedKmh: 90
-  accelerationMps2: 6
+  maxSpeedKmh: 150
+  accelerationMps2: 10
   brakeDecelMps2: 5
   coastDecelMps2: 1.5
   turnSpeedDegPerSec: 70

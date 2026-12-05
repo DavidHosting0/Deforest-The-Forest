@@ -34,8 +34,8 @@ namespace DeforestTheForest.Vehicles.Modules
         private const float SellZoneRadius = 7.5f;
 
         [Header("Flight Tuning")]
-        [SerializeField] private float defaultMaxSpeedMps = 25.0f; // 90 km/h
-        [SerializeField] private float cyclicAccelMps2 = 14.0f;
+        [SerializeField] private float defaultMaxSpeedMps = 41.67f; // 150 km/h — above all ground haulers
+        [SerializeField] private float cyclicAccelMps2 = 24.0f;
         [SerializeField] private float airDrag = 1.6f;
         [SerializeField] private float hoverBrakeDrag = 6.5f;
         [SerializeField] private float yawTurnDegPerSec = 78.0f;
