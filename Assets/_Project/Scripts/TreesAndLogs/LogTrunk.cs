@@ -703,7 +703,7 @@ namespace DeforestTheForest.TreesAndLogs
         {
             GameObject temp = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             Mesh source = temp.GetComponent<MeshFilter>().sharedMesh;
-            Mesh mesh = Object.Instantiate(source);
+            Mesh mesh = UnityEngine.Object.Instantiate(source);
             mesh.name = "LogTrunk_FallbackCylinder";
             // Unity cylinder is Y-long height=2; scale vertices to Z-long length and radius.
             Vector3[] verts = mesh.vertices;
@@ -717,7 +717,7 @@ namespace DeforestTheForest.TreesAndLogs
             mesh.vertices = verts;
             mesh.RecalculateNormals();
             mesh.RecalculateBounds();
-            Object.Destroy(temp);
+            UnityEngine.Object.Destroy(temp);
             return mesh;
         }
 
