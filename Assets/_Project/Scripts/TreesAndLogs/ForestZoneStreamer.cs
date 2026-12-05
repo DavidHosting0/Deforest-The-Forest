@@ -977,6 +977,7 @@ namespace DeforestTheForest.TreesAndLogs
 
             DisableOutlineRenderers(stump);
             RemapStumpOutlineMaterials(stump);
+            RepairStumpMaterials(stump);
 
             Transform fitRoot = stump.transform.childCount > 0 ? stump.transform.GetChild(0) : stump.transform;
             float targetRadius = Mathf.Max(0.12f, trunkRadiusMeters > 0.01f ? trunkRadiusMeters * 0.95f : 0.35f);
@@ -1075,6 +1076,135 @@ namespace DeforestTheForest.TreesAndLogs
                     r.sharedMaterials = shared;
                 }
             }
+        }
+
+        /// <summary>
+        /// Fills missing material slots on felled-tree stumps (broken GUID → pink/magenta hexagonal cut face).
+        /// Slot 0 prefers bark; remaining slots prefer a cream wood-inner so cut tops are never error-pink.
+        /// </summary>
+        private static void RepairStumpMaterials(GameObject stump)
+        {
+            Renderer[] renderers = stump.GetComponentsInChildren<Renderer>(true);
+            Material bark = null;
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                Renderer r = renderers[i];
+                if (r == null || IsOutlineTransform(r.transform))
+                {
+                    continue;
+                }
+
+                Material[] shared = r.sharedMaterials;
+                if (shared == null)
+                {
+                    continue;
+                }
+
+                for (int m = 0; m < shared.Length; m++)
+                {
+                    Material mat = shared[m];
+                    if (mat == null)
+                    {
+                        continue;
+                    }
+
+                    string n = mat.name;
+                    if (n.IndexOf("Outline", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        continue;
+                    }
+
+                    if (n.IndexOf("Bark", StringComparison.OrdinalIgnoreCase) >= 0
+                        || n.IndexOf("Trunk", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        bark = mat;
+                        break;
+                    }
+                }
+
+                if (bark != null)
+                {
+                    break;
+                }
+            }
+
+            Material inner = RuntimeStumpWoodInner();
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                Renderer r = renderers[i];
+                if (r == null || IsOutlineTransform(r.transform))
+                {
+                    continue;
+                }
+
+                if (!r.enabled)
+                {
+                    r.enabled = true;
+                }
+
+                Material[] shared = r.sharedMaterials;
+                if (shared == null || shared.Length == 0)
+                {
+                    r.sharedMaterials = new[] { bark != null ? bark : inner, inner };
+                    continue;
+                }
+
+                bool dirty = false;
+                for (int m = 0; m < shared.Length; m++)
+                {
+                    if (shared[m] != null)
+                    {
+                        continue;
+                    }
+
+                    shared[m] = m == 0 && bark != null ? bark : inner;
+                    dirty = true;
+                }
+
+                if (dirty)
+                {
+                    r.sharedMaterials = shared;
+                }
+            }
+        }
+
+        private static Material _runtimeStumpWoodInner;
+
+        private static Material RuntimeStumpWoodInner()
+        {
+            if (_runtimeStumpWoodInner != null)
+            {
+                return _runtimeStumpWoodInner;
+            }
+
+            Shader shader = Shader.Find("Standard")
+                            ?? Shader.Find("Universal Render Pipeline/Lit")
+                            ?? Shader.Find("Unlit/Color")
+                            ?? Shader.Find("Sprites/Default");
+            Color cream = new Color(0.62f, 0.47f, 0.30f, 1f);
+            if (shader != null)
+            {
+                _runtimeStumpWoodInner = new Material(shader) { name = "Mat_StumpWoodInner_Runtime" };
+                if (_runtimeStumpWoodInner.HasProperty("_Color"))
+                {
+                    _runtimeStumpWoodInner.SetColor("_Color", cream);
+                }
+
+                if (_runtimeStumpWoodInner.HasProperty("_BaseColor"))
+                {
+                    _runtimeStumpWoodInner.SetColor("_BaseColor", cream);
+                }
+            }
+            else
+            {
+                _runtimeStumpWoodInner = new Material(Shader.Find("Hidden/InternalErrorShader") ?? Shader.Find("Sprites/Default"))
+                {
+                    name = "Mat_StumpWoodInner_Runtime",
+                    color = cream
+                };
+            }
+
+            return _runtimeStumpWoodInner;
         }
 
         private static bool TryMeasureStumpRadius(Transform root, out float radius)

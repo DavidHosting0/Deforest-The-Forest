@@ -77,7 +77,8 @@ namespace DeforestTheForest.TreesAndLogs
 
         [Tooltip("Camera per-layer spherical cull for Layer 9 (Tree). Keep >= maxTreeDrawDistance so heli AGL does not spherical-cull GameObject trees.")]
         public float treeLayerCullDistance = 2200f;
-        public float logLayerCullDistance = 220f;
+        [Tooltip("Layer 10 (Log): felled LogTrunk/LogPiece. Must track tree/heli draw distance — spherical cull at 220m hid trunks right after felling from chase/heli cams.")]
+        public float logLayerCullDistance = 2200f;
         public float interactableLayerCullDistance = 280f;
 
         [Header("Atmosphere & Fog Coordination")]

@@ -36,7 +36,7 @@ MonoBehaviour:
   terrainDetailDensity: 1
   cameraFarClipPlane: 3200
   treeLayerCullDistance: 2200
-  logLayerCullDistance: 220
+  logLayerCullDistance: 2200
   interactableLayerCullDistance: 280
   fogMode: 1
   fogStartDistance: 900
