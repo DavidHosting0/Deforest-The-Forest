@@ -1586,6 +1586,13 @@ namespace DeforestTheForest.EditorTools
                 Set(so, "gameManager", gameManager);
             });
 
+            DecorativeGroundClutterStreamer groundClutter = worldSystemsGo.AddComponent<DecorativeGroundClutterStreamer>();
+            Apply(groundClutter, so =>
+            {
+                Set(so, "player", player.transform);
+                Set(so, "terrain", JungleEnvironmentBuilder.ActiveTerrain);
+            });
+
             ForestZoneStreamer forest = new GameObject("ForestZones").AddComponent<ForestZoneStreamer>();
             Apply(forest, so =>
             {
@@ -1615,6 +1622,27 @@ namespace DeforestTheForest.EditorTools
                 Set(so, "terrain", JungleEnvironmentBuilder.ActiveTerrain);
                 Set(so, "undergrowthRoot", null);
                 Set(so, "player", player.transform);
+            });
+            Apply(groundClutter, so =>
+            {
+                Set(so, "settings", renderSettings);
+                Set(so, "renderOptimizer", renderOptimizer);
+                Set(so, "grassLarge", JungleEnvironmentBuilder.LoadEnvironmentPrefab("Prop_grass_large"));
+                Set(so, "grassLeafs", JungleEnvironmentBuilder.LoadEnvironmentPrefab("Prop_grass_leafsLarge"));
+                Set(so, "plantFlatShort", JungleEnvironmentBuilder.LoadEnvironmentPrefab("Prop_plant_flatShort"));
+                Set(so, "plantFlatTall", JungleEnvironmentBuilder.LoadEnvironmentPrefab("Prop_plant_flatTall"));
+                Set(so, "plantBush", JungleEnvironmentBuilder.LoadEnvironmentPrefab("Prop_plant_bush"));
+                Set(so, "plantBushDetailed", JungleEnvironmentBuilder.LoadEnvironmentPrefab("Prop_plant_bushDetailed"));
+                Set(so, "plantBushLarge", JungleEnvironmentBuilder.LoadEnvironmentPrefab("Prop_plant_bushLarge"));
+                Set(so, "mushroomRed", JungleEnvironmentBuilder.LoadEnvironmentPrefab("Prop_mushroom_redGroup"));
+                Set(so, "mushroomTan", JungleEnvironmentBuilder.LoadEnvironmentPrefab("Prop_mushroom_tanGroup"));
+                Set(so, "rockLargeA", JungleEnvironmentBuilder.LoadEnvironmentPrefab("Prop_rock_largeA"));
+                Set(so, "rockLargeB", JungleEnvironmentBuilder.LoadEnvironmentPrefab("Prop_rock_largeB"));
+                Set(so, "rockTallA", JungleEnvironmentBuilder.LoadEnvironmentPrefab("Prop_rock_tallA"));
+                Set(so, "rockLowPoly", JungleEnvironmentBuilder.LoadEnvironmentPrefab("Prop_Rock_LowPoly"));
+                Set(so, "logLarge", JungleEnvironmentBuilder.LoadEnvironmentPrefab("Prop_log_large"));
+                Set(so, "stumpRound", JungleEnvironmentBuilder.LoadEnvironmentPrefab("Prop_stump_round"));
+                Set(so, "stumpOldTall", JungleEnvironmentBuilder.LoadEnvironmentPrefab("Prop_stump_oldTall"));
             });
 
             GameplayHudController hudController = BuildHud(rowPrefab, shopRowPrefab, economy, upgrades, controller, interaction, carry, tools, gameManager, forest, saveSystem, viewCamera, cameraRest, campShop, garage, upgradeStations);
@@ -1727,7 +1755,8 @@ namespace DeforestTheForest.EditorTools
                 player.transform.position = new Vector3(0f, JungleEnvironmentBuilder.GroundY(0f, -8f) + 0.2f, -8f);
             }
 
-            // ResourceNodeStreamer replaces legacy JungleEnvironmentBuilder.ScatterUndergrowth().
+            // DecorativeGroundClutterStreamer (on WorldSystems) restores dense non-harvestable near-field
+            // floor clutter at Play Mode. ResourceNodeStreamer still owns harvestable nodes.
             // Clearing plate removed — it z-fought / collided with Terrain. Terrain + SampleHeight stay walkable.
             // Upgrade Shop is spawned in BuildUpgradeStations (Shop_Camp_LowPoly) — no unused Camp landmark.
         }

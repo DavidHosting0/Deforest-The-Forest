@@ -797,6 +797,30 @@ namespace DeforestTheForest.TreesAndLogs
             }
         }
 
+        public void SetUndergrowthRoot(Transform root)
+        {
+            undergrowthRoot = root;
+        }
+
+        /// <summary>Rebuilds distance-cull cell cache after runtime undergrowth spawners finish.</summary>
+        public void RefreshUndergrowthCells()
+        {
+            if (undergrowthRoot == null)
+            {
+                GameObject ug = GameObject.Find("Undergrowth");
+                if (ug != null)
+                {
+                    undergrowthRoot = ug.transform;
+                }
+            }
+
+            CacheUndergrowthCells();
+            if (Application.isPlaying)
+            {
+                UpdateUndergrowthCells();
+            }
+        }
+
         private void CacheUndergrowthCells()
         {
             if (undergrowthRoot == null)

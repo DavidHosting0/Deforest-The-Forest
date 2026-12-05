@@ -33600,6 +33600,7 @@ GameObject:
   - component: {fileID: 1706690892}
   - component: {fileID: 1706690891}
   - component: {fileID: 1706690890}
+  - component: {fileID: 1706690894}
   m_Layer: 0
   m_Name: WorldSystems
   m_TagString: Untagged
@@ -33624,6 +33625,43 @@ MonoBehaviour:
   renderCamera: {fileID: 0}
   gameManager: {fileID: 1721802408}
   drawDistant: 1
+--- !u!114 &1706690894
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1706690889}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7c4e2a91b8f04d6e9a1d5c3b7e0f3857, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DeforestTheForest.World.DecorativeGroundClutterStreamer
+  player: {fileID: 2128604381}
+  terrain: {fileID: 1274764258}
+  settings: {fileID: 11400000, guid: 67d9d36ec23fa7547a16c9879794cd55, type: 2}
+  renderOptimizer: {fileID: 967447548}
+  grassLarge: {fileID: 100100000, guid: e79ea5c5ebaa04443a60f5060f2f8de9, type: 3}
+  grassLeafs: {fileID: 100100000, guid: 95eaf4a945543da4292aa6eb0d349b5a, type: 3}
+  plantFlatShort: {fileID: 100100000, guid: 89f7895e0a3808343900d793a4b62639, type: 3}
+  plantFlatTall: {fileID: 100100000, guid: 2e5c158cdb3e7c54da524453b8e4cd31, type: 3}
+  plantBush: {fileID: 100100000, guid: b4eb0a300c2b68448b67ad3b26f34a2f, type: 3}
+  plantBushDetailed: {fileID: 100100000, guid: 952a02a214a07c248bbbb9f3736c530b, type: 3}
+  plantBushLarge: {fileID: 100100000, guid: 801e43924a15268458f772c928c14f13, type: 3}
+  mushroomRed: {fileID: 100100000, guid: c958ad0fd8f02fb469295c186dd7f9a5, type: 3}
+  mushroomTan: {fileID: 100100000, guid: 681e703374cbc0e4796813d042867c85, type: 3}
+  rockLargeA: {fileID: 100100000, guid: 54af1f74b3583cd41885caf328cb50b2, type: 3}
+  rockLargeB: {fileID: 100100000, guid: c39ab4e29cf709d41bf73b039f62161d, type: 3}
+  rockTallA: {fileID: 100100000, guid: ce8ec9ead5901db40b15e206c049b461, type: 3}
+  rockLowPoly: {fileID: 100100000, guid: 18701893a5488ed4ba6bf109960ff7de, type: 3}
+  logLarge: {fileID: 100100000, guid: 0ba2a6486100a5742ad2f468e09a76de, type: 3}
+  stumpRound: {fileID: 100100000, guid: 7ac2f586062a3e549a31f83d2824b0fd, type: 3}
+  stumpOldTall: {fileID: 100100000, guid: cd11034c6658cb24c95373cd30431d70, type: 3}
+  hubTargetCount: 7800
+  hubRadius: 210
+  minClearingDistance: 10
+  stampDirtAroundRocks: 1
+
 --- !u!114 &1706690891
 MonoBehaviour:
   m_ObjectHideFlags: 0

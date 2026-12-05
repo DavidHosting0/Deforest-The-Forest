@@ -114,7 +114,7 @@ namespace DeforestTheForest.EditorTools
             Report.AppendLine($"worldPropPrefabs ok={prefabOk} missing={prefabMissing}");
 
             GameObject undergrowth = GameObject.Find("Undergrowth");
-            Report.AppendLine("legacyUndergrowthGO=" + (undergrowth != null) + " (expected false; replaced by ResourceNodeStreamer)");
+            Report.AppendLine("legacyUndergrowthGO=" + (undergrowth != null) + " (Play Mode: DecorativeGroundClutterStreamer may spawn Undergrowth)");
 
             ResourceNodeStreamer streamer = Object.FindAnyObjectByType<ResourceNodeStreamer>();
             WorldNodeCatalog catalog = streamer != null ? streamer.Catalog : null;
