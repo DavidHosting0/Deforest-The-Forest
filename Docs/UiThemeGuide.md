@@ -25,8 +25,9 @@ All in-game GUIs share the **Garage / vehicle** look: deep forest panels, mint r
 9. **Interact prompts** = compact keychip (`PromptContainer` ~300×32 single-line). Never dump boarded vehicle help into center HUD — that lives on `VehicleHudOverlay` keybind footer.
 10. **Vehicle dash** = dense bottom-right `VehicleHudOverlay` (~312×152): name, mode badge, gold km/h, neon diesel, cargo/work, muted micro-binds. No persistent `ControlsHint` legend.
 11. **Top-left cluster** = one `HudStatusCluster` frame: minimap above, compact CashCard strip (`$` / LV / XP / felled) below. Runtime via `UiThemeApplier.ApplyTopLeftCluster`.
-12. **Hotbar** = true bottom-center (`PlayerHotbarUI`); neon emerald selected rim; drag slots to rearrange (`ToolController.SwapUnlockedTools`); keys **1–9**. Hide while inventory open or boarded.
+12. **Hotbar** = true bottom-center (`PlayerHotbarUI`); always **9 square frames** (empty wells visible); neon emerald selected rim; drag slots to rearrange (`ToolController.SwapUnlockedTools`); keys **1–9**; lifted above bottom debug strip (~y 56). Hide while inventory open or boarded.
 13. **Equipped chip** = compact BR `ToolCard` (`AUSRÜSTUNG`) on foot only — hide while boarded (dash owns BR) or inventory/map open.
+
 
 ## Inventory & hotbar
 
