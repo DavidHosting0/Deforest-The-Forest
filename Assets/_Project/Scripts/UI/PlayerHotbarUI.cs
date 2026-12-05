@@ -150,7 +150,7 @@ namespace DeforestTheForest.UI
 
             RectTransform root = GarageUiKit.Panel(canvasGo.transform, "PlayerHotbar", GarageUiKit.PanelFill, 18f, false, false);
             _root = root;
-            // Truly bottom-center; stamina sits above this strip (see UiThemeApplier / VerticalSliceBuilder).
+            // Truly bottom-center hotbar strip.
             root.anchorMin = new Vector2(0.5f, 0f);
             root.anchorMax = new Vector2(0.5f, 0f);
             root.pivot = new Vector2(0.5f, 0f);

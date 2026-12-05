@@ -235,11 +235,6 @@ namespace DeforestTheForest.Tools
                 return false;
             }
 
-            if (playerController != null && !playerController.TryConsumeStamina(tool.StaminaCost))
-            {
-                return false;
-            }
-
             StatSnapshot stats = upgradeManager != null ? upgradeManager.CurrentStats : StatSnapshot.Default;
             float speedMult = Mathf.Max(0.25f, stats.SwingSpeedMultiplier);
             _cooldownTimer = tool.BaseSwingCooldown / speedMult;

@@ -1,4 +1,3 @@
-using System;
 using UnityEngine;
 using DeforestTheForest.Core;
 using DeforestTheForest.EconomyAndUpgrades;
@@ -27,13 +26,6 @@ namespace DeforestTheForest.Player
         [SerializeField] private float maxPitch = 80f;
         [SerializeField] private bool lockCursorOnStart = true;
 
-        [Header("Stamina")]
-        [SerializeField] private float baseMaxStamina = 100f;
-        [SerializeField] private float sprintStaminaCostPerSecond = 22f;
-        [SerializeField] private float staminaRegenPerSecond = 18f;
-        [SerializeField] private float staminaRegenDelay = 1.1f;
-        [SerializeField] private float minStaminaToStartSprint = 12f;
-
         [Header("Camera Impulse")]
         [SerializeField] private float impulseReturnSpeed = 14f;
 
@@ -42,8 +34,6 @@ namespace DeforestTheForest.Player
         private float _verticalVelocity;
         private Vector3 _planarVelocity;
         private float _bobPhase;
-        private float _currentStamina;
-        private float _staminaRegenTimer;
         private bool _isSprinting;
         private bool _isMoving;
         private bool _isInputLocked;
@@ -62,9 +52,6 @@ namespace DeforestTheForest.Player
         public bool IsBoardedLook => _boardedLook;
         public bool IsMoving => _isMoving;
         public bool IsSprinting => _isSprinting;
-        public float CurrentStamina => _currentStamina;
-        public float MaxStamina => baseMaxStamina + (upgradeManager != null ? upgradeManager.CurrentStats.MaxStaminaBonus : 0f);
-        public float StaminaNormalized => MaxStamina > 0f ? Mathf.Clamp01(_currentStamina / MaxStamina) : 1f;
         public float ExternalSpeedMultiplier => _externalSpeedMultiplier;
         public float Pitch => _pitch;
 
@@ -108,8 +95,6 @@ namespace DeforestTheForest.Player
                 _controller.enabled = wasEnabled;
             }
         }
-
-        public event Action<float> OnStaminaChanged;
 
         /// <summary>Used by towed carts / temporary status effects. Clamped to a sane gameplay range.</summary>
         public void SetExternalSpeedMultiplier(float multiplier)
@@ -185,7 +170,6 @@ namespace DeforestTheForest.Player
         private void Awake()
         {
             _controller = GetComponent<CharacterController>();
-            _currentStamina = MaxStamina;
         }
 
         private void Start()
@@ -194,8 +178,6 @@ namespace DeforestTheForest.Player
             {
                 SetInputLocked(false);
             }
-
-            OnStaminaChanged?.Invoke(StaminaNormalized);
         }
 
         private void Update()
@@ -207,7 +189,6 @@ namespace DeforestTheForest.Player
                 _isMoving = false;
                 _isSprinting = false;
                 _planarVelocity = Vector3.zero;
-                UpdateStaminaRegen();
                 return;
             }
 
@@ -226,8 +207,6 @@ namespace DeforestTheForest.Player
                 _isSprinting = false;
                 _planarVelocity = Vector3.zero;
             }
-
-            UpdateStaminaRegen();
         }
 
         public void SetInputLocked(bool locked)
@@ -235,29 +214,6 @@ namespace DeforestTheForest.Player
             _isInputLocked = locked;
             Cursor.lockState = locked ? CursorLockMode.None : CursorLockMode.Locked;
             Cursor.visible = locked;
-        }
-
-        public bool HasStamina(float amount)
-        {
-            return _currentStamina >= amount;
-        }
-
-        public bool TryConsumeStamina(float amount)
-        {
-            if (amount <= 0f)
-            {
-                return true;
-            }
-
-            if (_currentStamina < amount)
-            {
-                return false;
-            }
-
-            _currentStamina = Mathf.Max(0f, _currentStamina - amount);
-            _staminaRegenTimer = staminaRegenDelay;
-            OnStaminaChanged?.Invoke(StaminaNormalized);
-            return true;
         }
 
         public void AddCameraImpulse(float intensity, float duration = 0.12f)
@@ -312,19 +268,7 @@ namespace DeforestTheForest.Player
             }
 
             _isMoving = moveDir.sqrMagnitude > 0.01f;
-
-            bool wantsSprint = GameInput.GetKey(KeyCode.LeftShift) && _isMoving && inputZ > 0f;
-            if (wantsSprint && (_isSprinting ? _currentStamina > 0.5f : _currentStamina >= minStaminaToStartSprint))
-            {
-                _isSprinting = true;
-                _currentStamina = Mathf.Max(0f, _currentStamina - sprintStaminaCostPerSecond * Time.deltaTime);
-                _staminaRegenTimer = staminaRegenDelay;
-                OnStaminaChanged?.Invoke(StaminaNormalized);
-            }
-            else
-            {
-                _isSprinting = false;
-            }
+            _isSprinting = GameInput.GetKey(KeyCode.LeftShift) && _isMoving && inputZ > 0f;
 
             float moveSpeedMult = upgradeManager != null ? upgradeManager.CurrentStats.MoveSpeedMultiplier : 1f;
             float surfaceMult = DeforestTheForest.World.WorldTerrainQuery.GetSurfaceSpeedMultiplier(transform.position, isVehicle: false);
@@ -350,34 +294,6 @@ namespace DeforestTheForest.Player
             Vector3 velocity = _planarVelocity;
             velocity.y = _verticalVelocity;
             _controller.Move(velocity * Time.deltaTime);
-        }
-
-        private void UpdateStaminaRegen()
-        {
-            float maxStamina = MaxStamina;
-            if (_currentStamina > maxStamina)
-            {
-                _currentStamina = maxStamina;
-                OnStaminaChanged?.Invoke(StaminaNormalized);
-                return;
-            }
-
-            if (_isSprinting)
-            {
-                return;
-            }
-
-            if (_staminaRegenTimer > 0f)
-            {
-                _staminaRegenTimer -= Time.deltaTime;
-                return;
-            }
-
-            if (_currentStamina < maxStamina)
-            {
-                _currentStamina = Mathf.Min(maxStamina, _currentStamina + staminaRegenPerSecond * Time.deltaTime);
-                OnStaminaChanged?.Invoke(StaminaNormalized);
-            }
         }
 
         private void UpdateCameraImpulse()

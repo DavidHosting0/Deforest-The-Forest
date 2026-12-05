@@ -23,13 +23,12 @@ namespace DeforestTheForest.UI
 
             ApplyTopLeftCluster(canvasRoot);
             CompactEquippedChip(canvasRoot);
-            NudgeStaminaAboveHotbar(canvasRoot);
+            HideLegacyStaminaCard(canvasRoot);
             SlimForestProgress(canvasRoot);
 
             DressNamed(canvasRoot, "HudStatusCluster", hud: true);
             DressNamed(canvasRoot, "CashCard", hud: true);
             DressNamed(canvasRoot, "ToolCard", hud: true);
-            DressNamed(canvasRoot, "StaminaCard", hud: true);
             DressNamed(canvasRoot, "ForestProgress", hud: true);
             DressNamed(canvasRoot, "SaveIndicator", hud: true);
             DressNamed(canvasRoot, "PromptContainer", hud: true);
@@ -219,29 +218,12 @@ namespace DeforestTheForest.UI
             }
         }
 
-        private static void NudgeStaminaAboveHotbar(Transform root)
+        private static void HideLegacyStaminaCard(Transform root)
         {
             Transform stamina = FindDeep(root, "StaminaCard");
-            if (stamina is not RectTransform rt) return;
-
-            // Hotbar sits at y≈18 height ~96 → top ~114; keep stamina clear above it.
-            rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0f);
-            rt.anchoredPosition = new Vector2(0f, 128f);
-            rt.sizeDelta = new Vector2(400f, 48f);
-
-            SetChildBox(stamina, "BoltIcon", new Vector2(12f, -8f), new Vector2(14f, 14f));
-            SetChildBox(stamina, "StaminaLabel", new Vector2(30f, -8f), new Vector2(120f, 14f));
-            StyleNamed(stamina, "StaminaLabel", 10f, caption: true);
-            SetChildBox(stamina, "StaminaValue", new Vector2(-12f, -7f), new Vector2(64f, 16f), topRight: true);
-
-            Transform bar = FindDeep(stamina, "StaminaBar");
-            if (bar is RectTransform barRt)
+            if (stamina != null)
             {
-                barRt.anchorMin = new Vector2(0f, 0f);
-                barRt.anchorMax = new Vector2(0f, 0f);
-                barRt.pivot = new Vector2(0f, 0f);
-                barRt.anchoredPosition = new Vector2(12f, 10f);
-                barRt.sizeDelta = new Vector2(376f, 10f);
+                stamina.gameObject.SetActive(false);
             }
         }
 
@@ -328,7 +310,7 @@ namespace DeforestTheForest.UI
         {
             string[] captions =
             {
-                "ProgressCaption", "CashLabel", "ToolCaption", "StaminaLabel"
+                "ProgressCaption", "CashLabel", "ToolCaption"
             };
             for (int i = 0; i < captions.Length; i++)
             {

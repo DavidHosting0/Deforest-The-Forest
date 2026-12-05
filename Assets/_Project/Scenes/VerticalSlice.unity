@@ -8039,7 +8039,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &371183135
 RectTransform:
   m_ObjectHideFlags: 0
@@ -15964,8 +15964,6 @@ MonoBehaviour:
   debarkProgressContainer: {fileID: 1495185754}
   debarkProgressFill: {fileID: 43780820}
   debarkProgressText: {fileID: 531389186}
-  staminaFillImage: {fileID: 1290101023}
-  staminaValueText: {fileID: 982983597}
   saleToastText: {fileID: 1546885216}
   saleToastGroup: {fileID: 1604177957}
   saleToastDuration: 2.6
@@ -42416,11 +42414,6 @@ MonoBehaviour:
   minPitch: -80
   maxPitch: 80
   lockCursorOnStart: 0
-  baseMaxStamina: 100
-  sprintStaminaCostPerSecond: 22
-  staminaRegenPerSecond: 18
-  staminaRegenDelay: 1.1
-  minStaminaToStartSprint: 12
   impulseReturnSpeed: 14
 --- !u!114 &2128604384
 MonoBehaviour:

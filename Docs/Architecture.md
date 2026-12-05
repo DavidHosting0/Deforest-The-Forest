@@ -95,11 +95,11 @@ DeforestTheForest.Audio        (AudioCueDefinition, AudioEventChannel, AudioEven
 - **`BarkScrap`**: Lightweight `IHoldable` + `ISellable` scrap spawned when a `TreeDefinition` specifies `barkScrapPrefab`.
 
 ### 3. `DeforestTheForest.Player` & `DeforestTheForest.Tools`
-- **`FirstPersonController`**: `CharacterController` locomotion, jumping, stamina-gated sprinting, mouse look, cursor/input lock for menus, and decaying camera impulse/shake feedback on hits.
+- **`FirstPersonController`**: `CharacterController` locomotion, jumping, free sprinting, mouse look, cursor/input lock for menus, and decaying camera impulse/shake feedback on hits.
 - **`FirstPersonToolRig`**: Manages the held view-model prefab, idle/walk bobbing, smooth lowering while carrying a log, and swing animation triggers (supports an `Animator` or built-in procedural swing curve fallback).
 - **`PlayerCarryController`**: Implements `ICarryHandler` to attach/detach `IHoldable` objects cleanly at `holdAnchor`, hiding the tool rig while carrying and applying weight-scaled drop/toss velocity.
 - **`PlayerInteractionController`**: Center-screen focus raycaster tracking `IInteractable`, `IChoppable`, and `IDebarkable`, dispatching `[E]` interact/drop and `[RMB]` toss without same-frame double triggers.
-- **`ToolDefinition`** (ScriptableObject) & **`ToolController`**: Tool inventory/switching (`1–9` and scroll wheel), stamina & swing cooldown gating, hit delay timing, raycast/spherecast dispatch applying `UpgradeManager.CurrentStats` (damage, swing speed, crit chance/multiplier, debark speed), and camera/audio hit feedback.
+- **`ToolDefinition`** (ScriptableObject) & **`ToolController`**: Tool inventory/switching (`1–9` and scroll wheel), swing cooldown gating, hit delay timing, raycast/spherecast dispatch applying `UpgradeManager.CurrentStats` (damage, swing speed, crit chance/multiplier, debark speed), and camera/audio hit feedback.
 
 ### 4. `DeforestTheForest.EconomyAndUpgrades`
 - **`UpgradeDefinition`** (ScriptableObject): Continuous linear/exponential cost curve (`ceil((baseCost + linearCostIncrement * level) * costGrowthFactor^level)`), optional `maxLevel` (`0` = unlimited), and optional prerequisites.
@@ -113,7 +113,7 @@ DeforestTheForest.Audio        (AudioCueDefinition, AudioEventChannel, AudioEven
 - **`AudioCueDefinition`**, **`AudioEventChannel`**, **`AudioEventListener`**: Decoupled ScriptableObject audio bus backed by a pooled 2D/3D `AudioSource` runner and optional looping jungle ambience source.
 
 ### 6. `DeforestTheForest.UI` (Diegetic & HUD Plan)
-- **`GameplayHudController`**: Event-driven money readout, stamina fill, active tool badge, crosshair target highlight, dual-line prompts (`[E]` pickup/drop, `[LMB]` chop/buck/debark + tool-switch hints), live debark progress bar, and sale toast.
+- **`GameplayHudController`**: Event-driven money readout, active tool badge, crosshair target highlight, dual-line prompts (`[E]` pickup/drop, `[LMB]` chop/buck/debark + tool-switch hints), live debark progress bar, and sale toast.
 - **`UpgradeStation`** & **`UpgradeMenuUI`** / **`UpgradeRowUI`**: World-space upgrade benches (`[E]`) near camp; Tab/B hotkey menu is disabled. Each station lists a tool/stat subset and purchases through `UpgradeManager`.
 - **`CampShop`** (Tool Shop), **`ShopOfferDefinition`**, **`CampShopUI`** & **`CampShopRowUI`**: World-space tool terminal (`[E]`) selling axes / debarker / hand-cart with `EconomyManager` double currency + `NumberFormatter` costs. Same UI also opens the unlocked **Garage**. Player starts on bare hands (`ToolCategory.Hands`). Purchase juice: balance punch, amber spend pop, row scale flash (Madajo dark-gold).
 - **`VehicleDefinition.Role`**: `Transport` vs `TreeFell` catalog tags used by garage rows. Driveable garage vehicles also carry `fellPower` / capacity scaled by price tier.
