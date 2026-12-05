@@ -15,7 +15,7 @@ namespace DeforestTheForest.EditorTools
         private const string CatalogPath = DataFolder + "/FactoryBuildCatalog.asset";
         private const string EntrinderPath = DataFolder + "/BuildEntry_Entrinder.asset";
         private const string StammzerteilerPath = DataFolder + "/BuildEntry_Stammzerteiler.asset";
-        private const string EntrinderPreview = "Assets/_Project/Art/UI/Factory/Entrindungsmaschine_Preview.png";
+        private const string EntrinderPreview = "Assets/_Project/Art/Models/Machines/Entrinder/Entrinder_preview.png";
         private const string StammzerteilerPreview = "Assets/_Project/Art/UI/Factory/Stammzerteiler_Preview.png";
 
         [MenuItem("Deforest The Forest/Factory/Build Catalog Assets")]
@@ -31,7 +31,7 @@ namespace DeforestTheForest.EditorTools
                 descriptionDe: "Entrindet ganze Stämme oder Stammstücke. Nebenprodukt: Rinde.",
                 cost: 450d,
                 powerKw: 18f,
-                footprint: new Vector3(4f, 3f, 2f),
+                footprint: new Vector3(6f, 2.28f, 2.69f),
                 meta: "18 kW",
                 motion: FactoryMachineMotionSpec.EntrinderDefault(),
                 previewPath: EntrinderPreview);
@@ -63,7 +63,7 @@ namespace DeforestTheForest.EditorTools
             AssetDatabase.Refresh();
             Debug.Log(
                 "[FactoryBuildCatalogBuilder] Wrote " + CatalogPath +
-                " with Entrinder + Stammzerteiler (reference thumbs = Platzhalter bis Tripo).");
+                " with Entrinder (Tripo) + Stammzerteiler (reference thumb bis Tripo).");
         }
 
         private static FactoryBuildCatalogEntrySO UpsertEntry(

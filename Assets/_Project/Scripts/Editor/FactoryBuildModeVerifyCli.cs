@@ -35,16 +35,14 @@ namespace DeforestTheForest.EditorTools
                     errors += CheckEntry(catalog, "stammzerteiler", expectParts: true);
                 }
 
-                errors += SmokeVisual("entrinder", "DebarkRing", "Roller_0", catalog);
+                errors += SmokeVisual("entrinder", "Roller_01", "Roller_04", catalog);
                 errors += SmokeVisual("stammzerteiler", "SawBlade", "Roller_0", catalog);
                 errors += AssertNoDemoLogs("entrinder", new[] { "InLogBark", "OutLogClean", "BarkPile" });
                 errors += AssertNoDemoLogs("stammzerteiler", new[] { "InTrunk", "OutPiece0", "OutPiece1" });
+                errors += AssertEntrinderTripoPrefab();
 
-                if (Type.GetType("DeForest.Factory.FactoryBuildModeUI") == null)
-                {
-                    Debug.LogError("[FactoryBuildModeVerify] FactoryBuildModeUI type missing.");
-                    errors++;
-                }
+                // Touch the Bau-UI type so deleting it fails this editor assembly at compile time.
+                _ = typeof(FactoryBuildModeUI).FullName;
             }
             catch (Exception ex)
             {
@@ -131,6 +129,59 @@ namespace DeforestTheForest.EditorTools
             {
                 UnityEngine.Object.DestroyImmediate(go);
             }
+        }
+
+        private static int AssertEntrinderTripoPrefab()
+        {
+            GameObject prefab = Resources.Load<GameObject>("Machines/Machine_Entrinder");
+            if (prefab == null)
+            {
+                Debug.LogError("[FactoryBuildModeVerify] Resources/Machines/Machine_Entrinder missing.");
+                return 1;
+            }
+
+            BoxCollider box = prefab.GetComponent<BoxCollider>();
+            if (box == null)
+            {
+                Debug.LogError("[FactoryBuildModeVerify] Entrinder prefab has no BoxCollider.");
+                return 1;
+            }
+
+            int rollers = 0;
+            foreach (Transform t in prefab.GetComponentsInChildren<Transform>(true))
+            {
+                if (t.name.StartsWith("Roller_0", StringComparison.Ordinal))
+                {
+                    rollers++;
+                }
+            }
+
+            if (rollers < 4)
+            {
+                Debug.LogError("[FactoryBuildModeVerify] Entrinder Tripo rollers expected >=4, got " + rollers);
+                return 1;
+            }
+
+            // Prefer visual size (~6×2.28×2.69); allow small import drift.
+            Vector3 size = box.size;
+            if (size.x < 5.5f || size.x > 6.5f || size.y < 2.0f || size.y > 2.6f || size.z < 2.4f || size.z > 3.0f)
+            {
+                Debug.LogError("[FactoryBuildModeVerify] Entrinder collider size off: " + size);
+                return 1;
+            }
+
+            Sprite preview = AssetDatabase.LoadAssetAtPath<Sprite>(
+                "Assets/_Project/Art/Models/Machines/Entrinder/Entrinder_preview.png");
+            if (preview == null)
+            {
+                Debug.LogError("[FactoryBuildModeVerify] Entrinder_preview.png sprite missing.");
+                return 1;
+            }
+
+            Debug.Log(
+                "[FactoryBuildModeVerify] Entrinder Tripo prefab OK size=" + size +
+                " rollers=" + rollers + " preview=" + preview.name);
+            return 0;
         }
 
         private static Transform FindDeep(Transform root, string name)

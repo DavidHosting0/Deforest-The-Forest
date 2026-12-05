@@ -20,16 +20,32 @@ MonoBehaviour:
   productionSubgroupDe: Holzverarbeitung
   basePurchaseCost: 450
   powerKw: 18
-  footprintMeters: {x: 4, y: 3, z: 2}
+  footprintMeters: {x: 6, y: 2.28, z: 2.69}
   unlockStage: 1
   unlockHintDe: 
   metaLineDe: 18 kW
   isMachine: 1
   placePrefab: {fileID: 0}
-  previewSprite: {fileID: 21300000, guid: 9d6985a56a5b42178f93d8595a808375, type: 3}
+  previewSprite: {fileID: 21300000, guid: 3693f588d7c44711802beb6afb58f385, type: 3}
   previewPrefab: {fileID: 0}
   motion:
     rotatingParts:
+    - nodeName: Roller_01
+      axis: 0
+      degreesPerSecond: 260
+      reverse: 0
+    - nodeName: Roller_02
+      axis: 0
+      degreesPerSecond: 260
+      reverse: 1
+    - nodeName: Roller_03
+      axis: 0
+      degreesPerSecond: 260
+      reverse: 0
+    - nodeName: Roller_04
+      axis: 0
+      degreesPerSecond: 260
+      reverse: 1
     - nodeName: DebarkRing
       axis: 1
       degreesPerSecond: 220

@@ -106,9 +106,10 @@ namespace DeForest.Factory
             }
             else if (string.Equals(machineId, "entrinder", StringComparison.OrdinalIgnoreCase))
             {
-                fp.size = new Vector3(4f, 3f, 2f);
-                fp.center = new Vector3(0f, 1.5f, 0f);
-                fp.portHalfSpan = 2.2f;
+                // Tripo visual ~6.0×2.28×2.69 m (datasheet 4×2×3 is logical footprint; mesh includes walkway).
+                fp.size = new Vector3(6.0f, 2.28f, 2.69f);
+                fp.center = new Vector3(0f, 1.14f, 0f);
+                fp.portHalfSpan = 3.2f;
                 fp.portHeight = 0.55f;
             }
 
@@ -202,6 +203,7 @@ namespace DeForest.Factory
             switch (machineId)
             {
                 case "kreissaege_station": return "Machines/Machine_Kreissaege_Station";
+                case "entrinder": return "Machines/Machine_Entrinder";
                 default: return null;
             }
         }

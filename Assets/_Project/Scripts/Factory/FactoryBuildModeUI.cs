@@ -939,7 +939,7 @@ namespace DeForest.Factory
             so.productionSubgroupDe = "Holzverarbeitung";
             so.basePurchaseCost = 450d;
             so.powerKw = 18f;
-            so.footprintMeters = new Vector3(4f, 3f, 2f);
+            so.footprintMeters = new Vector3(6f, 2.28f, 2.69f);
             so.unlockStage = 1;
             so.metaLineDe = "18 kW";
             so.isMachine = true;
@@ -949,7 +949,12 @@ namespace DeForest.Factory
             {
 #if UNITY_EDITOR
                 preview = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>(
-                    "Assets/_Project/Art/UI/Factory/Entrindungsmaschine_Preview.png");
+                    "Assets/_Project/Art/Models/Machines/Entrinder/Entrinder_preview.png");
+                if (preview == null)
+                {
+                    preview = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>(
+                        "Assets/_Project/Art/UI/Factory/Entrindungsmaschine_Preview.png");
+                }
 #endif
             }
 

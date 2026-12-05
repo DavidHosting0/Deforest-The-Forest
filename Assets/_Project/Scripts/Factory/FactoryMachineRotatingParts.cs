@@ -57,11 +57,12 @@ namespace DeForest.Factory
 
         public bool HasParts => rotatingParts != null && rotatingParts.Length > 0;
 
-        /// <summary>Default Entrinder rollers — matches procedural placeholder + expected Tripo Roller_* names.</summary>
+        /// <summary>
+        /// Entrinder rollers — Tripo nodes Roller_01..04 spin on local X (same convention as SawmillAnimator shaft).
+        /// Missing nodes are skipped so procedural placeholders (Roller_0..) still work as fallback.
+        /// </summary>
         public static FactoryMachineMotionSpec EntrinderDefault()
         {
-            // Procedural Entrinder cylinders are laid on X (Euler 0,0,90); spin around local Y = log axis.
-            // Tripo models should expose the same node names (DebarkRing, Roller_0..2) or override axis in the catalog.
             return new FactoryMachineMotionSpec
             {
                 spinUpSeconds = 0.55f,
@@ -69,6 +70,35 @@ namespace DeForest.Factory
                 allowPreviewSpin = true,
                 rotatingParts = new[]
                 {
+                    new FactoryRotatingPartSpec
+                    {
+                        nodeName = "Roller_01",
+                        axis = FactoryRotationAxis.X,
+                        degreesPerSecond = 260f,
+                        reverse = false
+                    },
+                    new FactoryRotatingPartSpec
+                    {
+                        nodeName = "Roller_02",
+                        axis = FactoryRotationAxis.X,
+                        degreesPerSecond = 260f,
+                        reverse = true
+                    },
+                    new FactoryRotatingPartSpec
+                    {
+                        nodeName = "Roller_03",
+                        axis = FactoryRotationAxis.X,
+                        degreesPerSecond = 260f,
+                        reverse = false
+                    },
+                    new FactoryRotatingPartSpec
+                    {
+                        nodeName = "Roller_04",
+                        axis = FactoryRotationAxis.X,
+                        degreesPerSecond = 260f,
+                        reverse = true
+                    },
+                    // Procedural fallback names (pre-Tripo placeholder mesh).
                     new FactoryRotatingPartSpec
                     {
                         nodeName = "DebarkRing",
