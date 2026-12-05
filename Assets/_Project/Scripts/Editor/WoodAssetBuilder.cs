@@ -321,22 +321,23 @@ namespace DeforestTheForest.EditorTools
             }
         }
 
-        /// <summary>Creates or updates <c>Mat_&lt;Asset&gt;_Bark/_Debarked/_CutEnds</c> (Standard shader, URP fallback, GPU instancing).</summary>
+        /// <summary>
+        /// Creates or updates <c>Mat_&lt;Asset&gt;_Bark/_Debarked/_CutEnds</c> (Standard shader, URP fallback, GPU instancing).
+        /// Uses catalog flat colors only — Tripo photoreal basecolors stretch badly on cylinders and fight the Kenney look.
+        /// </summary>
         public static WoodMaterials EnsureMaterials(WoodSpeciesSpec spec, string assetName, string modelFolder)
         {
             EnsureFolder(MaterialRoot);
-            string barkTexPath = modelFolder + "/Textures/" + assetName + "_basecolor.png";
-            string debarkedTexPath = modelFolder + "/Textures/" + assetName + "_Debarked_basecolor.png";
-            Texture2D barkTex = ConfigureTexture(barkTexPath);
-            Texture2D debarkedTex = ConfigureTexture(debarkedTexPath);
+            // Keep modelFolder referenced so call sites / future LP albedo generators stay wired.
+            _ = modelFolder;
 
             bool premium = spec.Id == WoodSpeciesId.GoldenMaple || spec.Id == WoodSpeciesId.Ironwood;
             WoodMaterials result = new WoodMaterials
             {
-                Bark = EnsureMaterial(assetName + "_Bark", barkTex, spec.BarkColor, WoodEconomyConstants.BarkGlossiness),
-                Debarked = EnsureMaterial(assetName + "_Debarked", debarkedTex, spec.DebarkedColor,
+                Bark = EnsureMaterial(assetName + "_Bark", null, spec.BarkColor, WoodEconomyConstants.BarkGlossiness),
+                Debarked = EnsureMaterial(assetName + "_Debarked", null, spec.DebarkedColor,
                     premium ? WoodEconomyConstants.PremiumDebarkedGlossiness : WoodEconomyConstants.BarkGlossiness),
-                CutEnds = EnsureMaterial(assetName + "_CutEnds", barkTex, spec.SapwoodColor, WoodEconomyConstants.BarkGlossiness)
+                CutEnds = EnsureMaterial(assetName + "_CutEnds", null, spec.SapwoodColor, WoodEconomyConstants.BarkGlossiness)
             };
             return result;
         }
@@ -364,14 +365,21 @@ namespace DeforestTheForest.EditorTools
                 AssetDatabase.CreateAsset(material, path);
             }
 
-            Color tint = texture != null ? Color.white : flatColor;
-            if (material.HasProperty("_Color")) material.SetColor("_Color", tint);
-            if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", tint);
+            // Always flat tint. Optional texture is only for future authored LP albedos (never white-tint over photoreal).
+            if (material.HasProperty("_Color")) material.SetColor("_Color", flatColor);
+            if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", flatColor);
             if (material.HasProperty("_MainTex")) material.SetTexture("_MainTex", texture);
             if (material.HasProperty("_BaseMap")) material.SetTexture("_BaseMap", texture);
+            if (material.HasProperty("_BumpMap")) material.SetTexture("_BumpMap", null);
+            if (material.HasProperty("_BumpScale")) material.SetFloat("_BumpScale", 0f);
             if (material.HasProperty("_Glossiness")) material.SetFloat("_Glossiness", glossiness);
             if (material.HasProperty("_Smoothness")) material.SetFloat("_Smoothness", glossiness);
             if (material.HasProperty("_Metallic")) material.SetFloat("_Metallic", 0f);
+            if (material.HasProperty("_GlossyReflections")) material.SetFloat("_GlossyReflections", 0f);
+            if (material.HasProperty("_SpecularHighlights")) material.SetFloat("_SpecularHighlights", 0f);
+            material.DisableKeyword("_NORMALMAP");
+            material.EnableKeyword("_GLOSSYREFLECTIONS_OFF");
+            material.EnableKeyword("_SPECULARHIGHLIGHTS_OFF");
             material.enableInstancing = true;
             EditorUtility.SetDirty(material);
             return material;
