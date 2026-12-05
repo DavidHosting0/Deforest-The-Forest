@@ -254,12 +254,16 @@ namespace DeforestTheForest.EditorTools
             RectTransform miniFrame = _minimap.GetFrameRect();
             Check(miniFrame != null && miniFrame.gameObject.activeInHierarchy, "Minimap: active during live gameplay");
 
-            Transform cashCardTr = _hud.transform.Find("GameplayRoot/CashCard");
+            Transform cashCardTr = _hud.transform.Find("GameplayRoot/HudStatusCluster/CashCard")
+                ?? _hud.transform.Find("GameplayRoot/CashCard");
             if (cashCardTr is RectTransform cashRt && miniFrame != null)
             {
                 Rect cashR = GetCanvasSpaceRect(cashRt);
                 Rect miniR = GetCanvasSpaceRect(miniFrame);
-                bool overlaps = cashR.Overlaps(miniR);
+                // Cluster stacks minimap above status strip — allow shared edge, flag only deep overlap.
+                Rect cashInset = new Rect(cashR.x + 2f, cashR.y + 2f, Mathf.Max(0f, cashR.width - 4f), Mathf.Max(0f, cashR.height - 4f));
+                Rect miniInset = new Rect(miniR.x + 2f, miniR.y + 2f, Mathf.Max(0f, miniR.width - 4f), Mathf.Max(0f, miniR.height - 4f));
+                bool overlaps = cashInset.Overlaps(miniInset);
                 Check(!overlaps, $"HUD Non-Overlap: CashCard({cashR}) vs Minimap({miniR})");
             }
 

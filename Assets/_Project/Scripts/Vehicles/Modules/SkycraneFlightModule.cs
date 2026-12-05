@@ -308,6 +308,11 @@ namespace DeforestTheForest.Vehicles.Modules
             }
             else
             {
+                if (IsBoarded && !fuelEmpty && Mathf.Abs(move.x) > 0.01f)
+                {
+                    _yawDegrees += move.x * yawTurnDegPerSec * 0.42f * dt;
+                }
+
                 _planarVelocity = Vector3.Lerp(_planarVelocity, Vector3.zero, 1f - Mathf.Exp(-8f * dt));
             }
 

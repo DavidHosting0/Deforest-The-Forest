@@ -150,11 +150,12 @@ namespace DeforestTheForest.World
     /// </summary>
     public static class WorldBiomeMap
     {
-        public const float TerrainSize = 1400f;
-        public const float HalfSize = 700f;
-        public const float TerrainHeight = 160f;
+        /// <summary>Playable open-world extent from Blender export (was 1400 m valley slice).</summary>
+        public const float TerrainSize = 6144f;
+        public const float HalfSize = 3072f;
+        public const float TerrainHeight = 320f;
         public const float BaseOffset = 40f;
-        public const int HeightmapResolution = 513;
+        public const int HeightmapResolution = 2049;
         public const int AlphamapResolution = 1024;
         public const float WaterY = -4.5f;
 

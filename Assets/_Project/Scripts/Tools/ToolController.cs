@@ -166,6 +166,41 @@ namespace DeforestTheForest.Tools
             return tool != null && unlockedTools.Contains(tool);
         }
 
+        /// <summary>
+        /// Swap two unlocked hotbar slots (drag-rearrange). Keeps the active tool
+        /// identity by remapping <see cref="ActiveToolIndex"/> after the swap.
+        /// </summary>
+        public bool SwapUnlockedTools(int indexA, int indexB)
+        {
+            if (indexA < 0 || indexB < 0 || indexA >= unlockedTools.Count || indexB >= unlockedTools.Count)
+            {
+                return false;
+            }
+
+            if (indexA == indexB || _isSwinging)
+            {
+                return false;
+            }
+
+            ToolDefinition active = ActiveTool;
+            ToolDefinition tmp = unlockedTools[indexA];
+            unlockedTools[indexA] = unlockedTools[indexB];
+            unlockedTools[indexB] = tmp;
+
+            if (active != null)
+            {
+                int remapped = unlockedTools.IndexOf(active);
+                _activeToolIndex = remapped;
+                OnToolEquipped?.Invoke(active, _activeToolIndex);
+            }
+            else
+            {
+                OnToolEquipped?.Invoke(null, -1);
+            }
+
+            return true;
+        }
+
         public List<string> GetUnlockedToolIds()
         {
             List<string> ids = new List<string>(unlockedTools.Count);
@@ -196,11 +231,6 @@ namespace DeforestTheForest.Tools
         {
             ToolDefinition tool = ActiveTool;
             if (tool == null || _isSwinging || _cooldownTimer > 0f)
-            {
-                return false;
-            }
-
-            if (playerController != null && !playerController.TryConsumeStamina(tool.StaminaCost))
             {
                 return false;
             }
@@ -372,6 +402,13 @@ namespace DeforestTheForest.Tools
                     EquipTool(i);
                     return;
                 }
+            }
+
+            // Don't steal mouse-wheel when the world map is open (map owns zoom).
+            if (DeforestTheForest.UI.Map.WorldMapScreenUI.Instance != null
+                && DeforestTheForest.UI.Map.WorldMapScreenUI.Instance.IsOpen)
+            {
+                return;
             }
 
             float scroll = GameInput.ScrollAxis;

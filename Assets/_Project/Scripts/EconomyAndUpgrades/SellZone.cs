@@ -47,7 +47,7 @@ namespace DeforestTheForest.EconomyAndUpgrades
         /// </summary>
         public void DebugAddLogStems(int count)
         {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if UNITY_EDITOR || DEBUG
             if (count <= 0)
             {
                 return;

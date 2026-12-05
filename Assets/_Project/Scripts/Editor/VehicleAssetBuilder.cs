@@ -121,6 +121,8 @@ namespace DeforestTheForest.EditorTools
                 }
 
                 Entries[i].Define(asset);
+                asset.handlingProfile = VehicleDefinitionSO.GetPresetHandlingProfile(asset.vehicleId, asset.isAircraft, asset.functionType);
+                asset.cameraProfile = VehicleDefinitionSO.GetPresetCameraProfile(asset.vehicleId);
                 asset.vehiclePrefab = keepPrefab;
                 asset.icon = keepIcon;
                 for (int l = 0; l < asset.liveries.Length; l++)
