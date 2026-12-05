@@ -9,42 +9,63 @@ namespace DeforestTheForest.EditorTools
 {
     internal static class PlayerAvatarBuilder
     {
-        private const string Folder = VerticalSliceBuilder.Root + "/Art/Models/Player";
-        private const string ModelPath = Folder + "/character-medium.fbx";
-        private const string SkinPath = Folder + "/adventurer.png";
-        private const string IdlePath = Folder + "/idle.fbx";
-        private const string WalkPath = Folder + "/walk.fbx";
-        private const string RunPath = Folder + "/run.fbx";
-        private const string ControllerPath = VerticalSliceBuilder.Root + "/Art/Models/Player/PlayerAvatar.controller";
+        private const string LegacyFolder = VerticalSliceBuilder.Root + "/Art/Models/Player";
+        private const string ForestryFolder = VerticalSliceBuilder.Root + "/Art/Characters/ForestryWorker";
+        private const string ForestryModelPath = ForestryFolder + "/ForestryWorker.fbx";
+        private const string ForestryIdlePath = ForestryFolder + "/Animations/FW_Idle.fbx";
+        private const string ForestryWalkPath = ForestryFolder + "/Animations/FW_Walk.fbx";
+        private const string ForestryRunPath = ForestryFolder + "/Animations/FW_Run.fbx";
+        private const string ForestrySprintPath = ForestryFolder + "/Animations/FW_Sprint.fbx";
+        private const string ForestryControllerPath = ForestryFolder + "/ForestryWorker.controller";
+
+        private const string LegacyModelPath = LegacyFolder + "/character-medium.fbx";
+        private const string LegacySkinPath = LegacyFolder + "/adventurer.png";
+        private const string LegacyIdlePath = LegacyFolder + "/idle.fbx";
+        private const string LegacyWalkPath = LegacyFolder + "/walk.fbx";
+        private const string LegacyRunPath = LegacyFolder + "/run.fbx";
+        private const string LegacyControllerPath = LegacyFolder + "/PlayerAvatar.controller";
         private const string SkinMaterialPath = VerticalSliceBuilder.Root + "/Materials/Mat_PlayerAdventurer.mat";
 
-        public static bool IsAvailable
+        private static bool ForestryAvailable => ExistsInProject(ForestryModelPath);
+        private static bool LegacyAvailable => ExistsInProject(LegacyModelPath);
+
+        public static bool IsAvailable => ForestryAvailable || LegacyAvailable;
+
+        private static bool ExistsInProject(string assetPath)
         {
-            get
-            {
-                string project = Directory.GetParent(Application.dataPath).FullName;
-                string absolute = Path.Combine(project, ModelPath.Replace('/', Path.DirectorySeparatorChar));
-                return File.Exists(absolute);
-            }
+            string project = Directory.GetParent(Application.dataPath).FullName;
+            string absolute = Path.Combine(project, assetPath.Replace('/', Path.DirectorySeparatorChar));
+            return File.Exists(absolute);
         }
 
         public static void Attach(Transform player, FirstPersonController controller)
         {
             if (!IsAvailable)
             {
-                Debug.LogWarning("[Deforest] Player model is missing. Expected " + ModelPath);
+                Debug.LogWarning("[Deforest] Player model is missing. Expected " + ForestryModelPath);
                 return;
             }
 
-            ConfigureModel(ModelPath, importAnimation: false);
-            ConfigureModel(IdlePath, importAnimation: true);
-            ConfigureModel(WalkPath, importAnimation: true);
-            ConfigureModel(RunPath, importAnimation: true);
+            bool useForestry = ForestryAvailable;
+            string modelPath = useForestry ? ForestryModelPath : LegacyModelPath;
+            string idlePath = useForestry ? ForestryIdlePath : LegacyIdlePath;
+            string walkPath = useForestry ? ForestryWalkPath : LegacyWalkPath;
+            string runPath = useForestry ? ForestryRunPath : LegacyRunPath;
+            string controllerPath = useForestry ? ForestryControllerPath : LegacyControllerPath;
 
-            GameObject source = AssetDatabase.LoadAssetAtPath<GameObject>(ModelPath);
+            ConfigureModel(modelPath, importAnimation: false);
+            ConfigureModel(idlePath, importAnimation: true);
+            ConfigureModel(walkPath, importAnimation: true);
+            ConfigureModel(runPath, importAnimation: true);
+            if (useForestry && ExistsInProject(ForestrySprintPath))
+            {
+                ConfigureModel(ForestrySprintPath, importAnimation: true);
+            }
+
+            GameObject source = AssetDatabase.LoadAssetAtPath<GameObject>(modelPath);
             if (source == null)
             {
-                Debug.LogError("[Deforest] Could not load the player model.");
+                Debug.LogError("[Deforest] Could not load the player model at " + modelPath);
                 return;
             }
 
@@ -59,7 +80,11 @@ namespace DeforestTheForest.EditorTools
             body.transform.localRotation = Quaternion.identity;
             body.transform.localPosition = Vector3.zero;
             FitToHeight(body, 1.75f);
-            ApplySkin(body);
+            if (!useForestry)
+            {
+                ApplySkin(body);
+            }
+
             StripColliders(body);
 
             Animator animator = body.GetComponent<Animator>();
@@ -68,7 +93,12 @@ namespace DeforestTheForest.EditorTools
                 animator = body.AddComponent<Animator>();
             }
 
-            animator.runtimeAnimatorController = BuildController();
+            animator.runtimeAnimatorController = BuildController(
+                controllerPath,
+                idlePath,
+                walkPath,
+                runPath,
+                useForestry ? ForestrySprintPath : null);
             animator.applyRootMotion = false;
             animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
 
@@ -77,6 +107,10 @@ namespace DeforestTheForest.EditorTools
             so.FindProperty("playerController").objectReferenceValue = controller;
             so.FindProperty("animator").objectReferenceValue = animator;
             so.ApplyModifiedPropertiesWithoutUndo();
+
+            Debug.Log(useForestry
+                ? "[Deforest] Attached Tripo ForestryWorker player body."
+                : "[Deforest] Attached legacy Kenney player body.");
         }
 
         private static void FitToHeight(GameObject body, float targetHeight)
@@ -113,7 +147,7 @@ namespace DeforestTheForest.EditorTools
 
         private static void ApplySkin(GameObject body)
         {
-            Texture2D skin = AssetDatabase.LoadAssetAtPath<Texture2D>(SkinPath);
+            Texture2D skin = AssetDatabase.LoadAssetAtPath<Texture2D>(LegacySkinPath);
             if (skin == null)
             {
                 return;
@@ -154,23 +188,29 @@ namespace DeforestTheForest.EditorTools
             }
         }
 
-        private static RuntimeAnimatorController BuildController()
+        private static RuntimeAnimatorController BuildController(
+            string controllerPath,
+            string idlePath,
+            string walkPath,
+            string runPath,
+            string sprintPath)
         {
-            AnimationClip idle = LoadClip(IdlePath);
-            AnimationClip walk = LoadClip(WalkPath);
-            AnimationClip run = LoadClip(RunPath);
+            AnimationClip idle = LoadClip(idlePath);
+            AnimationClip walk = LoadClip(walkPath);
+            AnimationClip run = LoadClip(runPath);
+            AnimationClip sprint = string.IsNullOrEmpty(sprintPath) ? null : LoadClip(sprintPath);
             if (idle == null)
             {
                 return null;
             }
 
-            AnimatorController controller = AssetDatabase.LoadAssetAtPath<AnimatorController>(ControllerPath);
+            AnimatorController controller = AssetDatabase.LoadAssetAtPath<AnimatorController>(controllerPath);
             if (controller != null)
             {
-                AssetDatabase.DeleteAsset(ControllerPath);
+                AssetDatabase.DeleteAsset(controllerPath);
             }
 
-            controller = AnimatorController.CreateAnimatorControllerAtPath(ControllerPath);
+            controller = AnimatorController.CreateAnimatorControllerAtPath(controllerPath);
             controller.AddParameter("Moving", AnimatorControllerParameterType.Bool);
             controller.AddParameter("Sprinting", AnimatorControllerParameterType.Bool);
 
@@ -182,7 +222,7 @@ namespace DeforestTheForest.EditorTools
             AnimatorState walkState = machine.AddState("Walk");
             walkState.motion = walk != null ? walk : idle;
             AnimatorState runState = machine.AddState("Run");
-            runState.motion = run != null ? run : walkState.motion;
+            runState.motion = sprint != null ? sprint : (run != null ? run : walkState.motion);
 
             Link(idleState, walkState, "Moving", ifTrue: true);
             Link(walkState, idleState, "Moving", ifTrue: false);

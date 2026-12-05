@@ -22,9 +22,9 @@ namespace DeforestTheForest.Player
         {
             _player = playerController != null ? playerController.transform : transform.parent;
             EnableShadows();
-            _upperArm = FindBone("RightArm");
-            _foreArm = FindBone("RightForeArm");
-            _hand = FindBone("RightHand");
+            _upperArm = FindBone("RightUpperArm", "RightArm", "mixamorig:RightArm");
+            _foreArm = FindBone("RightLowerArm", "RightForeArm", "mixamorig:RightForeArm");
+            _hand = FindBone("RightHand", "mixamorig:RightHand");
         }
 
         private void Update()
@@ -154,14 +154,31 @@ namespace DeforestTheForest.Player
             _upperArm.rotation = Quaternion.FromToRotation(current, desired) * _upperArm.rotation;
         }
 
-        private Transform FindBone(string boneName)
+        private Transform FindBone(params string[] boneNames)
         {
             Transform[] all = GetComponentsInChildren<Transform>(true);
-            for (int i = 0; i < all.Length; i++)
+            for (int n = 0; n < boneNames.Length; n++)
             {
-                if (all[i].name == boneName)
+                string boneName = boneNames[n];
+                for (int i = 0; i < all.Length; i++)
                 {
-                    return all[i];
+                    if (all[i].name == boneName)
+                    {
+                        return all[i];
+                    }
+                }
+            }
+
+            // Fallback: case-insensitive contains match for Tripo/Unity humanoid variants.
+            for (int n = 0; n < boneNames.Length; n++)
+            {
+                string needle = boneNames[n].Replace("mixamorig:", string.Empty);
+                for (int i = 0; i < all.Length; i++)
+                {
+                    if (all[i].name.IndexOf(needle, System.StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        return all[i];
+                    }
                 }
             }
 
