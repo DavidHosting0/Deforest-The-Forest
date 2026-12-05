@@ -17,9 +17,9 @@ MonoBehaviour:
   speciesTier: 2
   requiredToolTier: 2
   maxHealth: 700
-  buckingHealthPerCut: 22
+  buckingHealthPerCut: 55.00000000000001
   logSegmentCount: 5
-  logLength: 2
+  logLength: 2.0
   referenceHeight: 14
   healthSizeExponent: 1.35
   minHealthMultiplier: 0.4
@@ -31,28 +31,28 @@ MonoBehaviour:
   maxLogSegments: 10
   xpSizeExponent: 1.25
   rarity: 3
-  trunkLengthMeters: 10
+  trunkLengthMeters: 10.0
   trunkDiameterMeters: 0.56
   woodDensityKgPerM3: 780
-  pieceLengthMeters: 2
-  debarkWorkRequired: 30
+  pieceLengthMeters: 2.0
+  debarkWorkRequired: 35
   wholeTrunkSaleValue: 125
   baseLogValue: 32
-  debarkedValueMultiplier: 1.375
-  barkScrapValue: 5
+  debarkedValueMultiplier: 1.3750000
+  barkScrapValue: 2
   planksPerPiece: 3
   plankUnitSaleValue: 18
   chipsPerPiece: 9
-  wholeTrunkPrefab: {fileID: 162957098842826903, guid: 8f4b8d0f745b7ca47adb60a7d9a946c9, type: 3}
-  logPiecePrefab: {fileID: 737758038829832103, guid: c3b6dd3b2f436d94aaac233a00452e2d, type: 3}
+  wholeTrunkPrefab: {fileID: 418034045866165417, guid: 8b5381f560db432b9e81a798041292a4, type: 3}
+  logPiecePrefab: {fileID: 845574650018755746, guid: 964fa81b100b478db9cffa41cde3adb1, type: 3}
   barkScrapPrefab: {fileID: 1946060829779080810, guid: ad81479e3e73c4b498cfa11522ab927b, type: 3}
   toppleForce: 8
   toppleTorque: 18
-  barkMaterial: {fileID: 2100000, guid: 8f95d966cb9079b4682e4c20cd9edaab, type: 2}
-  debarkedWoodMaterial: {fileID: 2100000, guid: e4cf03a766f503d45baff3e2b51d584a, type: 2}
-  cutEndsMaterial: {fileID: 2100000, guid: 2895a59dd3c631842b9845e417bc366a, type: 2}
-  barkAccentColor: {r: 0.45882353, g: 0.3764706, b: 0.30588236, a: 1}
-  heartwoodAccentColor: {r: 0.6117647, g: 0.42745098, b: 0.24705882, a: 1}
+  barkMaterial: {fileID: 2100000, guid: d667c035ed4d464cb9fb8ab41010d499, type: 2}
+  debarkedWoodMaterial: {fileID: 2100000, guid: 65de3b002b4042d89fb539fe89e4278a, type: 2}
+  cutEndsMaterial: {fileID: 2100000, guid: 3606893798c14efe956eab43fb38bd6b, type: 2}
+  barkAccentColor: {r: 0.458824, g: 0.376471, b: 0.305882, a: 1}
+  heartwoodAccentColor: {r: 0.611765, g: 0.427451, b: 0.247059, a: 1}
   woodChipVfxPrefab: {fileID: 0}
   barkPeelVfxPrefab: {fileID: 0}
   chopHitCue: {fileID: 0}

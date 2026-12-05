@@ -22,8 +22,8 @@ namespace DeforestTheForest.World
     [CreateAssetMenu(menuName = "Deforest The Forest/World/World Node Catalog", fileName = "WorldNodeCatalog")]
     public class WorldNodeCatalog : ScriptableObject
     {
-        /// <summary>Hard cap: harvested state is stored as a fixed 4,096-bit set (<c>world_nodes_v1</c>).</summary>
-        public const int MaxNodes = 4096;
+        /// <summary>Hard cap for catalog + harvested bitset (<c>world_nodes_v1</c>). Raised for full 6144 m open-world density.</summary>
+        public const int MaxNodes = 12288;
 
         [SerializeField] private int bakeSeed;
         [SerializeField] private ResourceNodeDefinition[] definitions = new ResourceNodeDefinition[0];

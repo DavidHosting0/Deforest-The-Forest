@@ -11,7 +11,7 @@ namespace DeforestTheForest.Core
         DebarkSpeed = 4,
         LogValueMultiplier = 5,
         MoveSpeed = 6,
-        MaxStamina = 7,
+        // 7 was MaxStamina (removed).
         CarryThrowForce = 8,
         MachineSpeedMultiplier = 9
     }
@@ -27,7 +27,6 @@ namespace DeforestTheForest.Core
         public float DebarkSpeedMultiplier;
         public float LogValueMultiplier;
         public float MoveSpeedMultiplier;
-        public float MaxStaminaBonus;
         public float CarryThrowForceMultiplier;
         public float MachineSpeedMultiplier;
 
@@ -41,7 +40,6 @@ namespace DeforestTheForest.Core
             DebarkSpeedMultiplier = 1f,
             LogValueMultiplier = 1f,
             MoveSpeedMultiplier = 1f,
-            MaxStaminaBonus = 0f,
             CarryThrowForceMultiplier = 1f,
             MachineSpeedMultiplier = 1f
         };

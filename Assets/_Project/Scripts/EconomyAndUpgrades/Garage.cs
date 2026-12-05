@@ -59,7 +59,7 @@ namespace DeforestTheForest.EconomyAndUpgrades
         public IReadOnlyList<ShopOfferDefinition> Offers => offers;
         public int UnlockLogStemThreshold => unlockLogStemThreshold;
         public int DepositedLogStems => sellZone != null ? sellZone.LogStemsDeposited : 0;
-        public bool IsUnlocked => DepositedLogStems >= unlockLogStemThreshold;
+        public bool IsUnlocked => DepositedLogStems >= unlockLogStemThreshold || DevCheats.VehicleCheatActive;
 
         public string InteractionPrompt
         {

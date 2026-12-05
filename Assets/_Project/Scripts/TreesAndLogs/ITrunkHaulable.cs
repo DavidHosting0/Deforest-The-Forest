@@ -30,6 +30,7 @@ namespace DeforestTheForest.TreesAndLogs
     {
         public TreeDefinition Definition;
         public string SpeciesId;
+        public float RadiusScale;
         public int WeightKg;
         public float LengthMeters;
         public float DiameterMeters;

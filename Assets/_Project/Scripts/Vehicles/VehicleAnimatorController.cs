@@ -260,6 +260,15 @@ namespace DeforestTheForest.Vehicles
 
             _cached = true;
             ResolveSiblings();
+
+            // Build mid-joint Front/Rear chassis before indexing so wheel/crane paths are final.
+            _ = _agent != null && _agent.UsesArticulatedSteering;
+
+            // Peel named mudguards / Kotfänger / dirt shields off spinning wheel bones onto
+            // chassis/pivot BEFORE we cache spin targets. Do not split Wheel_*_Geo mesh islands —
+            // that destroyed Tripo tires into floating tread rings (see VehicleWheelMudguardDetacher).
+            VehicleWheelMudguardDetacher.DetachAll(transform);
+
             Dictionary<string, Transform> nodes = new Dictionary<string, Transform>(64);
             Index(transform, nodes);
 
@@ -281,10 +290,20 @@ namespace DeforestTheForest.Vehicles
             for (int i = 0; i < SpinWheelNames.Length; i++)
             {
                 Transform wheel = Get(nodes, SpinWheelNames[i]);
-                if (wheel != null)
+                if (wheel == null)
                 {
-                    wheels.Add(new WheelEntry { transform = wheel, baseRotation = wheel.localRotation, spinDegrees = 0f });
+                    continue;
                 }
+
+                // Spin only the tire/hub mesh, never the Wheel_* bone itself — mudguards / Dreckschutz /
+                // fenders are reparented onto chassis/pivot by VehicleWheelMudguardDetacher.
+                Transform spinTarget = ResolveTireSpinTransform(wheel);
+                wheels.Add(new WheelEntry
+                {
+                    transform = spinTarget,
+                    baseRotation = spinTarget.localRotation,
+                    spinDegrees = 0f
+                });
             }
 
             _wheels = wheels.ToArray();
@@ -606,7 +625,8 @@ namespace DeforestTheForest.Vehicles
                 return;
             }
 
-            float forward = Vector3.Dot(delta, transform.forward) / dt;
+            float forwardSign = _agent != null ? _agent.DriveForwardSign : 1f;
+            float forward = Vector3.Dot(delta, transform.forward * forwardSign) / dt;
             float blend = 1f - Mathf.Exp(-18f * dt);
             _signedSpeed = Mathf.Lerp(_signedSpeed, forward, blend);
             if (Mathf.Abs(_signedSpeed) < 0.02f)
@@ -626,7 +646,7 @@ namespace DeforestTheForest.Vehicles
                 steerTarget = -steerTarget;
             }
 
-            if (Mathf.Abs(_signedSpeed) < 0.3f)
+            if (Mathf.Abs(_signedSpeed) < 0.1f)
             {
                 steerTarget = 0f;
             }
@@ -654,7 +674,10 @@ namespace DeforestTheForest.Vehicles
                 }
             }
 
-            _steerAngle = Mathf.MoveTowards(_steerAngle, _steerNorm * MaxSteerDegrees, 240f * dt);
+            // Articulated machines fold at the mid-joint; keep kingpins straight.
+            bool articulated = _agent != null && _agent.UsesArticulatedSteering;
+            float pivotTarget = articulated ? 0f : _steerNorm * MaxSteerDegrees;
+            _steerAngle = Mathf.MoveTowards(_steerAngle, pivotTarget, 240f * dt);
             Quaternion steerRot = Quaternion.AngleAxis(_steerAngle, Vector3.up);
             if (_pivotFL != null) _pivotFL.localRotation = _pivotFLBase * steerRot;
             if (_pivotFR != null) _pivotFR.localRotation = _pivotFRBase * steerRot;
@@ -686,11 +709,13 @@ namespace DeforestTheForest.Vehicles
             }
             else
             {
+                float stability = _upgrades != null ? _upgrades.SuspensionStability : 0f;
+                float leanScale = Mathf.Lerp(1f, 0.45f, stability);
                 float accelRef = definition != null ? Mathf.Max(1f, definition.accelerationMps2) : 4f;
                 float accelNorm = Mathf.Clamp(_accel / accelRef, -1f, 1f);
-                targetPitch = -SquatPitchDegrees * accelNorm;
+                targetPitch = -SquatPitchDegrees * leanScale * accelNorm;
                 float lateral = _signedSpeed * _yawRateDeg * Mathf.Deg2Rad;
-                targetRoll = BodyRollDegrees * Mathf.Clamp(lateral / 6f, -1f, 1f);
+                targetRoll = BodyRollDegrees * leanScale * Mathf.Clamp(lateral / 6f, -1f, 1f);
             }
 
             float k = 1f - Mathf.Exp(-6f * dt);
@@ -1103,6 +1128,80 @@ namespace DeforestTheForest.Vehicles
             if (shader == null) shader = Shader.Find("Hidden/Internal-Colored");
             _lineMaterial = new Material(shader) { name = "VehicleCable_Runtime", hideFlags = HideFlags.HideAndDontSave };
             return _lineMaterial;
+        }
+
+        /// <summary>
+        /// Prefer Wheel_*_Geo / Tire / Hub / Rim meshes for spin. Keeps mudguard/fender/dirt-shield
+        /// siblings under the Wheel_* bone stationary relative to the steering pivot/chassis.
+        /// </summary>
+        private static Transform ResolveTireSpinTransform(Transform wheelBone)
+        {
+            if (wheelBone == null)
+            {
+                return null;
+            }
+
+            Transform namedGeo = wheelBone.Find(wheelBone.name + "_Geo");
+            if (namedGeo != null)
+            {
+                return namedGeo;
+            }
+
+            Transform best = null;
+            for (int i = 0; i < wheelBone.childCount; i++)
+            {
+                Transform child = wheelBone.GetChild(i);
+                if (IsMudguardOrShieldName(child.name))
+                {
+                    continue;
+                }
+
+                string n = child.name;
+                if (n.EndsWith("_Geo", System.StringComparison.Ordinal)
+                    || n.EndsWith("_Tire", System.StringComparison.Ordinal)
+                    || n.EndsWith("_Hub", System.StringComparison.Ordinal)
+                    || n.EndsWith("_Rim", System.StringComparison.Ordinal)
+                    || n.IndexOf("Tire", System.StringComparison.OrdinalIgnoreCase) >= 0
+                    || n.IndexOf("Tyre", System.StringComparison.OrdinalIgnoreCase) >= 0
+                    || n.IndexOf("Rim", System.StringComparison.OrdinalIgnoreCase) >= 0
+                    || n.IndexOf("Hub", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    return child;
+                }
+
+                if (best == null && (child.GetComponent<MeshFilter>() != null || child.GetComponent<Renderer>() != null))
+                {
+                    best = child;
+                }
+            }
+
+            // No safe child mesh — spinning the bone would rotate any mudguard children with it.
+            // Prefer a non-guard mesh child; otherwise fall back to the bone (legacy simple wheels).
+            return best != null ? best : wheelBone;
+        }
+
+        private static bool IsMudguardOrShieldName(string name)
+        {
+            if (string.IsNullOrEmpty(name))
+            {
+                return false;
+            }
+
+            string n = name.ToLowerInvariant();
+            return n.Contains("mud")
+                   || n.Contains("fender")
+                   || n.Contains("guard")
+                   || n.Contains("shield")
+                   || n.Contains("dirt")
+                   || n.Contains("dreck")
+                   || n.Contains("kotflugel")
+                   || n.Contains("kotflügel")
+                   || n.Contains("schutz")
+                   || n.Contains("radkasten")
+                   || n.Contains("radhaus")
+                   || n.Contains("wheelarch")
+                   || n.Contains("wheel_arch")
+                   || n.Contains("arch") && (n.Contains("wheel") || n.Contains("tire"));
         }
     }
 }

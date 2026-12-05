@@ -18,7 +18,7 @@ namespace DeforestTheForest.EconomyAndUpgrades
         [SerializeField] private UpgradeStatType statType = UpgradeStatType.ChopDamage;
         [Tooltip("Bonus added per purchased level (e.g. 0.25 = +25% multiplier, or +5 flat when isAdditiveBonus is true).")]
         [SerializeField] private float effectPerLevel = 0.25f;
-        [Tooltip("If true, adds flat value (e.g. +5 damage, +15 stamina). If false, adds to multiplier/percentage.")]
+        [Tooltip("If true, adds flat value (e.g. +5 damage). If false, adds to multiplier/percentage.")]
         [SerializeField] private bool isAdditiveBonus = false;
 
         [Header("Continuous Progression (No Prestige)")]

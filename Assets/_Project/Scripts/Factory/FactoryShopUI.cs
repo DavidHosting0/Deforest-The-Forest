@@ -120,7 +120,8 @@ namespace DeForest.Factory
         }
 
         /// <summary>
-        /// Older VerticalSlice scenes may lack the B-menu host; add one at runtime so buy→place works.
+        /// Older VerticalSlice scenes may lack FactoryInventoryUI host wiring; keep the component for
+        /// deconstruct blockers. Placement itself is via Tab inventory (B menu removed).
         /// </summary>
         public void EnsureInventoryUiHost()
         {

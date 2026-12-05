@@ -208,7 +208,8 @@ namespace DeforestTheForest.UI.Vehicle
             VehicleDefinitionSO def = _selected;
             string lockReason = _fleet.GetLockReason(def);
             bool unlocked = string.IsNullOrEmpty(lockReason);
-            double cost = _fleet.GetNextPurchaseCost(def);
+            bool devFree = VehicleFleetManager.IsDevFreePurchase;
+            double cost = devFree ? 0d : _fleet.GetNextPurchaseCost(def);
             double money = _economy != null ? _economy.CurrentMoney : 0d;
             bool canBuy = unlocked && _fleet.CanAfford(def);
             int owned = _fleet.GetOwnedCount(def.vehicleId);
@@ -218,7 +219,7 @@ namespace DeforestTheForest.UI.Vehicle
                 : "Robustes Arbeitsfahrzeug für den Forstbetrieb.";
             _detail.Show(GarageUiKit.TierLabel(def.tier), def.GetDisplayName(german: true), description, GarageUiKit.ThumbFor(def), Color.white);
             _detail.SetRows(
-                new GarageDetailRow("Preis", NumberFormatter.FormatCurrency(cost), !unlocked || canBuy ? GarageUiKit.Gold : GarageUiKit.Danger),
+                new GarageDetailRow("Preis", devFree ? "DEV: gratis" : NumberFormatter.FormatCurrency(cost), !unlocked || canBuy ? GarageUiKit.Gold : GarageUiKit.Danger),
                 new GarageDetailRow("Besitz", owned > 0 ? owned + " im Fuhrpark" : "noch keins"),
                 new GarageDetailRow("Status", unlocked ? "Verfügbar" : "Gesperrt", unlocked ? GarageUiKit.Emerald : GarageUiKit.Danger),
                 new GarageDetailRow("Guthaben", NumberFormatter.FormatCurrency(money)));
@@ -236,7 +237,9 @@ namespace DeforestTheForest.UI.Vehicle
             else
             {
                 _detail.SetAction("Kaufen", true, () => OnBuyRequested?.Invoke(def));
-                _detail.SetFooter("Danach bleiben " + NumberFormatter.FormatCurrency(money - cost), GarageUiKit.TextSecondary);
+                _detail.SetFooter(
+                    devFree ? "DEV-Cheat aktiv: kostenlos, ohne Freischaltung" : "Danach bleiben " + NumberFormatter.FormatCurrency(money - cost),
+                    devFree ? GarageUiKit.Gold : GarageUiKit.TextSecondary);
             }
         }
     }

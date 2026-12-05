@@ -32,11 +32,14 @@ namespace DeforestTheForest.UI
         [SerializeField] private Image crosshairImage;
         [SerializeField] private Color defaultCrosshairColor = new Color(1f, 1f, 1f, 0.88f);
         [SerializeField] private Color targetCrosshairColor = new Color(0.98f, 0.79f, 0.32f, 1f);
-        [SerializeField] private InteractionPromptUI promptUI;
+        [SerializeField] private GameObject promptContainer;
+        [SerializeField] private TMP_Text interactPromptText;
+        [SerializeField] private TMP_Text toolActionPromptText;
 
-        [Header("Stamina Bar")]
-        [SerializeField] private Image staminaFillImage;
-        [SerializeField] private TMP_Text staminaValueText;
+        [Header("Debark Progress Bar")]
+        [SerializeField] private GameObject debarkProgressContainer;
+        [SerializeField] private Image debarkProgressFill;
+        [SerializeField] private TMP_Text debarkProgressText;
 
         [Header("Sale Toast")]
         [SerializeField] private TMP_Text saleToastText;
@@ -63,7 +66,6 @@ namespace DeforestTheForest.UI
         [Header("Juice")]
         [SerializeField] private RectTransform juiceParent;
 
-        private readonly InteractionPromptModel _promptModel = new InteractionPromptModel();
         private float _saleToastTimer;
         private float _moneyPunch;
         private float _levelPunch;
@@ -78,11 +80,11 @@ namespace DeforestTheForest.UI
         private double _displayedMoney;
         private float _displayedXpFill;
         private float _displayedForestFill;
-        private float _displayedStamina = 1f;
-        private float _targetStamina = 1f;
         private Vector2 _toastBasePos;
         private Vector2 _noticeBasePos;
         private bool _capturedPositions;
+        private RectTransform _toolCardRect;
+        private PlayerInventoryUI _inventoryUi;
 
         public bool IsWorldMapOpen => WorldMapScreenUI.Instance != null && WorldMapScreenUI.Instance.IsOpen;
 
@@ -97,11 +99,6 @@ namespace DeforestTheForest.UI
             if (toolController != null)
             {
                 toolController.OnToolEquipped += HandleToolEquipped;
-            }
-
-            if (playerController != null)
-            {
-                playerController.OnStaminaChanged += HandleStaminaChanged;
             }
 
             if (gameManager != null)
@@ -121,10 +118,6 @@ namespace DeforestTheForest.UI
             WorldTerrainQuery.DeepWaterBlocked += ShowNotice;
             LogTrunk.HintRaised += HandleWoodHint;
             LogPiece.TooHeavyHintRaised += HandleWoodPieceTooHeavyHint;
-
-            RefreshProgressLabels();
-            RefreshHolding();
-            EnsureMapUiComponents();
         }
 
         private void OnDisable()
@@ -143,11 +136,6 @@ namespace DeforestTheForest.UI
             if (toolController != null)
             {
                 toolController.OnToolEquipped -= HandleToolEquipped;
-            }
-
-            if (playerController != null)
-            {
-                playerController.OnStaminaChanged -= HandleStaminaChanged;
             }
 
             if (gameManager != null)
@@ -183,13 +171,6 @@ namespace DeforestTheForest.UI
                 HandleToolEquipped(toolController.ActiveTool, toolController.ActiveToolIndex);
             }
 
-            if (playerController != null)
-            {
-                _targetStamina = playerController.StaminaNormalized;
-                _displayedStamina = _targetStamina;
-                ApplyStaminaVisuals(_displayedStamina);
-            }
-
             if (saleToastText != null)
             {
                 SetToastVisible(false);
@@ -207,7 +188,11 @@ namespace DeforestTheForest.UI
 
             RefreshProgressLabels();
             RefreshHolding();
+            // Cluster first so MinimapHudUI parents into HudStatusCluster on build.
+            UiThemeApplier.ApplyToHudCanvas(transform);
             EnsureMapUiComponents();
+            EnsureInventoryAndHotbar();
+            CacheEquippedChip();
         }
 
         private void Update()
@@ -218,6 +203,53 @@ namespace DeforestTheForest.UI
             UpdateNotice();
             UpdateSaveIndicator();
             RefreshHolding();
+            UpdateEquippedChipVisibility();
+        }
+
+        private void CacheEquippedChip()
+        {
+            if (_toolCardRect == null)
+            {
+                Transform tool = transform.Find("GameplayRoot/ToolCard");
+                if (tool == null)
+                {
+                    tool = FindDeepChild(transform, "ToolCard");
+                }
+
+                _toolCardRect = tool as RectTransform;
+            }
+
+            if (_inventoryUi == null)
+            {
+                _inventoryUi = FindFirstObjectByType<PlayerInventoryUI>();
+            }
+        }
+
+        private void UpdateEquippedChipVisibility()
+        {
+            if (_toolCardRect == null) return;
+
+            bool boarded = VehicleAgent.ActiveDriver != null && VehicleAgent.ActiveDriver.IsBoarded;
+            bool inventoryOpen = _inventoryUi != null && _inventoryUi.IsOpen;
+            bool mapOpen = IsWorldMapOpen;
+            bool show = !boarded && !inventoryOpen && !mapOpen;
+            if (_toolCardRect.gameObject.activeSelf != show)
+            {
+                _toolCardRect.gameObject.SetActive(show);
+            }
+        }
+
+        private static Transform FindDeepChild(Transform root, string name)
+        {
+            if (root == null) return null;
+            if (root.name == name) return root;
+            for (int i = 0; i < root.childCount; i++)
+            {
+                Transform found = FindDeepChild(root.GetChild(i), name);
+                if (found != null) return found;
+            }
+
+            return null;
         }
 
         public void SetWorldMapOpen(bool open)
@@ -246,6 +278,38 @@ namespace DeforestTheForest.UI
             }
         }
 
+        private void EnsureInventoryAndHotbar()
+        {
+            Canvas canvas = GetComponentInParent<Canvas>();
+            if (canvas == null) canvas = FindFirstObjectByType<Canvas>();
+            GameObject host = canvas != null ? canvas.gameObject : gameObject;
+
+            if (FindFirstObjectByType<PlayerInventoryUI>() == null)
+            {
+                host.AddComponent<PlayerInventoryUI>();
+            }
+
+            if (FindFirstObjectByType<PlayerHotbarUI>() == null)
+            {
+                host.AddComponent<PlayerHotbarUI>();
+            }
+        }
+
+        private void HandleBiomeDiscovered(BiomeType biome)
+        {
+            ShowNotice($"Discovered: {WorldBiomeMap.BiomeDisplayName(biome)}");
+        }
+
+        private void HandleWoodHint(LogTrunk _, string hint)
+        {
+            ShowNotice(hint);
+        }
+
+        private void HandleWoodPieceTooHeavyHint(LogPiece _, string hint)
+        {
+            ShowNotice(hint);
+        }
+
         public void ShowSavingIndicator(bool saving)
         {
             if (saveIndicatorGroup == null || saveIndicatorText == null)
@@ -271,21 +335,6 @@ namespace DeforestTheForest.UI
             noticeText.text = message;
             SetNoticeVisible(true);
             _noticeTimer = 3.2f;
-        }
-
-        private void HandleBiomeDiscovered(BiomeType biome)
-        {
-            ShowNotice($"Discovered: {WorldBiomeMap.BiomeDisplayName(biome)}");
-        }
-
-        private void HandleWoodHint(LogTrunk _, string hint)
-        {
-            ShowNotice(hint);
-        }
-
-        private void HandleWoodPieceTooHeavyHint(LogPiece _, string hint)
-        {
-            ShowNotice(hint);
         }
 
         private void CaptureBasePositions()
@@ -366,9 +415,17 @@ namespace DeforestTheForest.UI
 
         private void HandleLevelUp(int level)
         {
+            // First sync from save/progress should not toast a "LEVEL UP".
+            bool announce = _initializedLevel && level != _level;
             _level = level;
-            _levelPunch = 1f;
+            _initializedLevel = true;
             RefreshProgressLabels();
+            if (!announce)
+            {
+                return;
+            }
+
+            _levelPunch = 1f;
             ShowNotice($"LEVEL UP — Lv {level}");
 
             RectTransform parent = ResolveJuiceParent();
@@ -394,30 +451,27 @@ namespace DeforestTheForest.UI
         {
             if (activeToolNameText != null)
             {
+                string label = InventoryPresentation.ToolNameDe(tool);
                 if (tool == null)
                 {
-                    activeToolNameText.text = "Bare Hands";
+                    activeToolNameText.text = label;
                 }
                 else if (slotIndex >= 0)
                 {
-                    activeToolNameText.text = $"[{slotIndex + 1}] {tool.DisplayName}";
+                    activeToolNameText.text = $"[{slotIndex + 1}] {label}";
                 }
                 else
                 {
-                    activeToolNameText.text = tool.DisplayName;
+                    activeToolNameText.text = label;
                 }
             }
 
-            if (activeToolIcon != null && tool != null && tool.Icon != null)
+            if (activeToolIcon != null)
             {
-                activeToolIcon.sprite = tool.Icon;
-                activeToolIcon.enabled = true;
+                activeToolIcon.sprite = InventoryPresentation.ToolIcon(tool);
+                activeToolIcon.color = InventoryPresentation.ToolIconTint(tool, selected: true);
+                activeToolIcon.enabled = activeToolIcon.sprite != null;
             }
-        }
-
-        private void HandleStaminaChanged(float normalizedStamina)
-        {
-            _targetStamina = Mathf.Clamp01(normalizedStamina);
         }
 
         private void HandleSaleFeedback(string itemName, double amount, Vector3 worldPos)
@@ -500,32 +554,6 @@ namespace DeforestTheForest.UI
                 _displayedForestFill = Mathf.Lerp(_displayedForestFill, target, Mathf.Clamp01(dt * 8f));
                 forestProgressFill.fillAmount = _displayedForestFill;
             }
-
-            // Smooth stamina bar & color gradient.
-            if (staminaFillImage != null)
-            {
-                _displayedStamina = Mathf.Lerp(_displayedStamina, _targetStamina, Mathf.Clamp01(dt * 12f));
-                ApplyStaminaVisuals(_displayedStamina);
-            }
-        }
-
-        private void ApplyStaminaVisuals(float amount)
-        {
-            if (staminaFillImage == null)
-            {
-                return;
-            }
-
-            staminaFillImage.fillAmount = Mathf.Clamp01(amount);
-            Color col = amount > 0.45f
-                ? Color.Lerp(UiTheme.AccentAmber, UiTheme.AccentEmerald, Mathf.InverseLerp(0.45f, 0.9f, amount))
-                : Color.Lerp(UiTheme.AccentDanger, UiTheme.AccentAmber, Mathf.InverseLerp(0.12f, 0.45f, amount));
-            staminaFillImage.color = col;
-
-            if (staminaValueText != null)
-            {
-                staminaValueText.text = $"{Mathf.RoundToInt(amount * 100f)}%";
-            }
         }
 
         private void UpdatePromptsAndDebarkBar()
@@ -538,15 +566,19 @@ namespace DeforestTheForest.UI
             bool isInputLocked = playerController != null && playerController.IsInputLocked;
             if (isInputLocked)
             {
-                PresentPrompt(false);
+                SetPromptsVisible(false, string.Empty, string.Empty);
+                SetDebarkBarVisible(false, 0f);
                 return;
             }
 
             bool isCarrying = carryController != null && carryController.IsCarrying;
             VehicleAgent vehicle = interactionController.CurrentVehicle;
+            bool isBoarded = vehicle != null && vehicle.IsBoarded;
             bool hasTarget = (!isCarrying && interactionController.HasAnyTarget) ||
                              (isCarrying && vehicle != null && vehicle.CanAcceptLogFrom(carryController)) ||
-                             (vehicle != null && (vehicle.IsTowing || vehicle.IsBoarded));
+                             (isCarrying && interactionController.CurrentInteractable is ICarryReceiver carryTarget && carryTarget.CanAcceptCarried(carryController)) ||
+                             (vehicle != null && vehicle.IsTowing) ||
+                             isBoarded;
 
             if (crosshairImage != null)
             {
@@ -557,20 +589,30 @@ namespace DeforestTheForest.UI
                 crosshairImage.rectTransform.localScale = new Vector3(currentScale, currentScale, 1f);
             }
 
-            _promptModel.Clear();
+            // While driving, vehicle dash owns help — keep center prompt empty.
+            if (isBoarded)
+            {
+                SetPromptsVisible(false, string.Empty, string.Empty);
+                SetDebarkBarVisible(false, 0f);
+                return;
+            }
+
             if (isCarrying)
             {
                 if (vehicle != null && vehicle.CanAcceptLogFrom(carryController))
                 {
-                    _promptModel.Add("E", $"Load onto cart ({vehicle.CargoCount}/{vehicle.CargoCapacity})");
+                    SetPromptsVisible(true, $"[E] Load onto cart ({vehicle.CargoCount}/{vehicle.CargoCapacity})", "[RMB] Toss instead");
+                }
+                else if (interactionController.CurrentInteractable is ICarryReceiver receiver && receiver.CanAcceptCarried(carryController))
+                {
+                    SetPromptsVisible(true, receiver.CarryPrompt, "[RMB] Toss instead");
                 }
                 else
                 {
-                    _promptModel.Add("E", "Drop log");
+                    SetPromptsVisible(true, "E / Click to drop log", "Right Click to throw");
                 }
 
-                _promptModel.Add("RMB", vehicle != null && vehicle.CanAcceptLogFrom(carryController) ? "Toss instead" : "Throw");
-                PresentPrompt(true);
+                SetDebarkBarVisible(false, 0f);
                 return;
             }
 
@@ -579,63 +621,45 @@ namespace DeforestTheForest.UI
                 ? new WoodInspectContext { Tool = activeTool.Category, ToolTier = activeTool.ToolTier, IsCarrying = false }
                 : WoodInspectContext.BareHands;
 
-            string interactLine = null;
+            string interactLine;
             bool suppressDuplicateTrunkToolPrompt = false;
             if (interactionController.CurrentLogPiece != null)
             {
                 interactLine = WoodInspectPromptFormatter.FormatPiece(interactionController.CurrentLogPiece, inspectContext);
+                if (string.IsNullOrEmpty(interactLine) && interactionController.CurrentInteractable != null)
+                {
+                    interactLine = interactionController.CurrentInteractable.InteractionPrompt;
+                }
             }
             else if (interactionController.CurrentLogTrunk != null)
             {
                 interactLine = WoodInspectPromptFormatter.FormatTrunk(interactionController.CurrentLogTrunk, inspectContext);
                 suppressDuplicateTrunkToolPrompt = !string.IsNullOrEmpty(interactLine) &&
                                                    interactionController.CurrentChoppable is LogTrunk;
+                if (string.IsNullOrEmpty(interactLine) && interactionController.CurrentInteractable != null)
+                {
+                    interactLine = interactionController.CurrentInteractable.InteractionPrompt;
+                }
             }
-
-            if (string.IsNullOrEmpty(interactLine) && interactionController.CurrentInteractable != null)
+            else
             {
-                interactLine = interactionController.CurrentInteractable.InteractionPrompt;
+                interactLine = interactionController.CurrentInteractable != null
+                    ? interactionController.CurrentInteractable.InteractionPrompt
+                    : string.Empty;
             }
 
-            if (!string.IsNullOrEmpty(interactLine))
-            {
-                InteractionPromptParser.Parse(interactLine, "E", _promptModel);
-            }
+            string toolLine = suppressDuplicateTrunkToolPrompt ? string.Empty : BuildToolActionPrompt();
+            bool hasAnyPrompt = !string.IsNullOrEmpty(interactLine) || !string.IsNullOrEmpty(toolLine);
+            SetPromptsVisible(hasAnyPrompt, interactLine, toolLine);
 
-            if (!suppressDuplicateTrunkToolPrompt)
-            {
-                AppendToolActionPrompt();
-            }
-
-            PresentPrompt(!_promptModel.IsEmpty);
-        }
-
-        private void PresentPrompt(bool visible)
-        {
-            if (promptUI == null)
-            {
-                return;
-            }
-
-            promptUI.Present(visible ? _promptModel : null);
-        }
-
-        private void AppendToolActionPrompt()
-        {
-            ToolDefinition activeTool = toolController != null ? toolController.ActiveTool : null;
             IDebarkable debarkable = interactionController.CurrentDebarkable;
-            if (activeTool != null && activeTool.Category == ToolCategory.Debarker
-                && debarkable != null && debarkable.CanBeDebarked)
+            if (debarkable != null && debarkable.CanBeDebarked)
             {
-                _promptModel.Add("LMB", "Strip bark");
-                _promptModel.Progress = Mathf.Clamp01(debarkable.DebarkProgress);
-                return;
+                SetDebarkBarVisible(true, debarkable.DebarkProgress);
             }
-
-            string toolLine = BuildToolActionPrompt();
-            if (!string.IsNullOrEmpty(toolLine))
+            else
             {
-                InteractionPromptParser.Parse(toolLine, null, _promptModel);
+                SetDebarkBarVisible(false, 0f);
             }
         }
 
@@ -677,6 +701,88 @@ namespace DeforestTheForest.UI
             }
 
             return string.Empty;
+        }
+
+        private void SetPromptsVisible(bool visible, string interactLine, string toolLine)
+        {
+            if (string.IsNullOrEmpty(interactLine) && !string.IsNullOrEmpty(toolLine))
+            {
+                interactLine = toolLine;
+                toolLine = string.Empty;
+            }
+
+            if (promptContainer != null)
+            {
+                promptContainer.SetActive(visible);
+                RectTransform card = promptContainer.GetComponent<RectTransform>();
+                bool twoLines = !string.IsNullOrEmpty(interactLine) && !string.IsNullOrEmpty(toolLine);
+                int totalLines = CountPromptLines(interactLine) + CountPromptLines(toolLine);
+                if (card != null)
+                {
+                    // Compact keychip budget (~280–340 × 28–36 single-line; tighter multi-line for wood inspect).
+                    float width = totalLines > 2 ? 360f : (twoLines ? 340f : 300f);
+                    float height = totalLines > 2
+                        ? Mathf.Clamp(22f + totalLines * 16f, 52f, 112f)
+                        : (twoLines ? 52f : 32f);
+                    card.sizeDelta = new Vector2(width, height);
+                }
+            }
+
+            if (interactPromptText != null)
+            {
+                interactPromptText.text = interactLine;
+                interactPromptText.fontSize = CountPromptLines(interactLine) > 1 ? 13f : 15f;
+                interactPromptText.gameObject.SetActive(!string.IsNullOrEmpty(interactLine));
+            }
+
+            if (toolActionPromptText != null)
+            {
+                toolActionPromptText.text = toolLine;
+                toolActionPromptText.fontSize = 13f;
+                toolActionPromptText.gameObject.SetActive(!string.IsNullOrEmpty(toolLine));
+            }
+        }
+
+        private static int CountPromptLines(string text)
+        {
+            if (string.IsNullOrEmpty(text))
+            {
+                return 0;
+            }
+
+            int lines = 1;
+            for (int i = 0; i < text.Length; i++)
+            {
+                if (text[i] == '\n')
+                {
+                    lines++;
+                }
+            }
+
+            return lines;
+        }
+
+        private void SetDebarkBarVisible(bool visible, float progress)
+        {
+            if (debarkProgressContainer != null)
+            {
+                debarkProgressContainer.SetActive(visible);
+            }
+
+            if (!visible)
+            {
+                return;
+            }
+
+            if (debarkProgressFill != null)
+            {
+                debarkProgressFill.fillAmount = Mathf.Clamp01(progress);
+            }
+
+            if (debarkProgressText != null)
+            {
+                debarkProgressText.text = $"Stripping bark  ·  {Mathf.FloorToInt(progress * 100f)}%";
+            }
         }
 
         private void UpdateSaleToast()

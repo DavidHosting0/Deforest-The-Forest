@@ -24,6 +24,170 @@ namespace DeforestTheForest.Vehicles
 
     public enum FuelConsumptionMode { LitersPer100Km = 0, LitersPerHour = 1 }
 
+    public enum VehicleHandlingClass
+    {
+        LightUtility = 0,
+        OffroadTractor = 1,
+        TrackedCrawler = 2,
+        MediumTruck = 3,
+        HeavyHauler = 4,
+        Aircraft = 5
+    }
+
+    [Serializable]
+    public struct VehicleHandlingProfile
+    {
+        public bool configured;
+        public VehicleHandlingClass handlingClass;
+        [Range(0.2f, 0.7f)] public float reverseSpeedFraction;
+        [Range(0f, 1f)] public float crawlSteerFactor;
+        [Range(0.25f, 1f)] public float highSpeedSteerScale;
+        public float steerResponseRate;
+        public float steerReturnRate;
+        public float lateralGrip;
+        public float offroadLateralGrip;
+        public float lowSpeedTorqueBoost;
+        public float hillClimbTorque;
+        public float handbrakeDrag;
+        public float antiRollStiffness;
+
+        public static VehicleHandlingProfile DefaultFor(VehicleHandlingClass cls)
+        {
+            switch (cls)
+            {
+                case VehicleHandlingClass.LightUtility:
+                    return new VehicleHandlingProfile
+                    {
+                        configured = true,
+                        handlingClass = cls,
+                        reverseSpeedFraction = 0.48f,
+                        crawlSteerFactor = 0.42f,
+                        highSpeedSteerScale = 0.48f,
+                        steerResponseRate = 7.5f,
+                        steerReturnRate = 9.5f,
+                        lateralGrip = 11.0f,
+                        offroadLateralGrip = 8.0f,
+                        lowSpeedTorqueBoost = 1.32f,
+                        hillClimbTorque = 3.6f,
+                        handbrakeDrag = 24f,
+                        antiRollStiffness = 0.90f
+                    };
+                case VehicleHandlingClass.OffroadTractor:
+                    return new VehicleHandlingProfile
+                    {
+                        configured = true,
+                        handlingClass = cls,
+                        reverseSpeedFraction = 0.46f,
+                        crawlSteerFactor = 0.60f,
+                        highSpeedSteerScale = 0.58f,
+                        steerResponseRate = 6.2f,
+                        steerReturnRate = 8.0f,
+                        lateralGrip = 12.8f,
+                        offroadLateralGrip = 10.6f,
+                        lowSpeedTorqueBoost = 1.40f,
+                        hillClimbTorque = 4.6f,
+                        handbrakeDrag = 26f,
+                        antiRollStiffness = 0.95f
+                    };
+                case VehicleHandlingClass.TrackedCrawler:
+                    return new VehicleHandlingProfile
+                    {
+                        configured = true,
+                        handlingClass = cls,
+                        reverseSpeedFraction = 0.48f,
+                        crawlSteerFactor = 0.80f,
+                        highSpeedSteerScale = 0.68f,
+                        steerResponseRate = 5.8f,
+                        steerReturnRate = 8.5f,
+                        lateralGrip = 16.5f,
+                        offroadLateralGrip = 14.5f,
+                        lowSpeedTorqueBoost = 1.45f,
+                        hillClimbTorque = 5.2f,
+                        handbrakeDrag = 32f,
+                        antiRollStiffness = 1.20f
+                    };
+                case VehicleHandlingClass.HeavyHauler:
+                    return new VehicleHandlingProfile
+                    {
+                        configured = true,
+                        handlingClass = cls,
+                        reverseSpeedFraction = 0.38f,
+                        crawlSteerFactor = 0.32f,
+                        highSpeedSteerScale = 0.40f,
+                        steerResponseRate = 4.8f,
+                        steerReturnRate = 6.8f,
+                        lateralGrip = 9.4f,
+                        offroadLateralGrip = 6.4f,
+                        lowSpeedTorqueBoost = 1.28f,
+                        hillClimbTorque = 4.2f,
+                        handbrakeDrag = 22f,
+                        antiRollStiffness = 0.82f
+                    };
+                case VehicleHandlingClass.Aircraft:
+                    return new VehicleHandlingProfile
+                    {
+                        configured = true,
+                        handlingClass = cls,
+                        reverseSpeedFraction = 0.35f,
+                        crawlSteerFactor = 0.45f,
+                        highSpeedSteerScale = 0.85f,
+                        steerResponseRate = 7.0f,
+                        steerReturnRate = 8.5f,
+                        lateralGrip = 10.0f,
+                        offroadLateralGrip = 8.0f,
+                        lowSpeedTorqueBoost = 1.15f,
+                        hillClimbTorque = 2.0f,
+                        handbrakeDrag = 18f,
+                        antiRollStiffness = 1.0f
+                    };
+                default:
+                    return new VehicleHandlingProfile
+                    {
+                        configured = true,
+                        handlingClass = VehicleHandlingClass.MediumTruck,
+                        reverseSpeedFraction = 0.40f,
+                        crawlSteerFactor = 0.34f,
+                        highSpeedSteerScale = 0.45f,
+                        steerResponseRate = 5.4f,
+                        steerReturnRate = 7.4f,
+                        lateralGrip = 10.2f,
+                        offroadLateralGrip = 7.0f,
+                        lowSpeedTorqueBoost = 1.25f,
+                        hillClimbTorque = 3.9f,
+                        handbrakeDrag = 23f,
+                        antiRollStiffness = 0.88f
+                    };
+            }
+        }
+    }
+
+    [Serializable]
+    public struct VehicleCameraProfile
+    {
+        public bool configured;
+        public Vector3 chasePivotOffset;
+        public float chaseDistance;
+        public float chasePitchDegrees;
+        public float lookAheadDistance;
+        public Vector3 cockpitAnchorOffset;
+        public float cockpitPitchDegrees;
+        public Vector3 bellyAnchorOffset;
+        public float bellyDistance;
+
+        public static VehicleCameraProfile DefaultFallback => new VehicleCameraProfile
+        {
+            configured = false,
+            chasePivotOffset = new Vector3(0f, 2.3f, 0f),
+            chaseDistance = 8.5f,
+            chasePitchDegrees = 15f,
+            lookAheadDistance = 1.5f,
+            cockpitAnchorOffset = new Vector3(0f, 1.7f, 0.45f),
+            cockpitPitchDegrees = -6f,
+            bellyAnchorOffset = new Vector3(0f, 0.35f, 0.85f),
+            bellyDistance = 6.5f
+        };
+    }
+
     /// <summary>
     /// Stats an upgrade slot can modify. Aggregation lives in <see cref="VehicleUpgradeComponent"/>.
     /// Sign convention: <c>*Mult</c> stats store a fractional delta per level (0.07 = +7 %/level); the "time" and
@@ -165,8 +329,148 @@ namespace DeforestTheForest.Vehicles
         public VehicleUpgradeSlotDef[] upgradeSlots = new VehicleUpgradeSlotDef[UpgradeSlotCount];
         public VehicleLiveryDef[] liveries = new VehicleLiveryDef[LiveryCount];
 
+        [Header("Handling & Camera Profiles")]
+        public VehicleHandlingProfile handlingProfile;
+        public VehicleCameraProfile cameraProfile;
+
         public float MaxSpeedMps => maxSpeedKmh * KmhToMps;
         public bool UsesLitersPerHour => fuelMode == FuelConsumptionMode.LitersPerHour;
+
+        public VehicleHandlingProfile GetEffectiveHandlingProfile()
+        {
+            if (handlingProfile.configured && handlingProfile.lateralGrip > 0.01f)
+            {
+                return handlingProfile;
+            }
+
+            return GetPresetHandlingProfile(vehicleId, isAircraft, functionType);
+        }
+
+        public VehicleCameraProfile GetEffectiveCameraProfile()
+        {
+            if (cameraProfile.configured && cameraProfile.chaseDistance > 0.1f)
+            {
+                return cameraProfile;
+            }
+
+            return GetPresetCameraProfile(vehicleId);
+        }
+
+        public static VehicleHandlingProfile GetPresetHandlingProfile(string id, bool aircraft = false, VehicleFunctionType fn = VehicleFunctionType.LogHauler)
+        {
+            if (aircraft || fn == VehicleFunctionType.SkycraneAir || string.Equals(id, "Skycrane", StringComparison.OrdinalIgnoreCase))
+            {
+                return VehicleHandlingProfile.DefaultFor(VehicleHandlingClass.Aircraft);
+            }
+
+            switch (id)
+            {
+                case "Pickup":
+                case "pickup_truck":
+                    return VehicleHandlingProfile.DefaultFor(VehicleHandlingClass.LightUtility);
+
+                case "Tractor":
+                case "Skidder":
+                case "Forwarder":
+                case "chainsaw_skidder":
+                    return VehicleHandlingProfile.DefaultFor(VehicleHandlingClass.OffroadTractor);
+
+                case "Harvester":
+                case "MobileSawmill":
+                case "forest_harvester":
+                case "feller_buncher":
+                case "mega_saw_crawler":
+                    return VehicleHandlingProfile.DefaultFor(VehicleHandlingClass.TrackedCrawler);
+
+                case "LongLogTruck":
+                case "HeavyLogTruck":
+                case "ContainerTruck":
+                case "heavy_logging_truck":
+                    return VehicleHandlingProfile.DefaultFor(VehicleHandlingClass.HeavyHauler);
+
+                default:
+                    return VehicleHandlingProfile.DefaultFor(VehicleHandlingClass.MediumTruck);
+            }
+        }
+
+        public static VehicleCameraProfile GetPresetCameraProfile(string id)
+        {
+            switch (id)
+            {
+                case "Pickup":
+                    // Cockpit inside cabin (SeatCushion ~y1.07/z-0.35); nose is -Z after FBX import.
+                    return MakeCam(new Vector3(0f, 1.85f, 0.15f), 6.2f, 14f, 1.4f, new Vector3(0f, 1.62f, 0.35f), -6f);
+                case "Tractor":
+                    return MakeCam(new Vector3(0f, 1.95f, 0.10f), 6.8f, 15f, 1.3f, new Vector3(0f, 1.85f, 0.55f), -6f);
+                case "Skidder":
+                    return MakeCam(new Vector3(0f, 1.85f, -0.10f), 7.2f, 16f, 1.3f, new Vector3(0f, 1.78f, 0.40f), -6f);
+                case "LogTruck":
+                    return MakeCam(new Vector3(0f, 2.40f, 0.00f), 8.2f, 15f, 1.6f, new Vector3(0f, 2.35f, 0.85f), -7f);
+                case "Forwarder":
+                    return MakeCam(new Vector3(0f, 2.85f, 0.10f), 9.6f, 16f, 1.5f, new Vector3(0f, 2.45f, 0.90f), -7f);
+                case "Harvester":
+                    return MakeCam(new Vector3(0f, 3.15f, -0.35f), 10.2f, 17f, 1.5f, new Vector3(-0.15f, 2.55f, 0.35f), -7f);
+                case "ChipperTruck":
+                    return MakeCam(new Vector3(0f, 2.45f, 0.00f), 8.8f, 15f, 1.6f, new Vector3(0f, 2.25f, 0.85f), -7f);
+                case "LongLogTruck":
+                    return MakeCam(new Vector3(0f, 2.70f, -0.25f), 11.6f, 16f, 1.8f, new Vector3(0f, 2.35f, 1.10f), -7f);
+                case "HeavyLogTruck":
+                    return MakeCam(new Vector3(0f, 2.80f, -0.25f), 12.2f, 16f, 1.8f, new Vector3(0f, 2.40f, 1.15f), -7f);
+                case "MobileSawmill":
+                    return MakeCam(new Vector3(0f, 2.95f, -0.30f), 10.6f, 16f, 1.4f, new Vector3(0.25f, 2.45f, 0.70f), -7f);
+                case "BiomassTruck":
+                    return MakeCam(new Vector3(0f, 2.65f, 0.00f), 9.4f, 15f, 1.6f, new Vector3(0f, 2.30f, 0.95f), -7f);
+                case "Skycrane":
+                    return new VehicleCameraProfile
+                    {
+                        configured = true,
+                        chasePivotOffset = new Vector3(0f, 3.20f, 0.00f),
+                        chaseDistance = 13.8f,
+                        chasePitchDegrees = 14f,
+                        lookAheadDistance = 2.6f,
+                        cockpitAnchorOffset = new Vector3(0f, 2.75f, 5.75f),
+                        cockpitPitchDegrees = -6f,
+                        bellyAnchorOffset = new Vector3(0f, 0.35f, 0.85f),
+                        bellyDistance = 6.5f
+                    };
+                case "TankerTruck":
+                    return MakeCam(new Vector3(0f, 2.55f, 0.00f), 9.5f, 15f, 1.6f, new Vector3(0f, 2.25f, 1.00f), -7f);
+                case "ContainerTruck":
+                    return MakeCam(new Vector3(0f, 2.85f, -0.10f), 10.8f, 16f, 1.7f, new Vector3(0f, 2.40f, 1.05f), -7f);
+                case "pickup_truck":
+                    return MakeCam(new Vector3(0f, 1.65f, 0.00f), 5.8f, 14f, 1.3f, new Vector3(0f, 1.58f, 0.30f), -6f);
+                case "flatbed_hauler":
+                    return MakeCam(new Vector3(0f, 1.85f, 0.00f), 7.0f, 15f, 1.4f, new Vector3(0f, 1.72f, 0.55f), -6f);
+                case "heavy_logging_truck":
+                    return MakeCam(new Vector3(0f, 2.05f, 0.00f), 8.4f, 15f, 1.6f, new Vector3(0f, 1.95f, 0.70f), -7f);
+                case "chainsaw_skidder":
+                    return MakeCam(new Vector3(0f, 1.65f, 0.00f), 6.2f, 15f, 1.3f, new Vector3(0f, 1.55f, 0.25f), -6f);
+                case "forest_harvester":
+                    return MakeCam(new Vector3(0f, 1.90f, 0.00f), 6.8f, 16f, 1.3f, new Vector3(0f, 1.85f, 0.20f), -7f);
+                case "feller_buncher":
+                    return MakeCam(new Vector3(0f, 2.05f, 0.00f), 7.0f, 16f, 1.3f, new Vector3(0f, 1.95f, 0.15f), -7f);
+                case "mega_saw_crawler":
+                    return MakeCam(new Vector3(0f, 2.25f, 0.00f), 8.2f, 16f, 1.4f, new Vector3(0f, 2.15f, 0.25f), -7f);
+                default:
+                    return VehicleCameraProfile.DefaultFallback;
+            }
+        }
+
+        private static VehicleCameraProfile MakeCam(Vector3 pivot, float dist, float pitch, float lookAhead, Vector3 cockpit, float cockpitPitch)
+        {
+            return new VehicleCameraProfile
+            {
+                configured = true,
+                chasePivotOffset = pivot,
+                chaseDistance = dist,
+                chasePitchDegrees = pitch,
+                lookAheadDistance = lookAhead,
+                cockpitAnchorOffset = cockpit,
+                cockpitPitchDegrees = cockpitPitch,
+                bellyAnchorOffset = new Vector3(0f, 0.35f, 0.85f),
+                bellyDistance = 6.5f
+            };
+        }
 
         public string GetDisplayName(bool german)
         {

@@ -17,7 +17,7 @@ MonoBehaviour:
   speciesTier: 1
   requiredToolTier: 1
   maxHealth: 125
-  buckingHealthPerCut: 10
+  buckingHealthPerCut: 25.0
   logSegmentCount: 4
   logLength: 1.5
   referenceHeight: 8
@@ -31,28 +31,28 @@ MonoBehaviour:
   maxLogSegments: 10
   xpSizeExponent: 1.25
   rarity: 0
-  trunkLengthMeters: 6
+  trunkLengthMeters: 6.0
   trunkDiameterMeters: 0.34
   woodDensityKgPerM3: 420
   pieceLengthMeters: 1.5
-  debarkWorkRequired: 14
+  debarkWorkRequired: 15
   wholeTrunkSaleValue: 22
   baseLogValue: 7
   debarkedValueMultiplier: 1.2857143
-  barkScrapValue: 1
+  barkScrapValue: 2
   planksPerPiece: 1
   plankUnitSaleValue: 11
   chipsPerPiece: 6
-  wholeTrunkPrefab: {fileID: 7850196764890311981, guid: 99a2d783383d689438e1632140f7441d, type: 3}
-  logPiecePrefab: {fileID: 5830891502776187668, guid: f242410143e3c4c47aa8a628e41f9f59, type: 3}
+  wholeTrunkPrefab: {fileID: 234158850038309978, guid: d7c9ee43300f4baf8b8abd89f65c891b, type: 3}
+  logPiecePrefab: {fileID: 800665666317538367, guid: 435e9cdf719a414da6ae2073de4cc4f0, type: 3}
   barkScrapPrefab: {fileID: 1946060829779080810, guid: ad81479e3e73c4b498cfa11522ab927b, type: 3}
   toppleForce: 8
   toppleTorque: 18
-  barkMaterial: {fileID: 2100000, guid: 74cae86f48fd1c649a73abc6dbe488e7, type: 2}
-  debarkedWoodMaterial: {fileID: 2100000, guid: fd7fc542caae4af47965904e39adb5a4, type: 2}
-  cutEndsMaterial: {fileID: 2100000, guid: 1752cf2652acdf649a264119ce9bfc6d, type: 2}
-  barkAccentColor: {r: 0.35686275, g: 0.33333334, b: 0.3137255, a: 1}
-  heartwoodAccentColor: {r: 0.29803923, g: 0.25882354, b: 0.23137255, a: 1}
+  barkMaterial: {fileID: 2100000, guid: 11aecc47a5f346c184b2238f596a2bb4, type: 2}
+  debarkedWoodMaterial: {fileID: 2100000, guid: d02a023c47a1412aa78faee61f671b04, type: 2}
+  cutEndsMaterial: {fileID: 2100000, guid: be616b281ae44970b64c37b92377a6a2, type: 2}
+  barkAccentColor: {r: 0.356863, g: 0.333333, b: 0.313725, a: 1}
+  heartwoodAccentColor: {r: 0.298039, g: 0.258824, b: 0.231373, a: 1}
   woodChipVfxPrefab: {fileID: 0}
   barkPeelVfxPrefab: {fileID: 0}
   chopHitCue: {fileID: 0}

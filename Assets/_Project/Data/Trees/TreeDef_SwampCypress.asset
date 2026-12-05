@@ -17,7 +17,7 @@ MonoBehaviour:
   speciesTier: 2
   requiredToolTier: 2
   maxHealth: 800
-  buckingHealthPerCut: 25
+  buckingHealthPerCut: 62.5
   logSegmentCount: 5
   logLength: 2.1
   referenceHeight: 15
@@ -35,24 +35,24 @@ MonoBehaviour:
   trunkDiameterMeters: 0.6
   woodDensityKgPerM3: 720
   pieceLengthMeters: 2.1
-  debarkWorkRequired: 32
+  debarkWorkRequired: 40
   wholeTrunkSaleValue: 150
   baseLogValue: 38
   debarkedValueMultiplier: 1.3684211
-  barkScrapValue: 6
+  barkScrapValue: 2
   planksPerPiece: 3
   plankUnitSaleValue: 21
   chipsPerPiece: 10
-  wholeTrunkPrefab: {fileID: 7829202760692180036, guid: f0412159f984c62409e32914bb9aa768, type: 3}
-  logPiecePrefab: {fileID: 3150133771796705075, guid: 14f50dc50b20af1449f1d726069b4783, type: 3}
+  wholeTrunkPrefab: {fileID: 744236881769731187, guid: d14cbe2e172644cbaea4609690922eb1, type: 3}
+  logPiecePrefab: {fileID: 607051955733570792, guid: 37476a14e3e74f02b09f79d6173f04e4, type: 3}
   barkScrapPrefab: {fileID: 1946060829779080810, guid: ad81479e3e73c4b498cfa11522ab927b, type: 3}
   toppleForce: 8
   toppleTorque: 18
-  barkMaterial: {fileID: 2100000, guid: 2fc0dbc2068f47e46a5ed536b53bc0c7, type: 2}
-  debarkedWoodMaterial: {fileID: 2100000, guid: 3b8dc60cabfcbbf47815a20148a2e1a1, type: 2}
-  cutEndsMaterial: {fileID: 2100000, guid: dc16a057530cd904eb044c6f71a37bc4, type: 2}
-  barkAccentColor: {r: 0.2901961, g: 0.4, b: 0.21960784, a: 1}
-  heartwoodAccentColor: {r: 0.5411765, g: 0.32156864, b: 0.23137255, a: 1}
+  barkMaterial: {fileID: 2100000, guid: 49d6cf8a7e0846abac2900ee26419a4d, type: 2}
+  debarkedWoodMaterial: {fileID: 2100000, guid: 63694c1345d64955bebb5e818191dc50, type: 2}
+  cutEndsMaterial: {fileID: 2100000, guid: 655754dafdf941cdb7e02d925b8449f0, type: 2}
+  barkAccentColor: {r: 0.290196, g: 0.400000, b: 0.219608, a: 1}
+  heartwoodAccentColor: {r: 0.541176, g: 0.321569, b: 0.231373, a: 1}
   woodChipVfxPrefab: {fileID: 0}
   barkPeelVfxPrefab: {fileID: 0}
   chopHitCue: {fileID: 0}

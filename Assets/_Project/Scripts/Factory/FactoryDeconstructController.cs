@@ -7,7 +7,7 @@ namespace DeForest.Factory
 {
     /// <summary>
     /// Look at a placed factory machine/belt and press Del or X to pick it up back into Factory inventory stock.
-    /// No separate delete mode — keeps B menu place-only.
+    /// No separate delete mode — place from Tab inventory; Del/X picks up placed pieces.
     /// </summary>
     public class FactoryDeconstructController : MonoBehaviour
     {

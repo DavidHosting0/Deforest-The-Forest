@@ -17,7 +17,7 @@ MonoBehaviour:
   speciesTier: 1
   requiredToolTier: 1
   maxHealth: 175
-  buckingHealthPerCut: 14
+  buckingHealthPerCut: 35.0
   logSegmentCount: 4
   logLength: 1.8
   referenceHeight: 10
@@ -43,16 +43,16 @@ MonoBehaviour:
   planksPerPiece: 2
   plankUnitSaleValue: 10
   chipsPerPiece: 5
-  wholeTrunkPrefab: {fileID: 120875349384486724, guid: 41f3f9de115d6b84897b03b4a57ed4c1, type: 3}
-  logPiecePrefab: {fileID: 2665297884935722039, guid: 6d5541b16864a6b4a92e4b4a00845110, type: 3}
+  wholeTrunkPrefab: {fileID: 1135512478798378153, guid: 3a2a51b08f224eae921e9ac782e05dc8, type: 3}
+  logPiecePrefab: {fileID: 774000868161062005, guid: fe5218303d0942c893497e079fdfcccc, type: 3}
   barkScrapPrefab: {fileID: 1946060829779080810, guid: ad81479e3e73c4b498cfa11522ab927b, type: 3}
   toppleForce: 8
   toppleTorque: 18
-  barkMaterial: {fileID: 2100000, guid: 6109a569dbb68ce4a9641e2272a3ba9b, type: 2}
-  debarkedWoodMaterial: {fileID: 2100000, guid: 085e9e0ec22867941b4b997963c19b6c, type: 2}
-  cutEndsMaterial: {fileID: 2100000, guid: 640ef8e4077914845be6fcbf0e141c87, type: 2}
-  barkAccentColor: {r: 0.5882353, g: 0.41568628, b: 0.27450982, a: 1}
-  heartwoodAccentColor: {r: 0.78431374, g: 0.6156863, b: 0.42352942, a: 1}
+  barkMaterial: {fileID: 2100000, guid: b297169674d740ff890c3dfee6ea88e7, type: 2}
+  debarkedWoodMaterial: {fileID: 2100000, guid: 5a238d76a20e455496e68d28be2454dc, type: 2}
+  cutEndsMaterial: {fileID: 2100000, guid: d337b3a9a3cb4c4fbe5fa965c72d596d, type: 2}
+  barkAccentColor: {r: 0.588235, g: 0.415686, b: 0.274510, a: 1}
+  heartwoodAccentColor: {r: 0.784314, g: 0.615686, b: 0.423529, a: 1}
   woodChipVfxPrefab: {fileID: 0}
   barkPeelVfxPrefab: {fileID: 0}
   chopHitCue: {fileID: 0}

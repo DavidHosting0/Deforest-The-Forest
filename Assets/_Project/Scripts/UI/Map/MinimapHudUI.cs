@@ -9,14 +9,26 @@ using DeforestTheForest.UI.Vehicle;
 namespace DeforestTheForest.UI.Map
 {
     /// <summary>
-    /// Compact corner minimap placed at Top-Left directly below <c>CashCard</c> (<c>24, -222</c>, <c>236x264</c>),
-    /// avoiding all existing HUD cards. Supports toggling between North-Up (default) and Heading-Up rotation,
-    /// player arrow + FOV view cone, nearby landmarks, fleet vehicles, garages, and placed garages.
+    /// Compact corner minimap hosted in the top-left HUD status cluster (above balance / LV / XP).
+    /// North-Up / Heading-Up, wheel zoom, live forest-stand dots (felled trees culled), player arrow + FOV.
     /// </summary>
     public sealed class MinimapHudUI : MonoBehaviour
     {
-        public static readonly Vector2 DefaultAnchoredPosition = new Vector2(24f, -222f);
-        public static readonly Vector2 DefaultFrameSize = new Vector2(236f, 264f);
+        /// <summary>Outer TL cluster frame (minimap + status strip).</summary>
+        public static readonly Vector2 ClusterAnchoredPosition = new Vector2(16f, -14f);
+        public static readonly Vector2 ClusterFrameSize = new Vector2(260f, 356f);
+        public static readonly float MapPaneHeight = 236f;
+        public static readonly float StatusStripHeight = 100f;
+
+        public static readonly Vector2 DefaultAnchoredPosition = new Vector2(16f, -14f);
+        public static readonly Vector2 DefaultFrameSize = new Vector2(248f, MapPaneHeight);
+
+        private const float MinZoom = 0.55f;
+        private const float MaxZoom = 2.8f;
+        private const float DefaultZoom = 1f;
+        private const float BaseSpanMeters6144 = 1150f;
+        private const float BaseSpanMeters1400 = 420f;
+        private const int TreeOverlayRes = 768;
 
         [Header("Scene References (auto-resolved if null)")]
         [SerializeField] private FirstPersonController playerController;
@@ -35,22 +47,28 @@ namespace DeforestTheForest.UI.Map
         private bool _isHeadingUp;
         private bool _uiBuilt;
         private float _markerRefreshTimer;
+        private float _zoom = DefaultZoom;
+        private bool _treeOverlayDirty = true;
 
         private RectTransform _frameRect;
         private RectTransform _viewportRect;
         private RectTransform _mapContentRect;
         private RawImage _mapImage;
         private RawImage _contourImage;
+        private RawImage _treeOverlayImage;
+        private Texture2D _treeOverlayTex;
+        private Color32[] _treePixels;
         private RectTransform _markerContainer;
         private RectTransform _playerViewCone;
         private RectTransform _playerArrow;
         private RectTransform _northBadgeArrow;
         private Button _modeButton;
         private TMP_Text _modeButtonText;
+        private TMP_Text _zoomLabel;
         private TMP_Text _footerText;
 
-        private readonly List<MapMarkerData> _staticMarkers = new List<MapMarkerData>(32);
         private readonly List<MapMarkerData> _dynamicMarkers = new List<MapMarkerData>(32);
+        private readonly List<MapForestTreeCatalog.TreeStand> _visibleTrees = new List<MapForestTreeCatalog.TreeStand>(512);
         private readonly Dictionary<string, MarkerView> _markerViews = new Dictionary<string, MarkerView>(64);
 
         private sealed class MarkerView
@@ -62,6 +80,7 @@ namespace DeforestTheForest.UI.Map
         }
 
         public bool IsHeadingUp => _isHeadingUp;
+        public float Zoom => _zoom;
         public IMapDataProvider ActiveProvider => _provider;
 
         private bool GameplayLive => rainforestIntro == null || rainforestIntro.HandoffComplete;
@@ -77,18 +96,29 @@ namespace DeforestTheForest.UI.Map
             Instance = this;
             ResolveDependencies();
             MapMarkerRegistry.OnMarkersChanged += HandleRegistryChanged;
+            MapForestTreeCatalog.OnChanged += HandleForestChanged;
         }
 
         private void Start()
         {
             EnsureBuilt();
+            MapForestTreeCatalog.EnsureLoaded();
+            MapForestTreeCatalog.EnsureListening();
+            MapForestTreeCatalog.SyncFromForestStreamer();
             RefreshMarkers();
+            RefreshTreeOverlay(force: true);
         }
 
         private void OnDestroy()
         {
             if (Instance == this) Instance = null;
             MapMarkerRegistry.OnMarkersChanged -= HandleRegistryChanged;
+            MapForestTreeCatalog.OnChanged -= HandleForestChanged;
+            if (_treeOverlayTex != null)
+            {
+                Destroy(_treeOverlayTex);
+                _treeOverlayTex = null;
+            }
         }
 
         private void Update()
@@ -103,6 +133,17 @@ namespace DeforestTheForest.UI.Map
                 _frameRect.gameObject.SetActive(shouldShow);
             }
 
+            // Keep the shared TL cluster chrome in sync (cash strip stays; map pane toggles with us).
+            if (_frameRect.parent != null && _frameRect.parent.name == "HudStatusCluster")
+            {
+                // Cluster host stays visible so the status strip remains while the map modal is closed.
+                bool clusterShow = GameplayLive;
+                if (_frameRect.parent.gameObject.activeSelf != clusterShow)
+                {
+                    _frameRect.parent.gameObject.SetActive(clusterShow);
+                }
+            }
+
             if (!shouldShow) return;
 
             if (GameInput.GetKeyDown(KeyCode.N) && (playerController == null || !playerController.IsInputLocked))
@@ -110,6 +151,7 @@ namespace DeforestTheForest.UI.Map
                 ToggleRotationMode();
             }
 
+            HandleZoomInput();
             UpdateTransformAndPlayer();
 
             _markerRefreshTimer -= Time.unscaledDeltaTime;
@@ -117,6 +159,11 @@ namespace DeforestTheForest.UI.Map
             {
                 _markerRefreshTimer = 0.35f;
                 RefreshMarkers();
+                RefreshTreeOverlay(force: false);
+            }
+            else if (_treeOverlayDirty)
+            {
+                RefreshTreeOverlay(force: true);
             }
         }
 
@@ -133,6 +180,15 @@ namespace DeforestTheForest.UI.Map
 
         public void ToggleRotationMode() => SetHeadingUp(!_isHeadingUp);
 
+        public void SetZoom(float zoom)
+        {
+            _zoom = Mathf.Clamp(zoom, MinZoom, MaxZoom);
+            ApplyMapSize();
+            UpdateZoomLabel();
+            _treeOverlayDirty = true;
+            UpdateTransformAndPlayer();
+        }
+
         public void UseBaked6144Provider(bool forceBaked)
         {
             if (_forceBaked6144 == forceBaked && _provider != null) return;
@@ -148,11 +204,17 @@ namespace DeforestTheForest.UI.Map
             {
                 ApplyProviderTextures();
                 RefreshMarkers();
+                _treeOverlayDirty = true;
                 UpdateTransformAndPlayer();
             }
         }
 
         public RectTransform GetFrameRect() => _frameRect;
+
+        private void HandleForestChanged()
+        {
+            _treeOverlayDirty = true;
+        }
 
         private void ResolveDependencies()
         {
@@ -178,6 +240,22 @@ namespace DeforestTheForest.UI.Map
             if (_uiBuilt) RefreshMarkers();
         }
 
+        private void HandleZoomInput()
+        {
+            if (_viewportRect == null) return;
+            Canvas canvas = _frameRect != null ? _frameRect.GetComponentInParent<Canvas>() : null;
+            Camera cam = canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay ? canvas.worldCamera : null;
+            bool over = RectTransformUtility.RectangleContainsScreenPoint(_viewportRect, GameInput.MousePosition, cam);
+            if (!over) return;
+
+            float scroll = GameInput.ScrollAxis;
+            if (Mathf.Abs(scroll) > 0.001f)
+            {
+                float factor = scroll > 0f ? 1.2f : 1f / 1.2f;
+                SetZoom(_zoom * factor);
+            }
+        }
+
         private void EnsureBuilt()
         {
             if (_uiBuilt) return;
@@ -192,13 +270,19 @@ namespace DeforestTheForest.UI.Map
             if (existing != null) Destroy(existing.gameObject);
 
             _frameRect = GarageUiKit.Panel(host, "MinimapHud", GarageUiKit.PanelFill, 14f, false, false);
-            _frameRect.anchorMin = new Vector2(0f, 1f);
-            _frameRect.anchorMax = new Vector2(0f, 1f);
-            _frameRect.pivot = new Vector2(0f, 1f);
-            _frameRect.anchoredPosition = DefaultAnchoredPosition;
-            _frameRect.sizeDelta = DefaultFrameSize;
+            if (host.name == "HudStatusCluster")
+            {
+                UiThemeApplier.PlaceMinimapInCluster(_frameRect);
+            }
+            else
+            {
+                _frameRect.anchorMin = new Vector2(0f, 1f);
+                _frameRect.anchorMax = new Vector2(0f, 1f);
+                _frameRect.pivot = new Vector2(0f, 1f);
+                _frameRect.anchoredPosition = DefaultAnchoredPosition;
+                _frameRect.sizeDelta = DefaultFrameSize;
+            }
 
-            // Top bar (30px): [N-UP / HDG] button + compass arrow + [M] button
             GameObject topBar = new GameObject("TopBar", typeof(RectTransform));
             topBar.transform.SetParent(_frameRect, false);
             RectTransform tbrt = topBar.GetComponent<RectTransform>();
@@ -218,16 +302,51 @@ namespace DeforestTheForest.UI.Map
             mbrt.anchorMin = new Vector2(0f, 0.5f);
             mbrt.anchorMax = new Vector2(0f, 0.5f);
             mbrt.pivot = new Vector2(0f, 0.5f);
-            mbrt.sizeDelta = new Vector2(82f, 24f);
+            mbrt.sizeDelta = new Vector2(72f, 24f);
             mbrt.anchoredPosition = new Vector2(2f, 0f);
+
+            // Zoom − / label / +
+            Image zOutBg = GarageUiKit.NewRounded("ZoomOut", topBar.transform, Color.white, 8f, true);
+            Button zOut = GarageUiKit.NewButton(topBar.transform, "ZoomOut", zOutBg);
+            GarageUiKit.StyleButton(zOut, GarageUiKit.RowFill, GarageUiKit.RowHover, GarageUiKit.RowPressed, GarageUiKit.RowDisabled);
+            TMP_Text zOutLbl = GarageUiKit.NewText(zOutBg.transform, "Label", "−", 14f, FontStyles.Bold, GarageUiKit.TextPrimary, TextAlignmentOptions.Center);
+            GarageUiKit.Stretch(zOutLbl.rectTransform, 0f, 0f, 0f, 0f);
+            zOut.onClick.AddListener(() => SetZoom(_zoom / 1.2f));
+            RectTransform zoRt = zOut.GetComponent<RectTransform>();
+            zoRt.anchorMin = new Vector2(0.5f, 0.5f);
+            zoRt.anchorMax = new Vector2(0.5f, 0.5f);
+            zoRt.pivot = new Vector2(0.5f, 0.5f);
+            zoRt.sizeDelta = new Vector2(22f, 22f);
+            zoRt.anchoredPosition = new Vector2(-28f, 0f);
+
+            _zoomLabel = GarageUiKit.NewText(topBar.transform, "ZoomLabel", "1.0x", 10f, FontStyles.Bold, GarageUiKit.Gold, TextAlignmentOptions.Center);
+            RectTransform zlRt = _zoomLabel.rectTransform;
+            zlRt.anchorMin = new Vector2(0.5f, 0.5f);
+            zlRt.anchorMax = new Vector2(0.5f, 0.5f);
+            zlRt.pivot = new Vector2(0.5f, 0.5f);
+            zlRt.sizeDelta = new Vector2(34f, 22f);
+            zlRt.anchoredPosition = Vector2.zero;
+
+            Image zInBg = GarageUiKit.NewRounded("ZoomIn", topBar.transform, Color.white, 8f, true);
+            Button zIn = GarageUiKit.NewButton(topBar.transform, "ZoomIn", zInBg);
+            GarageUiKit.StyleButton(zIn, GarageUiKit.RowFill, GarageUiKit.RowHover, GarageUiKit.RowPressed, GarageUiKit.RowDisabled);
+            TMP_Text zInLbl = GarageUiKit.NewText(zInBg.transform, "Label", "+", 14f, FontStyles.Bold, GarageUiKit.TextPrimary, TextAlignmentOptions.Center);
+            GarageUiKit.Stretch(zInLbl.rectTransform, 0f, 0f, 0f, 0f);
+            zIn.onClick.AddListener(() => SetZoom(_zoom * 1.2f));
+            RectTransform ziRt = zIn.GetComponent<RectTransform>();
+            ziRt.anchorMin = new Vector2(0.5f, 0.5f);
+            ziRt.anchorMax = new Vector2(0.5f, 0.5f);
+            ziRt.pivot = new Vector2(0.5f, 0.5f);
+            ziRt.sizeDelta = new Vector2(22f, 22f);
+            ziRt.anchoredPosition = new Vector2(28f, 0f);
 
             GameObject nIcon = new GameObject("NorthIndicator", typeof(RectTransform), typeof(Image));
             nIcon.transform.SetParent(topBar.transform, false);
             _northBadgeArrow = nIcon.GetComponent<RectTransform>();
-            _northBadgeArrow.anchorMin = new Vector2(0.5f, 0.5f);
-            _northBadgeArrow.anchorMax = new Vector2(0.5f, 0.5f);
-            _northBadgeArrow.sizeDelta = new Vector2(16f, 18f);
-            _northBadgeArrow.anchoredPosition = new Vector2(6f, 0f);
+            _northBadgeArrow.anchorMin = new Vector2(0.72f, 0.5f);
+            _northBadgeArrow.anchorMax = new Vector2(0.72f, 0.5f);
+            _northBadgeArrow.sizeDelta = new Vector2(14f, 16f);
+            _northBadgeArrow.anchoredPosition = Vector2.zero;
             Image nImg = nIcon.GetComponent<Image>();
             nImg.sprite = MapIconFactory.Get(MapIconShape.CompassArrow);
             nImg.color = GarageUiKit.Gold;
@@ -246,10 +365,9 @@ namespace DeforestTheForest.UI.Map
             omrt.anchorMin = new Vector2(1f, 0.5f);
             omrt.anchorMax = new Vector2(1f, 0.5f);
             omrt.pivot = new Vector2(1f, 0.5f);
-            omrt.sizeDelta = new Vector2(78f, 24f);
+            omrt.sizeDelta = new Vector2(72f, 24f);
             omrt.anchoredPosition = new Vector2(-2f, 0f);
 
-            // Clipped map viewport (220 x 196)
             Image vpImg = GarageUiKit.NewRounded("MinimapViewport", _frameRect, new Color(0.04f, 0.07f, 0.06f, 1f), 10f, false);
             _viewportRect = vpImg.rectTransform;
             _viewportRect.anchorMin = new Vector2(0f, 0f);
@@ -278,6 +396,14 @@ namespace DeforestTheForest.UI.Map
             GarageUiKit.Stretch(contourGo.GetComponent<RectTransform>());
             _contourImage = contourGo.GetComponent<RawImage>();
             _contourImage.raycastTarget = false;
+
+            GameObject treeGo = new GameObject("TreeOverlay", typeof(RectTransform), typeof(RawImage));
+            treeGo.transform.SetParent(content.transform, false);
+            GarageUiKit.Stretch(treeGo.GetComponent<RectTransform>());
+            _treeOverlayImage = treeGo.GetComponent<RawImage>();
+            _treeOverlayImage.raycastTarget = false;
+            _treeOverlayImage.color = Color.white;
+            EnsureTreeOverlayTexture();
 
             GameObject markersGo = new GameObject("Markers", typeof(RectTransform));
             markersGo.transform.SetParent(content.transform, false);
@@ -319,7 +445,25 @@ namespace DeforestTheForest.UI.Map
             frt.anchoredPosition = new Vector2(0f, 4f);
 
             ApplyProviderTextures();
+            UpdateZoomLabel();
             _frameRect.gameObject.SetActive(GameplayLive);
+        }
+
+        private void EnsureTreeOverlayTexture()
+        {
+            if (_treeOverlayTex != null) return;
+            _treeOverlayTex = new Texture2D(TreeOverlayRes, TreeOverlayRes, TextureFormat.RGBA32, false)
+            {
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp,
+                anisoLevel = 4,
+                name = "MinimapTreeOverlay"
+            };
+            _treePixels = new Color32[TreeOverlayRes * TreeOverlayRes];
+            if (_treeOverlayImage != null)
+            {
+                _treeOverlayImage.texture = _treeOverlayTex;
+            }
         }
 
         private Transform ResolveHudParent()
@@ -329,7 +473,14 @@ namespace DeforestTheForest.UI.Map
             if (canvas == null) return null;
 
             Transform gameplayRoot = canvas.transform.Find("GameplayRoot");
-            return gameplayRoot != null ? gameplayRoot : canvas.transform;
+            if (gameplayRoot != null)
+            {
+                Transform cluster = gameplayRoot.Find("HudStatusCluster");
+                if (cluster != null) return cluster;
+                return gameplayRoot;
+            }
+
+            return canvas.transform;
         }
 
         private void ApplyProviderTextures()
@@ -337,22 +488,49 @@ namespace DeforestTheForest.UI.Map
             if (_provider == null) return;
             if (_mapImage != null)
             {
-                _mapImage.texture = _provider.MinimapTexture;
-                _mapImage.color = _provider.MinimapTexture != null ? Color.white : new Color(0.10f, 0.16f, 0.12f, 1f);
+                // Prefer the high-res world map bake (2048/4096) over the 512 minimap atlas — sharp under HUD scale.
+                Texture2D sharp = _provider.MainMapTexture != null ? _provider.MainMapTexture : _provider.MinimapTexture;
+                if (sharp != null)
+                {
+                    sharp.filterMode = FilterMode.Bilinear;
+                    sharp.anisoLevel = Mathf.Max(4, sharp.anisoLevel);
+                }
+
+                _mapImage.texture = sharp;
+                _mapImage.color = sharp != null ? Color.white : new Color(0.10f, 0.16f, 0.12f, 1f);
             }
 
             if (_contourImage != null)
             {
-                _contourImage.texture = _provider.ContourTexture;
-                _contourImage.gameObject.SetActive(_provider.ContourTexture != null);
-                _contourImage.color = new Color(1f, 1f, 1f, 0.65f);
+                Texture2D contours = _provider.ContourTexture;
+                if (contours != null)
+                {
+                    contours.filterMode = FilterMode.Bilinear;
+                    contours.anisoLevel = Mathf.Max(4, contours.anisoLevel);
+                }
+
+                _contourImage.texture = contours;
+                _contourImage.gameObject.SetActive(contours != null);
+                _contourImage.color = new Color(1f, 1f, 1f, 0.45f);
             }
 
-            float spanMeters = _provider.Transform.worldSize >= 4000f ? 1150f : 420f;
+            ApplyMapSize();
+        }
+
+        private void ApplyMapSize()
+        {
+            if (_provider == null || _mapContentRect == null) return;
+            float baseSpan = _provider.Transform.worldSize >= 4000f ? BaseSpanMeters6144 : BaseSpanMeters1400;
+            float spanMeters = baseSpan / Mathf.Max(0.4f, _zoom);
             float mapPx = (_provider.Transform.worldSize / spanMeters) * 220f;
-            if (_mapContentRect != null)
+            _mapContentRect.sizeDelta = new Vector2(mapPx, mapPx);
+        }
+
+        private void UpdateZoomLabel()
+        {
+            if (_zoomLabel != null)
             {
-                _mapContentRect.sizeDelta = new Vector2(mapPx, mapPx);
+                _zoomLabel.text = $"{_zoom:0.0}x";
             }
         }
 
@@ -394,55 +572,76 @@ namespace DeforestTheForest.UI.Map
             if (_footerText != null)
             {
                 string biome = _provider.SampleBiomeName(p.x, p.z);
-                _footerText.text = $"{biome} · ({p.x:0}, {p.z:0})";
+                int stands = MapForestTreeCatalog.VisibleCount;
+                int culled = MapForestTreeCatalog.CulledCount;
+                _footerText.text = $"{biome} · trees {stands:N0} (−{culled:N0}) · {_zoom:0.0}x";
             }
+        }
+
+        private void RefreshTreeOverlay(bool force)
+        {
+            if (_provider == null || _treeOverlayImage == null) return;
+            if (!force && !_treeOverlayDirty) return;
+            EnsureTreeOverlayTexture();
+            MapForestTreeCatalog.EnsureLoaded();
+
+            Vector3 p = GetPlayerWorldPosition();
+            float baseSpan = _provider.Transform.worldSize >= 4000f ? BaseSpanMeters6144 : BaseSpanMeters1400;
+            float span = baseSpan / Mathf.Max(0.4f, _zoom);
+            float half = span * 0.55f;
+            MapForestTreeCatalog.CollectVisibleInRadius(p.x, p.z, half, _visibleTrees, 900);
+
+            Color32 clear = new Color32(0, 0, 0, 0);
+            for (int i = 0; i < _treePixels.Length; i++)
+            {
+                _treePixels[i] = clear;
+            }
+
+            Color32 green = new Color32(36, 92, 42, 210);
+            Color32 dark = new Color32(18, 56, 28, 230);
+            float worldSize = Mathf.Max(1f, _provider.Transform.worldSize);
+            float originX = _provider.Transform.originX;
+            float originZ = _provider.Transform.originZ;
+
+            for (int i = 0; i < _visibleTrees.Count; i++)
+            {
+                MapForestTreeCatalog.TreeStand s = _visibleTrees[i];
+                float u = (s.Wx - originX) / worldSize;
+                float v = (s.Wz - originZ) / worldSize;
+                int x = Mathf.Clamp(Mathf.RoundToInt(u * (TreeOverlayRes - 1)), 0, TreeOverlayRes - 1);
+                int y = Mathf.Clamp(Mathf.RoundToInt(v * (TreeOverlayRes - 1)), 0, TreeOverlayRes - 1);
+                _treePixels[y * TreeOverlayRes + x] = (i & 1) == 0 ? green : dark;
+                if (x + 1 < TreeOverlayRes) _treePixels[y * TreeOverlayRes + x + 1] = green;
+                if (y + 1 < TreeOverlayRes) _treePixels[(y + 1) * TreeOverlayRes + x] = green;
+            }
+
+            _treeOverlayTex.SetPixels32(_treePixels);
+            _treeOverlayTex.Apply(false, false);
+            _treeOverlayDirty = false;
         }
 
         private void RefreshMarkers()
         {
             if (_provider == null || _markerContainer == null) return;
 
-            _staticMarkers.Clear();
-            IReadOnlyList<MapMarkerData> statics = _provider.GetStaticLandmarks();
-            for (int i = 0; i < statics.Count; i++) _staticMarkers.Add(statics[i]);
+            // Trees are the main content via overlay — keep only gameplay markers (vehicles/garages/camp).
             MapMarkerRegistry.CollectDynamicMarkers(_dynamicMarkers, _provider);
-
             HashSet<string> activeIds = new HashSet<string>();
-            AddOrUpdateRange(_staticMarkers, activeIds);
-            AddOrUpdateRange(_dynamicMarkers, activeIds);
-
-            List<string> stale = null;
-            foreach (KeyValuePair<string, MarkerView> kv in _markerViews)
+            for (int i = 0; i < _dynamicMarkers.Count; i++)
             {
-                if (!activeIds.Contains(kv.Key))
-                {
-                    stale ??= new List<string>();
-                    stale.Add(kv.Key);
-                }
-            }
-
-            if (stale != null)
-            {
-                for (int i = 0; i < stale.Count; i++)
-                {
-                    if (_markerViews.TryGetValue(stale[i], out MarkerView mv) && mv.Root != null)
-                    {
-                        Destroy(mv.Root);
-                    }
-
-                    _markerViews.Remove(stale[i]);
-                }
-            }
-        }
-
-        private void AddOrUpdateRange(List<MapMarkerData> list, HashSet<string> activeIds)
-        {
-            for (int i = 0; i < list.Count; i++)
-            {
-                MapMarkerData m = list[i];
+                MapMarkerData m = _dynamicMarkers[i];
                 if (m == null || string.IsNullOrEmpty(m.Id)) continue;
-                activeIds.Add(m.Id);
+                if (m.Kind != MapMarkerKind.Vehicle
+                    && m.Kind != MapMarkerKind.Garage
+                    && m.Kind != MapMarkerKind.PlacedGarage
+                    && m.Kind != MapMarkerKind.CampHub
+                    && m.Kind != MapMarkerKind.SellZone
+                    && m.Kind != MapMarkerKind.FuelStation)
+                {
+                    continue;
+                }
 
+                activeIds.Add(m.Id);
                 if (!_markerViews.TryGetValue(m.Id, out MarkerView view) || view == null || view.Root == null)
                 {
                     GameObject go = new GameObject("MiniMarker_" + m.Id, typeof(RectTransform), typeof(Image));
@@ -466,6 +665,29 @@ namespace DeforestTheForest.UI.Map
                 view.Icon.color = MapIconFactory.ColorFor(m);
                 float sz = (m.Kind == MapMarkerKind.Garage || m.Kind == MapMarkerKind.PlacedGarage || m.Kind == MapMarkerKind.Vehicle || m.Kind == MapMarkerKind.CampHub) ? 17f : 14f;
                 view.Rect.sizeDelta = new Vector2(sz, sz);
+            }
+
+            List<string> stale = null;
+            foreach (KeyValuePair<string, MarkerView> kv in _markerViews)
+            {
+                if (!activeIds.Contains(kv.Key))
+                {
+                    stale ??= new List<string>();
+                    stale.Add(kv.Key);
+                }
+            }
+
+            if (stale != null)
+            {
+                for (int i = 0; i < stale.Count; i++)
+                {
+                    if (_markerViews.TryGetValue(stale[i], out MarkerView mv) && mv.Root != null)
+                    {
+                        Destroy(mv.Root);
+                    }
+
+                    _markerViews.Remove(stale[i]);
+                }
             }
         }
 

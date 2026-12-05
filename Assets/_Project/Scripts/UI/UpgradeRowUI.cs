@@ -137,9 +137,7 @@ namespace DeforestTheForest.UI
 
             if (cardBackground != null)
             {
-                cardBackground.color = canBuy
-                    ? UiTheme.PanelElevated
-                    : new Color(0.06f, 0.095f, 0.08f, 0.88f);
+                cardBackground.color = canBuy ? UiTheme.RowFill : UiTheme.WellFill;
             }
         }
 
