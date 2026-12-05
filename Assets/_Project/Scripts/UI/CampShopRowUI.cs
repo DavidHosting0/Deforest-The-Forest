@@ -135,7 +135,19 @@ namespace DeforestTheForest.UI
 
             if (buyButton != null)
             {
-                buyButton.interactable = _shop.CanPurchase(_offer);
+                bool canBuy = _shop.CanPurchase(_offer);
+                buyButton.interactable = canBuy;
+                UiTheme.StyleButton(buyButton, canBuy && !soldOut, null, null);
+                if (soldOut)
+                {
+                    buyButton.colors = UiTheme.SecondaryButtonColors();
+                }
+            }
+
+            Image rowBg = GetComponent<Image>();
+            if (rowBg != null)
+            {
+                rowBg.color = soldOut ? UiTheme.WellFill : UiTheme.RowFill;
             }
         }
 

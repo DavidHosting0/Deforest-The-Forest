@@ -210,6 +210,8 @@ namespace DeforestTheForest.UI
             RefreshProgressLabels();
             RefreshHolding();
             EnsureMapUiComponents();
+            EnsureInventoryAndHotbar();
+            UiThemeApplier.ApplyToHudCanvas(transform);
         }
 
         private void Update()
@@ -245,6 +247,23 @@ namespace DeforestTheForest.UI
             if (MinimapHudUI.Instance == null && FindFirstObjectByType<MinimapHudUI>() == null)
             {
                 host.AddComponent<MinimapHudUI>();
+            }
+        }
+
+        private void EnsureInventoryAndHotbar()
+        {
+            Canvas canvas = GetComponentInParent<Canvas>();
+            if (canvas == null) canvas = FindFirstObjectByType<Canvas>();
+            GameObject host = canvas != null ? canvas.gameObject : gameObject;
+
+            if (FindFirstObjectByType<PlayerInventoryUI>() == null)
+            {
+                host.AddComponent<PlayerInventoryUI>();
+            }
+
+            if (FindFirstObjectByType<PlayerHotbarUI>() == null)
+            {
+                host.AddComponent<PlayerHotbarUI>();
             }
         }
 

@@ -2,6 +2,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 using DeforestTheForest.Core;
+using DeforestTheForest.UI;
 
 namespace DeForest.Factory
 {
@@ -82,7 +83,20 @@ namespace DeForest.Factory
             bool canAfford = _manager.GameManager != null && _manager.GameManager.Currency >= cost;
             if (buyButton != null)
             {
-                buyButton.interactable = unlocked && canAfford;
+                bool canBuy = unlocked && canAfford;
+                buyButton.interactable = canBuy;
+                UiTheme.StyleButton(buyButton, canBuy, null, null);
+            }
+
+            if (costText != null)
+            {
+                costText.color = canAfford ? UiTheme.AccentGold : UiTheme.TextMuted;
+            }
+
+            Image cardBg = GetComponent<Image>();
+            if (cardBg != null)
+            {
+                cardBg.color = canAfford ? UiTheme.RowFill : UiTheme.WellFill;
             }
         }
 

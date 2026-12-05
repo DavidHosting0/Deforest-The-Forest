@@ -472,7 +472,7 @@ namespace DeforestTheForest.UI.Vehicle
             rt.sizeDelta = new Vector2(360f, 184f);
 
             Image bg = root.GetComponent<Image>();
-            bg.color = UiTheme.PanelGlass;
+            UiTheme.DressHudCard(bg, stripe: false, bolts: false);
             bg.raycastTarget = false;
 
             VerticalLayoutGroup vlg = root.GetComponent<VerticalLayoutGroup>();
