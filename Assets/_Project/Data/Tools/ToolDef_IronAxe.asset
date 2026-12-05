@@ -22,7 +22,6 @@ MonoBehaviour:
   hitDelaySeconds: 0.13
   hitRange: 3.4
   hitSphereRadius: 0.16
-  staminaCost: 7
   viewModelPrefab: {fileID: 1590711802538760743, guid: a7034efa1188eff4d92a0b8389c8efbc, type: 3}
   cameraImpulseStrength: 0.1
   swingCue: {fileID: 0}

@@ -31,6 +31,8 @@ namespace DeForest.Factory
         private static Material _buttonGreen;
         private static Material _buttonBlue;
         private static Material _hose;
+        private static Material _olive;
+        private static Material _safetyOrange;
 
         public static void BuildInto(GameObject root, string machineId)
         {
@@ -55,6 +57,9 @@ namespace DeForest.Factory
                         break;
                     case "entrinder":
                         BuildEntrinder(root.transform);
+                        break;
+                    case "stammzerteiler":
+                        BuildStammzerteiler(root.transform);
                         break;
                     case "auto_seller":
                         BuildAutoSeller(root.transform);
@@ -90,6 +95,23 @@ namespace DeForest.Factory
                 portHalfSpan = 1.35f,
                 portHeight = 0.55f
             };
+
+            if (string.Equals(machineId, "stammzerteiler", StringComparison.OrdinalIgnoreCase))
+            {
+                // Tripo prefab aligned to belt: ~6×3×3 m (X length × Y height × Z width).
+                fp.size = new Vector3(6f, 3f, 3f);
+                fp.center = new Vector3(0f, 1.5f, 0f);
+                fp.portHalfSpan = 3.2f;
+                fp.portHeight = 0.55f;
+            }
+            else if (string.Equals(machineId, "entrinder", StringComparison.OrdinalIgnoreCase))
+            {
+                // Tripo visual ~6.0×2.28×2.69 m (datasheet 4×2×3 is logical footprint; mesh includes walkway).
+                fp.size = new Vector3(6.0f, 2.28f, 2.69f);
+                fp.center = new Vector3(0f, 1.14f, 0f);
+                fp.portHalfSpan = 3.2f;
+                fp.portHeight = 0.55f;
+            }
 
             string resource = PrefabResourceFor(machineId);
             if (!string.IsNullOrEmpty(resource))
@@ -170,6 +192,7 @@ namespace DeForest.Factory
                 case "holzspalter": return "Machine_Holzspalter_LowPoly";
                 case "haecksler": return "Machine_Haecksler_LowPoly";
                 case "entrinder": return "Machine_Entrinder_LowPoly";
+                case "stammzerteiler": return "Machine_Stammzerteiler_LowPoly";
                 default: return null;
             }
         }
@@ -180,6 +203,8 @@ namespace DeForest.Factory
             switch (machineId)
             {
                 case "kreissaege_station": return "Machines/Machine_Kreissaege_Station";
+                case "entrinder": return "Machines/Machine_Entrinder";
+                case "stammzerteiler": return "Machines/Machine_Stammzerteiler";
                 default: return null;
             }
         }
@@ -333,9 +358,7 @@ namespace DeForest.Factory
                 Quaternion.Euler(0f, 0f, 90f));
             Prim(PrimitiveType.Cube, "RamHead", v, new Vector3(-0.05f, 0.7f, 0f), new Vector3(0.18f, 0.35f, 0.35f), Metal());
             Prim(PrimitiveType.Cube, "Wedge", v, new Vector3(0.75f, 0.7f, 0f), new Vector3(0.18f, 0.7f, 0.45f), Blade());
-            Prim(PrimitiveType.Cylinder, "Log", v, new Vector3(0.25f, 0.7f, 0f), new Vector3(0.28f, 0.4f, 0.28f), Wood(),
-                Quaternion.Euler(0f, 0f, 90f));
-            Prim(PrimitiveType.Cube, "FirewoodPile", v, new Vector3(1.15f, 0.28f, 0.35f), new Vector3(0.45f, 0.28f, 0.4f), WoodLight());
+            // No demo log / firewood pile — machine silhouette only.
             Prim(PrimitiveType.Cube, "HoseA", v, new Vector3(-0.7f, 1.05f, 0.15f), new Vector3(0.08f, 0.35f, 0.08f), Hose());
             Prim(PrimitiveType.Cube, "HoseB", v, new Vector3(-0.55f, 1.1f, 0.2f), new Vector3(0.08f, 0.3f, 0.08f), Hose());
             BuildLamp(v, new Vector3(-1.05f, 1.55f, 0.25f));
@@ -354,8 +377,7 @@ namespace DeForest.Factory
                 Quaternion.Euler(0f, 0f, 90f));
             Prim(PrimitiveType.Cube, "OutChute", v, new Vector3(0.95f, 0.85f, 0f), new Vector3(0.55f, 0.2f, 0.35f), Accent());
             Prim(PrimitiveType.Cube, "ChipBin", v, new Vector3(1.15f, 0.35f, 0f), new Vector3(0.5f, 0.4f, 0.55f), MetalDark());
-            Prim(PrimitiveType.Cube, "Chips", v, new Vector3(1.15f, 0.55f, 0f), new Vector3(0.38f, 0.18f, 0.4f), WoodLight());
-            Prim(PrimitiveType.Cube, "ScrapIn", v, new Vector3(-0.55f, 1.45f, 0f), new Vector3(0.35f, 0.12f, 0.2f), Wood());
+            // No demo scrap/chips — machine silhouette only.
             Prim(PrimitiveType.Cube, "SidePipe", v, new Vector3(0.25f, 0.45f, -0.5f), new Vector3(0.7f, 0.12f, 0.12f), MetalDark());
             BuildLamp(v, new Vector3(0.35f, 1.45f, 0.45f));
             BuildControlPanel(v, new Vector3(0.55f, 0.85f, 0.5f));
@@ -370,24 +392,24 @@ namespace DeForest.Factory
             Prim(PrimitiveType.Cube, "InHazard", v, new Vector3(-1.15f, 0.28f, 0.42f), new Vector3(0.7f, 0.12f, 0.05f), Hazard());
             Prim(PrimitiveType.Cube, "OutBeltFrame", v, new Vector3(1.15f, 0.28f, 0f), new Vector3(0.85f, 0.28f, 0.85f), Metal());
             Prim(PrimitiveType.Cube, "OutBeltDeck", v, new Vector3(1.15f, 0.42f, 0f), new Vector3(0.65f, 0.06f, 0.65f), MetalDark());
-            // Arch housing + yellow claw ring.
+            // Arch housing + yellow claw ring + feed rollers (named for FactoryMachineRotatingParts / Tripo).
             Prim(PrimitiveType.Cube, "ArchBody", v, new Vector3(0f, 0.85f, 0f), new Vector3(1.1f, 1.1f, 1.0f), Metal());
             Prim(PrimitiveType.Cylinder, "DebarkRing", v, new Vector3(0f, 0.75f, 0f), new Vector3(0.85f, 0.35f, 0.85f), Blade(),
+                Quaternion.Euler(0f, 0f, 90f));
+            // Three feed rollers around the ring — Tripo models should keep these node names.
+            Prim(PrimitiveType.Cylinder, "Roller_0", v, new Vector3(0f, 1.12f, 0.28f), new Vector3(0.22f, 0.28f, 0.22f), MetalDark(),
+                Quaternion.Euler(0f, 0f, 90f));
+            Prim(PrimitiveType.Cylinder, "Roller_1", v, new Vector3(0.28f, 0.55f, 0.28f), new Vector3(0.22f, 0.28f, 0.22f), MetalDark(),
+                Quaternion.Euler(0f, 0f, 90f));
+            Prim(PrimitiveType.Cylinder, "Roller_2", v, new Vector3(-0.28f, 0.55f, 0.28f), new Vector3(0.22f, 0.28f, 0.22f), MetalDark(),
                 Quaternion.Euler(0f, 0f, 90f));
             Prim(PrimitiveType.Cube, "ClawA", v, new Vector3(0f, 1.05f, 0.15f), new Vector3(0.12f, 0.22f, 0.08f), Accent());
             Prim(PrimitiveType.Cube, "ClawB", v, new Vector3(0f, 0.45f, 0.15f), new Vector3(0.12f, 0.22f, 0.08f), Accent());
             Prim(PrimitiveType.Cube, "ClawC", v, new Vector3(0.25f, 0.75f, 0.15f), new Vector3(0.22f, 0.12f, 0.08f), Accent());
             Prim(PrimitiveType.Cube, "ClawD", v, new Vector3(-0.25f, 0.75f, 0.15f), new Vector3(0.22f, 0.12f, 0.08f), Accent());
             Prim(PrimitiveType.Cube, "TopPipe", v, new Vector3(0f, 1.45f, -0.15f), new Vector3(0.7f, 0.12f, 0.12f), MetalDark());
-            Prim(PrimitiveType.Cylinder, "InLogBark", v, new Vector3(-1.1f, 0.62f, 0f), new Vector3(0.28f, 0.45f, 0.28f), Wood(),
-                Quaternion.Euler(0f, 0f, 90f));
-            Prim(PrimitiveType.Cylinder, "OutLogClean", v, new Vector3(1.1f, 0.62f, 0f), new Vector3(0.24f, 0.45f, 0.24f), WoodLight(),
-                Quaternion.Euler(0f, 0f, 90f));
-            // Bark chute + pile (visual byproduct; recipe outputs DebarkedLog).
+            // Machine only — no demo logs/bark props (Carlo: Stämme gehören nicht zur Maschine).
             Prim(PrimitiveType.Cube, "BarkChute", v, new Vector3(0.55f, 0.35f, 0.55f), new Vector3(0.45f, 0.12f, 0.35f), Hazard());
-            Prim(PrimitiveType.Cube, "BarkPile", v, new Vector3(0.75f, 0.18f, 0.75f), new Vector3(0.5f, 0.2f, 0.4f), Wood());
-            Prim(PrimitiveType.Cube, "BarkChunkA", v, new Vector3(0.6f, 0.3f, 0.7f), new Vector3(0.16f, 0.1f, 0.18f), Wood());
-            Prim(PrimitiveType.Cube, "BarkChunkB", v, new Vector3(0.9f, 0.28f, 0.85f), new Vector3(0.18f, 0.08f, 0.14f), Wood());
             BuildLamp(v, new Vector3(0.15f, 1.65f, 0.35f));
             BuildControlPanel(v, new Vector3(-0.45f, 1.15f, 0.55f));
         }
@@ -399,6 +421,72 @@ namespace DeForest.Factory
             Prim(PrimitiveType.Cube, "Counter", v, new Vector3(0f, 0.55f, 0.5f), new Vector3(1.3f, 0.12f, 0.35f), MetalDark());
             Prim(PrimitiveType.Cube, "Stripe", v, new Vector3(0f, 1.15f, 0.46f), new Vector3(1.0f, 0.12f, 0.05f), Hazard());
             BuildLamp(v, new Vector3(0f, 1.5f, 0.2f));
+        }
+
+        /// <summary>
+        /// Placeholder Stammzerteiler until Tripo model lands. Named nodes: SawBlade, Roller_0..5
+        /// match <see cref="FactoryMachineMotionSpec.StammzerteilerDefault"/>.
+        /// </summary>
+        private static void BuildStammzerteiler(Transform root)
+        {
+            Transform v = NewVisualRoot(root);
+            Material olive = Olive();
+            Material orange = SafetyOrange();
+
+            // Concrete-ish base + dark legs.
+            Prim(PrimitiveType.Cube, "BaseSlab", v, new Vector3(0f, 0.08f, 0f), new Vector3(5.6f, 0.16f, 2.4f), MetalDark());
+            Prim(PrimitiveType.Cube, "LegL1", v, new Vector3(-2.2f, 0.35f, 0.9f), new Vector3(0.22f, 0.55f, 0.22f), MetalDark());
+            Prim(PrimitiveType.Cube, "LegL2", v, new Vector3(-2.2f, 0.35f, -0.9f), new Vector3(0.22f, 0.55f, 0.22f), MetalDark());
+            Prim(PrimitiveType.Cube, "LegR1", v, new Vector3(2.2f, 0.35f, 0.9f), new Vector3(0.22f, 0.55f, 0.22f), MetalDark());
+            Prim(PrimitiveType.Cube, "LegR2", v, new Vector3(2.2f, 0.35f, -0.9f), new Vector3(0.22f, 0.55f, 0.22f), MetalDark());
+            Prim(PrimitiveType.Cube, "LegM1", v, new Vector3(0f, 0.35f, 0.9f), new Vector3(0.22f, 0.55f, 0.22f), MetalDark());
+            Prim(PrimitiveType.Cube, "LegM2", v, new Vector3(0f, 0.35f, -0.9f), new Vector3(0.22f, 0.55f, 0.22f), MetalDark());
+
+            // Side rails (safety orange).
+            Prim(PrimitiveType.Cube, "RailFront", v, new Vector3(0f, 0.72f, 0.95f), new Vector3(5.4f, 0.12f, 0.1f), orange);
+            Prim(PrimitiveType.Cube, "RailBack", v, new Vector3(0f, 0.72f, -0.95f), new Vector3(5.4f, 0.12f, 0.1f), orange);
+
+            // Feed rollers along X (axis across belt = Z); named for motion.
+            float[] rollerXs = { -2.2f, -1.4f, -0.7f, 0.7f, 1.4f, 2.2f };
+            for (int i = 0; i < rollerXs.Length; i++)
+            {
+                Prim(
+                    PrimitiveType.Cylinder,
+                    "Roller_" + i,
+                    v,
+                    new Vector3(rollerXs[i], 0.58f, 0f),
+                    new Vector3(0.28f, 0.85f, 0.28f),
+                    Metal(),
+                    Quaternion.Euler(90f, 0f, 0f));
+            }
+
+            // Olive gantry frame over the cut zone.
+            Prim(PrimitiveType.Cube, "GantryLeft", v, new Vector3(-0.55f, 1.55f, 0f), new Vector3(0.35f, 1.9f, 1.6f), olive);
+            Prim(PrimitiveType.Cube, "GantryRight", v, new Vector3(0.55f, 1.55f, 0f), new Vector3(0.35f, 1.9f, 1.6f), olive);
+            Prim(PrimitiveType.Cube, "GantryTop", v, new Vector3(0f, 2.45f, 0f), new Vector3(1.5f, 0.28f, 1.5f), olive);
+            Prim(PrimitiveType.Cube, "MotorHousing", v, new Vector3(0f, 2.75f, 0f), new Vector3(0.55f, 0.28f, 0.45f), MetalDark());
+
+            // Orange blade arms + circular saw (spin axis = local Y after Z90 = world X).
+            Prim(PrimitiveType.Cube, "ArmA", v, new Vector3(0f, 1.35f, 0.55f), new Vector3(0.18f, 0.55f, 0.18f), orange);
+            Prim(PrimitiveType.Cube, "ArmB", v, new Vector3(0f, 1.35f, -0.55f), new Vector3(0.18f, 0.55f, 0.18f), orange);
+            Prim(PrimitiveType.Cube, "ArmC", v, new Vector3(0f, 1.85f, 0.35f), new Vector3(0.16f, 0.35f, 0.16f), orange);
+            Prim(
+                PrimitiveType.Cylinder,
+                "SawBlade",
+                v,
+                new Vector3(0f, 1.35f, 0f),
+                new Vector3(1.35f, 0.06f, 1.35f),
+                Blade(),
+                Quaternion.Euler(0f, 0f, 90f));
+
+            // Control panel on gantry.
+            Prim(PrimitiveType.Cube, "ControlBox", v, new Vector3(0.85f, 1.55f, 0.55f), new Vector3(0.35f, 0.55f, 0.18f), MetalDark());
+            Prim(PrimitiveType.Cube, "Screen", v, new Vector3(0.85f, 1.68f, 0.66f), new Vector3(0.22f, 0.14f, 0.02f), Lamp());
+            Prim(PrimitiveType.Cylinder, "EStop", v, new Vector3(0.85f, 1.48f, 0.68f), new Vector3(0.1f, 0.04f, 0.1f), ButtonRed(),
+                Quaternion.Euler(90f, 0f, 0f));
+
+            // Machine only — no demo trunks/pieces (Carlo: Stämme auf Referenzbildern ≠ Teil der Maschine).
+            BuildLamp(v, new Vector3(-0.55f, 2.55f, 0.55f));
         }
 
         private static void BuildGenericBay(Transform root, string id)
@@ -542,6 +630,8 @@ namespace DeForest.Factory
         private static Material ButtonRed() => _buttonRed ??= Flat("Mat_LP_FacBtnRed", new Color(0.85f, 0.12f, 0.12f));
         private static Material ButtonGreen() => _buttonGreen ??= Flat("Mat_LP_FacBtnGreen", new Color(0.18f, 0.72f, 0.28f));
         private static Material ButtonBlue() => _buttonBlue ??= Flat("Mat_LP_FacBtnBlue", new Color(0.18f, 0.42f, 0.88f));
+        private static Material Olive() => _olive ??= Flat("Mat_LP_FacOlive", new Color(0.42f, 0.48f, 0.28f));
+        private static Material SafetyOrange() => _safetyOrange ??= Flat("Mat_LP_FacSafetyOrange", new Color(0.92f, 0.45f, 0.12f));
 
         private static Material Flat(string name, Color color)
         {

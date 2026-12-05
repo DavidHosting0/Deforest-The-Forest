@@ -118,6 +118,9 @@ namespace DeforestTheForest.Vehicles.Modules
             else
             {
                 _scanTimer = 0f;
+                PromoteTreesInFrontCone();
+                ForestZoneStreamer.Instance?.EnsurePhysicsNear(transform.position, ReachMeters + 2.5f);
+                AcquireNearestTree();
             }
 
             return true;
@@ -181,69 +184,54 @@ namespace DeforestTheForest.Vehicles.Modules
 
             Vector3 origin = transform.position + Vector3.up * 1.6f;
             float reach = ReachMeters;
+            Vector3 flatForward = ResolveFlatForward();
             float[] yawAngles = { 0f, -25f, 25f, -55f, 55f };
             for (int i = 0; i < yawAngles.Length; i++)
             {
-                Vector3 dir = Quaternion.AngleAxis(yawAngles[i], Vector3.up) * transform.forward;
+                Vector3 dir = Quaternion.AngleAxis(yawAngles[i], Vector3.up) * flatForward;
                 dir.y = 0f;
                 if (dir.sqrMagnitude < 0.001f) continue;
-                streamer.TryPromoteNearRay(new Ray(origin, dir.normalized), reach);
+                streamer.TryPromoteNearRay(new Ray(origin, dir.normalized), reach + 1.5f);
             }
+
+            streamer.EnsurePhysicsNear(transform.position, reach + 2.5f);
         }
 
         private void AcquireNearestTree()
         {
             _tierBlockedHint = string.Empty;
             float reach = ReachMeters;
-            int count = Physics.OverlapSphereNonAlloc(transform.position, reach, _hits);
+            ForestZoneStreamer.Instance?.EnsurePhysicsNear(transform.position, reach + 2.5f);
 
             ChopableTree best = null;
             float bestSqr = reach * reach;
             int blockedTier = 0;
 
-            Vector3 flatForward = transform.forward;
-            flatForward.y = 0f;
-            if (flatForward.sqrMagnitude < 0.001f) flatForward = Vector3.forward;
-            flatForward.Normalize();
+            Vector3 flatForward = ResolveFlatForward();
             float minCos = Mathf.Cos(FrontConeHalfAngleDeg * Mathf.Deg2Rad);
+
+            int treeLayer = LayerMask.NameToLayer("Tree");
+            int mask = treeLayer >= 0 ? (1 << treeLayer) : ~0;
+            int count = Physics.OverlapSphereNonAlloc(
+                transform.position,
+                reach,
+                _hits,
+                mask,
+                QueryTriggerInteraction.Ignore);
 
             for (int i = 0; i < count; i++)
             {
-                Collider col = _hits[i];
-                if (col == null) continue;
+                ConsiderHarvesterTarget(_hits[i]?.GetComponentInParent<ChopableTree>(), flatForward, minCos, ref best, ref bestSqr, ref blockedTier);
+            }
 
-                ChopableTree tree = col.GetComponentInParent<ChopableTree>();
-                if (tree == null || !tree.CanBeChopped || tree.CurrentState != ChopableTree.TreeState.Standing)
+            // Fallback: streamed trees may still have disabled colliders the same frame they promote.
+            if (best == null)
+            {
+                ChopableTree[] trees = FindObjectsByType<ChopableTree>(FindObjectsInactive.Exclude);
+                for (int i = 0; i < trees.Length; i++)
                 {
-                    continue;
+                    ConsiderHarvesterTarget(trees[i], flatForward, minCos, ref best, ref bestSqr, ref blockedTier);
                 }
-
-                Vector3 delta = tree.transform.position - transform.position;
-                delta.y = 0f;
-                float sqr = delta.sqrMagnitude;
-                if (sqr > bestSqr || sqr < 0.01f)
-                {
-                    continue;
-                }
-
-                Vector3 dir = delta / Mathf.Sqrt(sqr);
-                if (Vector3.Dot(flatForward, dir) < minCos)
-                {
-                    continue;
-                }
-
-                int requiredTier = tree.Definition != null ? tree.Definition.RequiredToolTier : 1;
-                if (SawHeadTier < requiredTier)
-                {
-                    if (blockedTier == 0 || requiredTier < blockedTier)
-                    {
-                        blockedTier = requiredTier;
-                    }
-                    continue;
-                }
-
-                bestSqr = sqr;
-                best = tree;
             }
 
             if (best != null)
@@ -254,6 +242,69 @@ namespace DeforestTheForest.Vehicles.Modules
             {
                 _tierBlockedHint = $"Benötigt Sägekopf Tier {blockedTier}";
             }
+        }
+
+        private void ConsiderHarvesterTarget(
+            ChopableTree tree,
+            Vector3 flatForward,
+            float minCos,
+            ref ChopableTree best,
+            ref float bestSqr,
+            ref int blockedTier)
+        {
+            if (tree == null || !tree.CanBeChopped || tree.CurrentState != ChopableTree.TreeState.Standing)
+            {
+                return;
+            }
+
+            Vector3 delta = tree.transform.position - transform.position;
+            delta.y = 0f;
+            float sqr = delta.sqrMagnitude;
+            if (sqr > bestSqr || sqr < 0.01f)
+            {
+                return;
+            }
+
+            Vector3 dir = delta / Mathf.Sqrt(sqr);
+            if (Vector3.Dot(flatForward, dir) < minCos)
+            {
+                return;
+            }
+
+            int requiredTier = tree.Definition != null ? tree.Definition.RequiredToolTier : 1;
+            if (SawHeadTier < requiredTier)
+            {
+                if (blockedTier == 0 || requiredTier < blockedTier)
+                {
+                    blockedTier = requiredTier;
+                }
+
+                return;
+            }
+
+            bestSqr = sqr;
+            best = tree;
+        }
+
+        private Vector3 ResolveFlatForward()
+        {
+            if (Context.Agent != null)
+            {
+                Vector3 nose = Context.Agent.DriveForwardFlat();
+                if (nose.sqrMagnitude > 0.001f)
+                {
+                    return nose.normalized;
+                }
+            }
+
+            Vector3 flatForward = transform.forward;
+            flatForward.y = 0f;
+            if (flatForward.sqrMagnitude < 0.001f)
+            {
+                flatForward = Vector3.forward;
+            }
+
+            return flatForward.normalized;
         }
 
         private void BeginFelling(ChopableTree tree)

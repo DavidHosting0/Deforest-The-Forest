@@ -41,6 +41,14 @@ namespace DeforestTheForest.TreesAndLogs
 
         public const string MsgTrunkTooMassive = "Stamm zu massiv - Kettensaege Tier 3/4 oder Harvester noetig!";
         public const string MsgNeedStrongerSaw = "Stamm zu massiv - staerkere Kettensaege noetig!";
+        public const string MsgPieceTooHeavy = "Zu schwer - Kran, Forwarder, Skidder oder Skycrane nutzen!";
+
+        /// <summary>Cylinder volume in m³ from diameter (m) and length (m).</summary>
+        public static float CylinderVolumeM3(float diameterMeters, float lengthMeters)
+        {
+            float radius = Mathf.Max(0f, diameterMeters) * 0.5f;
+            return Mathf.PI * radius * radius * Mathf.Max(0f, lengthMeters);
+        }
 
         public const float BarkGlossiness = 0.06f;
         public const float PremiumDebarkedGlossiness = 0.12f;

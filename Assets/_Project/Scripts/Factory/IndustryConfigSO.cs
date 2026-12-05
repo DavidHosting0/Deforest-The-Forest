@@ -283,6 +283,9 @@ namespace DeForest.Factory
         {
             new RecipeSeed("debark", "Debark", "Strip bark from raw logs (debarked log + bark pile).",
                 FactoryItemType.RawLog, 1, FactoryItemType.DebarkedLog, 1, 4f, 8d, "entrinder"),
+            // Platzhalter bis LogPiece-Items (P2): Stamm → 4 „Stücke“ als Firewood-Stand-in, Takt 6s (Fichte).
+            new RecipeSeed("buck", "Buck", "Ablängen: Stamm → 4 Stammstücke (Platzhalter bis LogPiece).",
+                FactoryItemType.RawLog, 1, FactoryItemType.Firewood, 4, 6f, 3d, "stammzerteiler"),
             new RecipeSeed("firewood", "Firewood", "Hydraulic split: thick logs into firewood pieces.",
                 FactoryItemType.RawLog, 1, FactoryItemType.Firewood, 1, 1.5f, 3d, "holzspalter"),
             new RecipeSeed("planks", "Planks", "Circular saw: milled boards from raw logs.",
@@ -309,7 +312,8 @@ namespace DeForest.Factory
                 Entry("kreissaege_station", "Kreissäge-Station", "Circular saw station: raw logs → boards/planks (2s / 2 logs / $10).", "planks", 400d, 160d, 220d, 4, 4, false),
                 Entry("holzspalter", "Holzspalter", "Hydraulic wood splitter: thick logs → firewood (1.5s / 1 log / $3).", "firewood", 250d, 100d, 150d, 3, 4, false),
                 Entry("haecksler", "Häcksler", "Wood chipper: branches/bark scrap → wood chips (1.2s / 1 scrap / $1.5).", "wood_chips", 350d, 120d, 180d, 6, 8, false),
-                Entry("entrinder", "Entrinder", "Log debarker: raw log → debarked log + bark pile (4s / 1 log / $8).", "debark", 150d, 80d, 120d, 4, 4, false),
+                Entry("entrinder", "Entrindungsmaschine", "Entrindet Stämme/Stücke; Nebenprodukt Rinde (Design $450 / 18 kW).", "debark", 450d, 80d, 120d, 4, 4, false),
+                Entry("stammzerteiler", "Stammzerteiler", "Ablängen: Trunk → N Stücke (Design $800 / 22 kW / 6×3×3).", "buck", 800d, 200d, 280d, 2, 8, false),
                 Entry("paper_press", "Paper Press", "Presses planks into paper (3.5s / 2 planks / $30).", "paper", 900d, 300d, 400d, 2, 3, false),
                 Entry("furniture_workshop", "Furniture Workshop", "Builds furniture from planks (5s / 3 planks / $95).", "furniture", 1800d, 500d, 700d, 3, 2, false),
                 Entry("bio_fuel_refinery", "Bio-Fuel Refinery", "Distills raw logs into bio-fuel (6s / 4 logs / $40).", "bio_fuel", 2200d, 650d, 900d, 4, 3, false),

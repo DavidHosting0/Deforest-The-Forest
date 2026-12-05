@@ -1238,7 +1238,6 @@ html, body {{
 .bar-bg {{ width: 320px; height: 12px; background: #182b20; border-radius: 6px; overflow: hidden; }}
 .bar-fill {{ width: 42%; height: 100%; background: linear-gradient(90deg, #54b86a, #faca52); }}
 .save-ind {{ right: 24px; top: 22px; width: 152px; height: 40px; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; color: #a7d9b2; }}
-.stamina {{ left: 740px; bottom: 32px; width: 440px; height: 56px; padding: 0 20px; display: flex; align-items: center; justify-content: space-between; }}
 .tool {{ right: 24px; bottom: 28px; width: 320px; height: 82px; padding: 12px 18px; display: flex; flex-direction: column; justify-content: center; gap: 4px; }}
 .minimap {{
   left: 24px; top: 222px; width: 236px; height: 264px;
@@ -1282,10 +1281,6 @@ html, body {{
     <div style="font-size:13px;font-weight:700;">42%</div>
   </div>
   <div class="card save-ind">● AUTO-SAVED</div>
-  <div class="card stamina">
-    <div style="font-size:13px;font-weight:700;color:#9db4a6;">STAMINA</div>
-    <div class="bar-bg" style="width:280px;"><div class="bar-fill" style="width:88%;background:#5cd482;"></div></div>
-  </div>
   <div class="card tool">
     <div style="font-size:12px;font-weight:700;color:#9db4a6;">EQUIPPED TOOL</div>
     <div style="font-size:17px;font-weight:800;color:#faca52;">Iron Felling Axe</div>

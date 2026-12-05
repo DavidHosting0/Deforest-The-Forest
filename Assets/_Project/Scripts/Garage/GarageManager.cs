@@ -10,9 +10,10 @@ namespace DeforestTheForest.GarageSystem
 {
     /// <summary>
     /// Scene singleton of the placeable garage system. Owns pricing of new garages (shop offer injected into every
-    /// <see cref="CampShop"/>), placement, the per-garage diesel economy (order totals, history), the shared money ledger
-    /// and persistence (<c>garages_placed_v1</c>) through <see cref="SaveSystem"/>, mirroring FactoryManager and
-    /// <see cref="VehicleFleetManager"/>. The vehicle fleet itself stays in <see cref="VehicleFleetManager"/> and is shared.
+    /// <see cref="CampShop"/>), inventory stock for unplaced buys (Tab → Platzieren), the per-garage diesel economy
+    /// (order totals, history), the shared money ledger and persistence (<c>garages_placed_v1</c>) through
+    /// <see cref="SaveSystem"/>, mirroring FactoryManager and <see cref="VehicleFleetManager"/>. The vehicle fleet itself
+    /// stays in <see cref="VehicleFleetManager"/> and is shared.
     /// </summary>
     public sealed class GarageManager : MonoBehaviour
     {
@@ -56,7 +57,6 @@ namespace DeforestTheForest.GarageSystem
         private int _nextGarageNumber = 1;
         private bool _subscribed;
         private bool _initialLoadDone;
-        private bool _placeWhenShopCloses;
 
         public static GarageManager Instance
         {
@@ -137,17 +137,6 @@ namespace DeforestTheForest.GarageSystem
             _initialLoadDone = true;
         }
 
-        private void Update()
-        {
-            if (_pendingPlacements > 0
-                && !(_placement != null && _placement.IsPlacing)
-                && !GarageModalShell.AnyOpen
-                && GameInput.GetKeyDown(KeyCode.H))
-            {
-                BeginPlacement();
-            }
-        }
-
         public void SetReferences(SaveSystem save, EconomyManager eco)
         {
             Unsubscribe();
@@ -213,9 +202,8 @@ namespace DeforestTheForest.GarageSystem
 
             _purchasedCount++;
             _pendingPlacements++;
-            _placeWhenShopCloses = true;
             GarageLedger.Record(GarageLedgerCategory.GaragePurchase, price);
-            GarageToast.Show("Garage gekauft. Schliesse den Shop und platziere sie.", new Color(0.45f, 0.95f, 0.6f));
+            GarageToast.Show("Garage im Inventar (Tab) — dort platzieren.", new Color(0.45f, 0.95f, 0.6f));
             NotifyChanged();
             return true;
         }
@@ -261,7 +249,7 @@ namespace DeforestTheForest.GarageSystem
         {
             if (_pendingPlacements > 0)
             {
-                GarageToast.Show($"Garage vorgemerkt ({_pendingPlacements}). Mit [H] platzieren.", new Color(1f, 0.85f, 0.4f));
+                GarageToast.Show($"Garage bleibt im Inventar ({_pendingPlacements}). Tab → Platzieren.", new Color(1f, 0.85f, 0.4f));
             }
         }
 
@@ -496,33 +484,13 @@ namespace DeforestTheForest.GarageSystem
                 }
 
                 shop.AddOffer(_offer);
-                if (_hookedShops.Add(shop))
-                {
-                    shop.Closed += HandleShopClosed;
-                }
+                _hookedShops.Add(shop);
             }
         }
 
         private void UnhookShops()
         {
-            foreach (CampShop shop in _hookedShops)
-            {
-                if (shop != null)
-                {
-                    shop.Closed -= HandleShopClosed;
-                }
-            }
-
             _hookedShops.Clear();
-        }
-
-        private void HandleShopClosed()
-        {
-            if (_placeWhenShopCloses && _pendingPlacements > 0)
-            {
-                _placeWhenShopCloses = false;
-                BeginPlacement();
-            }
         }
 
         // ------------------------------------------------------------------ persistence

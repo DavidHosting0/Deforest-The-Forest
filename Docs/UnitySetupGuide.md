@@ -84,11 +84,11 @@ Right-click in the Project window -> **Create -> Deforest The Forest -> ...**
 - Menu: `Deforest The Forest/Tools/Tool Definition`
 - **`ToolDef_StarterAxe`**:
   - `toolId`: `"starter_axe"`, `displayName`: `"Starter Axe"`, `category`: `Axe`, `toolTier`: `1`
-  - `basePower`: `15`, `baseSwingCooldown`: `0.6`, `hitDelaySeconds`: `0.14`, `hitRange`: `3.2`, `hitSphereRadius`: `0.15`, `staminaCost`: `6`
+  - `basePower`: `15`, `baseSwingCooldown`: `0.6`, `hitDelaySeconds`: `0.14`, `hitRange`: `3.2`, `hitSphereRadius`: `0.15`
   - `cameraImpulseStrength`: `0.08`, `viewModelPrefab`: `VM_StarterAxe.prefab`
 - **`ToolDef_DebarkingSpud`**:
   - `toolId`: `"debarking_spud"`, `displayName`: `"Debarking Spud"`, `category`: `Debarker`, `toolTier`: `1`
-  - `basePower`: `10`, `baseSwingCooldown`: `0.45`, `hitDelaySeconds`: `0.10`, `hitRange`: `3.0`, `hitSphereRadius`: `0.18`, `staminaCost`: `3`
+  - `basePower`: `10`, `baseSwingCooldown`: `0.45`, `hitDelaySeconds`: `0.10`, `hitRange`: `3.0`, `hitSphereRadius`: `0.18`
   - `cameraImpulseStrength`: `0.04`, `viewModelPrefab`: `VM_DebarkingSpud.prefab`
 
 ### 4. Starter Upgrade Definitions (`Assets/_Project/Data/Upgrades/`)
@@ -169,7 +169,7 @@ Wire component fields:
 1. **`UpgradeRowUI.prefab`**: Horizontal panel with `titleText`, `descriptionText`, `levelText`, `costText` (`TMP_Text`), `iconImage` (`Image`), and `buyButton` (`Button`) wired to `UpgradeRowUI`.
 2. **`WorldSpaceFeedbackText.prefab`**: World-space Canvas (scale `0.01`) with a `TMP_Text` child wired to `WorldSpaceFeedbackText.labelText`.
 3. **`HUDCanvas.prefab`**: Screen Space Overlay Canvas (`1920x1080` reference resolution) holding:
-   - **`GameplayHudController`**: wire `moneyText`, `activeToolNameText`, `activeToolIcon`, `crosshairImage`, `promptContainer`, `interactPromptText`, `toolActionPromptText`, `debarkProgressContainer`, `debarkProgressFill` (`Image Type = Filled`), `debarkProgressText`, `staminaFillImage` (`Image Type = Filled`), `saleToastText`.
+   - **`GameplayHudController`**: wire `moneyText`, `activeToolNameText`, `activeToolIcon`, `crosshairImage`, `promptContainer`, `interactPromptText`, `toolActionPromptText`, `debarkProgressContainer`, `debarkProgressFill` (`Image Type = Filled`), `debarkProgressText`, `saleToastText`.
    - **`UpgradeMenuUI`** (place on `HUDCanvas` root, NOT on the hidden panel): wire `menuRoot` (`UpgradeMenuPanel`), `rowsContainer` (inside a `VerticalLayoutGroup`), `rowPrefab` (`UpgradeRowUI.prefab`), `balanceText`, `titleText`, `closeButton`, `allowHotkeyToggle = false`. Opened from world `UpgradeStation` benches via `upgradeUiBehaviour`.
 
 ---
@@ -192,7 +192,7 @@ Wire component fields:
 
 | Input | Action |
 | --- | --- |
-| `W A S D` + `Shift` + `Space` | Move, Sprint (uses Stamina), Jump |
+| `W A S D` + `Shift` + `Space` | Move, Sprint, Jump |
 | `1` / `2` or `Mouse Wheel` | Switch tools (`[1]` Starter Axe, `[2]` Debarking Spud) |
 | `Left Click` (hold or tap) | Chop/Buck tree (Axe) or Debark log (Debarking Spud) |
 | `E` | Pick up log / Drop carried log / Open Tool Shop / Open upgrade bench / Open Garage / Cart attach |
@@ -201,6 +201,9 @@ Wire component fields:
 | `Esc` | Close open shop / upgrade panel |
 | `F5` / `F6` / `F7` (Editor or Development builds only) | DEV cheats: +$10k cash / +SellZone stems + `raw_log` / spawn log near player |
 | `` ` `` then `#money` / `#logs` / `#spawnlog` / `#help` | DEV cheat console (same build guard); also `Tools/Deforest/Dev Cheats` |
+| `F8` (Editor or Development builds only) | DEV vehicle cheat toggle: while ON the Garage buys any vehicle for free and ignores garage tier, player level, stem count (Stämme-Zähler) and cash; the legacy Garage terminal also opens without the log-stem unlock. OFF = normal rules |
+| `F9` / `F10` | DEV: spawn the selected vehicle ~7 m in front of the player (no cost, no unlock check, registered in the fleet) / select the next catalog vehicle (current pick shown in the bottom hint bar) |
+| `#vehicles [on/off]` / `#spawnveh [id or n]` / `#vehicleids` | Console equivalents of F8 / F9 (`#spawnveh log_truck` or 1-based catalog index) / list catalog ids; also `Tools/Deforest/Dev Cheats` menu items |
 
 
 ## Troubleshooting: player cannot walk
