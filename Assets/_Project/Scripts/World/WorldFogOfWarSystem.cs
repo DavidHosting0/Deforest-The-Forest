@@ -36,6 +36,8 @@ namespace DeforestTheForest.World
         [SerializeField] private WorldBiomeConfigSO config;
         [SerializeField] private Material veilMaterial;
         [SerializeField] private bool awardExplorationXp;
+        [Tooltip("Grey unexplored veil / fog overlay. Off so the full open world stays visible.")]
+        [SerializeField] private bool enableVisualVeil;
 
         private readonly byte[] _explored = new byte[GridResolution * GridResolution];
         private readonly byte[] _active = new byte[GridResolution * GridResolution];
@@ -84,19 +86,63 @@ namespace DeforestTheForest.World
                 hideFlags = HideFlags.HideAndDontSave
             };
             PublishGlobals();
-            RevealCircle(WorldBiomeMap.ClearingCenter, Fog.startingRevealRadius);
+            // Full-world visibility: no grey unexplored veil. Grid stays fully explored so shaders/map overlays stay clear.
+            RevealEntireWorld();
             MarkBiomeDiscovered(BiomeType.StarterClearing, false);
             MarkBiomeDiscovered(BiomeType.SoftwoodLowlands, false);
         }
 
         private void Start()
         {
-            if (Fog.buildVeilMesh)
+            StripVeilVisual();
+            if (enableVisualVeil && Fog.buildVeilMesh)
             {
                 BuildVeil();
             }
 
             UploadTexture();
+        }
+
+        /// <summary>Marks every fog cell explored/active and destroys any existing veil mesh.</summary>
+        public void DisableVisualFogOfWar()
+        {
+            enableVisualVeil = false;
+            RevealEntireWorld();
+            StripVeilVisual();
+            UploadTexture();
+        }
+
+        private void RevealEntireWorld()
+        {
+            for (int i = 0; i < _explored.Length; i++)
+            {
+                _explored[i] = 1;
+                _active[i] = 1;
+            }
+
+            _exploredCount = _explored.Length;
+            _textureDirty = true;
+        }
+
+        private void StripVeilVisual()
+        {
+            if (_veil != null)
+            {
+                Destroy(_veil);
+                _veil = null;
+            }
+
+            Transform existing = transform.Find("FogOfWarVeil");
+            if (existing != null)
+            {
+                Destroy(existing.gameObject);
+            }
+
+            if (_veilMesh != null)
+            {
+                Destroy(_veilMesh);
+                _veilMesh = null;
+            }
         }
 
         private void OnDestroy()

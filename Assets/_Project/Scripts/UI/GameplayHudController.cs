@@ -89,6 +89,8 @@ namespace DeforestTheForest.UI
         private Vector2 _toastBasePos;
         private Vector2 _noticeBasePos;
         private bool _capturedPositions;
+        private RectTransform _toolCardRect;
+        private PlayerInventoryUI _inventoryUi;
 
         public bool IsWorldMapOpen => WorldMapScreenUI.Instance != null && WorldMapScreenUI.Instance.IsOpen;
 
@@ -209,7 +211,11 @@ namespace DeforestTheForest.UI
 
             RefreshProgressLabels();
             RefreshHolding();
+            // Cluster first so MinimapHudUI parents into HudStatusCluster on build.
+            UiThemeApplier.ApplyToHudCanvas(transform);
             EnsureMapUiComponents();
+            EnsureInventoryAndHotbar();
+            CacheEquippedChip();
         }
 
         private void Update()
@@ -220,6 +226,53 @@ namespace DeforestTheForest.UI
             UpdateNotice();
             UpdateSaveIndicator();
             RefreshHolding();
+            UpdateEquippedChipVisibility();
+        }
+
+        private void CacheEquippedChip()
+        {
+            if (_toolCardRect == null)
+            {
+                Transform tool = transform.Find("GameplayRoot/ToolCard");
+                if (tool == null)
+                {
+                    tool = FindDeepChild(transform, "ToolCard");
+                }
+
+                _toolCardRect = tool as RectTransform;
+            }
+
+            if (_inventoryUi == null)
+            {
+                _inventoryUi = FindFirstObjectByType<PlayerInventoryUI>();
+            }
+        }
+
+        private void UpdateEquippedChipVisibility()
+        {
+            if (_toolCardRect == null) return;
+
+            bool boarded = VehicleAgent.ActiveDriver != null && VehicleAgent.ActiveDriver.IsBoarded;
+            bool inventoryOpen = _inventoryUi != null && _inventoryUi.IsOpen;
+            bool mapOpen = IsWorldMapOpen;
+            bool show = !boarded && !inventoryOpen && !mapOpen;
+            if (_toolCardRect.gameObject.activeSelf != show)
+            {
+                _toolCardRect.gameObject.SetActive(show);
+            }
+        }
+
+        private static Transform FindDeepChild(Transform root, string name)
+        {
+            if (root == null) return null;
+            if (root.name == name) return root;
+            for (int i = 0; i < root.childCount; i++)
+            {
+                Transform found = FindDeepChild(root.GetChild(i), name);
+                if (found != null) return found;
+            }
+
+            return null;
         }
 
         public void SetWorldMapOpen(bool open)
@@ -245,6 +298,23 @@ namespace DeforestTheForest.UI
             if (MinimapHudUI.Instance == null && FindFirstObjectByType<MinimapHudUI>() == null)
             {
                 host.AddComponent<MinimapHudUI>();
+            }
+        }
+
+        private void EnsureInventoryAndHotbar()
+        {
+            Canvas canvas = GetComponentInParent<Canvas>();
+            if (canvas == null) canvas = FindFirstObjectByType<Canvas>();
+            GameObject host = canvas != null ? canvas.gameObject : gameObject;
+
+            if (FindFirstObjectByType<PlayerInventoryUI>() == null)
+            {
+                host.AddComponent<PlayerInventoryUI>();
+            }
+
+            if (FindFirstObjectByType<PlayerHotbarUI>() == null)
+            {
+                host.AddComponent<PlayerHotbarUI>();
             }
         }
 
@@ -368,9 +438,17 @@ namespace DeforestTheForest.UI
 
         private void HandleLevelUp(int level)
         {
+            // First sync from save/progress should not toast a "LEVEL UP".
+            bool announce = _initializedLevel && level != _level;
             _level = level;
-            _levelPunch = 1f;
+            _initializedLevel = true;
             RefreshProgressLabels();
+            if (!announce)
+            {
+                return;
+            }
+
+            _levelPunch = 1f;
             ShowNotice($"LEVEL UP — Lv {level}");
 
             RectTransform parent = ResolveJuiceParent();
@@ -396,24 +474,26 @@ namespace DeforestTheForest.UI
         {
             if (activeToolNameText != null)
             {
+                string label = InventoryPresentation.ToolNameDe(tool);
                 if (tool == null)
                 {
-                    activeToolNameText.text = "Bare Hands";
+                    activeToolNameText.text = label;
                 }
                 else if (slotIndex >= 0)
                 {
-                    activeToolNameText.text = $"[{slotIndex + 1}] {tool.DisplayName}";
+                    activeToolNameText.text = $"[{slotIndex + 1}] {label}";
                 }
                 else
                 {
-                    activeToolNameText.text = tool.DisplayName;
+                    activeToolNameText.text = label;
                 }
             }
 
-            if (activeToolIcon != null && tool != null && tool.Icon != null)
+            if (activeToolIcon != null)
             {
-                activeToolIcon.sprite = tool.Icon;
-                activeToolIcon.enabled = true;
+                activeToolIcon.sprite = InventoryPresentation.ToolIcon(tool);
+                activeToolIcon.color = InventoryPresentation.ToolIconTint(tool, selected: true);
+                activeToolIcon.enabled = activeToolIcon.sprite != null;
             }
         }
 
@@ -547,10 +627,12 @@ namespace DeforestTheForest.UI
 
             bool isCarrying = carryController != null && carryController.IsCarrying;
             VehicleAgent vehicle = interactionController.CurrentVehicle;
+            bool isBoarded = vehicle != null && vehicle.IsBoarded;
             bool hasTarget = (!isCarrying && interactionController.HasAnyTarget) ||
                              (isCarrying && vehicle != null && vehicle.CanAcceptLogFrom(carryController)) ||
                              (isCarrying && interactionController.CurrentInteractable is ICarryReceiver carryTarget && carryTarget.CanAcceptCarried(carryController)) ||
-                             (vehicle != null && (vehicle.IsTowing || vehicle.IsBoarded));
+                             (vehicle != null && vehicle.IsTowing) ||
+                             isBoarded;
 
             if (crosshairImage != null)
             {
@@ -559,6 +641,14 @@ namespace DeforestTheForest.UI
                 float targetScale = hasTarget ? 1.38f : 1f;
                 float currentScale = Mathf.Lerp(crosshairImage.rectTransform.localScale.x, targetScale, Time.deltaTime * 16f);
                 crosshairImage.rectTransform.localScale = new Vector3(currentScale, currentScale, 1f);
+            }
+
+            // While driving, vehicle dash owns help — keep center prompt empty.
+            if (isBoarded)
+            {
+                SetPromptsVisible(false, string.Empty, string.Empty);
+                SetDebarkBarVisible(false, 0f);
+                return;
             }
 
             if (isCarrying)
@@ -683,8 +773,11 @@ namespace DeforestTheForest.UI
                 int totalLines = CountPromptLines(interactLine) + CountPromptLines(toolLine);
                 if (card != null)
                 {
-                    float width = totalLines > 2 ? 560f : (twoLines ? 540f : 490f);
-                    float height = totalLines > 2 ? Mathf.Clamp(26f + totalLines * 22f, 78f, 172f) : (twoLines ? 78f : 48f);
+                    // Compact keychip budget (~280–340 × 28–36 single-line; tighter multi-line for wood inspect).
+                    float width = totalLines > 2 ? 360f : (twoLines ? 340f : 300f);
+                    float height = totalLines > 2
+                        ? Mathf.Clamp(22f + totalLines * 16f, 52f, 112f)
+                        : (twoLines ? 52f : 32f);
                     card.sizeDelta = new Vector2(width, height);
                 }
             }
@@ -692,12 +785,14 @@ namespace DeforestTheForest.UI
             if (interactPromptText != null)
             {
                 interactPromptText.text = interactLine;
+                interactPromptText.fontSize = CountPromptLines(interactLine) > 1 ? 13f : 15f;
                 interactPromptText.gameObject.SetActive(!string.IsNullOrEmpty(interactLine));
             }
 
             if (toolActionPromptText != null)
             {
                 toolActionPromptText.text = toolLine;
+                toolActionPromptText.fontSize = 13f;
                 toolActionPromptText.gameObject.SetActive(!string.IsNullOrEmpty(toolLine));
             }
         }

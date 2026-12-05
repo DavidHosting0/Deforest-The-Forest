@@ -9,10 +9,10 @@ using DeforestTheForest.Vehicles.Modules;
 namespace DeforestTheForest.UI.Vehicle
 {
     /// <summary>
-    /// Compact bottom-right industrial HUD overlay displayed only while the player is boarded in a vehicle.
-    /// Shows vehicle title, gear/flight mode badge, km/h speedometer, diesel gauge (with Low amber pulse,
-    /// Critical red flash, and nearest FuelStationPad/Tanker distance), active module cargo/work bar, and
-    /// context-aware keybind strip. Self-builds its Canvas/UI hierarchy when serialized refs are unassigned.
+    /// Compact modern bottom-right vehicle dashboard shown only while boarded.
+    /// Dense layout: title, emerald mode badge, gold km/h, neon diesel (Low/Critical pulse + nearest
+    /// refuel hint), cargo/work bars, and a tiny keybind footer that replaces center WASD/E help.
+    /// Self-builds its Canvas/UI hierarchy when serialized refs are unassigned.
     /// </summary>
     public sealed class VehicleHudOverlay : MonoBehaviour
     {
@@ -170,17 +170,21 @@ namespace DeforestTheForest.UI.Vehicle
 
             if (keybindsText != null)
             {
+                string seatHint = _boundAgent != null && _boundAgent.SeatCount > 1
+                    ? $"  [1-{_boundAgent.SeatCount}] Sitz"
+                    : string.Empty;
+
                 if (_boundSkycrane != null)
                 {
-                    keybindsText.text = "[Space/Ctrl] Höhe  [Shift] Hover  [G] Winde  [F] Haken  [V] Kam  [E] Aus";
+                    keybindsText.text = $"[E] Aus  WASD Flug  [Space/Ctrl] Höhe  [V] Kam{seatHint}";
                 }
                 else if (_boundTanker != null)
                 {
-                    keybindsText.text = "[G] Pumpe  [T] Eigener Tank  [V] Kam  [R] Tanken  [E] Aussteigen";
+                    keybindsText.text = $"[E] Aus  WASD  [G] Pumpe  [R] Tanken  [V] Kam{seatHint}";
                 }
                 else
                 {
-                    keybindsText.text = "[G] Funktion  [F] Entladen  [V] Kam  [R] Tanken  [E] Aussteigen";
+                    keybindsText.text = $"[E] Aus  WASD Fahren  [G] Funktion  [F] Entladen  [V] Kam{seatHint}";
                 }
             }
         }
@@ -231,12 +235,22 @@ namespace DeforestTheForest.UI.Vehicle
                     badge = "NOTLAUF";
                     badgeColor = UiTheme.AccentDanger;
                 }
-                else if (signedMps < -0.35f)
+                else if (_boundAgent != null && _boundAgent.IsHandbraking)
+                {
+                    badge = "HANDBR";
+                    badgeColor = UiTheme.AccentDanger;
+                }
+                else if (_boundAgent != null && _boundAgent.IsBraking)
+                {
+                    badge = "BRAKE";
+                    badgeColor = UiTheme.AccentAmber;
+                }
+                else if (signedMps < -0.25f || (_boundAgent != null && _boundAgent.IsReversing))
                 {
                     badge = "REV";
                     badgeColor = UiTheme.AccentAmber;
                 }
-                else if (Mathf.Abs(signedMps) > 0.35f)
+                else if (Mathf.Abs(signedMps) > 0.25f)
                 {
                     badge = "DRIVE";
                     badgeColor = UiTheme.AccentEmeraldDeep;
@@ -267,7 +281,7 @@ namespace DeforestTheForest.UI.Vehicle
                 if (fuelValueText != null)
                 {
                     float lph = _boundFuel.BurnRateLitersPerSecond * 3600f;
-                    string burn = lph > 0.1f ? $" ({lph:0.0} L/h)" : string.Empty;
+                    string burn = lph > 0.1f ? $" · {lph:0.0} L/h" : string.Empty;
                     fuelValueText.text = $"Diesel {_boundFuel.CurrentFuelLiters:0}/{_boundFuel.MaxFuelLiters:0} L{burn}";
                 }
 
@@ -458,56 +472,67 @@ namespace DeforestTheForest.UI.Vehicle
             rt.anchorMin = new Vector2(1f, 0f);
             rt.anchorMax = new Vector2(1f, 0f);
             rt.pivot = new Vector2(1f, 0f);
-            rt.anchoredPosition = new Vector2(-24f, 24f);
-            rt.sizeDelta = new Vector2(360f, 184f);
+            rt.anchoredPosition = new Vector2(-20f, 20f);
+            // Compact modern BR dashboard (replaces 360×184 placeholder card).
+            rt.sizeDelta = new Vector2(312f, 152f);
 
             Image bg = root.GetComponent<Image>();
-            bg.color = UiTheme.PanelGlass;
+            UiTheme.DressHudCard(bg, stripe: false, bolts: false);
             bg.raycastTarget = false;
+            bg.pixelsPerUnitMultiplier = 1.55f;
 
             VerticalLayoutGroup vlg = root.GetComponent<VerticalLayoutGroup>();
-            vlg.padding = new RectOffset(14, 14, 10, 10);
-            vlg.spacing = 6f;
+            vlg.padding = new RectOffset(12, 12, 8, 8);
+            vlg.spacing = 4f;
             vlg.childForceExpandWidth = true;
             vlg.childForceExpandHeight = false;
 
             // Header row: Name + Mode Badge + Speed
-            GameObject header = CreateRow(root.transform, "HeaderRow", 32f);
-            vehicleNameText = CreateLabel(header.transform, "VehicleName", 16f, FontStyles.Bold, UiTheme.TextPrimary, TextAlignmentOptions.Left);
+            GameObject header = CreateRow(root.transform, "HeaderRow", 26f);
+            vehicleNameText = CreateLabel(header.transform, "VehicleName", 13f, FontStyles.Bold, UiTheme.TextPrimary, TextAlignmentOptions.Left);
+            vehicleNameText.enableAutoSizing = true;
+            vehicleNameText.fontSizeMin = 10f;
+            vehicleNameText.fontSizeMax = 13f;
+            vehicleNameText.overflowMode = TextOverflowModes.Ellipsis;
             SetFlexWidth(vehicleNameText.gameObject, 1f);
 
             GameObject badgeGo = new GameObject("ModeBadge", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
             badgeGo.transform.SetParent(header.transform, false);
             modeBadgeBackground = badgeGo.GetComponent<Image>();
+            modeBadgeBackground.sprite = GarageUiKit.RoundedSprite;
+            modeBadgeBackground.type = Image.Type.Sliced;
             modeBadgeBackground.color = UiTheme.AccentEmeraldDeep;
+            modeBadgeBackground.pixelsPerUnitMultiplier = 2.2f;
             LayoutElement badgeLe = badgeGo.GetComponent<LayoutElement>();
-            badgeLe.minWidth = 72f;
-            badgeLe.preferredHeight = 24f;
-            modeBadgeText = CreateLabel(badgeGo.transform, "BadgeText", 11f, FontStyles.Bold, UiTheme.TextPrimary, TextAlignmentOptions.Center);
+            badgeLe.minWidth = 58f;
+            badgeLe.preferredWidth = 64f;
+            badgeLe.preferredHeight = 18f;
+            modeBadgeText = CreateLabel(badgeGo.transform, "BadgeText", 9f, FontStyles.Bold, UiTheme.TextPrimary, TextAlignmentOptions.Center);
             Stretch(modeBadgeText.rectTransform);
 
-            speedValueText = CreateLabel(header.transform, "SpeedText", 20f, FontStyles.Bold, UiTheme.AccentGold, TextAlignmentOptions.Right);
+            speedValueText = CreateLabel(header.transform, "SpeedText", 16f, FontStyles.Bold, UiTheme.AccentGold, TextAlignmentOptions.Right);
             LayoutElement speedLe = speedValueText.gameObject.AddComponent<LayoutElement>();
-            speedLe.minWidth = 88f;
+            speedLe.minWidth = 72f;
 
-            // Fuel gauge
-            fuelValueText = CreateLabel(root.transform, "FuelText", 13f, FontStyles.Normal, UiTheme.TextSecondary, TextAlignmentOptions.Left);
-            fuelFillImage = CreateBar(root.transform, "FuelBar", 10f, UiTheme.AccentEmerald);
-            fuelHintText = CreateLabel(root.transform, "FuelHint", 11f, FontStyles.Bold, UiTheme.AccentAmber, TextAlignmentOptions.Left);
+            // Fuel gauge — neon emerald fill
+            fuelValueText = CreateLabel(root.transform, "FuelText", 11f, FontStyles.Normal, UiTheme.TextSecondary, TextAlignmentOptions.Left);
+            fuelFillImage = CreateBar(root.transform, "FuelBar", 7f, UiTheme.AccentEmerald);
+            fuelHintText = CreateLabel(root.transform, "FuelHint", 10f, FontStyles.Bold, UiTheme.AccentAmber, TextAlignmentOptions.Left);
             fuelHintText.gameObject.SetActive(false);
 
             // Cargo & work bars
-            statusText = CreateLabel(root.transform, "ModuleStatus", 13f, FontStyles.Normal, UiTheme.TextPrimary, TextAlignmentOptions.Left);
-            cargoFillImage = CreateBar(root.transform, "CargoBar", 8f, UiTheme.AccentGold);
-            workFillImage = CreateBar(root.transform, "WorkBar", 5f, UiTheme.AccentTeal);
+            statusText = CreateLabel(root.transform, "ModuleStatus", 11f, FontStyles.Normal, UiTheme.TextPrimary, TextAlignmentOptions.Left);
+            cargoFillImage = CreateBar(root.transform, "CargoBar", 6f, UiTheme.AccentGold);
+            workFillImage = CreateBar(root.transform, "WorkBar", 4f, UiTheme.AccentTeal);
             workFillImage.gameObject.SetActive(false);
 
             // Warning banner
-            warningBannerText = CreateLabel(root.transform, "WarningBanner", 12f, FontStyles.Bold, UiTheme.AccentDanger, TextAlignmentOptions.Left);
+            warningBannerText = CreateLabel(root.transform, "WarningBanner", 10f, FontStyles.Bold, UiTheme.AccentDanger, TextAlignmentOptions.Left);
             warningBannerText.gameObject.SetActive(false);
 
-            // Keybind strip
-            keybindsText = CreateLabel(root.transform, "Keybinds", 11f, FontStyles.Normal, UiTheme.TextMuted, TextAlignmentOptions.Left);
+            // Tiny keybind footer (replaces center WASD/E help while boarded)
+            keybindsText = CreateLabel(root.transform, "Keybinds", 9f, FontStyles.Normal, UiTheme.TextMuted, TextAlignmentOptions.Left);
+            keybindsText.textWrappingMode = TextWrappingModes.Normal;
 
             panelRoot = root;
         }

@@ -38,7 +38,7 @@ namespace DeforestTheForest.UI.Vehicle
     /// <summary>
     /// Reusable full-screen modal in the Garage UI kit style: dark backdrop, window with header (emblem, title,
     /// subtitle, money badge, close button) and an empty body for the caller. Tracks whether any garage modal is open
-    /// so world interactions and the "place pending garage" hotkey can stay out of the way.
+    /// so world interactions stay out of the way while a garage modal owns the UI.
     /// </summary>
     public sealed class GarageModalShell
     {
