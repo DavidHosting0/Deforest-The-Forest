@@ -41,10 +41,6 @@ namespace DeforestTheForest.UI
         [SerializeField] private Image debarkProgressFill;
         [SerializeField] private TMP_Text debarkProgressText;
 
-        [Header("Stamina Bar")]
-        [SerializeField] private Image staminaFillImage;
-        [SerializeField] private TMP_Text staminaValueText;
-
         [Header("Sale Toast")]
         [SerializeField] private TMP_Text saleToastText;
         [SerializeField] private CanvasGroup saleToastGroup;
@@ -84,8 +80,6 @@ namespace DeforestTheForest.UI
         private double _displayedMoney;
         private float _displayedXpFill;
         private float _displayedForestFill;
-        private float _displayedStamina = 1f;
-        private float _targetStamina = 1f;
         private Vector2 _toastBasePos;
         private Vector2 _noticeBasePos;
         private bool _capturedPositions;
@@ -105,11 +99,6 @@ namespace DeforestTheForest.UI
             if (toolController != null)
             {
                 toolController.OnToolEquipped += HandleToolEquipped;
-            }
-
-            if (playerController != null)
-            {
-                playerController.OnStaminaChanged += HandleStaminaChanged;
             }
 
             if (gameManager != null)
@@ -149,11 +138,6 @@ namespace DeforestTheForest.UI
                 toolController.OnToolEquipped -= HandleToolEquipped;
             }
 
-            if (playerController != null)
-            {
-                playerController.OnStaminaChanged -= HandleStaminaChanged;
-            }
-
             if (gameManager != null)
             {
                 gameManager.OnXpChanged -= HandleXpChanged;
@@ -185,13 +169,6 @@ namespace DeforestTheForest.UI
             if (toolController != null)
             {
                 HandleToolEquipped(toolController.ActiveTool, toolController.ActiveToolIndex);
-            }
-
-            if (playerController != null)
-            {
-                _targetStamina = playerController.StaminaNormalized;
-                _displayedStamina = _targetStamina;
-                ApplyStaminaVisuals(_displayedStamina);
             }
 
             if (saleToastText != null)
@@ -497,11 +474,6 @@ namespace DeforestTheForest.UI
             }
         }
 
-        private void HandleStaminaChanged(float normalizedStamina)
-        {
-            _targetStamina = Mathf.Clamp01(normalizedStamina);
-        }
-
         private void HandleSaleFeedback(string itemName, double amount, Vector3 worldPos)
         {
             if (saleToastText == null)
@@ -581,32 +553,6 @@ namespace DeforestTheForest.UI
                 float target = Mathf.Clamp01(forestZones.TreesFelled / goal);
                 _displayedForestFill = Mathf.Lerp(_displayedForestFill, target, Mathf.Clamp01(dt * 8f));
                 forestProgressFill.fillAmount = _displayedForestFill;
-            }
-
-            // Smooth stamina bar & color gradient.
-            if (staminaFillImage != null)
-            {
-                _displayedStamina = Mathf.Lerp(_displayedStamina, _targetStamina, Mathf.Clamp01(dt * 12f));
-                ApplyStaminaVisuals(_displayedStamina);
-            }
-        }
-
-        private void ApplyStaminaVisuals(float amount)
-        {
-            if (staminaFillImage == null)
-            {
-                return;
-            }
-
-            staminaFillImage.fillAmount = Mathf.Clamp01(amount);
-            Color col = amount > 0.45f
-                ? Color.Lerp(UiTheme.AccentAmber, UiTheme.AccentEmerald, Mathf.InverseLerp(0.45f, 0.9f, amount))
-                : Color.Lerp(UiTheme.AccentDanger, UiTheme.AccentAmber, Mathf.InverseLerp(0.12f, 0.45f, amount));
-            staminaFillImage.color = col;
-
-            if (staminaValueText != null)
-            {
-                staminaValueText.text = $"{Mathf.RoundToInt(amount * 100f)}%";
             }
         }
 

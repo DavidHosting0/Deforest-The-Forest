@@ -524,7 +524,6 @@ namespace DeforestTheForest.EditorTools
                 Set(so, "hitDelaySeconds", 0.12f);
                 Set(so, "hitRange", 2.4f);
                 Set(so, "hitSphereRadius", 0.12f);
-                Set(so, "staminaCost", 4f);
                 Set(so, "cameraImpulseStrength", 0.04f);
             });
 
@@ -539,7 +538,6 @@ namespace DeforestTheForest.EditorTools
                 Set(so, "hitDelaySeconds", 0.14f);
                 Set(so, "hitRange", 2.8f);
                 Set(so, "hitSphereRadius", 0.15f);
-                Set(so, "staminaCost", 6f);
                 Set(so, "cameraImpulseStrength", 0.08f);
             });
             Apply(_axe, so => Set(so, "hitRange", 2.8f));
@@ -555,7 +553,6 @@ namespace DeforestTheForest.EditorTools
                 Set(so, "hitDelaySeconds", 0.13f);
                 Set(so, "hitRange", 3.4f);
                 Set(so, "hitSphereRadius", 0.16f);
-                Set(so, "staminaCost", 7f);
                 Set(so, "cameraImpulseStrength", 0.1f);
             });
 
@@ -570,7 +567,6 @@ namespace DeforestTheForest.EditorTools
                 Set(so, "hitDelaySeconds", 0.10f);
                 Set(so, "hitRange", 3.0f);
                 Set(so, "hitSphereRadius", 0.18f);
-                Set(so, "staminaCost", 3f);
                 Set(so, "cameraImpulseStrength", 0.04f);
             });
             Apply(_spud, so => Set(so, "hitRange", 3.0f));
@@ -586,7 +582,6 @@ namespace DeforestTheForest.EditorTools
                 Set(so, "hitDelaySeconds", 0.05f);
                 Set(so, "hitRange", 3.0f);
                 Set(so, "hitSphereRadius", 0.2f);
-                Set(so, "staminaCost", 1.5f);
                 Set(so, "cameraImpulseStrength", 0.02f);
             });
 
@@ -601,7 +596,6 @@ namespace DeforestTheForest.EditorTools
                 Set(so, "hitDelaySeconds", 0.05f);
                 Set(so, "hitRange", 3.1f);
                 Set(so, "hitSphereRadius", 0.2f);
-                Set(so, "staminaCost", 2f);
                 Set(so, "cameraImpulseStrength", 0.02f);
             });
 
@@ -616,7 +610,6 @@ namespace DeforestTheForest.EditorTools
                 Set(so, "hitDelaySeconds", 0.05f);
                 Set(so, "hitRange", 3.2f);
                 Set(so, "hitSphereRadius", 0.2f);
-                Set(so, "staminaCost", 2.5f);
                 Set(so, "cameraImpulseStrength", 0.02f);
             });
 
@@ -2952,24 +2945,6 @@ namespace DeforestTheForest.EditorTools
             Place(toolKeys.rectTransform, BottomLeft, BottomLeft, new Vector2(64f, 6f), new Vector2(152f, 14f));
             toolKeys.gameObject.SetActive(false);
 
-            // Stamina above the bottom-center hotbar (hotbar y≈18, height ~96)
-            Image staminaCard = Box("StaminaCard", gameplay, UiTheme.PanelGlass, rounded);
-            staminaCard.type = Image.Type.Sliced;
-            UiTheme.AttachSoftShadow(staminaCard.transform, shadow, 12f, -4f);
-            UiTheme.AttachBorder(staminaCard.transform, border, UiTheme.BorderSubtle);
-            Place(staminaCard.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 128f), new Vector2(400f, 48f));
-
-            Image boltIcon = Box("BoltIcon", staminaCard.transform, UiTheme.AccentEmerald, UiSkinBuilder.IconBolt());
-            Place(boltIcon.rectTransform, TopLeft, TopLeft, new Vector2(12f, -8f), new Vector2(14f, 14f));
-            TextMeshProUGUI staminaLabel = Label("StaminaLabel", staminaCard.transform, "STAMINA", 10f, TextAlignmentOptions.Left, UiTheme.TextSecondary);
-            UiTheme.StyleCaption(staminaLabel, 10f);
-            Place(staminaLabel.rectTransform, TopLeft, TopLeft, new Vector2(30f, -8f), new Vector2(120f, 14f));
-            TextMeshProUGUI staminaVal = Label("StaminaValue", staminaCard.transform, "100%", 13f, TextAlignmentOptions.Right, UiTheme.TextPrimary);
-            staminaVal.fontStyle = FontStyles.Bold;
-            Place(staminaVal.rectTransform, TopRight, TopRight, new Vector2(-12f, -7f), new Vector2(64f, 16f));
-            RectTransform staminaBar = PillBar("StaminaBar", staminaCard.transform, UiTheme.TrackDark, UiTheme.AccentEmerald, pill, glowBar, out Image staminaFill);
-            Place(staminaBar, BottomLeft, BottomLeft, new Vector2(12f, 10f), new Vector2(376f, 10f));
-
             // Center contextual keychip prompt (compact; runtime resizes for multi-line inspect)
             Image promptCard = Box("PromptContainer", gameplay, UiTheme.PanelGlass, pill);
             promptCard.type = Image.Type.Sliced;
@@ -3119,8 +3094,6 @@ namespace DeforestTheForest.EditorTools
                 Set(so, "debarkProgressContainer", debarkBar.gameObject);
                 Set(so, "debarkProgressFill", debarkFill);
                 Set(so, "debarkProgressText", debarkText);
-                Set(so, "staminaFillImage", staminaFill);
-                Set(so, "staminaValueText", staminaVal);
                 Set(so, "saleToastText", toast);
                 Set(so, "saleToastGroup", toastGroup);
                 Set(so, "gameManager", gameManager);

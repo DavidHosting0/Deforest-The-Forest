@@ -1483,7 +1483,7 @@ namespace DeforestTheForest.EditorTools
                 report.AppendLine($"hudLabels={labels.Length} fixedNullFonts={fixedFonts} emptyText={emptyText}");
 
                 // Spot-check key captions that Carlo reported missing.
-                string[] requiredNames = { "CashLabel", "MoneyText", "LevelText", "StaminaLabel", "ProgressCaption", "ActiveToolText" };
+                string[] requiredNames = { "CashLabel", "MoneyText", "LevelText", "ProgressCaption", "ActiveToolText" };
                 int missing = 0;
                 for (int i = 0; i < requiredNames.Length; i++)
                 {
@@ -1536,7 +1536,7 @@ namespace DeforestTheForest.EditorTools
                 proof.alignment = TextAlignmentOptions.Center;
                 proof.color = Color.white;
                 proof.enableAutoSizing = false;
-                proof.text = "BALANCE  $45    LV. 1    STAMINA  100%\nDEFORESTATION GOAL";
+                proof.text = "BALANCE  $45    LV. 1\nDEFORESTATION GOAL";
                 RectTransform proofRect = proof.rectTransform;
                 StretchFull(proofRect);
                 proof.ForceMeshUpdate();
