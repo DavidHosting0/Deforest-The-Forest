@@ -149,7 +149,9 @@ namespace DeforestTheForest.EditorTools
 
             VerticalSliceBuilder.SavePrefab("Environment/ChopVisual_tree_default", () => BuildWrapper("ChopVisual_tree_default", "Tree_LowPoly_Evergreen_Med", null, ColliderKind.None));
             VerticalSliceBuilder.SavePrefab("Environment/ChopVisual_tree_oak", () => BuildWrapper("ChopVisual_tree_oak", "Tree_LowPoly_Evergreen_Dark", null, ColliderKind.None));
-            VerticalSliceBuilder.SavePrefab("Environment/Stump_stump_round", () => BuildWrapper("Stump_stump_round", "Stump_LowPoly", null, ColliderKind.None));
+            // Felled-tree stump: Kenney stump_round with bark/cut materials (not Stump_LowPoly —
+            // that mesh kept Blender Outline / LP_Outline_Black slots that read as black blocks).
+            VerticalSliceBuilder.SavePrefab("Environment/Stump_stump_round", () => BuildWrapper("Stump_stump_round", "stump_round", _leafMid, ColliderKind.None));
             VerticalSliceBuilder.SavePrefab("Environment/Prop_Stump_LowPoly", () => BuildWrapper("Prop_Stump_LowPoly", "Stump_LowPoly", null, ColliderKind.Box));
             VerticalSliceBuilder.SavePrefab("Environment/Prop_Rock_LowPoly", () => BuildWrapper("Prop_Rock_LowPoly", "Rock_LowPoly", null, ColliderKind.Box));
             VerticalSliceBuilder.SavePrefab("Environment/Ground_LowPoly_Clearing", BuildGroundLowPolyClearing);
