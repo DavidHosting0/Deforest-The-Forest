@@ -106,6 +106,10 @@ namespace DeforestTheForest.UI.Vehicle
         public static readonly Color Teal = UiTheme.AccentTeal;
         public static readonly Color Danger = UiTheme.AccentDanger;
         public static readonly Color Emerald = UiTheme.AccentEmerald;
+        public static readonly Color EmeraldDeep = UiTheme.AccentEmeraldDeep;
+        public static readonly Color InventorySelectionRim = UiTheme.InventorySelectionRim;
+        public static readonly Color InventorySelectionFill = UiTheme.InventorySelectionFill;
+        public static readonly Color InventorySelectionHover = UiTheme.InventorySelectionHover;
 
         public static readonly Color PipOn = new Color(0.98f, 0.79f, 0.32f, 1f);
         public static readonly Color PipOff = new Color(0.20f, 0.27f, 0.23f, 1f);
@@ -838,6 +842,35 @@ namespace DeforestTheForest.UI.Vehicle
             if (label != null)
             {
                 label.color = active ? TextOnGold : TextSecondary;
+                label.fontStyle = FontStyles.Bold | FontStyles.UpperCase;
+            }
+        }
+
+        /// <summary>
+        /// Inventory segment toggle (Werkzeuge / Ressourcen): neon emerald when active,
+        /// gold reserved for garage purchase CTAs.
+        /// </summary>
+        public static void StyleInventoryTab(Button tab, bool active)
+        {
+            if (tab == null) return;
+            if (active)
+            {
+                StyleButton(
+                    tab,
+                    EmeraldDeep,
+                    new Color(0.22f, 0.58f, 0.38f, 1f),
+                    new Color(0.10f, 0.34f, 0.22f, 1f),
+                    RowDisabled);
+            }
+            else
+            {
+                StyleButton(tab, new Color(0.075f, 0.118f, 0.096f, 1f), RowHover, RowPressed, RowDisabled);
+            }
+
+            TMP_Text label = tab.GetComponentInChildren<TMP_Text>(true);
+            if (label != null)
+            {
+                label.color = active ? TextPrimary : TextSecondary;
                 label.fontStyle = FontStyles.Bold | FontStyles.UpperCase;
             }
         }

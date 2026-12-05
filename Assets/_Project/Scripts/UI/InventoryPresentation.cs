@@ -16,7 +16,7 @@ namespace DeforestTheForest.UI
         {
             if (tool == null)
             {
-                return "Freie Haende";
+                return "Freie Hände";
             }
 
             string id = tool.ToolId;
@@ -24,13 +24,13 @@ namespace DeforestTheForest.UI
             {
                 switch (id)
                 {
-                    case "bare_hands": return "Freie Haende";
+                    case "bare_hands": return "Freie Hände";
                     case "starter_axe": return "Starter-Axt";
                     case "iron_axe": return "Eisen-Axt";
                     case "debarking_spud": return "Entrindungseisen";
-                    case "chainsaw_mk1": return "Kettensaege Mk.1";
-                    case "chainsaw_mk2": return "Profi-Kettensaege Mk.2";
-                    case "chainsaw_mk3": return "Schwerlast-Kettensaege Mk.3";
+                    case "chainsaw_mk1": return "Kettensäge Mk.1";
+                    case "chainsaw_mk2": return "Profi-Kettensäge Mk.2";
+                    case "chainsaw_mk3": return "Schwerlast-Kettensäge Mk.3";
                 }
             }
 
@@ -41,7 +41,7 @@ namespace DeforestTheForest.UI
         {
             if (tool == null)
             {
-                return "Haende";
+                return "Hände";
             }
 
             string id = tool.ToolId;
@@ -49,17 +49,55 @@ namespace DeforestTheForest.UI
             {
                 switch (id)
                 {
-                    case "bare_hands": return "Haende";
+                    case "bare_hands": return "Hände";
                     case "starter_axe": return "Axt T1";
                     case "iron_axe": return "Axt T2";
                     case "debarking_spud": return "Entrinder";
-                    case "chainsaw_mk1": return "Saege 1";
-                    case "chainsaw_mk2": return "Saege 2";
-                    case "chainsaw_mk3": return "Saege 3";
+                    case "chainsaw_mk1": return "Säge 1";
+                    case "chainsaw_mk2": return "Säge 2";
+                    case "chainsaw_mk3": return "Säge 3";
                 }
             }
 
             return CategoryNameDe(tool.Category);
+        }
+
+        public static string ToolDescriptionDe(ToolDefinition tool)
+        {
+            if (tool == null)
+            {
+                return "Ohne Werkzeug — greifen, tragen und einfache Arbeit im Wald.";
+            }
+
+            string id = tool.ToolId;
+            if (!string.IsNullOrEmpty(id))
+            {
+                switch (id)
+                {
+                    case "bare_hands":
+                        return "Ohne Werkzeug — greifen, tragen und einfache Arbeit im Wald.";
+                    case "starter_axe":
+                        return "Leichte Axt für den Einstieg. Gut für junge Stämme und Äste.";
+                    case "iron_axe":
+                        return "Robuste Eisen-Axt — mehr Durchschlagskraft bei größeren Bäumen.";
+                    case "debarking_spud":
+                        return "Entrindet liegendes Holz vor dem Weiterverkauf oder der Fabrik.";
+                    case "chainsaw_mk1":
+                        return "Motorisierte Säge für schnelles Fällen und Zuschneiden.";
+                    case "chainsaw_mk2":
+                        return "Leistungsstärkere Profi-Säge für dichtere Bestände.";
+                    case "chainsaw_mk3":
+                        return "Schwerlast-Kettensäge für die dicksten Stämme.";
+                }
+            }
+
+            switch (tool.Category)
+            {
+                case ToolCategory.Axe: return "Handaxt zum Fällen und Spalten.";
+                case ToolCategory.Saw: return "Säge für schnelles Fällen und Zuschneiden.";
+                case ToolCategory.Debarker: return "Werkzeug zum Entrinden von Stämmen.";
+                default: return "Werkzeug aus dem Forstinventar.";
+            }
         }
 
         public static string CategoryNameDe(ToolCategory category)
@@ -67,9 +105,9 @@ namespace DeforestTheForest.UI
             switch (category)
             {
                 case ToolCategory.Axe: return "Axt";
-                case ToolCategory.Saw: return "Saege";
+                case ToolCategory.Saw: return "Säge";
                 case ToolCategory.Debarker: return "Entrinder";
-                case ToolCategory.Hands: return "Haende";
+                case ToolCategory.Hands: return "Hände";
                 default: return category.ToString();
             }
         }
@@ -91,7 +129,7 @@ namespace DeforestTheForest.UI
                 return Color.white;
             }
 
-            return selected ? GarageUiKit.Gold : GarageUiKit.TextSecondary;
+            return selected ? GarageUiKit.Emerald : GarageUiKit.TextSecondary;
         }
 
         public static GarageIcon ToolIconKind(ToolCategory category)
@@ -116,13 +154,13 @@ namespace DeforestTheForest.UI
                 case FactoryItemType.Firewood: return "Brennholz";
                 case FactoryItemType.Planks: return "Bretter";
                 case FactoryItemType.Paper: return "Papier";
-                case FactoryItemType.Furniture: return "Moebel";
+                case FactoryItemType.Furniture: return "Möbel";
                 case FactoryItemType.BioFuel: return "Biokraftstoff";
                 case FactoryItemType.WoodChips: return "Hackschnitzel";
                 case FactoryItemType.Stone: return "Stein";
                 case FactoryItemType.ResinSap: return "Harz";
                 case FactoryItemType.PeatBiomass: return "Torf-Biomasse";
-                case FactoryItemType.BranchesBark: return "Aeste & Rinde";
+                case FactoryItemType.BranchesBark: return "Äste & Rinde";
                 case FactoryItemType.CharcoalWood: return "Holzkohle";
                 case FactoryItemType.MushroomsMoss: return "Pilze & Moos";
                 case FactoryItemType.WoodPellets: return "Holzpellets";
@@ -130,6 +168,49 @@ namespace DeforestTheForest.UI
                 case FactoryItemType.DieselFuel: return "Diesel";
                 default:
                     return string.IsNullOrEmpty(resourceId) ? "Unbekannt" : resourceId;
+            }
+        }
+
+        public static string ResourceDescriptionDe(string resourceId)
+        {
+            switch (FactoryItemIds.FromResourceId(resourceId))
+            {
+                case FactoryItemType.RawLog:
+                    return "Frisch gefällte Stämme — Basis für Entrinden und Weiterverarbeitung.";
+                case FactoryItemType.DebarkedLog:
+                    return "Entrindete Stämme, bereit für Sägewerk oder Verkauf.";
+                case FactoryItemType.Firewood:
+                    return "Gespaltenes Brennholz für Lager und Handel.";
+                case FactoryItemType.Planks:
+                    return "Gesägte Bretter aus der Fabrikproduktion.";
+                case FactoryItemType.Paper:
+                    return "Veredeltes Papier aus Holzstoff.";
+                case FactoryItemType.Furniture:
+                    return "Fertige Möbelstücke aus der Werkstattlinie.";
+                case FactoryItemType.BioFuel:
+                    return "Biokraftstoff aus forstlicher Biomasse.";
+                case FactoryItemType.WoodChips:
+                    return "Hackschnitzel für Energie und Spanplatten.";
+                case FactoryItemType.Stone:
+                    return "Stein aus dem Gelände — Bau und Beschwerung.";
+                case FactoryItemType.ResinSap:
+                    return "Harz und Saft aus Nadelholz.";
+                case FactoryItemType.PeatBiomass:
+                    return "Torf-Biomasse für Brennstoffmischungen.";
+                case FactoryItemType.BranchesBark:
+                    return "Äste und Rinde als Nebenprodukt der Ernte.";
+                case FactoryItemType.CharcoalWood:
+                    return "Holzkohle aus kontrollierter Verkohlung.";
+                case FactoryItemType.MushroomsMoss:
+                    return "Pilze und Moos — Sammelgut aus dem Unterholz.";
+                case FactoryItemType.WoodPellets:
+                    return "Presslinge aus Sägespänen und Hackschnitzeln.";
+                case FactoryItemType.Chipboard:
+                    return "Spanplatten aus Holzresten der Fabrik.";
+                case FactoryItemType.DieselFuel:
+                    return "Diesel für Fahrzeuge und Maschinen.";
+                default:
+                    return "Ressourcenstapel im Forstlager.";
             }
         }
 
